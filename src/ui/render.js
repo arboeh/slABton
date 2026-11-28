@@ -13,11 +13,13 @@ const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
 const ON_STATES = ["on", "open", "unlocked", "home"];
 
 function headerHtml(config) {
-  if (config.header_position === "none" || (!config.name && !config.icon)) return "";
-  const icon = config.icon ? '<ha-icon class="header-icon"></ha-icon>' : "";
+  const showIcon = Boolean(config.icon) && config.header_icon_position !== "none";
+  if (config.header_position === "none" || (!config.name && !showIcon)) return "";
+  const icon = showIcon ? '<ha-icon class="header-icon"></ha-icon>' : "";
   const title = config.name ? `<span class="title">${escapeHtml(config.name)}</span>` : "";
-  const side = config.header_icon_position === "right" ? " icon-right" : "";
-  return `<div class="header${side}">${icon}${title}</div>`;
+  const side = showIcon && config.header_icon_position === "right" ? " icon-right" : "";
+  const align = config.header_align === "start" ? "" : ` align-${config.header_align}`;
+  return `<div class="header${side}${align}">${icon}${title}</div>`;
 }
 
 function switchesHtml(config) {
@@ -35,6 +37,20 @@ function switchesHtml(config) {
 function stickshiftHtml(config) {
   if (!config.stickshift) return "";
   return `<div class="sx sxs-${config.stickshift.shape}"></div>`;
+}
+
+/**
+ * Segment layer of `bar.segments`: one element, the segments are drawn by CSS (gradients cut by a mask) from
+ * `--slabton-seg-n`, `--slabton-seg-gap` and the active count `--slabton-seg-k` (see `segmentsActive`).
+ */
+function segmentsHtml(config) {
+  return config.bar_segments ? '<div class="segs" aria-hidden="true"></div>' : "";
+}
+
+/** Whole segments that count as active at `fillPos` (0..1): rounded, never outside 0..count. */
+export function segmentsActive(count, fillPos) {
+  if (!Number.isFinite(fillPos)) return 0;
+  return Math.min(count, Math.max(0, Math.round(fillPos * count)));
 }
 
 /** True when the scale's ticks stand outside the bar (`ticks_placement` is "outside"). */
@@ -186,6 +202,7 @@ export function rootClasses(config) {
   if (config.allow_unavailable_actions) classes.push("allow-actions");
   if (config.bar_state_color) classes.push("bar-state");
   if (config.stickshift) classes.push("sx-on");
+  if (config.bar_segments) classes.push("seg-on");
   return classes.join(" ");
 }
 
@@ -224,6 +241,7 @@ export function renderCard(shadow, config, css) {
           ${outsideBefore}
           <div class="bar">
             <div class="fill-clip"><div class="fill"></div></div>
+            ${segmentsHtml(config)}
             ${scaleHtml(config)}
             ${barText}
             ${horizontal ? info : ""}
@@ -445,6 +463,9 @@ export function updateView(refs, config, view, options = {}) {
   const fillPos = dragging ? options.dragPos : view.fillPos;
 
   root.style.setProperty("--slabton-p", String(fillPos));
+  if (config.bar_segments) {
+    root.style.setProperty("--slabton-seg-k", String(segmentsActive(config.bar_segments.count, fillPos)));
+  }
   const edge = axisFraction(handlePos, horizontal, reversed);
   root.style.setProperty("--slabton-e", String(edge));
   if (view.color) root.style.setProperty("--slabton-active-color", view.color);
