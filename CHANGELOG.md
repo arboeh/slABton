@@ -12,6 +12,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `bar.segments` cuts the bar into equal segments across the bar (`count` 2 to 50, `gap` in px, `on_color`, `off_color`; short form `segments: 10`). Whole segments are active (rounded to the nearest segment), the rest inactive; value, handle, gestures, scale and texts stay as they are. A base for later level-meter looks. Without `bar.segments` nothing changes; not combinable with `stickshift`. A horizontal cover with segments runs reversed unless `direction` is set (grey from the left). Docs: *Segmented bar*.
 - `header_icon_position: none` hides the header icon (the name stays); the new `header_align` (`start`, `center`, `end`, default `start`) aligns icon and name in the header line. Without the options nothing changes. Visual editor field, docs.
 
+- `bar.origin` (`min`, `center` or a number) starts the fill of the bar at an origin instead of the bar start: the fill runs from the origin to the value, also with `bar.segments` and in vertical, `rtl` and cover layouts. Text in the bar keeps its contrast. Useful for a balance, power draw against feed-in or a temperature around 0 °C. Without the option nothing changes; only the `value` mode and `bar.entity` have an origin (ignored with a warning in other modes and with `stickshift`). A bar without a readable value is empty. Visual editor field, docs: *Fill from an origin*.
+- Quick start, new tile Balance (`input_number.*` and `number.*`): `mode: value` with `bar.origin: center`, the range comes from the entity.
+
 ### Changed
 
 - The Shutter quick start tile writes its slat colors as `var(--slabton-shutter-open-color, #2196f3)` and `var(--slabton-shutter-closed-color, #757575)`. Without the variables nothing changes; a theme can now set them without touching the card YAML.

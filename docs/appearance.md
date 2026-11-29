@@ -20,7 +20,7 @@ bar:
 bar_text: "{value}"
 ```
 
-`bar` accepts `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`. The flat options (`min`, `max`, `unit`,
+`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin` and `segments`. The flat options (`min`, `max`, `unit`,
 `decimals`, `preset` at the top level) stay as an alias of `bar.*`; if both are set, `bar:` wins and a
 warning is logged. Without `bar.entity` the bar follows `entity` as before. `{value}` is then the bar value.
 
@@ -56,6 +56,33 @@ bar_text: "{value}"
 - A text value counts as a number like the entity state does, so `"1e5"` and `"0x10"` are numbers.
 - Keep the default `mode` for climate and cover. With `mode: value` the handle and the lock follow the state of
   the entity, and a climate entity has no numeric state.
+
+### Fill from an origin
+
+By default the fill grows from the start of the bar. `bar.origin` moves the starting point, so the fill runs from the origin to the value: a balance from -100 to 100 with the fill growing from the middle, power draw against feed-in, or a temperature around 0 °C. The quick start tile "Balance" uses it.
+
+```yaml
+type: custom:slabton-card
+entity: input_number.speaker_balance
+mode: value
+bar:
+  origin: center
+```
+
+| Value | Origin |
+| --- | --- |
+| `min` (default) | The start of the bar, as without the option |
+| `center` | The middle of the range |
+| a number | That value in the unit of the bar, for example `0` or `21` |
+
+- The range is the one of the bar: `bar.min` and `bar.max`, else the `min` and `max` of the entity (`min_temp` and `max_temp` with `bar.attribute`), else the preset or 0 to 100. A number outside the range sits at the nearer end of the bar. An origin equal to `min` looks like no origin.
+- `center` is the middle of the range, not the value 0. A range of -50 to 100 has its middle at 25: use `origin: 0` there to keep 0 neutral.
+- The fill runs from the origin to the value, to the right or to the left of the origin (mirrored with `direction: rtl`, upwards or downwards when vertical). The handle stays on the value. At the origin the fill is empty. Drag, arrow keys, tap and the scale work as without the option.
+- Without a readable value (`unavailable`, no number) the bar is empty, not filled up to the origin.
+- With `bar.segments` the segments between the origin and the value light up. With an odd count and `center` the middle segment is not symmetric: it lights for values below the middle, not above.
+- Text in the bar (`bar_text`) takes the color of the fill only when the middle of the bar lies between the origin and the value. With `bar_state_color` the whole bar has one color, so the origin is not visible there.
+- Only the `value` mode and a separate `bar.entity` have an origin. In the other modes, and with `stickshift`, the option is ignored with a console warning; so is an unusable value (the default `min` applies). `min` and `center` are accepted in any case.
+- Visual editor: the field "Fill origin" in the section *Bar* takes `min`, `center` or a number.
 
 ## Segmented bar
 

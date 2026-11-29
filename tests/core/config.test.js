@@ -1402,3 +1402,68 @@ describe("bar.segments", () => {
     expect(JSON.stringify(raw)).toBe(copy);
   });
 });
+
+describe("bar.origin", () => {
+  const originOf = (origin, extra = {}) => normalizeConfig({ ...valueBase, ...extra, bar: { origin } }).bar_origin;
+
+  it("defaults to min", () => {
+    expect(normalizeConfig(valueBase).bar_origin).toBe("min");
+    expect(originOf(undefined)).toBe("min");
+    expect(originOf("")).toBe("min");
+  });
+
+  it("takes min, center and a number (also as text)", () => {
+    expect(originOf("min")).toBe("min");
+    expect(originOf("center")).toBe("center");
+    expect(originOf(0)).toBe(0);
+    expect(originOf(-12.5)).toBe(-12.5);
+    expect(originOf("21")).toBe(21);
+  });
+
+  it("warns about an unusable value and keeps min", () => {
+    const warn = warnSpy();
+    expect(originOf("middle")).toBe("min");
+    expect(originOf(true)).toBe("min");
+    expect(warn.mock.calls.flat().join(" ")).toContain("bar.origin");
+  });
+
+  it("takes a negative number typed as text (the editor field is a text field)", () => {
+    expect(originOf("-20")).toBe(-20);
+    expect(originOf("-12.5")).toBe(-12.5);
+    expect(originOf(" 3.5 ")).toBe(3.5);
+  });
+
+  it("ignores keywords in any case and with spaces around them", () => {
+    expect(originOf("Center")).toBe("center");
+    expect(originOf(" center ")).toBe("center");
+    expect(originOf("MIN")).toBe("min");
+  });
+
+  it("rejects exponents, hex and non-finite numbers with a warning", () => {
+    const warn = warnSpy();
+    for (const bad of ["1e3", "0x10", Infinity, NaN, "Infinity", "--5"]) expect(originOf(bad), String(bad)).toBe("min");
+    expect(warn).toHaveBeenCalledTimes(6);
+  });
+
+  it("is ignored with a warning next to a stickshift", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, stickshift: true, states: ["a", "b", "c"], bar: { origin: "center" } });
+    expect(config.bar_origin).toBe("min");
+    expect(warn.mock.calls.flat().join(" ")).toContain("bar.origin cannot be combined with stickshift");
+  });
+
+  it("is accepted with bar.attribute on the main entity in the state mode", () => {
+    const config = normalizeConfig({ ...base, entity: "climate.a", bar: { attribute: "current_temperature", origin: "center" } });
+    expect(config.bar_origin).toBe("center");
+  });
+
+  it("also works on a separate bar entity of another mode", () => {
+    expect(normalizeConfig({ ...base, bar: { entity: "sensor.x", origin: "center" } }).bar_origin).toBe("center");
+  });
+
+  it("is ignored with a warning without a value bar", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, bar: { origin: "center" } }).bar_origin).toBe("min");
+    expect(warn.mock.calls.flat().join(" ")).toContain("bar.origin needs the value mode");
+  });
+});

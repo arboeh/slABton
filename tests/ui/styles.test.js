@@ -857,6 +857,41 @@ describe("segmented bar", () => {
     expect(css).toContain("var(--slabton-seg-k, 0)");
   });
 
+  it("colors only the segments between the origin and the value with bar.origin", () => {
+    const css = buildCss();
+    expect(css).toContain("var(--slabton-seg-from, 0)");
+    expect(css).toMatch(/\.root\.org \.segs \{ background: linear-gradient\(var\(--slabton-seg-dir, to right\), var\(--slabton-seg-off-color/);
+  });
+
+  it("fills from the origin edge to the value edge in all four directions, the default clips stay", () => {
+    const css = buildCss();
+    expect(css).toContain(".o-h:not(.rev) .fill { clip-path: inset(0 calc(100% - var(--slabton-ext)) 0 0); }");
+    const lo = "var(--slabton-lo)";
+    const hi = "calc(100% - var(--slabton-hi))";
+    expect(css).toContain(`.root.org.o-h:not(.rev) .fill { clip-path: inset(0 ${hi} 0 ${lo}); }`);
+    expect(css).toContain(`.root.org.o-h.rev .fill { clip-path: inset(0 ${lo} 0 ${hi}); }`);
+    expect(css).toContain(`.root.org.o-v:not(.rev) .fill { clip-path: inset(${hi} 0 ${lo} 0); }`);
+    expect(css).toContain(`.root.org.o-v.rev .fill { clip-path: inset(${lo} 0 ${hi} 0); }`);
+    expect(css).toContain("--slabton-lo: min(var(--slabton-ext), var(--slabton-ext0));");
+    expect(css).toContain("--slabton-hi: max(var(--slabton-ext), var(--slabton-ext0));");
+  });
+
+  it("puts bar text on the fill only when its centre lies between the origin and the value", () => {
+    const css = buildCss();
+    const between = "clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1)";
+    expect(css).toContain(`.root.org {`);
+    expect(css).toMatch(new RegExp("\\.root\\.org \\{[^}]*--slabton-over-bar: " + between.replace(/[()*.]/g, "\\$&")));
+    // A bar_state_color bar is filled everywhere; with segments the progress rule has to know the origin as well.
+    expect(css).toContain(".root.org.bar-state:not(.seg-on) { --slabton-over-bar: 1; }");
+    expect(css).toContain(`.root.org.seg-on.bar-state { --slabton-over-bar: ${between}; }`);
+  });
+
+  it("puts the timer info at the bar start on the track with an origin, unless bar_state_color colors the whole bar", () => {
+    const css = buildCss();
+    expect(css).toContain(".root.org.o-h .info { --slabton-over-info: 0; }");
+    expect(css).toContain(".root.org.bar-state.o-h .info { --slabton-over-info: 1; }");
+  });
+
   it("limits the gap to half the bar, so the segments never get a negative width", () => {
     // n - 1 gaps take at most 50 % of the bar: the segments keep at least the other half, however large count and gap are.
     const css = buildCss();

@@ -10,7 +10,7 @@ import {
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
-  MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
+  BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
   MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
   MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, READ_ONLY_MODES, SCALE_ALIASES,
@@ -492,6 +492,35 @@ function normalizeSegments(raw) {
     on_color: textColor(source.on_color, "bar.segments.on_color"),
     off_color: textColor(source.off_color, "bar.segments.off_color"),
   };
+}
+
+/** A number with an optional minus sign, as typed in a text field (`bar.origin: "-20"`). */
+const SIGNED_NUMBER_RE = /^-?\d+(\.\d+)?$/;
+
+/**
+ * `bar.origin`: where the fill starts. `min` (default, the start of the bar), `center` (middle of the range) or a number in
+ * the unit of the bar. Only a value bar (value mode or a separate bar entity) has one; a stickshift has no fill.
+ */
+function normalizeBarOrigin(raw, { mode, barEntity, stickshift }) {
+  if (isBlank(raw)) return BAR_ORIGIN_MIN;
+  const keyword = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
+  const number = typeof raw === "string" && SIGNED_NUMBER_RE.test(raw.trim()) ? Number(raw) : parsePlainNumber(raw);
+  const known = keyword === BAR_ORIGIN_MIN || keyword === BAR_ORIGIN_CENTER || Number.isFinite(number);
+  if (!known) {
+    warn(`bar.origin must be "${BAR_ORIGIN_MIN}", "${BAR_ORIGIN_CENTER}" or a number and was ignored`);
+    return BAR_ORIGIN_MIN;
+  }
+  const origin = Number.isFinite(number) ? number : keyword;
+  if (origin === BAR_ORIGIN_MIN) return origin;
+  if (stickshift) {
+    warn("bar.origin cannot be combined with stickshift and was ignored");
+    return BAR_ORIGIN_MIN;
+  }
+  if (mode !== MODE.VALUE && !barEntity) {
+    warn("bar.origin needs the value mode or bar.entity and was ignored");
+    return BAR_ORIGIN_MIN;
+  }
+  return origin;
 }
 
 /** Segments of the bar; a stickshift has no bar, so they warn and are dropped there. */
@@ -1004,6 +1033,7 @@ export function normalizeConfig(raw) {
   const plainLayout = normalizeLayout(raw, mode);
   const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: plainLayout });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
+  const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
   const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
     barSegments, domain, raw, mode, barEntity, barAttribute,
   });
@@ -1021,6 +1051,7 @@ export function normalizeConfig(raw) {
     bar_entity: barEntity,
     bar_attribute: barAttribute,
     bar_segments: barSegments,
+    bar_origin: barOrigin,
     // The bar measures an attribute of the main entity itself (no separate `bar.entity`).
     bar_own_attribute: barOwnAttribute,
     bar_text: normalizeText(raw.bar_text, "bar_text", mode),

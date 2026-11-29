@@ -58,6 +58,33 @@ bar_text: "{value}"
 - Für Climate und Cover den Standard-`mode` lassen. Mit `mode: value` folgen Griff und Sperre dem Zustand des
   Entities, und ein Climate hat keinen numerischen Zustand.
 
+### Füllung ab einem Ursprung
+
+Standardmäßig wächst die Füllung vom Anfang der Bar. `bar.origin` verschiebt den Startpunkt, die Füllung läuft dann vom Ursprung zum Wert: eine Balance von -100 bis 100 mit Füllung von der Mitte aus, Netzbezug gegen Einspeisung oder eine Temperatur um 0 °C. Die Schnellstart-Kachel "Balance" nutzt es.
+
+```yaml
+type: custom:slabton-card
+entity: input_number.lautsprecher_balance
+mode: value
+bar:
+  origin: center
+```
+
+| Wert | Ursprung |
+| --- | --- |
+| `min` (Standard) | Der Anfang der Bar, wie ohne die Option |
+| `center` | Die Mitte des Bereichs |
+| eine Zahl | Dieser Wert in der Einheit der Bar, etwa `0` oder `21` |
+
+- Der Bereich ist der der Bar: `bar.min` und `bar.max`, sonst `min` und `max` der Entity (mit `bar.attribute` auch `min_temp` und `max_temp`), sonst das Preset oder 0 bis 100. Eine Zahl außerhalb des Bereichs liegt am näheren Ende der Bar. Ein Ursprung gleich `min` sieht aus wie kein Ursprung.
+- `center` ist die Mitte des Bereichs, nicht der Wert 0. Ein Bereich von -50 bis 100 hat seine Mitte bei 25: nimm dort `origin: 0`, damit 0 neutral bleibt.
+- Die Füllung läuft vom Ursprung zum Wert, rechts oder links vom Ursprung (gespiegelt mit `direction: rtl`, vertikal nach oben oder unten). Der Griff bleibt auf dem Wert. Am Ursprung ist die Füllung leer. Ziehen, Pfeiltasten, Tippen und die Skala funktionieren wie ohne die Option.
+- Ohne lesbaren Wert (`unavailable`, keine Zahl) ist die Bar leer, nicht bis zum Ursprung gefüllt.
+- Mit `bar.segments` leuchten die Segmente zwischen Ursprung und Wert. Bei ungerader Anzahl und `center` ist das mittlere Segment nicht symmetrisch: es leuchtet für Werte unter der Mitte, nicht darüber.
+- Text in der Bar (`bar_text`) nimmt die Farbe der Füllung nur an, wenn die Mitte der Bar zwischen Ursprung und Wert liegt. Mit `bar_state_color` hat die ganze Bar eine Farbe, der Ursprung ist dort nicht zu sehen.
+- Nur der Modus `value` und eine eigene `bar.entity` haben einen Ursprung. In den anderen Modi und mit `stickshift` wird die Option mit einer Konsolenwarnung ignoriert, ebenso ein unbrauchbarer Wert (es gilt der Standard `min`). `min` und `center` werden in jeder Schreibweise angenommen.
+- Visueller Editor: das Feld "Füllung beginnt bei" im Abschnitt *Bar* nimmt `min`, `center` oder eine Zahl.
+
 ## Segmentierte Bar
 
 `bar.segments` teilt die Bar quer in gleich große Segmente, wie die Lamellen einer Jalousie oder die Blöcke einer Pegelanzeige. Die Schnellstart-Kachel "Jalousie" nutzt es.

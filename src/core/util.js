@@ -34,6 +34,16 @@ export function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
+/**
+ * Position 0..1 of the fill origin (`bar.origin`) within `min`..`max`: `min` is the start, `center` the middle, a number
+ * its place in the range (kept inside). An empty range gives 0 (no origin).
+ */
+export function originFraction(origin, min, max) {
+  if (!(max > min) || origin === "min") return 0;
+  if (origin === "center") return 0.5;
+  return Number.isFinite(origin) ? clamp((origin - min) / (max - min), 0, 1) : 0;
+}
+
 /** Coerce to a finite number within [min, max]; `fallback` when missing or invalid. */
 export function toNumber(value, fallback, min, max) {
   if (value == null || value === "") return fallback;

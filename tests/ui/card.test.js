@@ -1692,3 +1692,83 @@ describe("handle zones", () => {
     expect(hass.callService).toHaveBeenLastCalledWith("homeassistant", "toggle", { entity_id: SELECT }, undefined);
   });
 });
+
+describe("bar.origin", () => {
+  const NUMBER = "input_number.balance";
+  const balance = (state, attributes = { min: -100, max: 100, step: 1 }) => ({ [NUMBER]: makeState(NUMBER, state, attributes) });
+  const rootVar = (el, name) => q(el, ".root").style.getPropertyValue(name);
+
+  it("starts the fill in the middle of the entity range and ends it at the value", () => {
+    const { el } = create({ entity: NUMBER, mode: "value", bar: { origin: "center" } }, balance("30"));
+    expect(rootVar(el, "--slabton-p")).toBe("0.65");
+    expect(rootVar(el, "--slabton-o")).toBe("0.5");
+    expect(q(el, ".root").classList.contains("org")).toBe(true);
+  });
+
+  it("follows a changed entity range and a numeric origin", () => {
+    const { el } = create({ entity: NUMBER, mode: "value", bar: { origin: 0 } }, balance("5", { min: -10, max: 40 }));
+    expect(rootVar(el, "--slabton-o")).toBe("0.2");
+  });
+
+  it("starts at the bar start without the option (no origin variable, no org class)", () => {
+    const { el } = create({ entity: NUMBER, mode: "value" }, balance("30"));
+    expect(rootVar(el, "--slabton-o")).toBe("");
+    expect(q(el, ".root").classList.contains("org")).toBe(false);
+  });
+
+  it("draws no fill for an unavailable or non-numeric value (not a fill from the bar start to the origin)", () => {
+    for (const state of ["unavailable", "unknown", "abc"]) {
+      const { el } = create({ entity: NUMBER, mode: "value", bar: { origin: "center" } }, balance(state));
+      expect(rootVar(el, "--slabton-o"), state).toBe("");
+      expect(q(el, ".root").classList.contains("org"), state).toBe(false);
+      expect(rootVar(el, "--slabton-p"), state).toBe("0");
+    }
+  });
+
+  it("draws no fill while the separate bar entity has no readable value", () => {
+    const { el } = create(
+      { entity: SELECT, bar: { entity: NUMBER, origin: "center" } },
+      { [SELECT]: selectState(), ...balance("unavailable") },
+    );
+    expect(q(el, ".root").classList.contains("org")).toBe(false);
+    expect(rootVar(el, "--slabton-p")).toBe("0");
+  });
+
+  it("uses the min_temp / max_temp range of a bar attribute", () => {
+    const CLIMATE = "climate.room";
+    const states = { [CLIMATE]: makeState(CLIMATE, "heat", { current_temperature: 10, min_temp: 0, max_temp: 40 }) };
+    const { el } = create({ entity: CLIMATE, mode: "state", bar: { attribute: "current_temperature", origin: 30 } }, states);
+    expect(rootVar(el, "--slabton-o")).toBe("0.75");
+    expect(rootVar(el, "--slabton-p")).toBe("0.25");
+  });
+
+  it("keeps an origin outside the range at the nearer end", () => {
+    const { el } = create({ entity: NUMBER, mode: "value", bar: { origin: 500 } }, balance("30"));
+    expect(rootVar(el, "--slabton-o")).toBe("1");
+    expect(q(el, ".root").classList.contains("org")).toBe(true);
+  });
+
+  it("measures the origin the same way in the vertical and the rtl layout (the clip rules mirror it)", () => {
+    for (const extra of [{ orientation: "vertical" }, { direction: "rtl" }, { orientation: "vertical", direction: "rtl" }]) {
+      const { el } = create({ entity: NUMBER, mode: "value", bar: { origin: "center" }, ...extra }, balance("30"));
+      expect(rootVar(el, "--slabton-o"), JSON.stringify(extra)).toBe("0.5");
+      expect(rootVar(el, "--slabton-p"), JSON.stringify(extra)).toBe("0.65");
+    }
+  });
+
+  it("combines with bar_state_color", () => {
+    const { el } = create({ entity: NUMBER, mode: "value", bar_state_color: true, bar: { origin: "center" } }, balance("30"));
+    const root = q(el, ".root");
+    expect(root.classList.contains("org")).toBe(true);
+    expect(root.classList.contains("bar-state")).toBe(true);
+  });
+
+  it("measures the range of a separate bar entity", () => {
+    const { el } = create(
+      { entity: SELECT, bar: { entity: NUMBER, origin: "center" } },
+      { [SELECT]: selectState(), ...balance("-50") },
+    );
+    expect(rootVar(el, "--slabton-o")).toBe("0.5");
+    expect(rootVar(el, "--slabton-p")).toBe("0.25");
+  });
+});

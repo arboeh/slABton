@@ -219,6 +219,9 @@ export const STICKSHIFT_MAX_GATE_SIZE = 40;
  * Segmented bar (`bar.segments`): the bar is cut into `count` equal segments across the bar, `gap` px apart. Whole
  * segments are active (`on_color`) or inactive (`off_color`). The basis for later level-meter looks.
  */
+/** `bar.origin`: the fill starts at the start of the bar (default) or in the middle of the range; else a number. */
+export const BAR_ORIGIN_MIN = "min";
+export const BAR_ORIGIN_CENTER = "center";
 export const SEGMENT_OPTIONS = Object.freeze(["count", "gap", "on_color", "off_color"]);
 export const DEFAULT_SEGMENT_COUNT = 10;
 export const MIN_SEGMENT_COUNT = 2;

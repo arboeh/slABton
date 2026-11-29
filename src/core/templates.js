@@ -135,6 +135,20 @@ export const TEMPLATES = Object.freeze([
     }),
   }),
   entry({
+    id: "balance",
+    icon: "mdi:scale-balance",
+    labelKey: "editor.template.balance",
+    descriptionKey: "editor.template.balance_desc",
+    entity: { domains: ["input_number", "number"] },
+    sample: {
+      entity: "input_number.sample",
+      state: "30",
+      attributes: { friendly_name: "Balance", min: -100, max: 100, step: 1, unit_of_measurement: "%" },
+    },
+    // The range comes from the entity (`min` / `max` are always set on both domains): the fill starts in the middle of it.
+    build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, bar: { origin: "center" } }),
+  }),
+  entry({
     id: "battery",
     icon: "mdi:battery-70",
     labelKey: "editor.template.battery",

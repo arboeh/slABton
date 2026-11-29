@@ -8,13 +8,13 @@ import {
 
 const withEntity = TEMPLATES.filter((template) => template.build);
 const SAMPLE_MODES = {
-  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", battery: "value",
+  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", battery: "value",
 };
 
 describe("catalog", () => {
   it("has the phase A and B templates in order with unique ids", () => {
     const ids = TEMPLATES.map((template) => template.id);
-    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "battery"]);
+    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "battery"]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 

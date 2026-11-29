@@ -30,7 +30,7 @@ describe("tiles", () => {
     const { picker } = mount();
     const tiles = [...root(picker).querySelectorAll(".tile")];
     expect(tiles.map((el) => el.dataset.template)).toEqual([
-      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "battery",
+      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "battery",
     ]);
     for (const el of tiles) {
       expect(el.tagName).toBe("BUTTON");
@@ -58,7 +58,7 @@ describe("tiles", () => {
   it("puts a live preview card with the example state into every tile except none", () => {
     const { picker } = mount();
     const modes = {
-      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", battery: "value",
+      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", battery: "value",
     };
     for (const [id, mode] of Object.entries(modes)) {
       const preview = tile(picker, id).querySelector(".preview");
@@ -83,6 +83,10 @@ describe("tiles", () => {
     expect(rootOf("shutter").classList.contains("seg-on")).toBe(true);
     expect(card("shutter").shadowRoot.querySelector(".h-text").textContent).toBe("60%");
     expect(card("battery").shadowRoot.querySelector(".h-text").textContent).toBe("73%");
+    // Balance at 30 of -100..100: the fill starts in the middle (0.5) and ends at 0.65.
+    expect(rootOf("balance").style.getPropertyValue("--slabton-p")).toBe("0.65");
+    expect(rootOf("balance").style.getPropertyValue("--slabton-o")).toBe("0.5");
+    expect(rootOf("balance").classList.contains("org")).toBe(true);
   });
 
   it("keeps the previews out of reach: inert, hidden from assistive technology, no services", () => {
@@ -360,7 +364,7 @@ describe("choosing", () => {
     const { picker } = mount();
     tile(picker, "timer").click();
     root(picker).querySelector(".button:not(.filled)").click();
-    expect(root(picker).querySelectorAll(".tile")).toHaveLength(8);
+    expect(root(picker).querySelectorAll(".tile")).toHaveLength(9);
   });
 
   it.each([
@@ -368,6 +372,9 @@ describe("choosing", () => {
       entity: "climate.living_room", bar: { attribute: "current_temperature", unit: "°C" }, bar_text: "{value}",
     }],
     ["shutter", "cover.living_room", [{ domain: ["cover"] }], null],
+    ["balance", "input_number.balance", [{ domain: ["input_number", "number"] }], {
+      entity: "input_number.balance", mode: "value", bar: { origin: "center" },
+    }],
     ["battery", "sensor.battery", [{ domain: ["sensor"], device_class: ["battery"] }], {
       entity: "sensor.battery", mode: "value", preset: "soc",
     }],

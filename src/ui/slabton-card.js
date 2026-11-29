@@ -30,7 +30,7 @@ import {
   matchState, renderCard, renderPoints, stickshiftSignature, updatePointContent, updatePoints, updateSwitches, updateView, zoneOf,
 } from "./render.js";
 import { applyVars, buildCss, cardHeightPx, gridColumns, handleDimensions } from "./styles.js";
-import { isUnavailable, resolveHandlePosition, safeUrl, unavailableReason, warn } from "../core/util.js";
+import { isUnavailable, originFraction, resolveHandlePosition, safeUrl, unavailableReason, warn } from "../core/util.js";
 import { SlabtonCardEditor } from "./editor.js";
 
 export const CARD_TAG = "slabton-card";
@@ -310,12 +310,24 @@ export class SlabtonCard extends HTMLElement {
     return this._decorate(view, stateObj, ctx);
   }
 
+  /** Position 0..1 where the fill starts (`bar.origin`); 0 = start of the bar. Only the value bar has one. */
+  _originPos(stateObj, barState) {
+    const config = this._config;
+    if (config.bar_origin === "min" || (config.mode !== MODE.VALUE && !config.bar_entity)) return 0;
+    const { min, max } = config.bar_entity
+      ? valueMode.range(config, barState, config.bar_attribute ?? undefined)
+      : valueMode.range(config, stateObj);
+    return originFraction(config.bar_origin, min, max);
+  }
+
   _decorate(view, stateObj, ctx) {
     const config = this._config;
     const barState = config.bar_entity ? this._hass?.states?.[config.bar_entity] : null;
     const bar = config.bar_entity ? valueMode.measure(config, barState, undefined, config.bar_attribute ?? undefined) : null;
     // A bar attribute that cannot be read is shown like an unavailable entity, but never blocks the actions.
     const barBroken = Boolean(config.bar_attribute && bar && !bar.valid);
+    // No readable value: an empty bar, not a fill from the bar start to the origin.
+    const valueInvalid = Boolean(view.unavailable) || Boolean(bar && !bar.valid);
     const unavailableKey = view.unavailable
       ? (unavailableReason(stateObj) ?? "invalid")
       : (barBroken ? (unavailableReason(barState) ?? "attribute") : null);
@@ -345,6 +357,7 @@ export class SlabtonCard extends HTMLElement {
       blocked: Boolean(view.unavailable),
       unavailableText: unavailableKey ? t(ctx.lang, `unavailable.${unavailableKey}`) : null,
       fillPos: bar ? bar.frac : view.fillPos,
+      originPos: valueInvalid ? 0 : this._originPos(stateObj, barState),
       modeFillPos: view.fillPos,
       scaleLabels: this._boundScaleLabels(barState),
       // A travelling cover pulses like an expired timer, but only with `animation: pulse` (opt-in).

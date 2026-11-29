@@ -29,6 +29,7 @@ Optionen ein:
 | Thermometer | ein Temperatur-`sensor.*` | `entity`, `mode: value`, `preset: thermometer` |
 | Thermostat | eine `climate.*`-Entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; der Modus bleibt `state` |
 | Jalousie | eine `cover.*`-Entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 Lamellen, grau geschlossen, blau offen; die Farben sind `var(--slabton-shutter-closed-color, #757575)` und `var(--slabton-shutter-open-color, #2196f3)`) |
+| Balance | eine `input_number.*`- oder `number.*`-Entity | `entity`, `mode: value`, `bar.origin: center` (der Bereich kommt aus `min` und `max` der Entity) |
 | Batterie | ein Batterie-`sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Formular und im Code-Editor änderbar, nichts verweist auf die Kachel zurück.
@@ -37,6 +38,7 @@ Optionen ein:
 - Sobald die Karte eine weitere Option hat, erscheint der Schnellstart nicht mehr.
 - **Thermostat** liest nur die gemessene Temperatur (Bar nur lesend, der Griff behält seine normalen Aktionen). Der Bereich kommt aus `min_temp` / `max_temp` der Entity.
 - **Jalousie** listet jede `cover.*`, nicht nur Jalousien: ein Garagentor oder Tor erscheint auch, und ein Tipp schaltet es ohne Rückfrage um. Wähle die Entity mit Bedacht. Die Lamellenfarben folgen den Variablen `--slabton-shutter-open-color` und `--slabton-shutter-closed-color` (Theme, ein Elternelement der Karte oder card-mod auf `:host`); ohne sie bleibt die Karte blau und grau, siehe [Segmentierte Bar](appearance.md#segmentierte-bar).
+- **Balance** füllt von der Mitte des Bereichs aus, bei -100 bis 100 ist 0 also der neutrale Punkt; der Griff setzt die Entity. Bei einem nicht symmetrischen Bereich (etwa -50 bis 100) setze `bar.origin: 0` selbst, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung).
 - **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `preset: soc` selbst. Die Kachel zeigt nur den Ladestand, eine Lade-Animation gibt es noch nicht.
 
 ## Allgemeine Optionen
@@ -45,7 +47,7 @@ Optionen ein:
 | --- | --- | --- |
 | `entity` | Pflicht (nicht bei `clock`) | Entity-ID |
 | `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
-| `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar) |
+| `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar) |
 | `bar_text` | keiner | Text in der Bar mit [Platzhaltern](appearance.md#platzhalter) |
 | `name` | keiner | Header-Text |
 | `icon` | nach Modus | Header- und Griff-Icon |

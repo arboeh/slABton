@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { normalizeConfig } from "../../src/core/config.js";
-import { renderCard, rootClasses, segmentsActive, updateSwitches, updateView, zoneOf } from "../../src/ui/render.js";
+import { renderCard, rootClasses, segmentsActive, segmentsRange, updateSwitches, updateView, zoneOf } from "../../src/ui/render.js";
 import { buildCss } from "../../src/ui/styles.js";
 import * as stateMode from "../../src/core/modes/state.js";
 import * as lockMode from "../../src/core/modes/lock.js";
@@ -913,6 +913,52 @@ describe("switch aria-label", () => {
     expect(refs.switches.end.getAttribute("aria-label")).toBe("Auto");
     updateSwitches(refs, config, createHass({ "sensor.m": makeState("sensor.m", "nap") }));
     expect(refs.switches.end.hasAttribute("aria-label")).toBe(false);
+  });
+});
+
+describe("fill origin (bar.origin)", () => {
+  const raw = { entity: "sensor.x", mode: "value", min: -100, max: 100, bar: { segments: 10, origin: "center" } };
+  const view = (fillPos, originPos) => ({ pos: fillPos, fillPos, originPos, icon: "mdi:x", text: "", positionText: "", ariaNow: 0 });
+  const vars = (refs, ...names) => names.map((name) => refs.root.style.getPropertyValue(name));
+
+  it("sets the origin variable and the org class only for an origin above the start", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view(0.8, 0.5));
+    expect(vars(refs, "--slabton-o")).toEqual(["0.5"]);
+    expect(refs.root.classList.contains("org")).toBe(true);
+    updateView(refs, config, view(0.8, 0));
+    expect(vars(refs, "--slabton-o")).toEqual([""]);
+    expect(refs.root.classList.contains("org")).toBe(false);
+    updateView(refs, config, view(0.8));
+    expect(refs.root.classList.contains("org")).toBe(false);
+  });
+
+  it("counts the segments between origin and value, above or below the origin", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view(0.8, 0.5));
+    expect(vars(refs, "--slabton-seg-from", "--slabton-seg-k")).toEqual(["5", "8"]);
+    updateView(refs, config, view(0.2, 0.5));
+    expect(vars(refs, "--slabton-seg-from", "--slabton-seg-k")).toEqual(["2", "5"]);
+    updateView(refs, config, view(0.5, 0.5));
+    expect(vars(refs, "--slabton-seg-from", "--slabton-seg-k")).toEqual(["5", "5"]);
+  });
+
+  it("keeps from at 0 without an origin", () => {
+    const { config, refs } = setup({ ...raw, bar: { segments: 10 } });
+    updateView(refs, config, view(0.55));
+    expect(vars(refs, "--slabton-seg-from", "--slabton-seg-k")).toEqual(["0", "6"]);
+  });
+
+  it("follows the drag position for the value edge, the origin stays", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view(0.5, 0.5), { dragPos: 0.9 });
+    expect(vars(refs, "--slabton-p", "--slabton-o", "--slabton-seg-from", "--slabton-seg-k")).toEqual(["0.9", "0.5", "5", "9"]);
+  });
+
+  it("segmentsRange orders the two edges and treats a missing origin as 0", () => {
+    expect(segmentsRange(10, 0.5, 0.2)).toEqual({ from: 2, to: 5 });
+    expect(segmentsRange(10, undefined, 0.6)).toEqual({ from: 0, to: 6 });
+    expect(segmentsRange(10, NaN, 2)).toEqual({ from: 0, to: 10 });
   });
 });
 

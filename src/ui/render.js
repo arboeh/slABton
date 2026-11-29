@@ -47,6 +47,16 @@ function segmentsHtml(config) {
   return config.bar_segments ? '<div class="segs" aria-hidden="true"></div>' : "";
 }
 
+/**
+ * Active segments `[from, to)` of a bar whose fill starts at `originPos` (`bar.origin`) and ends at `fillPos`: the segments
+ * between the two edges, whichever lies first. Without an origin (0) this is `[0, segmentsActive]`.
+ */
+export function segmentsRange(count, originPos, fillPos) {
+  const a = segmentsActive(count, Number.isFinite(originPos) ? originPos : 0);
+  const b = segmentsActive(count, fillPos);
+  return { from: Math.min(a, b), to: Math.max(a, b) };
+}
+
 /** Whole segments that count as active at `fillPos` (0..1): rounded, never outside 0..count. */
 export function segmentsActive(count, fillPos) {
   if (!Number.isFinite(fillPos)) return 0;
@@ -463,8 +473,15 @@ export function updateView(refs, config, view, options = {}) {
   const fillPos = dragging ? options.dragPos : view.fillPos;
 
   root.style.setProperty("--slabton-p", String(fillPos));
+  // Fill origin (`bar.origin`): 0 = the fill starts at the bar start, as without the option.
+  const originPos = Number.isFinite(view.originPos) ? view.originPos : 0;
+  root.classList.toggle("org", originPos > 0);
+  if (originPos > 0) root.style.setProperty("--slabton-o", String(originPos));
+  else root.style.removeProperty("--slabton-o");
   if (config.bar_segments) {
-    root.style.setProperty("--slabton-seg-k", String(segmentsActive(config.bar_segments.count, fillPos)));
+    const { from, to } = segmentsRange(config.bar_segments.count, originPos, fillPos);
+    root.style.setProperty("--slabton-seg-k", String(to));
+    root.style.setProperty("--slabton-seg-from", String(from));
   }
   const edge = axisFraction(handlePos, horizontal, reversed);
   root.style.setProperty("--slabton-e", String(edge));

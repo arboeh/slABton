@@ -181,3 +181,23 @@ describe("resolveHandlePosition", () => {
     expect(resolveHandlePosition(cfg("end"), 0.1, true)).toBe(1);
   });
 });
+
+describe("originFraction", () => {
+  it("is 0 for min, an empty range and unusable values", async () => {
+    const { originFraction } = await import("../../src/core/util.js");
+    expect(originFraction("min", -100, 100)).toBe(0);
+    expect(originFraction("center", 5, 5)).toBe(0);
+    expect(originFraction("center", 10, 0)).toBe(0);
+    expect(originFraction(undefined, 0, 100)).toBe(0);
+    expect(originFraction("x", 0, 100)).toBe(0);
+  });
+
+  it("gives the middle for center and the place of a number, kept inside the range", async () => {
+    const { originFraction } = await import("../../src/core/util.js");
+    expect(originFraction("center", -100, 100)).toBe(0.5);
+    expect(originFraction("center", 0, 255)).toBe(0.5);
+    expect(originFraction(0, -10, 40)).toBeCloseTo(0.2);
+    expect(originFraction(-50, 0, 100)).toBe(0);
+    expect(originFraction(500, 0, 100)).toBe(1);
+  });
+});

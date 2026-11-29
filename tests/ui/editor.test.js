@@ -104,6 +104,15 @@ describe("bar.segments survive the form", () => {
     expect(events.at(-1).bar).toEqual({ attribute: "temperature", segments: SEGMENTS });
   });
 
+  it("keeps bar.origin when another field changes, and offers a field for it", () => {
+    const config = { entity: "input_number.a", mode: "value", bar: { origin: "center" } };
+    const { events, change } = editorFor(config);
+    change({ ...config, thickness: 48 });
+    expect(events.at(-1).bar).toEqual({ origin: "center" });
+    const barSection = buildSchema(config).find((item) => item.name === "bar");
+    expect(JSON.stringify(barSection)).toContain('"origin"');
+  });
+
   it("hands the segments back to the form", () => {
     const config = { entity: "cover.a", bar: { segments: SEGMENTS } };
     const { el, change } = editorFor(config);

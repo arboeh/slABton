@@ -483,12 +483,15 @@ function segmentsCss() {
   const width = `calc((100% - (${n} - 1) * ${gap}) / ${n})`;
   const pitch = `calc(${width} + ${gap})`;
   const edge = `calc(var(--slabton-seg-k, 0) * ${pitch} - ${gap} / 2)`;
+  const edgeFrom = `calc(var(--slabton-seg-from, 0) * ${pitch} - ${gap} / 2)`;
   const on = "var(--slabton-seg-on-color, var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4))))";
   const off = "var(--slabton-seg-off-color, var(--slabton-bar-color, var(--secondary-background-color, #e0e0e0)))";
   const offTone = `var(--slabton-seg-off-color, var(--slabton-bar-color, ${TRACK_TONE}))`;
   const dir = "var(--slabton-seg-dir, to right)";
   const mask = `repeating-linear-gradient(${dir}, #000 0, #000 ${width}, transparent ${width}, transparent ${pitch})`;
   const paint = (offColor) => `linear-gradient(${dir}, ${on} 0, ${on} ${edge}, ${offColor} ${edge}, ${offColor} 100%)`;
+  // bar.origin: only the segments between the origin (--slabton-seg-from) and the value (--slabton-seg-k) are on.
+  const paintFrom = (offColor) => `linear-gradient(${dir}, ${offColor} 0, ${offColor} ${edgeFrom}, ${on} ${edgeFrom}, ${on} ${edge}, ${offColor} ${edge}, ${offColor} 100%)`;
   return `
     .segs {
       position: absolute; inset: 0; overflow: hidden; pointer-events: none;
@@ -496,8 +499,10 @@ function segmentsCss() {
       background: ${paint(off)};
       -webkit-mask-image: ${mask}; mask-image: ${mask};
     }
+    .root.org .segs { background: ${paintFrom(off)}; }
     @supports (background: color-mix(in srgb, red, blue)) {
       .segs { background: ${paint(offTone)}; }
+      .root.org .segs { background: ${paintFrom(offTone)}; }
     }
     .o-h:not(.rev) .segs { --slabton-seg-dir: to right; }
     .o-h.rev .segs { --slabton-seg-dir: to left; }
@@ -572,6 +577,24 @@ export function buildCss() {
     .o-h.rev .fill { clip-path: inset(0 0 0 calc(100% - var(--slabton-ext))); }
     .o-v:not(.rev) .fill { clip-path: inset(calc(100% - var(--slabton-ext)) 0 0 0); }
     .o-v.rev .fill { clip-path: inset(0 0 calc(100% - var(--slabton-ext)) 0); }
+    /* bar.origin: the fill runs from the origin edge (--slabton-o) to the value edge, whichever lies first. The text sits on the
+       origin edge for "center" and lies on the fill only between the two edges: --slabton-over-bar is 1 when the text centre
+       (0.5) lies between the origin and the value, else 0. A bar_state_color bar is filled everywhere (1), the info at the bar
+       start sits on the track (0) unless the whole bar is colored. */
+    .root.org {
+      --slabton-ext0: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-o, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl)));
+      --slabton-lo: min(var(--slabton-ext), var(--slabton-ext0));
+      --slabton-hi: max(var(--slabton-ext), var(--slabton-ext0));
+      --slabton-over-bar: clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1);
+    }
+    .root.org.bar-state:not(.seg-on) { --slabton-over-bar: 1; }
+    .root.org.seg-on.bar-state { --slabton-over-bar: clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1); }
+    .root.org.o-h .info { --slabton-over-info: 0; }
+    .root.org.bar-state.o-h .info { --slabton-over-info: 1; }
+    .root.org.o-h:not(.rev) .fill { clip-path: inset(0 calc(100% - var(--slabton-hi)) 0 var(--slabton-lo)); }
+    .root.org.o-h.rev .fill { clip-path: inset(0 var(--slabton-lo) 0 calc(100% - var(--slabton-hi))); }
+    .root.org.o-v:not(.rev) .fill { clip-path: inset(calc(100% - var(--slabton-hi)) 0 var(--slabton-lo) 0); }
+    .root.org.o-v.rev .fill { clip-path: inset(var(--slabton-lo) 0 calc(100% - var(--slabton-hi)) 0); }
 
     /* Text in the bar (bar_text) and the timer's extra info; plain text only. */
     .bar-text, .info {
