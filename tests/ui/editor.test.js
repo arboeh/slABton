@@ -62,6 +62,65 @@ describe("scale labels placement", () => {
   });
 });
 
+describe("bar.segments survive the form", () => {
+  const SEGMENTS = { count: 10, gap: 3, on_color: "var(--slabton-shutter-open-color, #2196f3)", off_color: "#757575" };
+
+  /** An editor that holds `config`; `change` feeds `ha-form`'s echo (the stored data with one field changed) to the handler. */
+  function editorFor(config) {
+    const el = document.createElement("slabton-card-editor");
+    el.setConfig(config);
+    el._form = {};
+    const events = [];
+    el.addEventListener("config-changed", (e) => events.push(e.detail.config));
+    const change = (value) => el._onChanged({ stopPropagation() {}, detail: { value } });
+    return { el, events, change };
+  }
+
+  it("keeps a segments map when a field of the bar section changes", () => {
+    const config = { entity: "cover.a", orientation: "vertical", bar: { segments: SEGMENTS } };
+    const { events, change } = editorFor(config);
+    change({ ...config, bar: { ...config.bar, unit: "%" } });
+    expect(events.at(-1).bar).toEqual({ segments: SEGMENTS, unit: "%" });
+  });
+
+  it("keeps segments when a top-level field changes", () => {
+    const config = { entity: "cover.a", thickness: 40, bar: { segments: SEGMENTS } };
+    const { events, change } = editorFor(config);
+    change({ ...config, thickness: 64 });
+    expect(events.at(-1)).toMatchObject({ thickness: 64, bar: { segments: SEGMENTS } });
+  });
+
+  it.each([[10], [true], [false]])("keeps the short form %s", (segments) => {
+    const config = { entity: "cover.a", thickness: 40, bar: { segments } };
+    const { events, change } = editorFor(config);
+    change({ ...config, thickness: 48 });
+    expect(events.at(-1).bar).toEqual({ segments });
+  });
+
+  it("keeps segments next to bar.attribute, and the attribute when only segments are there", () => {
+    const config = { entity: "climate.a", bar: { attribute: "current_temperature", segments: SEGMENTS } };
+    const { events, change } = editorFor(config);
+    change({ ...config, bar: { ...config.bar, attribute: "temperature" } });
+    expect(events.at(-1).bar).toEqual({ attribute: "temperature", segments: SEGMENTS });
+  });
+
+  it("hands the segments back to the form", () => {
+    const config = { entity: "cover.a", bar: { segments: SEGMENTS } };
+    const { el, change } = editorFor(config);
+    change({ ...config, thickness: 50 });
+    expect(el._form.data.bar.segments).toEqual(SEGMENTS);
+  });
+
+  it("drops an empty segments map like any other empty block (the same as no segments)", () => {
+    expect(cleanConfig({ entity: "cover.a", bar: { segments: {} } })).toEqual({ entity: "cover.a" });
+    expect(cleanConfig({ entity: "cover.a", bar: { segments: { count: undefined, gap: "" } } })).toEqual({ entity: "cover.a" });
+  });
+
+  it("keeps a gap of 0", () => {
+    expect(cleanConfig({ entity: "cover.a", bar: { segments: { count: 8, gap: 0 } } }).bar.segments).toEqual({ count: 8, gap: 0 });
+  });
+});
+
 describe("timer start and end actions", () => {
   const timerSection = (config) => buildSchema(config).find((item) => item.name === "timer");
   const hook = { action: "perform-action", perform_action: "climate.turn_on", target: { entity_id: "climate.a" } };

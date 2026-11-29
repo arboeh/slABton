@@ -258,6 +258,7 @@ timer:
 The pulse only starts when the card sees the timer run out (or Home Assistant report its end).
 Cancelling a timer early and opening the dashboard after the end do not pulse. A tap while it pulses only
 ends the pulse. With reduced motion the bar gets a static highlight instead of the animation.
+The pulse also works with [`bar.segments`](appearance.md#segmented-bar): it sits on the bar, not on the fill that the segments replace.
 The display ticks once per second in the browser, only while the card is on screen and the tab is visible;
 the tick never calls a service. Timer end times come from the server clock: if the browser clock differs,
 the display can be off by that difference.

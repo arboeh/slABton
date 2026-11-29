@@ -75,6 +75,8 @@ bar:
     off_color: "#757575"
 ```
 
+Die Kachel "Jalousie" schreibt die beiden Farben als CSS-Variablen mit dem Blau und Grau von oben als Rückfall: `on_color: "var(--slabton-shutter-open-color, #2196f3)"` und `off_color: "var(--slabton-shutter-closed-color, #757575)"`. Setze `--slabton-shutter-open-color` und `--slabton-shutter-closed-color` im Theme, an einem Elternelement der Karte (Ansicht oder Dashboard) oder mit card-mod auf `:host`, und die Karte ändert sich, ohne dass ihr YAML angefasst wird. Eine Variable, die in der Karte auf `ha-card` gesetzt wird, erreicht die Segmente nicht.
+
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
 | `count` | 10 | Anzahl der Segmente, eine ganze Zahl von 2 bis 50 |
@@ -84,8 +86,9 @@ bar:
 
 - Kurzform: `segments: 10` setzt die Anzahl, `segments: true` nimmt alle Standardwerte. `segments: false` oder fehlende Option heißt aus, die Bar sieht aus wie bisher.
 - Ganze Segmente: die Zahl der aktiven Segmente ist die Position mal `count`, gerundet auf das nächste ganze Segment (55 % von 10 ergibt 6, 4 % ergibt 0). Die Segmente wachsen vom Anfang der Bar: links, mit `direction: rtl` rechts; senkrecht von unten, mit `rtl` von oben. Ein Cover mit 60 % Öffnung zeigt daher unten 6 blaue und darüber 4 graue Segmente.
-- Waagerechte Jalousie: Ein Cover mit `segments` und `orientation: horizontal` läuft umgekehrt, solange `direction` nicht gesetzt ist. Die grauen (geschlossenen) Segmente beginnen dann links und wachsen nach rechts, wie das Grau der senkrechten Jalousie von oben nach unten wächst; 100 % offen liegt links. Mit `direction: ltr` bleibt die normale Richtung.
+- Waagerechte Jalousie: Ein Cover mit `segments` und `orientation: horizontal` läuft umgekehrt, solange `direction` nicht gesetzt ist. Die grauen (geschlossenen) Segmente beginnen dann links und wachsen nach rechts, wie das Grau der senkrechten Jalousie von oben nach unten wächst; 100 % offen liegt links. Mit `direction: ltr` bleibt die normale Richtung. Das gilt nur, wenn die Bar die Cover-Position selbst zeigt: mit `bar.entity` (auch wenn es das Cover selbst nennt), `bar.attribute` oder `mode: state` behält die Bar ihre normale Richtung.
 - Die Segmente ersetzen nur das Aussehen von Bahn und Füllung. Wert, Griff, Ziehen und Tippen, Skala, Texte, Aktionen und `bar.attribute` arbeiten wie bisher. Die Segmente springen zum nächsten ganzen Segment, eine Gleit-Animation gibt es nicht.
+- Animationen mit Segmenten: `shimmer` wirkt nicht (er läuft auf der Füllung, die die Segmente ersetzen). `slide` bewegt nur den Griff, die Segmente springen. `fade`, `pulse` und der Ablauf-Puls eines Timers (`timer.pulse`) wirken wie ohne Segmente. Mit Segmenten besser `fade` oder `pulse` (oder `none`) nehmen.
 - Variablen an der Karte (`styles:` kann sie überschreiben): `--slabton-seg-n` (Anzahl), `--slabton-seg-gap`, `--slabton-seg-on-color`, `--slabton-seg-off-color`.
 - Nicht mit `stickshift` kombinierbar, das keine Bar hat: die Option wird mit Warnung ignoriert. Ungültige Werte werden mit einer Konsolenwarnung ignoriert und der Standard gilt; unbekannte Schlüssel werden gemeldet.
 - Visueller Editor: dafür gibt es noch keine Felder, der Code-Editor zeigt den Block.

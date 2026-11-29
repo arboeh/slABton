@@ -41,4 +41,17 @@ describe("animations", () => {
     // The reduced-motion rule removes the animation, the box-shadow in the rule above stays.
     expect(css.indexOf("@keyframes slabton-expire")).toBeLessThan(css.indexOf("prefers-reduced-motion"));
   });
+
+  it("hangs the shimmer and the slide of the bar on the fill (gone with bar.segments), the fade and pulse on the handle", () => {
+    const css = animationCss();
+    expect(css).toMatch(/\.anim-shimmer \.fill::after \{/);
+    expect(css).toMatch(/\.anim-slide \.fill, \.anim-shimmer \.fill \{/);
+    expect(css).toContain(".anim-fade .content.changed");
+    expect(css).toContain(".anim-pulse .handle.changed");
+  });
+
+  it("pulses the expired timer on the bar, which stays with bar.segments (only its background goes)", () => {
+    expect(animationCss()).toMatch(/\.root\.expired \.bar \{/);
+    expect(animationCss()).not.toMatch(/\.seg-on/);
+  });
 });

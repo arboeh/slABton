@@ -261,6 +261,7 @@ Das Pulsieren startet nur, wenn die Karte den Ablauf mitbekommt (oder Home Assis
 Ein vorzeitig abgebrochener Timer und das Öffnen des Dashboards nach dem Ende pulsieren nicht. Ein Tippen
 während des Pulsierens beendet nur das Pulsieren. Bei reduzierter Bewegung gibt es statt der Animation eine
 feste Hervorhebung.
+Das Pulsieren wirkt auch mit [`bar.segments`](appearance.md#segmentierte-bar): es liegt an der Bar, nicht an der Füllung, die die Segmente ersetzen.
 Die Anzeige tickt einmal pro Sekunde im Browser, nur solange die Karte sichtbar und der Tab im Vordergrund ist;
 der Tick ruft keinen Service auf. Endzeiten von Timern stammen von der Serveruhr: weicht die Browseruhr ab,
 weicht die Anzeige um diese Differenz ab.

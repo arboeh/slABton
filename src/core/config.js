@@ -507,10 +507,14 @@ function normalizeBarSegments(raw, stickshift) {
 /**
  * A horizontal cover with segments runs reversed unless `direction` is set: the closed (grey) segments start at the left
  * and grow to the right like the vertical shutter's grey grows down from the top, and the handle stays on the edge.
+ * Only when the bar shows the cover position itself (value mode, no `bar.entity`, no `bar.attribute`): a bar on another
+ * entity or attribute, or the state axis of the state mode, keeps its normal direction.
  */
-function coverSegmentLayout(layout, { barSegments, domain, raw }) {
+function coverSegmentLayout(layout, { barSegments, domain, raw, mode, barEntity, barAttribute }) {
   const unset = raw.direction == null || raw.direction === "";
-  if (!barSegments || domain !== "cover" || layout.orientation !== "horizontal" || !unset) return layout;
+  const showsPosition = mode === MODE.VALUE && !barEntity && !barAttribute;
+  const isHorizontalCover = domain === "cover" && layout.orientation === "horizontal";
+  if (!barSegments || !isHorizontalCover || !unset || !showsPosition) return layout;
   return { ...layout, direction: "rtl" };
 }
 
@@ -1000,7 +1004,9 @@ export function normalizeConfig(raw) {
   const plainLayout = normalizeLayout(raw, mode);
   const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: plainLayout });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
-  const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, { barSegments, domain, raw });
+  const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
+    barSegments, domain, raw, mode, barEntity, barAttribute,
+  });
   const clock = mode === MODE.CLOCK ? normalizeClock(raw, layout) : { ...CLOCK_DEFAULTS, face: { ...CLOCK_FACE_DEFAULTS } };
   const counter = mode === MODE.COUNTER ? normalizeCounter(raw) : { ...COUNTER_DEFAULTS };
   const range = normalizeRange(source, presetDefaults);

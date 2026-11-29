@@ -69,8 +69,19 @@ describe("build", () => {
     const config = findTemplate("shutter").build("cover.living_room");
     expect(config).toMatchObject({ entity: "cover.living_room", mode: "value", orientation: "vertical" });
     const normalized = normalizeConfig(config);
-    expect(normalized.bar_segments).toEqual({ count: 10, gap: 3, on_color: "#2196f3", off_color: "#757575" });
+    expect(normalized.bar_segments).toEqual({
+      count: 10,
+      gap: 3,
+      on_color: "var(--slabton-shutter-open-color, #2196f3)",
+      off_color: "var(--slabton-shutter-closed-color, #757575)",
+    });
     expect(normalized).toMatchObject({ mode: "value", orientation: "vertical", unit: "%", decimals: 0 });
+  });
+
+  it("writes the shutter colors as CSS variables with the old hex values as fallback", () => {
+    const { segments } = findTemplate("shutter").build("cover.living_room").bar;
+    expect(segments.on_color).toBe("var(--slabton-shutter-open-color, #2196f3)");
+    expect(segments.off_color).toBe("var(--slabton-shutter-closed-color, #757575)");
   });
 
   it("expands the battery to the soc preset", () => {

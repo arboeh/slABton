@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ### Changed
 
+- The Shutter quick start tile writes its slat colors as `var(--slabton-shutter-open-color, #2196f3)` and `var(--slabton-shutter-closed-color, #757575)`. Without the variables nothing changes; a theme can now set them without touching the card YAML.
+- A horizontal cover with `bar.segments` runs reversed only when the bar shows the cover position itself (value mode, no `bar.entity`, no `bar.attribute`). With `mode: state`, `bar.entity` or `bar.attribute` it keeps the normal direction. Segments are not released yet, so no existing card changes.
+- Docs: which animations work with `bar.segments` (`shimmer` has no effect, `slide` moves only the handle, `fade`, `pulse` and the timer expiry pulse work).
 - The visual editor labels the `preset` field "Value profile" (German "Wertprofil") instead of "Preset" / "Vorlage", so it is not confused with the quick start templates. The YAML key `preset` is unchanged.
 
 ## [1.3.0] - 2026-11-24

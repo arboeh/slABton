@@ -27,7 +27,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Lock | a `lock.*` or `alarm_control_panel.*` entity | `entity`, `mode: lock` |
 | Thermometer | a temperature `sensor.*` | `entity`, `mode: value`, `preset: thermometer` |
 | Thermostat | a `climate.*` entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; the mode stays `state` |
-| Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open) |
+| Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open; the colors are `var(--slabton-shutter-closed-color, #757575)` and `var(--slabton-shutter-open-color, #2196f3)`) |
 | Battery | a battery `sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
 
 - The result is a normal config: every option stays editable in the form and in the code editor, nothing refers back to the tile.
@@ -35,7 +35,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - The quick start is only in the visual editor, not in YAML. It is not the same as `preset:`, which only sets range defaults for the `value` mode (shown as "Value profile" in the visual editor).
 - Once the card has any other option, the quick start no longer shows.
 - **Thermostat** only reads the measured temperature (read-only bar, the handle keeps its normal actions). The range comes from `min_temp` / `max_temp` of the entity.
-- **Shutter** lists every `cover.*`, not only shutters: a garage door or gate shows up too, and a tap switches it without asking. Choose the entity with care.
+- **Shutter** lists every `cover.*`, not only shutters: a garage door or gate shows up too, and a tap switches it without asking. Choose the entity with care. The slat colors follow the variables `--slabton-shutter-open-color` and `--slabton-shutter-closed-color` (theme, a parent of the card or card-mod on `:host`); without them the card stays blue and grey, see [Segmented bar](appearance.md#segmented-bar).
 - **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `preset: soc` yourself. The tile shows the level only; there is no charging animation yet.
 
 ## General options

@@ -6,6 +6,30 @@ import {
 
 const cfg = (extra = {}) => normalizeConfig({ entity: "input_select.x", ...extra });
 
+describe("segmented bar css (bar.segments)", () => {
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]()]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+
+  it("hides the fill with the segments on (the shimmer on the fill is gone with it)", () => {
+    expect(ruleOf(".root.seg-on .fill-clip")).toContain("display: none");
+  });
+
+  it("only removes the background of the bar: its pulse (opacity, box-shadow, animation) still works", () => {
+    const rule = ruleOf(".root.seg-on .bar");
+    expect(rule).toContain("background: none");
+    for (const property of ["opacity", "box-shadow", "animation", "display"]) expect(rule).not.toContain(property);
+  });
+
+  it("limits the gaps to half of the bar, so a large count with a large gap keeps the segments", () => {
+    expect(css).toContain("min(var(--slabton-seg-gap, 3px), calc(50% / (var(--slabton-seg-n, 10) - 1)))");
+  });
+
+  it("reads the colors from the host variables, the on color before the state color", () => {
+    expect(css).toMatch(/var\(--slabton-seg-on-color, var\(--slabton-active-color/);
+    expect(css).toMatch(/var\(--slabton-seg-off-color, var\(--slabton-bar-color/);
+  });
+});
+
 describe("cardHeightPx", () => {
   it("is the chrome plus the larger of bar and handle (horizontal)", () => {
     // Seen in the Home Assistant default theme (screenshot): 74, 68 and 96 px high. A theme with a different

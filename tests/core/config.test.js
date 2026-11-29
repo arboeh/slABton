@@ -10,6 +10,46 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("direction of a horizontal cover with bar.segments", () => {
+  const coverBase = { type: "custom:slabton-card", entity: "cover.shutter", orientation: "horizontal", bar: { segments: 10 } };
+  const directionOf = (extra = {}, bar = coverBase.bar) => {
+    warnSpy();
+    return normalizeConfig({ ...coverBase, ...extra, bar }).direction;
+  };
+
+  it("runs reversed when the bar shows the cover position (value mode)", () => {
+    expect(directionOf()).toBe("rtl");
+    expect(directionOf({ mode: "value" })).toBe("rtl");
+  });
+
+  it("keeps an explicit direction", () => {
+    expect(directionOf({ direction: "ltr" })).toBe("ltr");
+    expect(directionOf({ direction: "rtl" })).toBe("rtl");
+  });
+
+  it("keeps the normal direction in the state mode", () => {
+    expect(directionOf({ mode: "state" })).toBe("ltr");
+  });
+
+  it("keeps the normal direction when the bar reads another entity", () => {
+    expect(directionOf({}, { segments: 10, entity: "sensor.light" })).toBe("ltr");
+    expect(directionOf({}, { segments: 10, entity: coverBase.entity })).toBe("ltr");
+  });
+
+  it("keeps the normal direction when the bar reads an attribute", () => {
+    expect(directionOf({}, { segments: 10, attribute: "current_position" })).toBe("ltr");
+  });
+
+  it("does not turn a vertical cover or another domain", () => {
+    expect(directionOf({ orientation: "vertical" })).toBe("ltr");
+    expect(normalizeConfig({ ...coverBase, entity: "input_number.x", mode: "value", bar: { segments: 10 } }).direction).toBe("ltr");
+  });
+
+  it("does not turn a cover without segments", () => {
+    expect(normalizeConfig({ ...coverBase, bar: {} }).direction).toBe("ltr");
+  });
+});
+
 describe("timer.start_action and timer.end_action", () => {
   const timerBase = { ...base, entity: "timer.klima" };
   const on = { action: "perform-action", perform_action: "climate.turn_on", target: { entity_id: "climate.a" } };

@@ -27,12 +27,16 @@ export const NONE_TEMPLATE_ID = "none";
 /** Entity domains `getStubConfig` picks from, in order of preference (owned by the "none" entry). */
 const STUB_DOMAIN_LIST = Object.freeze(["input_select", "select", "switch", "input_boolean", "light"]);
 
-/** Look of the shutter template: slat count and gap, bar width in px, open (blue) and closed (shutter grey). */
+/**
+ * Look of the shutter template: slat count and gap, bar width in px, open (blue) and closed (shutter grey).
+ * The colors are CSS variables with the old hex value as fallback: a theme (or an ancestor of the card) can set
+ * `--slabton-shutter-open-color` / `--slabton-shutter-closed-color` without touching the card YAML.
+ */
 const SHUTTER_SEGMENTS = 10;
 const SHUTTER_GAP = 3;
 const SHUTTER_THICKNESS = 64;
-const SHUTTER_OPEN_COLOR = "#2196f3";
-const SHUTTER_CLOSED_COLOR = "#757575";
+const SHUTTER_OPEN_COLOR = "var(--slabton-shutter-open-color, #2196f3)";
+const SHUTTER_CLOSED_COLOR = "var(--slabton-shutter-closed-color, #757575)";
 
 const entry = (fields) => Object.freeze({
   entity: null,

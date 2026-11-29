@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { PENDING_TIMEOUT_MS, TRAVEL_PENDING_TIMEOUT_MS } from "../../src/ui/slabton-card.js";
 import { COVER_PENDING_TIMEOUT_MS } from "../../src/core/modes/value.js";
+import { findTemplate } from "../../src/core/templates.js";
 import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
 
 const COVER = "cover.living_room";
@@ -236,5 +237,42 @@ describe("shutter card (segmented bar)", () => {
     expect(el.style.getPropertyValue("--slabton-seg-gap")).toBe("3px");
     expect(el.style.getPropertyValue("--slabton-seg-on-color")).toBe("#2196f3");
     expect(el.style.getPropertyValue("--slabton-seg-off-color")).toBe("#757575");
+  });
+
+  it("keeps the CSS variables of the shutter template unresolved on the host (the browser resolves them there)", () => {
+    const el = create(findTemplate("shutter").build(COVER));
+    expect(el.style.getPropertyValue("--slabton-seg-on-color")).toBe("var(--slabton-shutter-open-color, #2196f3)");
+    expect(el.style.getPropertyValue("--slabton-seg-off-color")).toBe("var(--slabton-shutter-closed-color, #757575)");
+    expect(segments(el)).toBe("10");
+  });
+
+  it.each([[0, "0"], [55, "6"], [100, "10"]])("counts the active segments of a horizontal cover at %i %% like a vertical one", (position, expected) => {
+    const state = makeState(COVER, "open", { ...FULL, current_position: position });
+    const horizontal = create({ orientation: "horizontal", bar: SHUTTER.bar }, state);
+    expect(q(horizontal, ".root").classList.contains("rev")).toBe(true);
+    expect(segments(horizontal)).toBe(expected);
+    document.body.innerHTML = "";
+    const vertical = create(SHUTTER, state);
+    expect(segments(vertical)).toBe(expected);
+  });
+
+  it("lets bar_state_color and segments work together", () => {
+    const el = create({ ...SHUTTER, bar_state_color: true });
+    const root = q(el, ".root");
+    expect(root.classList.contains("seg-on")).toBe(true);
+    expect(root.classList.contains("bar-state")).toBe(true);
+    expect(segments(el)).toBe("10");
+  });
+
+  it("sets the variables for the extreme count and gap (the CSS limits the gaps)", () => {
+    const el = create({ orientation: "vertical", bar: { segments: { count: 50, gap: 20 } } });
+    expect(el.style.getPropertyValue("--slabton-seg-n")).toBe("50");
+    expect(el.style.getPropertyValue("--slabton-seg-gap")).toBe("20px");
+    expect(segments(el)).toBe("50");
+  });
+
+  it("does not turn a horizontal cover whose bar reads another entity", () => {
+    const el = create({ orientation: "horizontal", bar: { ...SHUTTER.bar, entity: "sensor.light" } });
+    expect(q(el, ".root").classList.contains("rev")).toBe(false);
   });
 });

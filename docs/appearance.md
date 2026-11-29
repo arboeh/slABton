@@ -74,6 +74,8 @@ bar:
     off_color: "#757575"
 ```
 
+The "Shutter" tile writes the two colors as CSS variables with the blue and grey above as fallback: `on_color: "var(--slabton-shutter-open-color, #2196f3)"` and `off_color: "var(--slabton-shutter-closed-color, #757575)"`. Set `--slabton-shutter-open-color` and `--slabton-shutter-closed-color` in your theme, on a parent of the card (view or dashboard), or with card-mod on `:host`, and the card changes without touching its YAML. A variable set on `ha-card` inside the card does not reach the segments.
+
 | Option | Default | Description |
 | --- | --- | --- |
 | `count` | 10 | Number of segments, a whole number from 2 to 50 |
@@ -83,8 +85,9 @@ bar:
 
 - Short form: `segments: 10` sets the count, `segments: true` takes all defaults. `segments: false` or a missing option means off, and the bar looks as before.
 - Whole segments: the number of active segments is the position times `count`, rounded to the nearest whole segment (55 % of 10 gives 6, 4 % gives 0). The segments grow from the start of the bar: left, with `direction: rtl` right; vertical from the bottom, with `rtl` from the top. A cover at 60 % open therefore shows 6 blue segments at the bottom and 4 grey ones above.
-- Horizontal cover: a cover with `segments` and `orientation: horizontal` runs reversed unless `direction` is set. The grey (closed) segments then start at the left and grow to the right, like the grey of the vertical shutter grows down from the top, and 100 % open is at the left. Set `direction: ltr` to keep the normal direction.
+- Horizontal cover: a cover with `segments` and `orientation: horizontal` runs reversed unless `direction` is set. The grey (closed) segments then start at the left and grow to the right, like the grey of the vertical shutter grows down from the top, and 100 % open is at the left. Set `direction: ltr` to keep the normal direction. This only applies when the bar shows the cover position itself: with `bar.entity` (even if it names the cover itself), `bar.attribute` or `mode: state` the bar keeps its normal direction.
 - The segments replace only the look of track and fill. Value, handle, drag and tap, scale, texts, actions and `bar.attribute` work as before. The segments jump to the next whole segment, there is no slide animation.
+- Animations with segments: `shimmer` has no effect (it runs on the fill, which the segments replace). `slide` moves only the handle, the segments jump. `fade`, `pulse` and the expiry pulse of a timer (`timer.pulse`) work as without segments. Use `fade` or `pulse` (or `none`) with segments.
 - Variables on the card (`styles:` can override them): `--slabton-seg-n` (count), `--slabton-seg-gap`, `--slabton-seg-on-color`, `--slabton-seg-off-color`.
 - Not combinable with `stickshift`, which has no bar: the option is ignored with a warning. Invalid values are ignored with a console warning and the default applies; unknown keys are warned about.
 - Visual editor: no fields for it yet, the code editor shows the block.
