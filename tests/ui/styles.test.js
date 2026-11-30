@@ -880,7 +880,7 @@ describe("segmented bar", () => {
     const css = buildCss();
     const between = "clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1)";
     expect(css).toContain(`.root.org {`);
-    expect(css).toMatch(new RegExp("\\.root\\.org \\{[^}]*--slabton-over-bar: " + between.replace(/[()*.]/g, "\\$&")));
+    expect(css).toMatch(new RegExp("\\.root\\.org \\{[^}]*--slabton-over-bar: " + between.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     // A bar_state_color bar is filled everywhere; with segments the progress rule has to know the origin as well.
     expect(css).toContain(".root.org.bar-state:not(.seg-on) { --slabton-over-bar: 1; }");
     expect(css).toContain(`.root.org.seg-on.bar-state { --slabton-over-bar: ${between}; }`);
