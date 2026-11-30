@@ -47,9 +47,12 @@ function clockFaceFields(config, lang) {
   }];
 }
 
-/** Light brightness or player volume as the own bar: explicit value mode, `bar.attribute` of the table, no `bar.entity`. */
+/**
+ * Light brightness or player volume as the own bar: explicit value mode, `bar.attribute` of the table, no `bar.entity`
+ * (or the card's own entity, which the config treats the same way).
+ */
 const isSettableAttributeConfig = (config, domain, bar) => (
-  config.mode === MODE.VALUE && !bar.entity && Boolean(settableAttribute(domain, bar.attribute))
+  config.mode === MODE.VALUE && (!bar.entity || bar.entity === config.entity) && Boolean(settableAttribute(domain, bar.attribute))
 );
 
 /**
@@ -555,7 +558,7 @@ export class SlabtonCardEditor extends HTMLElement {
       this._hints.className = "hints";
       this._hints.setAttribute("role", "status");
       const style = document.createElement("style");
-      style.textContent = ".hints p { margin: 8px 0 0; font-size: 12px; color: var(--error-color, #db4437); }";
+      style.textContent = ".hints p { margin: 8px 0 0; font-size: 12px; color: var(--error-color); }";
       this.shadowRoot.append(this._form, style, this._hints);
     }
     this._form.hass = this._hass;

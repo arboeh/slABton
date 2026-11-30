@@ -1403,6 +1403,45 @@ describe("bar.segments", () => {
   });
 });
 
+describe("min / max of a settable attribute", () => {
+  const lightBase = { type: "custom:slabton-card", entity: "light.lamp", mode: "value" };
+  const rangeOf = (extra) => {
+    const { min, max } = normalizeConfig({ ...lightBase, ...extra });
+    return { min, max };
+  };
+
+  it("keeps a range inside 0..100 without a warning", () => {
+    const warn = warnSpy();
+    expect(rangeOf({ bar: { attribute: "brightness", min: 10, max: 90 } })).toEqual({ min: 10, max: 90 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("limits max above 100 with a warning that names the key and the value", () => {
+    const warn = warnSpy();
+    expect(rangeOf({ bar: { attribute: "brightness", max: 500 } })).toEqual({ min: 0, max: 100 });
+    const text = warn.mock.calls.flat().join(" ");
+    expect(text).toContain("max 500");
+    expect(text).toContain("limited to 100");
+  });
+
+  it("limits a negative min, also as flat option, for a player", () => {
+    const warn = warnSpy();
+    expect(rangeOf({ entity: "media_player.tv", min: -20, bar: { attribute: "volume_level" } })).toEqual({ min: 0, max: 100 });
+    expect(warn.mock.calls.flat().join(" ")).toContain("min -20");
+  });
+
+  it("still refuses max <= min after the limit", () => {
+    warnSpy();
+    expect(() => normalizeConfig({ ...lightBase, bar: { attribute: "brightness", min: 150, max: 200 } })).toThrow(/max must be greater than min/);
+  });
+
+  it("leaves other entities alone (no limit, no warning)", () => {
+    const warn = warnSpy();
+    expect(rangeOf({ entity: "sensor.x", min: -50, max: 500 })).toEqual({ min: -50, max: 500 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 describe("bar.origin", () => {
   const originOf = (origin, extra = {}) => normalizeConfig({ ...valueBase, ...extra, bar: { origin } }).bar_origin;
 

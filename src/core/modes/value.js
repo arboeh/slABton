@@ -247,14 +247,27 @@ export const pendingTimeoutMs = (config) => {
 export const keptPendingTimeoutMs = (config) => (settableOf(config) ? null : undefined);
 
 /**
+ * The entity has reached the held percent `pending`: it reports exactly that, or (within the `pendingTolerance` of the
+ * entry) a value next to it that differs from the one before the input (`origin`). Without the second condition the
+ * old value would pass for "near enough" at a one percent arrow key step.
+ */
+function reachedPending(settable, stateObj, pending, origin) {
+  const percent = settablePercent(settable, stateObj);
+  if (percent === pending) return true;
+  if (!Number.isFinite(percent) || Math.abs(percent - pending) > settable.pendingTolerance) return false;
+  return percent !== settablePercent(settable, origin);
+}
+
+/**
  * A pending value stays while the entity has not reached it, the handle would swing back otherwise:
  *  - a light or player (Zigbee, transitions) first reports the old or an intermediate value
  *  - a cover travelling towards its position (the entity reports `opening` / `closing` before the position moves,
  *    or only at the end)
+ * `origin` is the state before the input (settable attributes only).
  */
-export function keepsPending(config, stateObj, pending) {
+export function keepsPending(config, stateObj, pending, origin) {
   const settable = settableOf(config);
-  if (settable) return Number.isFinite(pending) && settablePercent(settable, stateObj) !== pending;
+  if (settable) return Number.isFinite(pending) && !reachedPending(settable, stateObj, pending, origin);
   if (!isCoverCard(config) || !isMoving(stateObj) || !Number.isFinite(pending)) return false;
   const position = coverPosition(stateObj);
   if (!Number.isFinite(position)) return true;
@@ -340,7 +353,7 @@ function setValue(config, value) {
     return {
       action: {
         action: ACTION.PERFORM,
-        perform_action: `${settable.domain}.${settable.service}`,
+        perform_action: `${settable.domain}.${settable.serviceFor?.(value) ?? settable.service}`,
         target: { entity_id: config.entity },
         data: settable.data(value),
       },

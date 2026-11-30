@@ -142,7 +142,7 @@ Do not store alarm codes in the config. See [SECURITY.md](https://github.com/arb
 ![value mode, thermometer](assets/shots/value-light.png#only-light)
 ![value mode, thermometer](assets/shots/value-dark.png#only-dark)
 
-The bar fills by value, the value shows in the handle. For `input_number` and `number` the handle can be dragged or moved with the arrow keys; the card calls `<domain>.set_value` on release, not while dragging. `sensor` stays read-only.
+The bar fills by value, the value shows in the handle. For `input_number` and `number` the handle can be dragged or moved with the arrow keys; the card calls `<domain>.set_value` on release, not while dragging. `sensor` stays read-only. With `bar.attribute` the bar of a light (`brightness`) or a media player (`volume_level`) can be set as well, only with `mode: value`, see [Setting an attribute](configuration.md#setting-an-attribute).
 
 ```yaml
 type: custom:slabton-card

@@ -88,7 +88,7 @@ With `mode: value` and a `bar.attribute` of the card's own entity, the bar can a
 
 | Entity | `bar.attribute` | Service | Notes |
 | --- | --- | --- | --- |
-| `light.*` | `brightness` | `light.turn_on` with `brightness_pct` | 0 to 255 shown as whole percent; a light that is on never shows 0 % |
+| `light.*` | `brightness` | `light.turn_on` with `brightness_pct`; `light.turn_off` at 0 % | 0 to 255 shown as whole percent; a light that is on never shows 0 % |
 | `media_player.*` | `volume_level` | `media_player.volume_set` with `volume_level` | 0 to 1 shown as whole percent |
 
 ```yaml
@@ -99,10 +99,10 @@ bar:
   attribute: brightness
 ```
 
-- Unit `%`, range 0 to 100, step 1 and no decimals are the defaults; `min`, `max`, `step`, `unit` and `decimals` still override them. Keep `min` and `max` within 0 to 100: a value outside is sent as it is (for example `brightness_pct: 500`) and Home Assistant rejects it.
-- Drag the handle or use the arrow keys (1 % per press). The bar keeps the new value until the entity reports it, at most 10 s (also when it first reports the old value, as Zigbee lights do).
-- **Off** shows an empty bar. Dragging a light switches it on at the chosen brightness. A player that is off cannot be dragged (many integrations refuse `volume_set` while off): a tap switches it on first.
-- A tap runs `light.toggle` or `media_player.toggle`. A player without turn-on and turn-off uses `media_player.media_play_pause`, and opens more-info when it has neither. A hold opens more-info. `tap_action`, `double_tap_action` and `hold_action` override this like everywhere else.
+- Unit `%`, range 0 to 100, step 1 and no decimals are the defaults; `min`, `max`, `step`, `unit` and `decimals` still override them. `min` and `max` must lie within 0 to 100, the range of the services: a value outside is limited to 0 or 100 with a console warning (before, `max: 500` sent `brightness_pct: 500` and Home Assistant rejected it). If that leaves `max` not greater than `min`, the card shows the configuration error.
+- Drag the handle or use the arrow keys (1 % per press). The bar keeps the new value until the entity reports it, at most 10 s (also when it first reports the old value, as Zigbee lights do). A value that is next to the one you set counts as reached, once the entity has moved from its old value: 1 point for a light, 5 for a player (many players move in steps of 0.05 and report 55 for the 53 you set). Without that the bar would hold your value for the 10 s and then jump.
+- **Off** shows an empty bar. Dragging a light switches it on at the chosen brightness; dragging it to 0 % calls `light.turn_off` instead of `light.turn_on` with `brightness_pct: 0`, which integrations handle differently. A player that is off cannot be dragged (many integrations refuse `volume_set` while off): a tap switches it on first.
+- A tap runs `light.toggle` or `media_player.toggle`. A player that can only be switched on (no turn-off) calls `media_player.turn_on` while it is off. A player without turn-on and turn-off uses `media_player.media_play_pause`, and opens more-info when it has neither. A hold opens more-info. `tap_action`, `double_tap_action` and `hold_action` override this like everywhere else.
 - The entity must support it: a light needs a dimming color mode (more than `onoff`), a player the volume-set feature. Otherwise the bar is read-only: an active entity without the attribute shows "–", a value it does report stays visible (the tap still works).
 - Only with an explicit `mode: value`. A light or player card in the `state` mode (the default) does not change, also with `bar.attribute`. Other attributes and a separate `bar.entity` stay read-only. Light groups and players with only relative volume steps are not covered.
 

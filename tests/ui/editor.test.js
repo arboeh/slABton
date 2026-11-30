@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../src/core/i18n.js";
 import { SlabtonCardEditor, buildSchema, cleanConfig, validationHints } from "../../src/ui/editor.js";
@@ -129,6 +131,20 @@ describe("bar.segments survive the form", () => {
     expect(names(buildSchema({ ...light, bar: { attribute: "color_temp" } }))).not.toContain("drag");
     expect(names(buildSchema({ ...light, bar: { entity: "light.other", attribute: "brightness" } }))).not.toContain("drag");
     expect(names(buildSchema({ entity: "sensor.a", mode: "value", bar: { attribute: "brightness" } }))).not.toContain("drag");
+  });
+
+  it("offers the drag switch when bar.entity names the card's own entity, like the config allows the drag", () => {
+    const own = { entity: "light.lamp", mode: "value", bar: { entity: "light.lamp", attribute: "brightness" } };
+    expect(names(buildSchema(own))).toContain("drag");
+    expect(names(buildSchema({ ...own, entity: "media_player.tv", bar: { entity: "media_player.tv", attribute: "volume_level" } }))).toContain("drag");
+    // another entity still hides it
+    expect(names(buildSchema({ ...own, bar: { entity: "light.other", attribute: "brightness" } }))).not.toContain("drag");
+  });
+
+  it("styles the hints with the theme's error color only (no hex fallback)", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/ui/editor.js"), "utf8");
+    expect(source).toContain("color: var(--error-color);");
+    expect(source).not.toMatch(/var\(--error-color,/);
   });
 
   it("hands the segments back to the form", () => {

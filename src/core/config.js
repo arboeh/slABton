@@ -21,7 +21,7 @@ import {
 } from "./constants.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
-import { isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
+import { clamp, isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
 
 export { ACTION_TYPES, IGNORED_HA_ACTIONS, MODES };
 export const ORIENTATIONS = ["horizontal", "vertical"];
@@ -385,6 +385,24 @@ function normalizeStep(value) {
   if (n != null && n >= MIN_STEP) return n;
   warn(`step must be a number of at least ${MIN_STEP} and was ignored`);
   return null;
+}
+
+/** Bounds of a settable attribute in percent: the services take 0..100 (`brightness_pct`, `volume_level` * 100). */
+const SETTABLE_PERCENT_MIN = 0;
+const SETTABLE_PERCENT_MAX = 100;
+
+/** `source` with an explicit `min` / `max` kept within 0..100 (warns about each value it limits). */
+function limitSettableRange(source) {
+  const limited = { ...source };
+  for (const key of ["min", "max"]) {
+    const n = toNumber(source[key], null, -1e9, 1e9);
+    if (n == null) continue;
+    const inside = clamp(n, SETTABLE_PERCENT_MIN, SETTABLE_PERCENT_MAX);
+    if (inside === n) continue;
+    warn(`${key} ${n} is outside ${SETTABLE_PERCENT_MIN}..${SETTABLE_PERCENT_MAX} for a settable attribute and was limited to ${inside}`);
+    limited[key] = inside;
+  }
+  return limited;
 }
 
 /** Value range, step, unit and decimals (value mode, presets provide defaults). */
@@ -1056,7 +1074,7 @@ export function normalizeConfig(raw) {
   });
   const clock = mode === MODE.CLOCK ? normalizeClock(raw, layout) : { ...CLOCK_DEFAULTS, face: { ...CLOCK_FACE_DEFAULTS } };
   const counter = mode === MODE.COUNTER ? normalizeCounter(raw) : { ...COUNTER_DEFAULTS };
-  const range = normalizeRange(source, presetDefaults);
+  const range = normalizeRange(settable ? limitSettableRange(source) : source, presetDefaults);
 
   // `thresholds`, `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {

@@ -262,7 +262,7 @@ export class SlabtonCard extends HTMLElement {
     if (!this._pending) return;
     const stateObj = this._stateObj();
     if (this._pending.base === stateObj) return;
-    if (this._mode.keepsPending?.(this._config, stateObj, this._pending.value)) {
+    if (this._mode.keepsPending?.(this._config, stateObj, this._pending.value, this._pending.origin)) {
       this._pending = { ...this._pending, base: stateObj };
       // null: the mode keeps the running timer, undefined: the length of a travel.
       const keptMs = this._mode.keptPendingTimeoutMs?.(this._config);
@@ -274,7 +274,9 @@ export class SlabtonCard extends HTMLElement {
 
   _setPending(value) {
     this._clearPending();
-    this._pending = { value, base: this._stateObj() };
+    // `origin` stays the state before the input; `base` follows each update that keeps the value.
+    const stateObj = this._stateObj();
+    this._pending = { value, base: stateObj, origin: stateObj };
     this._armPendingTimer(this._mode.pendingTimeoutMs?.(this._config) ?? PENDING_TIMEOUT_MS);
   }
 

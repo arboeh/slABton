@@ -424,6 +424,40 @@ describe("settable attributes", () => {
       expect(keepsPending(light(), lamp("on", { brightness: 255 }), undefined)).toBe(false);
     });
 
+    it("counts a value next to the held one as reached once the entity moved from its origin", () => {
+      const origin = lamp("on", { brightness: 128 }); // 50 %
+      expect(keepsPending(light(), lamp("on", { brightness: 130 }), 51, origin)).toBe(false); // 51 % reported
+      expect(keepsPending(light(), lamp("on", { brightness: 125 }), 49, origin)).toBe(false); // 49 %
+      expect(keepsPending(light(), lamp("on", { brightness: 140 }), 51, origin)).toBe(true); // 55 %: too far
+      // 50 % reported for 51 asked: next to it, and moved away from the origin of 49 %
+      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 51, lamp("on", { brightness: 125 }))).toBe(false);
+    });
+
+    it("keeps a one percent arrow key step until the entity left its origin", () => {
+      const origin = lamp("on", { brightness: 128 }); // 50 %
+      // An unrelated update that still reports the old value is within the tolerance of 51, but has not moved.
+      expect(keepsPending(light(), lamp("on", { brightness: 128, friendly_name: "x" }), 51, origin)).toBe(true);
+      expect(keepsPending(light(), lamp("on", { brightness: 130 }), 51, origin)).toBe(false);
+    });
+
+    it("keeps an intermediate value that is far from the held one (Zigbee transition)", () => {
+      const origin = lamp("on", { brightness: 255 });
+      expect(keepsPending(light(), lamp("on", { brightness: 200 }), 20, origin)).toBe(true);
+    });
+
+    it("calls light.turn_off instead of turn_on with brightness_pct 0 at zero percent", () => {
+      const result = onRelease({ frac: 0, startPos: 0.6, config: light(), stateObj: lamp("on", { brightness: 153 }) });
+      expect(result).toEqual({
+        action: { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: "light.lamp" }, data: {} },
+        pending: 0,
+      });
+      expect(stepRelease({ direction: -1, config: light(), stateObj: lamp("on", { brightness: 3 }) }).action.perform_action).toBe("light.turn_off");
+    });
+
+    it("keeps light.turn_on with brightness_pct above zero", () => {
+      expect(onRelease({ frac: 0.01, startPos: 0.6, config: light(), stateObj: lamp("on", { brightness: 153 }) }).action.perform_action).toBe("light.turn_on");
+    });
+
     it("keeps the running timer when a pending value stays", () => {
       expect(keptPendingTimeoutMs(light())).toBeNull();
       expect(keptPendingTimeoutMs(sensor())).toBeUndefined();
@@ -549,6 +583,18 @@ describe("settable attributes", () => {
     it("waits as long as a cover for the answer", () => {
       expect(pendingTimeoutMs(player())).toBe(SLOW_PENDING_TIMEOUT_MS);
     });
+
+    it("counts the coarse step next to the held value as reached (step 0.05: 53 -> 55)", () => {
+      const origin = tv("playing", { volume_level: 0.5 });
+      expect(keepsPending(player(), tv("playing", { volume_level: 0.55 }), 53, origin)).toBe(false);
+      expect(keepsPending(player(), tv("playing", { volume_level: 0.5 }), 53, origin)).toBe(true);
+      expect(keepsPending(player(), tv("playing", { volume_level: 0.7 }), 53, origin)).toBe(true);
+    });
+
+    it("never calls turn_off at zero percent", () => {
+      const result = onRelease({ frac: 0, startPos: 0.6, config: player(), stateObj: tv("playing", { volume_level: 0.6 }) });
+      expect(result.action).toMatchObject({ perform_action: "media_player.volume_set", data: { volume_level: 0 } });
+    });
   });
 
   describe("actions", () => {
@@ -570,6 +616,17 @@ describe("settable attributes", () => {
       expect(defaultActions(player(), tv("playing", { supported_features: 4 | 128 | 1 })).tap_action).toEqual(playPause);
       expect(defaultActions(player(), tv("playing", { supported_features: 4 | 128 })).tap_action).toEqual({ action: "more-info" });
       expect(defaultActions(player(), tv("playing", { supported_features: 4 })).tap_action).toEqual({ action: "more-info" });
+    });
+
+    it("switches an off player on with a tap when it can turn on but not off", () => {
+      const turnOn = { action: "perform-action", perform_action: "media_player.turn_on", target: { entity_id: "media_player.tv" } };
+      expect(defaultActions(player(), tv("off", { supported_features: 4 | 128 })).tap_action).toEqual(turnOn);
+      // Only while off: a running player without turn off still opens more-info; unavailable never turns on.
+      expect(defaultActions(player(), tv("unavailable", { supported_features: 4 | 128 })).tap_action).toEqual({ action: "more-info" });
+      // Play / pause wins over turn on only while the player is on; an off player with both bits turns on.
+      expect(defaultActions(player(), tv("off", { supported_features: 4 | 128 | 1 })).tap_action).toEqual(turnOn);
+      // Turn on and turn off: toggle, also while off.
+      expect(defaultActions(player(), tv("off", { supported_features: 4 | 128 | 256 })).tap_action.perform_action).toBe("media_player.toggle");
     });
   });
 

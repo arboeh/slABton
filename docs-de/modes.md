@@ -143,7 +143,7 @@ Keine Alarmcodes in der Config ablegen. Siehe [SECURITY.md](https://github.com/a
 ![Modus value, Thermometer](/assets/shots/value-light.png#only-light)
 ![Modus value, Thermometer](/assets/shots/value-dark.png#only-dark)
 
-Die Bar füllt sich nach Wert, der Wert steht im Griff. Bei `input_number` und `number` lässt sich der Griff ziehen oder mit den Pfeiltasten verschieben; die Karte ruft beim Loslassen `<domain>.set_value` auf, nicht während des Ziehens. `sensor` bleibt reine Anzeige.
+Die Bar füllt sich nach Wert, der Wert steht im Griff. Bei `input_number` und `number` lässt sich der Griff ziehen oder mit den Pfeiltasten verschieben; die Karte ruft beim Loslassen `<domain>.set_value` auf, nicht während des Ziehens. `sensor` bleibt reine Anzeige. Mit `bar.attribute` lässt sich auch die Bar eines Lichts (`brightness`) oder Media-Players (`volume_level`) setzen, nur mit `mode: value`, siehe [Ein Attribut setzen](configuration.md#ein-attribut-setzen).
 
 ```yaml
 type: custom:slabton-card

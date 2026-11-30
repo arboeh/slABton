@@ -65,6 +65,9 @@ export const LIGHT_DOMAIN = "light";
 export const MEDIA_PLAYER_DOMAIN = "media_player";
 /** Brightness steps per percent (`brightness` is 0..255). */
 const BRIGHTNESS_PER_PERCENT = 2.55;
+/** Percentage points a reported value may be off a held one (`pendingTolerance`): light, player (steps of 0.05). */
+const LIGHT_PENDING_TOLERANCE = 1;
+const PLAYER_PENDING_TOLERANCE = 5;
 /** `supported_features` bit of `media_player.volume_set`. */
 export const MEDIA_PLAYER_VOLUME_SET = 4;
 /** The only color mode of a light that cannot be dimmed. */
@@ -82,11 +85,14 @@ const playerFeatures = (stateObj) => {
 
 /**
  * Tap service of a media player: `toggle` needs turn on and turn off (a Sonos has neither and would answer with an
- * error), then play / pause, else null (the tap opens more-info).
+ * error), `turn_on` for an off player that has no turn off, then play / pause, else null (the tap opens more-info).
  */
 function playerTapService(stateObj) {
   const features = playerFeatures(stateObj);
-  if ((features & MEDIA_PLAYER_TURN_ON) !== 0 && (features & MEDIA_PLAYER_TURN_OFF) !== 0) return "toggle";
+  const turnOn = (features & MEDIA_PLAYER_TURN_ON) !== 0;
+  if (turnOn && (features & MEDIA_PLAYER_TURN_OFF) !== 0) return "toggle";
+  // A player that can only be switched on (no turn off) and is off: the tap switches it on.
+  if (turnOn && stateObj?.state === STATE_OFF) return "turn_on";
   if ((features & (MEDIA_PLAYER_PAUSE | MEDIA_PLAYER_PLAY)) !== 0) return "media_play_pause";
   return null;
 }
@@ -98,6 +104,9 @@ function playerTapService(stateObj) {
  *  - `supported(stateObj)`: the entity can be set at all (dimmable light, volume feature of a player)
  *  - `dragWhenOff`: the bar can be dragged while the entity is off (a light switches on, a player refuses `volume_set`)
  *  - `tapService(stateObj)`: service a tap calls on the entity, null when the entity supports none (the tap opens more-info)
+ *  - `serviceFor(percent)` (optional): service for a percent, else `service` (a light at 0 % is switched off)
+ *  - `pendingTolerance`: percentage points by which the reported value may differ from a held value and still count as
+ *    reached (a player moves in coarse steps and reports the value next to the one asked for)
  * An entity that is off without the attribute counts as 0 %.
  */
 export const SETTABLE_ATTRIBUTES = Object.freeze([
@@ -105,12 +114,14 @@ export const SETTABLE_ATTRIBUTES = Object.freeze([
     domain: LIGHT_DOMAIN,
     attribute: "brightness",
     service: "turn_on",
+    serviceFor: (percent) => (percent === 0 ? "turn_off" : "turn_on"),
+    pendingTolerance: LIGHT_PENDING_TOLERANCE,
     icon: "mdi:lightbulb",
     dragWhenOff: true,
     tapService: () => "toggle",
     // A light that is on never shows 0 %: brightness 1 of 255 rounds to 0.
     toPercent: (raw) => (raw > 0 ? Math.max(1, Math.round(raw / BRIGHTNESS_PER_PERCENT)) : 0),
-    data: (percent) => ({ brightness_pct: percent }),
+    data: (percent) => (percent === 0 ? {} : { brightness_pct: percent }),
     supported: (stateObj) => {
       const modes = stateObj?.attributes?.supported_color_modes;
       return Array.isArray(modes) && modes.some((mode) => mode !== LIGHT_ONOFF_MODE);
@@ -120,6 +131,7 @@ export const SETTABLE_ATTRIBUTES = Object.freeze([
     domain: MEDIA_PLAYER_DOMAIN,
     attribute: "volume_level",
     service: "volume_set",
+    pendingTolerance: PLAYER_PENDING_TOLERANCE,
     icon: "mdi:volume-high",
     dragWhenOff: false,
     tapService: playerTapService,

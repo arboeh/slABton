@@ -89,7 +89,7 @@ Mit `mode: value` und einem `bar.attribute` der eigenen Entity der Karte kann di
 
 | Entity | `bar.attribute` | Service | Hinweise |
 | --- | --- | --- | --- |
-| `light.*` | `brightness` | `light.turn_on` mit `brightness_pct` | 0 bis 255 als ganze Prozent; ein eingeschaltetes Licht zeigt nie 0 % |
+| `light.*` | `brightness` | `light.turn_on` mit `brightness_pct`; `light.turn_off` bei 0 % | 0 bis 255 als ganze Prozent; ein eingeschaltetes Licht zeigt nie 0 % |
 | `media_player.*` | `volume_level` | `media_player.volume_set` mit `volume_level` | 0 bis 1 als ganze Prozent |
 
 ```yaml
@@ -100,10 +100,10 @@ bar:
   attribute: brightness
 ```
 
-- Einheit `%`, Bereich 0 bis 100, Schritt 1 und keine Nachkommastellen sind die Vorgaben; `min`, `max`, `step`, `unit` und `decimals` überschreiben sie weiterhin. `min` und `max` besser innerhalb von 0 bis 100 halten: ein Wert außerhalb wird unverändert gesendet (zum Beispiel `brightness_pct: 500`) und von Home Assistant abgelehnt.
-- Griff ziehen oder Pfeiltasten (1 % je Druck). Die Bar behält den neuen Wert, bis die Entity ihn meldet, höchstens 10 s (auch wenn sie zuerst den alten Wert meldet, wie Zigbee-Lichter).
-- **Aus** zeigt eine leere Bar. Ziehen schaltet ein Licht mit der gewählten Helligkeit ein. Ein ausgeschalteter Player lässt sich nicht ziehen (viele Integrationen lehnen `volume_set` im Zustand aus ab): ein Tipp schaltet ihn zuerst ein.
-- Ein Tipp ruft `light.toggle` oder `media_player.toggle`. Ein Player ohne Ein und Aus nutzt `media_player.media_play_pause` und öffnet More-Info, wenn er auch das nicht kann. Halten öffnet More-Info. `tap_action`, `double_tap_action` und `hold_action` überschreiben das wie überall.
+- Einheit `%`, Bereich 0 bis 100, Schritt 1 und keine Nachkommastellen sind die Vorgaben; `min`, `max`, `step`, `unit` und `decimals` überschreiben sie weiterhin. `min` und `max` müssen innerhalb von 0 bis 100 liegen, dem Bereich der Services: ein Wert außerhalb wird mit einer Warnung in der Konsole auf 0 oder 100 begrenzt (vorher sendete `max: 500` ein `brightness_pct: 500`, das Home Assistant ablehnte). Bleibt danach `max` nicht größer als `min`, zeigt die Karte den Konfigurationsfehler.
+- Griff ziehen oder Pfeiltasten (1 % je Druck). Die Bar behält den neuen Wert, bis die Entity ihn meldet, höchstens 10 s (auch wenn sie zuerst den alten Wert meldet, wie Zigbee-Lichter). Ein Wert neben dem gesetzten gilt als erreicht, sobald sich die Entity gegenüber ihrem alten Wert bewegt hat: 1 Punkt bei einem Licht, 5 bei einem Player (viele Player gehen in Schritten von 0,05 und melden 55 für gesetzte 53). Sonst hielte die Bar deinen Wert 10 s lang und spränge dann.
+- **Aus** zeigt eine leere Bar. Ziehen schaltet ein Licht mit der gewählten Helligkeit ein; auf 0 % gezogen ruft die Karte `light.turn_off` statt `light.turn_on` mit `brightness_pct: 0` auf, das Integrationen unterschiedlich behandeln. Ein ausgeschalteter Player lässt sich nicht ziehen (viele Integrationen lehnen `volume_set` im Zustand aus ab): ein Tipp schaltet ihn zuerst ein.
+- Ein Tipp ruft `light.toggle` oder `media_player.toggle`. Ein Player, der sich nur einschalten lässt (ohne Aus), ruft im Zustand aus `media_player.turn_on` auf. Ein Player ohne Ein und Aus nutzt `media_player.media_play_pause` und öffnet More-Info, wenn er auch das nicht kann. Halten öffnet More-Info. `tap_action`, `double_tap_action` und `hold_action` überschreiben das wie überall.
 - Die Entity muss es können: ein Licht braucht einen Dimm-Farbmodus (mehr als `onoff`), ein Player die Lautstärke-Funktion. Sonst ist die Bar nur lesend: eine aktive Entity ohne das Attribut zeigt „–“, ein gemeldeter Wert bleibt sichtbar (der Tipp funktioniert weiter).
 - Nur mit ausdrücklichem `mode: value`. Eine Licht- oder Player-Karte im Modus `state` (Standard) ändert sich nicht, auch nicht mit `bar.attribute`. Andere Attribute und ein getrenntes `bar.entity` bleiben nur lesend. Lichtgruppen und Player mit nur relativen Lautstärke-Schritten sind nicht abgedeckt.
 

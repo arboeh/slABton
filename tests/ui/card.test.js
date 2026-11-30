@@ -34,6 +34,39 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("pending value of a settable attribute with a tolerance", () => {
+  const PLAYER = "media_player.tv";
+  const volume = (level) => ({ supported_features: 4, volume_level: level });
+  const setup = () => create(
+    { entity: PLAYER, mode: "value", bar: { attribute: "volume_level" } },
+    { [PLAYER]: makeState(PLAYER, "playing", volume(0.5)) },
+  );
+  const arrowRight = (el) => q(el, ".handle").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  const shown = (el) => q(el, ".handle").textContent;
+
+  it("holds the value over an update that did not move the entity, then takes the near value it reports", () => {
+    const { el, hass } = setup();
+    arrowRight(el);
+    expect(hass.callService).toHaveBeenCalledWith("media_player", "volume_set", { volume_level: 0.51 }, { entity_id: PLAYER });
+    expect(shown(el)).toContain("51%");
+
+    // Another attribute changed, the volume is still the old one: within the tolerance of 51, but not moved.
+    el.hass = withState(hass, PLAYER, "playing", { ...volume(0.5), media_title: "x" });
+    expect(shown(el)).toContain("51%");
+
+    // The player moved in its coarse step and reports 55 for the 51 asked for: reached, the entity value shows.
+    el.hass = withState(hass, PLAYER, "playing", volume(0.55));
+    expect(shown(el)).toContain("55%");
+  });
+
+  it("keeps the value while the entity reports a value far from it", () => {
+    const { el, hass } = setup();
+    arrowRight(el);
+    el.hass = withState(hass, PLAYER, "playing", volume(0.7));
+    expect(shown(el)).toContain("51%");
+  });
+});
+
 describe("timer start and end actions", () => {
   const TIMER = "timer.klima";
   const CLIMATE = "climate.a";
