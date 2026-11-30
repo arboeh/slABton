@@ -30,6 +30,8 @@ Optionen ein:
 | Thermostat | eine `climate.*`-Entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; der Modus bleibt `state` |
 | Jalousie | eine `cover.*`-Entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 Lamellen, grau geschlossen, blau offen; die Farben sind `var(--slabton-shutter-closed-color, #757575)` und `var(--slabton-shutter-open-color, #2196f3)`) |
 | Balance | eine `input_number.*`- oder `number.*`-Entity | `entity`, `mode: value`, `bar.origin: center` (der Bereich kommt aus `min` und `max` der Entity) |
+| Lautstärke | eine `media_player.*`-Entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
+| Licht | eine `light.*`-Entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Batterie | ein Batterie-`sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Formular und im Code-Editor änderbar, nichts verweist auf die Kachel zurück.
@@ -39,6 +41,7 @@ Optionen ein:
 - **Thermostat** liest nur die gemessene Temperatur (Bar nur lesend, der Griff behält seine normalen Aktionen). Der Bereich kommt aus `min_temp` / `max_temp` der Entity.
 - **Jalousie** listet jede `cover.*`, nicht nur Jalousien: ein Garagentor oder Tor erscheint auch, und ein Tipp schaltet es ohne Rückfrage um. Wähle die Entity mit Bedacht. Die Lamellenfarben folgen den Variablen `--slabton-shutter-open-color` und `--slabton-shutter-closed-color` (Theme, ein Elternelement der Karte oder card-mod auf `:host`); ohne sie bleibt die Karte blau und grau, siehe [Segmentierte Bar](appearance.md#segmentierte-bar).
 - **Balance** füllt von der Mitte des Bereichs aus, bei -100 bis 100 ist 0 also der neutrale Punkt; der Griff setzt die Entity. Bei einem nicht symmetrischen Bereich (etwa -50 bis 100) setze `bar.origin: 0` selbst, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung).
+- **Lautstärke** und **Licht** listen jede `media_player.*` und `light.*` (die Auswahl filtert nur nach Domain). Ein Player ohne Lautstärke-Funktion und ein Licht, das sich nicht dimmen lässt (nur Farbmodus `onoff`), lassen sich nicht ziehen; der Tipp funktioniert weiter. Siehe [Ein Attribut setzen](#ein-attribut-setzen).
 - **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `preset: soc` selbst. Die Kachel zeigt nur den Ladestand, eine Lade-Animation gibt es noch nicht.
 
 ## Allgemeine Optionen
@@ -79,6 +82,30 @@ Optionen ein:
 Ein `cover`-Entity läuft ohne weitere Optionen im Modus `value`: Ziehen setzt die Position, Tippen schaltet um, Halten stoppt, siehe [Covers](modes.md#covers).
 
 `call-service` (mit `service` / `service_data`) wird als veralteter Alias von `perform-action` akzeptiert und kann in einer späteren Version entfallen.
+
+## Ein Attribut setzen
+
+Mit `mode: value` und einem `bar.attribute` der eigenen Entity der Karte kann die Bar das Attribut auch **setzen**. Zwei Attribute sind bekannt:
+
+| Entity | `bar.attribute` | Service | Hinweise |
+| --- | --- | --- | --- |
+| `light.*` | `brightness` | `light.turn_on` mit `brightness_pct` | 0 bis 255 als ganze Prozent; ein eingeschaltetes Licht zeigt nie 0 % |
+| `media_player.*` | `volume_level` | `media_player.volume_set` mit `volume_level` | 0 bis 1 als ganze Prozent |
+
+```yaml
+type: custom:slabton-card
+entity: light.wohnzimmer
+mode: value
+bar:
+  attribute: brightness
+```
+
+- Einheit `%`, Bereich 0 bis 100, Schritt 1 und keine Nachkommastellen sind die Vorgaben; `min`, `max`, `step`, `unit` und `decimals` überschreiben sie weiterhin. `min` und `max` besser innerhalb von 0 bis 100 halten: ein Wert außerhalb wird unverändert gesendet (zum Beispiel `brightness_pct: 500`) und von Home Assistant abgelehnt.
+- Griff ziehen oder Pfeiltasten (1 % je Druck). Die Bar behält den neuen Wert, bis die Entity ihn meldet, höchstens 10 s (auch wenn sie zuerst den alten Wert meldet, wie Zigbee-Lichter).
+- **Aus** zeigt eine leere Bar. Ziehen schaltet ein Licht mit der gewählten Helligkeit ein. Ein ausgeschalteter Player lässt sich nicht ziehen (viele Integrationen lehnen `volume_set` im Zustand aus ab): ein Tipp schaltet ihn zuerst ein.
+- Ein Tipp ruft `light.toggle` oder `media_player.toggle`. Ein Player ohne Ein und Aus nutzt `media_player.media_play_pause` und öffnet More-Info, wenn er auch das nicht kann. Halten öffnet More-Info. `tap_action`, `double_tap_action` und `hold_action` überschreiben das wie überall.
+- Die Entity muss es können: ein Licht braucht einen Dimm-Farbmodus (mehr als `onoff`), ein Player die Lautstärke-Funktion. Sonst ist die Bar nur lesend: eine aktive Entity ohne das Attribut zeigt „–“, ein gemeldeter Wert bleibt sichtbar (der Tipp funktioniert weiter).
+- Nur mit ausdrücklichem `mode: value`. Eine Licht- oder Player-Karte im Modus `state` (Standard) ändert sich nicht, auch nicht mit `bar.attribute`. Andere Attribute und ein getrenntes `bar.entity` bleiben nur lesend. Lichtgruppen und Player mit nur relativen Lautstärke-Schritten sind nicht abgedeckt.
 
 ## Switch-Zustände und Griff-Zonen
 

@@ -1772,3 +1772,152 @@ describe("bar.origin", () => {
     expect(rootVar(el, "--slabton-p")).toBe("0.25");
   });
 });
+
+describe("settable attribute (light brightness, player volume)", () => {
+  const LAMP = "light.lamp";
+  const TV = "media_player.tv";
+  const lampStates = (state = "on", attributes = { brightness: 153 }) => ({
+    [LAMP]: makeState(LAMP, state, { supported_color_modes: ["brightness"], ...attributes }),
+  });
+  const lampConfig = { entity: LAMP, mode: "value", bar: { attribute: "brightness", unit: "%" } };
+  const rootVar = (el, name) => q(el, ".root").style.getPropertyValue(name);
+  const hold = (el) => {
+    pointer(q(el, ".handle"), "pointerdown");
+    vi.advanceTimersByTime(1000);
+    pointer(q(el, ".handle"), "pointerup");
+  };
+
+  it("shows the brightness as a percent on the bar and in the handle", () => {
+    const { el } = create(lampConfig, lampStates());
+    expect(rootVar(el, "--slabton-p")).toBe("0.6");
+    expect(q(el, ".h-text").textContent).toBe("60%");
+    expect(q(el, ".root").classList.contains("nodrag")).toBe(false);
+  });
+
+  it("shows an empty bar for a light that is off", () => {
+    const { el } = create(lampConfig, lampStates("off", { brightness: null }));
+    expect(rootVar(el, "--slabton-p")).toBe("0");
+    expect(q(el, ".h-text").textContent).toBe("0%");
+  });
+
+  it("follows the entity when the brightness changes", () => {
+    const { el, hass } = create(lampConfig, lampStates());
+    el.hass = withState(hass, LAMP, "on", { supported_color_modes: ["brightness"], brightness: 255 });
+    expect(q(el, ".h-text").textContent).toBe("100%");
+  });
+
+  it("leaves a light that cannot be dimmed read-only", () => {
+    const { el } = create(lampConfig, lampStates("on", { brightness: null, supported_color_modes: ["onoff"] }));
+    expect(q(el, ".root").classList.contains("nodrag")).toBe(true);
+  });
+
+  it("still switches an active light that cannot be dimmed off on tap", () => {
+    const { el, hass } = create(lampConfig, lampStates("on", { brightness: null, supported_color_modes: ["onoff"] }));
+    expect(q(el, ".h-text").textContent).toBe("–");
+    tap(q(el, ".handle"));
+    expect(hass.callService).toHaveBeenCalledWith("light", "toggle", {}, { entity_id: LAMP });
+  });
+
+  it("toggles on tap", () => {
+    const { el, hass } = create(lampConfig, lampStates());
+    tap(q(el, ".handle"));
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+    expect(hass.callService).toHaveBeenCalledWith("light", "toggle", {}, { entity_id: LAMP });
+  });
+
+  const playerConfig = { entity: TV, mode: "value", bar: { attribute: "volume_level", unit: "%" } };
+
+  it("toggles a media player with power control on tap", () => {
+    const states = { [TV]: makeState(TV, "playing", { volume_level: 0.4, supported_features: 4 | 128 | 256 }) };
+    const { el, hass } = create(playerConfig, states);
+    expect(q(el, ".h-text").textContent).toBe("40%");
+    tap(q(el, ".handle"));
+    expect(hass.callService).toHaveBeenCalledWith("media_player", "toggle", {}, { entity_id: TV });
+  });
+
+  it("plays and pauses a media player without power control on tap", () => {
+    const states = { [TV]: makeState(TV, "playing", { volume_level: 0.4, supported_features: 4 | 1 }) };
+    const { el, hass } = create(playerConfig, states);
+    tap(q(el, ".handle"));
+    expect(hass.callService).toHaveBeenCalledWith("media_player", "media_play_pause", {}, { entity_id: TV });
+  });
+
+  it("opens more-info on tap for a media player that supports no tap service", () => {
+    const states = { [TV]: makeState(TV, "playing", { volume_level: 0.4, supported_features: 4 }) };
+    const { el, hass } = create(playerConfig, states);
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".handle"));
+    expect(hass.callService).not.toHaveBeenCalled();
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a kept dragged value after the start timeout when the entity never reaches it", () => {
+    const { el, hass } = create(lampConfig, lampStates());
+    mockRect(q(el, ".rail"), { left: 0, width: 200 });
+    const handle = q(el, ".handle");
+    pointer(handle, "pointerdown", { clientX: 120 });
+    pointer(handle, "pointermove", { clientX: 400 });
+    pointer(handle, "pointerup", { clientX: 400 });
+    el.hass = withState(hass, LAMP, "on", { supported_color_modes: ["brightness"], brightness: 153 });
+    expect(q(el, ".h-text").textContent).toBe("100%");
+    // The kept value does not restart the timer: it ends 10 s after the drag, not after the last update.
+    vi.advanceTimersByTime(11000);
+    expect(q(el, ".h-text").textContent).toBe("60%");
+  });
+
+  it("keeps the dragged value while the entity reports the old value first, then follows the target", () => {
+    const { el, hass } = create(lampConfig, lampStates());
+    mockRect(q(el, ".rail"), { left: 0, width: 200 });
+    const handle = q(el, ".handle");
+    pointer(handle, "pointerdown", { clientX: 120 });
+    pointer(handle, "pointermove", { clientX: 400 });
+    pointer(handle, "pointerup", { clientX: 400 });
+    expect(q(el, ".h-text").textContent).toBe("100%");
+    el.hass = withState(hass, LAMP, "on", { supported_color_modes: ["brightness"], brightness: 153 });
+    expect(q(el, ".h-text").textContent).toBe("100%");
+    el.hass = withState(hass, LAMP, "on", { supported_color_modes: ["brightness"], brightness: 255 });
+    expect(q(el, ".h-text").textContent).toBe("100%");
+    vi.advanceTimersByTime(20000);
+    expect(q(el, ".h-text").textContent).toBe("100%");
+  });
+
+  it("does not toggle on hold (hold opens more-info)", () => {
+    const { el, hass } = create(lampConfig, lampStates());
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    hold(el);
+    expect(hass.callService).not.toHaveBeenCalled();
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it("sets brightness_pct with light.turn_on when the handle is dragged to the end", () => {
+    const { el, hass } = create(lampConfig, lampStates());
+    mockRect(q(el, ".rail"), { left: 0, width: 200 });
+    const handle = q(el, ".handle");
+    pointer(handle, "pointerdown", { clientX: 120 });
+    pointer(handle, "pointermove", { clientX: 400 });
+    pointer(handle, "pointerup", { clientX: 400 });
+    expect(hass.callService).toHaveBeenCalledWith("light", "turn_on", { brightness_pct: 100 }, { entity_id: LAMP });
+  });
+
+  it("keeps the dragged value until the entity answers, then drops it when the timeout runs out", () => {
+    const { el } = create(lampConfig, lampStates());
+    mockRect(q(el, ".rail"), { left: 0, width: 200 });
+    const handle = q(el, ".handle");
+    pointer(handle, "pointerdown", { clientX: 120 });
+    pointer(handle, "pointermove", { clientX: 400 });
+    pointer(handle, "pointerup", { clientX: 400 });
+    expect(q(el, ".h-text").textContent).toBe("100%");
+    vi.advanceTimersByTime(9000);
+    expect(q(el, ".h-text").textContent).toBe("100%");
+    vi.advanceTimersByTime(2000);
+    expect(q(el, ".h-text").textContent).toBe("60%");
+  });
+
+  it("does not change a light card in the state mode", () => {
+    const { el } = create({ entity: LAMP, bar: { attribute: "brightness", min: 0, max: 255 } }, lampStates());
+    expect(el._config.settable_attribute).toBeNull();
+    expect(el._config.mode).toBe("state");
+  });
+});

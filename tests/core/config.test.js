@@ -1467,3 +1467,56 @@ describe("bar.origin", () => {
     expect(warn.mock.calls.flat().join(" ")).toContain("bar.origin needs the value mode");
   });
 });
+
+describe("settable attribute (light brightness, player volume)", () => {
+  const lightCard = (extra = {}, bar = { attribute: "brightness" }) => normalizeConfig({ entity: "light.lamp", mode: "value", bar, ...extra });
+
+  it("turns a light with mode value and bar.attribute into a percent bar the card can drag", () => {
+    expect(lightCard()).toMatchObject({
+      mode: "value", settable_attribute: "brightness", bar_attribute: "brightness", bar_own_attribute: true, bar_entity: null,
+      min: 0, max: 100, step: 1, unit: "%", decimals: 0, drag: true,
+    });
+  });
+
+  it("does the same for the volume of a media player", () => {
+    expect(normalizeConfig({ entity: "media_player.tv", mode: "value", bar: { attribute: "volume_level" } })).toMatchObject({
+      settable_attribute: "volume_level", bar_entity: null, min: 0, max: 100, step: 1, unit: "%", drag: true,
+    });
+  });
+
+  it("lets explicit options override the percent defaults", () => {
+    expect(lightCard({ step: 5, drag: false }, { attribute: "brightness", unit: "x", min: 10 })).toMatchObject({
+      step: 5, drag: false, unit: "x", min: 10, max: 100,
+    });
+  });
+
+  it("does not switch a light or player in the state mode (no automatic mode change)", () => {
+    expect(inferMode("light")).toBe("state");
+    expect(inferMode("media_player")).toBe("state");
+    expect(normalizeConfig({ entity: "light.lamp", bar: { attribute: "brightness" } })).toMatchObject({
+      mode: "state", settable_attribute: null, bar_entity: "light.lamp", step: null,
+    });
+  });
+
+  it("leaves attributes and domains outside the table alone", () => {
+    expect(lightCard({}, { attribute: "color_temp" })).toMatchObject({ settable_attribute: null, drag: false, bar_entity: "light.lamp" });
+    expect(normalizeConfig({ entity: "light.lamp", mode: "value" })).toMatchObject({ settable_attribute: null, drag: false });
+    expect(normalizeConfig({ entity: "sensor.x", mode: "value", bar: { attribute: "brightness" } })).toMatchObject({ settable_attribute: null, drag: false });
+  });
+
+  it("does not set the attribute of a separate bar.entity", () => {
+    expect(normalizeConfig({ entity: "light.lamp", mode: "value", bar: { entity: "light.other", attribute: "brightness" } })).toMatchObject({
+      settable_attribute: null, drag: false, bar_entity: "light.other",
+    });
+  });
+
+  it("keeps a scale with labels on the percent range", () => {
+    expect(lightCard({ scale: { labels: true } }).scale.labels).toEqual([{ index: 0, text: "0" }, { index: 10, text: "100" }]);
+  });
+
+  it("does not change the other value cards (no step default)", () => {
+    expect(normalizeConfig({ entity: "sensor.x" })).toMatchObject({ settable_attribute: null, step: null });
+    expect(normalizeConfig({ entity: "number.x" }).step).toBeNull();
+    expect(normalizeConfig({ entity: "cover.x" })).toMatchObject({ settable_attribute: null, step: null, unit: "%" });
+  });
+});

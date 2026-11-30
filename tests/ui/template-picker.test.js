@@ -30,7 +30,7 @@ describe("tiles", () => {
     const { picker } = mount();
     const tiles = [...root(picker).querySelectorAll(".tile")];
     expect(tiles.map((el) => el.dataset.template)).toEqual([
-      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "battery",
+      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "light", "battery",
     ]);
     for (const el of tiles) {
       expect(el.tagName).toBe("BUTTON");
@@ -58,7 +58,7 @@ describe("tiles", () => {
   it("puts a live preview card with the example state into every tile except none", () => {
     const { picker } = mount();
     const modes = {
-      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", battery: "value",
+      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", light: "value", battery: "value",
     };
     for (const [id, mode] of Object.entries(modes)) {
       const preview = tile(picker, id).querySelector(".preview");
@@ -83,6 +83,10 @@ describe("tiles", () => {
     expect(rootOf("shutter").classList.contains("seg-on")).toBe(true);
     expect(card("shutter").shadowRoot.querySelector(".h-text").textContent).toBe("60%");
     expect(card("battery").shadowRoot.querySelector(".h-text").textContent).toBe("73%");
+    // Light (brightness 153 of 255) and volume (0.6) both show 60 %.
+    expect(card("light").shadowRoot.querySelector(".h-text").textContent).toBe("60%");
+    expect(card("volume").shadowRoot.querySelector(".h-text").textContent).toBe("60%");
+    expect(rootOf("light").style.getPropertyValue("--slabton-p")).toBe("0.6");
     // Balance at 30 of -100..100: the fill starts in the middle (0.5) and ends at 0.65.
     expect(rootOf("balance").style.getPropertyValue("--slabton-p")).toBe("0.65");
     expect(rootOf("balance").style.getPropertyValue("--slabton-o")).toBe("0.5");
@@ -364,7 +368,7 @@ describe("choosing", () => {
     const { picker } = mount();
     tile(picker, "timer").click();
     root(picker).querySelector(".button:not(.filled)").click();
-    expect(root(picker).querySelectorAll(".tile")).toHaveLength(9);
+    expect(root(picker).querySelectorAll(".tile")).toHaveLength(11);
   });
 
   it.each([

@@ -15,7 +15,7 @@ import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
   MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
   SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
-  STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor,
+  STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
@@ -47,13 +47,20 @@ function clockFaceFields(config, lang) {
   }];
 }
 
+/** Light brightness or player volume as the own bar: explicit value mode, `bar.attribute` of the table, no `bar.entity`. */
+const isSettableAttributeConfig = (config, domain, bar) => (
+  config.mode === MODE.VALUE && !bar.entity && Boolean(settableAttribute(domain, bar.attribute))
+);
+
 /**
  * The value mode can be dragged only for a settable entity (input_number, number, cover) that is its own bar:
  * with a sensor or a separate bar entity the `drag` switch would do nothing.
  */
 function canDrag(config) {
   const domain = typeof config.entity === "string" ? config.entity.split(".")[0] : "";
-  const ownBar = !(isPlainObject(config.bar) && (config.bar.entity || config.bar.attribute));
+  const bar = isPlainObject(config.bar) ? config.bar : {};
+  if (isSettableAttributeConfig(config, domain, bar)) return true;
+  const ownBar = !(bar.entity || bar.attribute);
   return (VALUE_SETTABLE_DOMAINS.includes(domain) || domain === COVER_DOMAIN) && ownBar;
 }
 

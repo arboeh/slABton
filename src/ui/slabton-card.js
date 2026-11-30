@@ -264,7 +264,9 @@ export class SlabtonCard extends HTMLElement {
     if (this._pending.base === stateObj) return;
     if (this._mode.keepsPending?.(this._config, stateObj, this._pending.value)) {
       this._pending = { ...this._pending, base: stateObj };
-      this._armPendingTimer(TRAVEL_PENDING_TIMEOUT_MS);
+      // null: the mode keeps the running timer, undefined: the length of a travel.
+      const keptMs = this._mode.keptPendingTimeoutMs?.(this._config);
+      if (keptMs !== null) this._armPendingTimer(keptMs ?? TRAVEL_PENDING_TIMEOUT_MS);
       return;
     }
     this._clearPending();

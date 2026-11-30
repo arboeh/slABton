@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../../src/core/config.js";
 import { NOTICE } from "../../../src/core/constants.js";
 import {
-  defaultActions, isDraggable, measure, onRelease, range, resolveStep, stepRelease, valueAt, view,
+  COVER_PENDING_TIMEOUT_MS, SLOW_PENDING_TIMEOUT_MS, defaultActions, isDraggable, keepsPending, keptPendingTimeoutMs, measure, onRelease,
+  pendingTimeoutMs, range, resolveStep, stepRelease, valueAt, view,
 } from "../../../src/core/modes/value.js";
 import { makeState } from "../../helpers/mock-hass.js";
 
@@ -371,5 +372,225 @@ describe("bar attribute", () => {
   it("is never draggable", () => {
     const config = normalizeConfig({ entity: "number.v", bar: { attribute: "level" } });
     expect(isDraggable(config, makeState("number.v", "5", { min: 0, max: 10 }))).toBe(false);
+  });
+});
+
+describe("settable attributes", () => {
+  const light = (extra = {}) => normalizeConfig({ entity: "light.lamp", mode: "value", bar: { attribute: "brightness" }, ...extra });
+  const player = (extra = {}) => normalizeConfig({ entity: "media_player.tv", mode: "value", bar: { attribute: "volume_level" }, ...extra });
+  const lamp = (state = "on", attributes = {}) => makeState("light.lamp", state, { supported_color_modes: ["brightness"], ...attributes });
+  const tv = (state = "playing", attributes = {}) => makeState("media_player.tv", state, { supported_features: 4, ...attributes });
+
+  describe("light brightness", () => {
+    it("shows 0..255 as whole percent", () => {
+      expect(view(light(), lamp("on", { brightness: 255 })).text).toBe("100%");
+      expect(view(light(), lamp("on", { brightness: 153 })).text).toBe("60%");
+      expect(view(light(), lamp("on", { brightness: 153 })).fillPos).toBeCloseTo(0.6);
+      expect(view(light(), lamp("on", { brightness: 153 })).pos).toBeCloseTo(0.6);
+    });
+
+    it("never shows 0 % for a light that is on", () => {
+      expect(view(light(), lamp("on", { brightness: 1 })).text).toBe("1%");
+    });
+
+    it("shows an empty bar for a light that is off (brightness null or missing)", () => {
+      for (const attributes of [{ brightness: null }, {}]) {
+        const v = view(light(), lamp("off", attributes));
+        expect(v).toMatchObject({ text: "0%", fillPos: 0, unavailable: false });
+      }
+    });
+
+    it("is unusable while unavailable or unknown", () => {
+      for (const state of ["unavailable", "unknown"]) expect(view(light(), lamp(state, { brightness: 100 })).unavailable).toBe(true);
+      expect(view(light(), undefined).unavailable).toBe(true);
+    });
+
+    it("shows a dash without blocking the card when an active light reports no brightness", () => {
+      const onoff = lamp("on", { brightness: null, supported_color_modes: ["onoff"] });
+      expect(view(light(), onoff)).toMatchObject({ text: "–", fillPos: 0, unavailable: false });
+      expect(view(light(), lamp("on", { brightness: null }))).toMatchObject({ text: "–", unavailable: false });
+    });
+
+    it("cannot be dragged without a readable brightness unless the light is off", () => {
+      expect(isDraggable(light(), lamp("on", { brightness: null }))).toBe(false);
+      expect(isDraggable(light(), lamp("off", { brightness: null }))).toBe(true);
+    });
+
+    it("keeps a pending brightness until the light reports it", () => {
+      expect(keepsPending(light(), lamp("on", { brightness: 255 }), 50)).toBe(true);
+      expect(keepsPending(light(), lamp("on", { brightness: null }), 50)).toBe(true);
+      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 50)).toBe(false);
+      expect(keepsPending(light(), lamp("off", { brightness: null }), 0)).toBe(false);
+      expect(keepsPending(light(), lamp("on", { brightness: 255 }), undefined)).toBe(false);
+    });
+
+    it("keeps the running timer when a pending value stays", () => {
+      expect(keptPendingTimeoutMs(light())).toBeNull();
+      expect(keptPendingTimeoutMs(sensor())).toBeUndefined();
+    });
+
+    it("uses the bulb icon unless the config or the entity sets one", () => {
+      expect(view(light(), lamp("on", { brightness: 10 })).icon).toBe("mdi:lightbulb");
+      expect(view(light({ icon: "mdi:ceiling-light" }), lamp("on", { brightness: 10 })).icon).toBe("mdi:ceiling-light");
+      expect(view(light(), lamp("on", { brightness: 10, icon: "mdi:lamp" })).icon).toBe("mdi:lamp");
+    });
+
+    it("sets brightness_pct with light.turn_on on release", () => {
+      const result = onRelease({ frac: 0.3, startPos: 0.6, config: light(), stateObj: lamp("on", { brightness: 153 }) });
+      expect(result).toEqual({
+        action: { action: "perform-action", perform_action: "light.turn_on", target: { entity_id: "light.lamp" }, data: { brightness_pct: 30 } },
+        pending: 30,
+      });
+    });
+
+    it("switches an off light on with a drag", () => {
+      const stateObj = lamp("off", { brightness: null });
+      expect(isDraggable(light(), stateObj)).toBe(true);
+      expect(onRelease({ frac: 0.5, startPos: 0, config: light(), stateObj }).action.data).toEqual({ brightness_pct: 50 });
+    });
+
+    it("does nothing when the drag ends on the shown value", () => {
+      expect(onRelease({ frac: 0.6, config: light(), stateObj: lamp("on", { brightness: 153 }) })).toBeNull();
+      expect(onRelease({ frac: 0, config: light(), stateObj: lamp("off", { brightness: null }) })).toBeNull();
+    });
+
+    it("keeps the percent stable on the way brightness -> percent -> brightness_pct", () => {
+      // Home Assistant stores round(255 * pct / 100); reading that back must give the same percent.
+      for (let percent = 1; percent <= 100; percent += 1) {
+        const brightness = Math.round((255 * percent) / 100);
+        expect(view(light(), lamp("on", { brightness })).text, `${percent}`).toBe(`${percent}%`);
+      }
+    });
+
+    it("moves one percent with the arrow keys, also from off", () => {
+      expect(stepRelease({ direction: 1, config: light(), stateObj: lamp("on", { brightness: 153 }) }).action.data).toEqual({ brightness_pct: 61 });
+      expect(stepRelease({ direction: -1, config: light(), stateObj: lamp("on", { brightness: 153 }) }).pending).toBe(59);
+      expect(stepRelease({ direction: 1, config: light(), stateObj: lamp("off", { brightness: null }) }).pending).toBe(1);
+      expect(stepRelease({ direction: -1, config: light(), stateObj: lamp("off", { brightness: null }) })).toBeNull();
+      expect(stepRelease({ direction: 1, config: light(), stateObj: lamp("on", { brightness: 255 }) })).toBeNull();
+    });
+
+    it("steps from the optimistic value while a command is pending", () => {
+      expect(stepRelease({ direction: 1, config: light(), stateObj: lamp("on", { brightness: 153 }), pending: 80 }).pending).toBe(81);
+    });
+
+    it("shows the pending value and the value under the finger", () => {
+      expect(view(light(), lamp("on", { brightness: 153 }), 20).text).toBe("20%");
+      expect(view(light(), lamp("on", { brightness: 153 }), undefined, { dragPos: 0.42 }).text).toBe("42%");
+    });
+
+    it("cannot be dragged without a dimming color mode", () => {
+      expect(isDraggable(light(), lamp("on", { brightness: null, supported_color_modes: ["onoff"] }))).toBe(false);
+      expect(isDraggable(light(), makeState("light.lamp", "on", {}))).toBe(false);
+      expect(onRelease({ frac: 0.2, config: light(), stateObj: lamp("on", { supported_color_modes: ["onoff"] }) })).toBeNull();
+    });
+
+    it("cannot be dragged while unavailable, without drag, or with a pinned handle", () => {
+      expect(isDraggable(light(), lamp("unavailable"))).toBe(false);
+      expect(isDraggable(light({ drag: false }), lamp("on", { brightness: 10 }))).toBe(false);
+      expect(isDraggable(light({ handle_position: "end" }), lamp("on", { brightness: 10 }))).toBe(false);
+    });
+
+    it("waits as long as a cover for the answer", () => {
+      expect(pendingTimeoutMs(light())).toBe(SLOW_PENDING_TIMEOUT_MS);
+      expect(SLOW_PENDING_TIMEOUT_MS).toBe(COVER_PENDING_TIMEOUT_MS);
+    });
+  });
+
+  describe("media player volume", () => {
+    it("shows 0..1 as whole percent", () => {
+      expect(view(player(), tv("playing", { volume_level: 0.6 })).text).toBe("60%");
+      expect(view(player(), tv("playing", { volume_level: 0.6 })).fillPos).toBeCloseTo(0.6);
+      expect(view(player(), tv("paused", { volume_level: 0 })).text).toBe("0%");
+    });
+
+    it("shows an empty bar for a player that is off", () => {
+      expect(view(player(), tv("off"))).toMatchObject({ text: "0%", fillPos: 0, unavailable: false });
+    });
+
+    it("is unusable while unavailable", () => {
+      expect(view(player(), tv("unavailable", { volume_level: 0.5 })).unavailable).toBe(true);
+      expect(view(player(), tv("idle", { volume_level: 0.4 })).unavailable).toBe(false);
+      expect(view(player(), tv("standby", { volume_level: 0.4 })).unavailable).toBe(false);
+    });
+
+    it("shows a dash without blocking the card when an active player reports no volume, and cannot be dragged", () => {
+      expect(view(player(), tv("playing"))).toMatchObject({ text: "–", fillPos: 0, unavailable: false });
+      expect(isDraggable(player(), tv("idle"))).toBe(false);
+      expect(isDraggable(player(), tv("idle", { volume_level: 0.4 }))).toBe(true);
+    });
+
+    it("sets volume_level with media_player.volume_set on release", () => {
+      const result = onRelease({ frac: 0.35, startPos: 0.6, config: player(), stateObj: tv("playing", { volume_level: 0.6 }) });
+      expect(result).toEqual({
+        action: {
+          action: "perform-action", perform_action: "media_player.volume_set", target: { entity_id: "media_player.tv" }, data: { volume_level: 0.35 },
+        },
+        pending: 35,
+      });
+    });
+
+    it("moves one percent with the arrow keys", () => {
+      expect(stepRelease({ direction: 1, config: player(), stateObj: tv("playing", { volume_level: 0.6 }) }).action.data).toEqual({ volume_level: 0.61 });
+    });
+
+    it("cannot be dragged while the player is off", () => {
+      expect(isDraggable(player(), tv("off"))).toBe(false);
+      expect(onRelease({ frac: 0.5, config: player(), stateObj: tv("off") })).toBeNull();
+      expect(stepRelease({ direction: 1, config: player(), stateObj: tv("off") })).toBeNull();
+    });
+
+    it("cannot be dragged without the volume_set feature", () => {
+      expect(isDraggable(player(), tv("playing", { volume_level: 0.5, supported_features: 1 }))).toBe(false);
+      expect(isDraggable(player(), tv("playing", { volume_level: 0.5, supported_features: 4 | 1 }))).toBe(true);
+      expect(isDraggable(player(), makeState("media_player.tv", "playing", { volume_level: 0.5 }))).toBe(false);
+    });
+
+    it("waits as long as a cover for the answer", () => {
+      expect(pendingTimeoutMs(player())).toBe(SLOW_PENDING_TIMEOUT_MS);
+    });
+  });
+
+  describe("actions", () => {
+    it("toggles on tap and opens more-info on hold", () => {
+      expect(defaultActions(light(), lamp())).toEqual({
+        tap_action: { action: "perform-action", perform_action: "light.toggle", target: { entity_id: "light.lamp" } },
+        double_tap_action: { action: "none" },
+        hold_action: { action: "more-info" },
+      });
+      expect(defaultActions(player(), tv("playing", { supported_features: 4 | 128 | 256 })).tap_action).toEqual({
+        action: "perform-action", perform_action: "media_player.toggle", target: { entity_id: "media_player.tv" },
+      });
+    });
+
+    it("lets a player without power control play and pause, else opens more-info", () => {
+      const playPause = { action: "perform-action", perform_action: "media_player.media_play_pause", target: { entity_id: "media_player.tv" } };
+      expect(defaultActions(player(), tv("playing", { supported_features: 4 | 1 })).tap_action).toEqual(playPause);
+      expect(defaultActions(player(), tv("playing", { supported_features: 4 | 16384 })).tap_action).toEqual(playPause);
+      expect(defaultActions(player(), tv("playing", { supported_features: 4 | 128 | 1 })).tap_action).toEqual(playPause);
+      expect(defaultActions(player(), tv("playing", { supported_features: 4 | 128 })).tap_action).toEqual({ action: "more-info" });
+      expect(defaultActions(player(), tv("playing", { supported_features: 4 })).tap_action).toEqual({ action: "more-info" });
+    });
+  });
+
+  describe("no change for other cards", () => {
+    it("keeps a light in the state mode, also with bar.attribute", () => {
+      const config = normalizeConfig({ entity: "light.lamp", bar: { attribute: "brightness" } });
+      expect(config).toMatchObject({ mode: "state", settable_attribute: null, bar_entity: "light.lamp", bar_attribute: "brightness" });
+      expect(pendingTimeoutMs(config)).toBeUndefined();
+    });
+
+    it("keeps a value card on an unknown attribute read-only and its default actions", () => {
+      const config = normalizeConfig({ entity: "light.lamp", mode: "value", bar: { attribute: "color_temp" } });
+      expect(config).toMatchObject({ settable_attribute: null, drag: false });
+      expect(pendingTimeoutMs(config)).toBeUndefined();
+      expect(defaultActions(config, lamp()).tap_action).toEqual({ action: "more-info" });
+    });
+
+    it("does not set an attribute of a separate bar.entity", () => {
+      const config = normalizeConfig({ entity: "switch.x", mode: "value", bar: { entity: "light.lamp", attribute: "brightness" } });
+      expect(config.settable_attribute).toBeNull();
+      expect(isDraggable(config, makeState("switch.x", "on"))).toBe(false);
+    });
   });
 });

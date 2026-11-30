@@ -59,6 +59,81 @@ export const COVER_ICONS = Object.freeze({
 });
 export const COVER_DEFAULT_ICON = COVER_ICONS[COVER_STATE.CLOSED];
 
+/** State of a switched-off light or media player. */
+export const STATE_OFF = "off";
+export const LIGHT_DOMAIN = "light";
+export const MEDIA_PLAYER_DOMAIN = "media_player";
+/** Brightness steps per percent (`brightness` is 0..255). */
+const BRIGHTNESS_PER_PERCENT = 2.55;
+/** `supported_features` bit of `media_player.volume_set`. */
+export const MEDIA_PLAYER_VOLUME_SET = 4;
+/** The only color mode of a light that cannot be dimmed. */
+const LIGHT_ONOFF_MODE = "onoff";
+/** `supported_features` bits of a media player that decide the tap: pause, play, turn on, turn off. */
+const MEDIA_PLAYER_PAUSE = 1;
+const MEDIA_PLAYER_TURN_ON = 128;
+const MEDIA_PLAYER_TURN_OFF = 256;
+const MEDIA_PLAYER_PLAY = 16384;
+
+const playerFeatures = (stateObj) => {
+  const features = Number(stateObj?.attributes?.supported_features);
+  return Number.isFinite(features) ? features : 0;
+};
+
+/**
+ * Tap service of a media player: `toggle` needs turn on and turn off (a Sonos has neither and would answer with an
+ * error), then play / pause, else null (the tap opens more-info).
+ */
+function playerTapService(stateObj) {
+  const features = playerFeatures(stateObj);
+  if ((features & MEDIA_PLAYER_TURN_ON) !== 0 && (features & MEDIA_PLAYER_TURN_OFF) !== 0) return "toggle";
+  if ((features & (MEDIA_PLAYER_PAUSE | MEDIA_PLAYER_PLAY)) !== 0) return "media_play_pause";
+  return null;
+}
+
+/**
+ * Settable attributes (value mode with `bar.attribute` on the card's own entity): the bar shows the attribute as a
+ * percent and sets it with a service. One entry per domain and attribute:
+ *  - `toPercent(raw)`: attribute value -> percent 0..100; `data(percent)`: service data for a percent
+ *  - `supported(stateObj)`: the entity can be set at all (dimmable light, volume feature of a player)
+ *  - `dragWhenOff`: the bar can be dragged while the entity is off (a light switches on, a player refuses `volume_set`)
+ *  - `tapService(stateObj)`: service a tap calls on the entity, null when the entity supports none (the tap opens more-info)
+ * An entity that is off without the attribute counts as 0 %.
+ */
+export const SETTABLE_ATTRIBUTES = Object.freeze([
+  Object.freeze({
+    domain: LIGHT_DOMAIN,
+    attribute: "brightness",
+    service: "turn_on",
+    icon: "mdi:lightbulb",
+    dragWhenOff: true,
+    tapService: () => "toggle",
+    // A light that is on never shows 0 %: brightness 1 of 255 rounds to 0.
+    toPercent: (raw) => (raw > 0 ? Math.max(1, Math.round(raw / BRIGHTNESS_PER_PERCENT)) : 0),
+    data: (percent) => ({ brightness_pct: percent }),
+    supported: (stateObj) => {
+      const modes = stateObj?.attributes?.supported_color_modes;
+      return Array.isArray(modes) && modes.some((mode) => mode !== LIGHT_ONOFF_MODE);
+    },
+  }),
+  Object.freeze({
+    domain: MEDIA_PLAYER_DOMAIN,
+    attribute: "volume_level",
+    service: "volume_set",
+    icon: "mdi:volume-high",
+    dragWhenOff: false,
+    tapService: playerTapService,
+    toPercent: (raw) => Math.round(raw * 100),
+    data: (percent) => ({ volume_level: percent / 100 }),
+    supported: (stateObj) => (playerFeatures(stateObj) & MEDIA_PLAYER_VOLUME_SET) !== 0,
+  }),
+]);
+
+/** The settable attribute entry for `domain` and `attribute`, or null. */
+export function settableAttribute(domain, attribute) {
+  return SETTABLE_ATTRIBUTES.find((entry) => entry.domain === domain && entry.attribute === attribute) ?? null;
+}
+
 /** Interval of the local clock tick (timer and clock modes), in ms. */
 export const TICK_MS = 1000;
 

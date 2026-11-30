@@ -8,11 +8,13 @@
  * `min_temp` / `max_temp`), then preset / 0..100.
  * Step: `step` option, then the attribute `step`, else stepless.
  * A `cover` entity shows and sets its position (`current_position`, `cover.set_cover_position`), see "covers" below.
+ * A light (`brightness`) or media player (`volume_level`) with `bar.attribute` shows and sets that attribute as a
+ * percent, see "settable attributes" below.
  */
 
 import {
   ACTION, COVER_DEFAULT_ICON, COVER_DOMAIN, COVER_FEATURE, COVER_ICONS, COVER_POSITION_ATTRIBUTE, COVER_STATE,
-  HANDLE_FLEX, MAX_SNAP_DECIMALS, MIN_STEP, MODE, NOTICE, VALUE_SETTABLE_DOMAINS, infoActions,
+  HANDLE_FLEX, MAX_SNAP_DECIMALS, MIN_STEP, MODE, NOTICE, STATE_OFF, VALUE_SETTABLE_DOMAINS, infoActions, settableAttribute,
 } from "../constants.js";
 import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition } from "../util.js";
 
@@ -23,6 +25,8 @@ export const id = MODE.VALUE;
  * (Shelly, Z-Wave) reports `opening` / `closing` late, far later than the 3 s of a number entity.
  */
 export const COVER_PENDING_TIMEOUT_MS = 10000;
+/** Same wait for a settable attribute: Zigbee lights and media players report a new value late. */
+export const SLOW_PENDING_TIMEOUT_MS = COVER_PENDING_TIMEOUT_MS;
 
 /** Tolerance when counting steps (float noise of `(value - min) / step`). */
 const STEP_EPSILON = 1e-9;
@@ -170,14 +174,87 @@ function coverActions(config, stateObj) {
   };
 }
 
-/** Start timeout of a pending value in ms; undefined keeps the card default. */
-export const pendingTimeoutMs = (config) => (isCoverCard(config) ? COVER_PENDING_TIMEOUT_MS : undefined);
+// --- settable attributes -------------------------------------------------------------------------------------
+// A light or media player with `bar.attribute` (config.settable_attribute) shows the attribute as a percent and sets it
+// with the service of its table entry (see SETTABLE_ATTRIBUTES). An entity that is off without the attribute is 0 %.
+
+/** The table entry of the card's settable attribute, or null. */
+const settableOf = (config) => (
+  config?.settable_attribute ? settableAttribute(domainOf(config), config.settable_attribute) : null
+);
+
+/** Percent the entity reports: NaN when it has none (unusable), 0 while it is off. */
+function settablePercent(settable, stateObj) {
+  const raw = parseAttribute(stateObj, settable.attribute);
+  if (Number.isFinite(raw)) return settable.toPercent(raw);
+  return stateObj?.state === STATE_OFF ? 0 : NaN;
+}
 
 /**
- * A pending position stays while the cover travels towards it and has not got there yet (the entity reports
- * `opening` / `closing` before the position moves, or only at the end): the handle would swing back otherwise.
+ * The settable attribute can be set from the card: drag on, feature present, available, a readable value (a player
+ * that is idle without `volume_level` shows "–" and must not be dragged), not off unless allowed.
+ */
+function isSettableDraggable(config, stateObj, settable) {
+  if (!config.drag || config.handle_position !== HANDLE_FLEX) return false;
+  if (isUnavailable(stateObj) || !settable.supported(stateObj)) return false;
+  if (!Number.isFinite(settablePercent(settable, stateObj))) return false;
+  if (stateObj?.state === STATE_OFF && !settable.dragWhenOff) return false;
+  const { min, max } = range(config, stateObj);
+  return max > min;
+}
+
+/**
+ * View of a settable attribute: percent bar, the handle follows a drag or the optimistic value. An available entity
+ * that reports no value (a light with only the `onoff` color mode, a player without volume) shows "–" but keeps the
+ * card usable: its tap still switches the entity.
+ */
+function settableView(config, stateObj, pending, ctx, settable) {
+  const live = liveValue(config, stateObj, ctx);
+  const value = live ?? pending ?? settablePercent(settable, stateObj);
+  const icon = config.icon ?? stateObj?.attributes?.icon ?? settable.icon;
+  if (!Number.isFinite(value) && !isUnavailable(stateObj)) {
+    return buildView(config, { frac: 0, text: "–", unavailable: false, icon });
+  }
+  const { valid, frac, text, rangeOk } = measureValue(config, stateObj, value);
+  return buildView(config, { frac, text, unavailable: !valid, icon, notice: rangeOk ? null : NOTICE.INVALID_VALUE_RANGE });
+}
+
+/**
+ * Tap runs the service the entity supports (`toggle`, or play / pause for a player without power control), else it
+ * opens more-info; hold opens more-info.
+ */
+function settableActions(config, stateObj, settable) {
+  const service = settable.tapService(stateObj);
+  return {
+    tap_action: service
+      ? { action: ACTION.PERFORM, perform_action: `${domainOf(config)}.${service}`, target: { entity_id: config.entity } }
+      : { action: ACTION.MORE_INFO },
+    double_tap_action: { action: ACTION.NONE },
+    hold_action: { action: ACTION.MORE_INFO },
+  };
+}
+
+/** Start timeout of a pending value in ms; undefined keeps the card default. */
+export const pendingTimeoutMs = (config) => {
+  if (isCoverCard(config)) return COVER_PENDING_TIMEOUT_MS;
+  return settableOf(config) ? SLOW_PENDING_TIMEOUT_MS : undefined;
+};
+
+/**
+ * Wait of a pending value that `keepsPending` kept: null keeps the running timer (a settable attribute: the start
+ * timeout is the limit, however many other updates arrive), undefined takes the card default (a cover's travel).
+ */
+export const keptPendingTimeoutMs = (config) => (settableOf(config) ? null : undefined);
+
+/**
+ * A pending value stays while the entity has not reached it, the handle would swing back otherwise:
+ *  - a light or player (Zigbee, transitions) first reports the old or an intermediate value
+ *  - a cover travelling towards its position (the entity reports `opening` / `closing` before the position moves,
+ *    or only at the end)
  */
 export function keepsPending(config, stateObj, pending) {
+  const settable = settableOf(config);
+  if (settable) return Number.isFinite(pending) && settablePercent(settable, stateObj) !== pending;
   if (!isCoverCard(config) || !isMoving(stateObj) || !Number.isFinite(pending)) return false;
   const position = coverPosition(stateObj);
   if (!Number.isFinite(position)) return true;
@@ -225,6 +302,8 @@ export function valueAt(config, stateObj, frac) {
 /** The entity can be set from the card: settable domain, drag on, available, valid range, own bar. */
 export function isDraggable(config, stateObj) {
   if (isCoverCard(config)) return isCoverDraggable(config, stateObj);
+  const settable = settableOf(config);
+  if (settable) return isSettableDraggable(config, stateObj, settable);
   if (!config || !VALUE_SETTABLE_DOMAINS.includes(domainOf(config))) return false;
   if (!config.drag || config.bar_entity || config.handle_position !== HANDLE_FLEX) return false;
   if (isUnavailable(stateObj) || !Number.isFinite(parseNumericState(stateObj))) return false;
@@ -236,19 +315,38 @@ export function view(config, stateObj, pending, ctx) {
   if (isCoverCard(config)) {
     return hasPosition(stateObj) ? coverPositionView(config, stateObj, pending, ctx) : coverStateView(config, stateObj, pending);
   }
+  const settable = settableOf(config);
+  if (settable) return settableView(config, stateObj, pending, ctx, settable);
   const live = liveValue(config, stateObj, ctx);
   const { valid, frac, text, rangeOk } = measure(config, stateObj, live ?? pending);
   const icon = config.icon ?? stateObj?.attributes?.icon ?? "mdi:gauge";
   return buildView(config, { frac, text, unavailable: !valid, icon, notice: rangeOk ? null : NOTICE.INVALID_VALUE_RANGE });
 }
 
-/** Info actions (a tap opens more-info); a cover opens / closes on tap and stops on hold. */
+/**
+ * Info actions (a tap opens more-info); a cover opens / closes on tap and stops on hold; a settable attribute
+ * (light, player) toggles on tap and opens more-info on hold.
+ */
 export function defaultActions(config, stateObj) {
-  return isCoverCard(config) ? coverActions(config, stateObj) : infoActions();
+  if (isCoverCard(config)) return coverActions(config, stateObj);
+  const settable = settableOf(config);
+  return settable ? settableActions(config, stateObj, settable) : infoActions();
 }
 
 /** perform-action that sets the entity to `value`, plus the optimistic value. */
 function setValue(config, value) {
+  const settable = settableOf(config);
+  if (settable) {
+    return {
+      action: {
+        action: ACTION.PERFORM,
+        perform_action: `${settable.domain}.${settable.service}`,
+        target: { entity_id: config.entity },
+        data: settable.data(value),
+      },
+      pending: value,
+    };
+  }
   const domain = config.entity.split(".")[0];
   const cover = domain === COVER_DOMAIN;
   return {
@@ -262,10 +360,13 @@ function setValue(config, value) {
   };
 }
 
-/** Value now shown: the optimistic value, else the entity state (the position of a cover). */
-const currentValue = (config, stateObj, pending) => (
-  pending ?? (isCoverCard(config) ? coverPosition(stateObj) : parseNumericState(stateObj))
-);
+/** Value now shown: the optimistic value, else the entity state (the position of a cover, the percent of a settable attribute). */
+function currentValue(config, stateObj, pending) {
+  if (pending != null) return pending;
+  const settable = settableOf(config);
+  if (settable) return settablePercent(settable, stateObj);
+  return isCoverCard(config) ? coverPosition(stateObj) : parseNumericState(stateObj);
+}
 
 /**
  * Drag release: set the value under the handle. Null when it is unchanged, when the entity is not

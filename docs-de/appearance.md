@@ -40,7 +40,8 @@ bar_text: "{value}"
 
 - Das Attribut gehört zu `bar.entity`; ohne `bar.entity` gehört es zu `entity`. Der Attributname besteht aus
   Buchstaben, Ziffern und `_` (höchstens 64 Zeichen), alles andere wird mit Warnung ignoriert.
-- Mit Attribut ist die Bar nur lesend. `drag` hat keine Wirkung, der Griff behält seine normalen Aktionen. Im
+- Mit Attribut ist die Bar nur lesend, außer bei Licht-`brightness` und Player-`volume_level` mit `mode: value`
+  (siehe [Ein Attribut setzen](configuration.md#ein-attribut-setzen)). `drag` hat keine Wirkung, der Griff behält seine normalen Aktionen. Im
   Standardmodus `state` sitzt der Griff auf dem gemessenen Wert und lässt sich nicht ziehen. Tippen und Tasten
   funktionieren weiter.
 - Skala und Füllkante laufen wie in jedem Modus auf der Griffspur: der Strich eines Wertes steht bei diesem Wert

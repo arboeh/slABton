@@ -113,6 +113,24 @@ describe("bar.segments survive the form", () => {
     expect(JSON.stringify(barSection)).toContain('"origin"');
   });
 
+  it("keeps mode and bar.attribute of a light bar when another field changes", () => {
+    const config = { entity: "light.lamp", mode: "value", bar: { attribute: "brightness", unit: "%" } };
+    const { events, change } = editorFor(config);
+    change({ ...config, thickness: 56 });
+    expect(events.at(-1)).toMatchObject({ mode: "value", thickness: 56, bar: { attribute: "brightness", unit: "%" } });
+  });
+
+  it("offers the drag switch for a light or player bar in the value mode, and only there", () => {
+    const light = { entity: "light.lamp", mode: "value", bar: { attribute: "brightness" } };
+    const player = { entity: "media_player.tv", mode: "value", bar: { attribute: "volume_level" } };
+    expect(names(buildSchema(light))).toContain("drag");
+    expect(names(buildSchema(player))).toContain("drag");
+    // unknown attribute, separate bar entity or another domain: nothing to drag in the value section
+    expect(names(buildSchema({ ...light, bar: { attribute: "color_temp" } }))).not.toContain("drag");
+    expect(names(buildSchema({ ...light, bar: { entity: "light.other", attribute: "brightness" } }))).not.toContain("drag");
+    expect(names(buildSchema({ entity: "sensor.a", mode: "value", bar: { attribute: "brightness" } }))).not.toContain("drag");
+  });
+
   it("hands the segments back to the form", () => {
     const config = { entity: "cover.a", bar: { segments: SEGMENTS } };
     const { el, change } = editorFor(config);

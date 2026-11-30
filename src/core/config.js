@@ -17,7 +17,7 @@ import {
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
-  VALUE_SETTABLE_DOMAINS,
+  VALUE_SETTABLE_DOMAINS, settableAttribute,
 } from "./constants.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
@@ -397,7 +397,7 @@ function normalizeRange(raw, presetDefaults) {
     max,
     // Which bounds the user set explicitly (the counter mode prefers entity attributes over defaults).
     range_set: { min: toNumber(raw.min, null, -1e9, 1e9) != null, max: toNumber(raw.max, null, -1e9, 1e9) != null },
-    step: normalizeStep(raw.step),
+    step: normalizeStep(raw.step) ?? presetDefaults.step ?? null,
     unit: str(raw.unit) ?? presetDefaults.unit ?? null,
     decimals: toNumber(raw.decimals, presetDefaults.decimals ?? 1, 0, 6),
   };
@@ -1011,8 +1011,22 @@ function coverDefaults(mode, domain, barEntity) {
   return mode === MODE.VALUE && domain === COVER_DOMAIN && !barEntity ? { unit: COVER_POSITION_UNIT, decimals: 0 } : {};
 }
 
+/** A percent bar (whole percent, 0..100, step 1) for a settable attribute such as light brightness or player volume. */
+const SETTABLE_DEFAULTS = Object.freeze({ min: 0, max: 100, unit: "%", decimals: 0, step: 1 });
+
+/**
+ * The settable attribute of the card's own entity (value mode, `bar.attribute` without a separate `bar.entity`), or null.
+ * Only an explicit `mode: value` activates it: a light or player card in the state mode keeps its behaviour.
+ */
+function resolveSettable(mode, domain, { barEntity, entity, barAttribute }) {
+  if (mode !== MODE.VALUE || !barAttribute || barEntity !== entity) return null;
+  return settableAttribute(domain, barAttribute);
+}
+
 /** The value mode can only be dragged for entities it can set. */
-const isDragCapable = (mode, domain) => mode !== MODE.VALUE || VALUE_SETTABLE_DOMAINS.includes(domain) || domain === COVER_DOMAIN;
+const isDragCapable = (mode, domain, settable) => (
+  mode !== MODE.VALUE || VALUE_SETTABLE_DOMAINS.includes(domain) || domain === COVER_DOMAIN || settable != null
+);
 
 export function normalizeConfig(raw) {
   if (!isPlainObject(raw)) throw new Error("slabton-card: invalid configuration");
@@ -1023,13 +1037,16 @@ export function normalizeConfig(raw) {
   const domain = entity ? entity.split(".")[0] : "";
 
   const mode = pickEnum(raw.mode, MODES, inferMode(domain, { legacyCover: isLegacyCoverConfig(raw) }), "mode");
-  const { source, barEntity, barAttribute } = resolveBar(raw, entity);
+  const { source, barEntity: resolvedBarEntity, barAttribute } = resolveBar(raw, entity);
+  const settable = resolveSettable(mode, domain, { barEntity: resolvedBarEntity, entity, barAttribute });
+  // A settable attribute is the card's own value: the card handles it like the value mode of the entity itself.
+  const barEntity = settable ? null : resolvedBarEntity;
   const preset = pickEnum(source.preset, PRESET_NAMES, "none", "preset");
-  const presetDefaults = PRESETS[preset] ?? coverDefaults(mode, domain, barEntity);
+  const presetDefaults = PRESETS[preset] ?? (settable ? SETTABLE_DEFAULTS : coverDefaults(mode, domain, barEntity));
   const states = normalizeStates(raw.states, { actions: stickshiftRequested(raw.stickshift) });
   if (mode === MODE.STATE) warnUnreachableStates(states, domain);
   warnUnusedKeys(raw, mode);
-  const barOwnAttribute = Boolean(barAttribute && barEntity === entity);
+  const barOwnAttribute = Boolean(barAttribute && resolvedBarEntity === entity);
   const plainLayout = normalizeLayout(raw, mode);
   const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: plainLayout });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
@@ -1054,6 +1071,8 @@ export function normalizeConfig(raw) {
     bar_origin: barOrigin,
     // The bar measures an attribute of the main entity itself (no separate `bar.entity`).
     bar_own_attribute: barOwnAttribute,
+    // Name of the settable attribute the bar shows and sets (light `brightness`, player `volume_level`), else null.
+    settable_attribute: settable ? barAttribute : null,
     bar_text: normalizeText(raw.bar_text, "bar_text", mode),
     counter,
     timer: mode === MODE.TIMER ? normalizeTimer(raw, domain) : { ...TIMER_DEFAULTS },
@@ -1065,7 +1084,7 @@ export function normalizeConfig(raw) {
     states,
     hold_reverse: raw.hold_reverse === true,
     allow_unavailable_actions: normalizeAllowUnavailable(raw.allow_unavailable_actions, mode),
-    drag: raw.drag !== false && isDragCapable(mode, domain),
+    drag: raw.drag !== false && isDragCapable(mode, domain, settable),
     ...normalizeLock(raw),
     preset,
     ...range,

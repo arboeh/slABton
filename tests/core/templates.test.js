@@ -8,13 +8,13 @@ import {
 
 const withEntity = TEMPLATES.filter((template) => template.build);
 const SAMPLE_MODES = {
-  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", battery: "value",
+  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", light: "value", battery: "value",
 };
 
 describe("catalog", () => {
   it("has the phase A and B templates in order with unique ids", () => {
     const ids = TEMPLATES.map((template) => template.id);
-    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "battery"]);
+    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "light", "battery"]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -50,7 +50,7 @@ describe("build", () => {
 
   it("asks for an entity exactly where the config needs one", () => {
     expect(findTemplate("clock").entity).toBeNull();
-    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "battery"]) {
+    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "light", "battery"]) {
       expect(findTemplate(id).entity.domains.length).toBeGreaterThan(0);
     }
   });
@@ -82,6 +82,25 @@ describe("build", () => {
     const { segments } = findTemplate("shutter").build("cover.living_room").bar;
     expect(segments.on_color).toBe("var(--slabton-shutter-open-color, #2196f3)");
     expect(segments.off_color).toBe("var(--slabton-shutter-closed-color, #757575)");
+  });
+
+  it("expands the light to a brightness bar that is set explicitly in the value mode", () => {
+    const config = findTemplate("light").build("light.lamp");
+    expect(config).toEqual({ entity: "light.lamp", mode: "value", bar: { attribute: "brightness", unit: "%" } });
+    expect(normalizeConfig(config)).toMatchObject({
+      mode: "value", settable_attribute: "brightness", bar_entity: null, drag: true, unit: "%", decimals: 0, min: 0, max: 100, step: 1,
+    });
+  });
+
+  it("expands the volume to a volume bar that is set explicitly in the value mode", () => {
+    const config = findTemplate("volume").build("media_player.tv");
+    expect(config).toEqual({ entity: "media_player.tv", mode: "value", bar: { attribute: "volume_level", unit: "%" } });
+    expect(normalizeConfig(config)).toMatchObject({ mode: "value", settable_attribute: "volume_level", drag: true, step: 1 });
+  });
+
+  it("keeps the sample of the light and the volume tile at 60 percent", () => {
+    expect(findTemplate("light").sample.attributes.brightness).toBe(153);
+    expect(findTemplate("volume").sample.attributes.volume_level).toBe(0.6);
   });
 
   it("expands the battery to the soc preset", () => {
@@ -146,6 +165,8 @@ describe("entity question", () => {
     expect(entityFilter(findTemplate("thermostat").entity)).toEqual([{ domain: ["climate"] }]);
     expect(entityFilter(findTemplate("shutter").entity)).toEqual([{ domain: ["cover"] }]);
     expect(entityFilter(findTemplate("battery").entity)).toEqual([{ domain: ["sensor"], device_class: ["battery"] }]);
+    expect(entityFilter(findTemplate("volume").entity)).toEqual([{ domain: ["media_player"] }]);
+    expect(entityFilter(findTemplate("light").entity)).toEqual([{ domain: ["light"] }]);
     expect(entityFilter(null)).toEqual([]);
   });
 

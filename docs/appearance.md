@@ -40,7 +40,8 @@ bar_text: "{value}"
 
 - The attribute belongs to `bar.entity`; without `bar.entity` it belongs to `entity`. The attribute name uses
   letters, digits and `_` (at most 64 characters), anything else is ignored with a warning.
-- The bar is read-only with an attribute. `drag` has no effect, the handle keeps its normal actions. In the default
+- The bar is read-only with an attribute, except light `brightness` and media player `volume_level` with `mode: value`
+  (see [Setting an attribute](configuration.md#setting-an-attribute)). `drag` has no effect, the handle keeps its normal actions. In the default
   `state` mode the handle sits on the measured value and cannot be dragged. Tap and keys still work.
 - The scale and the fill edge follow the handle track like in every mode: the tick of a value stands under the handle
   centre at that value, and the fill ends there.

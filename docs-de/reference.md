@@ -20,13 +20,29 @@ Details zu `bar.attribute` (siehe [Bar-Wert](appearance.md#bar-wert-aus-einem-at
   Entity (Uhr) wird das Attribut mit Warnung ignoriert.
 - Wert: eine Zahl oder ein Text, der wie der Zustand als Zahl lesbar ist (`"1e5"` zählt). Alles andere ist ungültig.
 - `scale.ticks` zählt Abschnitte: `ticks: 7` zeichnet 8 Striche.
-- Die Bar ist nur lesend. Die Gestensperre folgt nur dem Haupt-Entity; ein kaputtes Attribut zeigt den Hinweis und
+- Die Bar ist nur lesend, außer bei den setzbaren Attributen weiter unten. Die Gestensperre folgt nur dem Haupt-Entity; ein kaputtes Attribut zeigt den Hinweis und
   lässt Tippen, Doppeltippen und Halten weiter zu.
 - `mode: value` mit Attribut folgt für Griff und Sperre dem Zustand des Haupt-Entities. Für Climate den
   Standard-Modus lassen; bei Cover siehe [Covers](#covers).
 - Im Modus `state` sitzt der Griff auf dem gemessenen Wert (nicht ziehbar), wenn die Bar das Haupt-Entity misst; mit
   eigener `bar.entity` bleibt er auf dem Zustand. In `timer`, `counter` und `lock` folgt der Griff weiter dem Modus,
   nur Füllung und Skala zeigen das Attribut.
+
+## Setzbare Attribute
+
+Details zu [Ein Attribut setzen](configuration.md#ein-attribut-setzen). Mit `mode: value` und `bar.attribute` der eigenen Entity der Karte (ohne `bar.entity`) setzt die Bar diese Attribute:
+
+| Domain | Attribut | Anzeige | Service | Setzbar, wenn |
+| --- | --- | --- | --- | --- |
+| `light` | `brightness` | `brightness / 2.55`, ganze Prozent, mindestens 1 % bei Ein | `light.turn_on` mit `brightness_pct` | `supported_color_modes` hat einen anderen Modus als `onoff`; auch bei Aus (schaltet das Licht ein) |
+| `media_player` | `volume_level` | `volume_level * 100`, ganze Prozent | `media_player.volume_set` mit `volume_level` | `supported_features` hat Bit 4 (Lautstärke setzen); nicht bei Aus |
+
+- Vorgaben: `min: 0`, `max: 100`, `step: 1`, `unit: "%"`, `decimals: 0`. Ausdrückliche Optionen gewinnen. Es gelten die Regeln `drag` und `handle_position: flex` des Modus value.
+- Eine Entity mit Zustand `off` ohne das Attribut (ein Licht meldet `brightness: null`, ein Player kein `volume_level`) zählt als 0 %. `unavailable` und `unknown` sind wie in jeder Wert-Bar ungültig. Eine aktive Entity ohne das Attribut zeigt „–“, lässt sich nicht ziehen und behält ihren Tipp.
+- Standard-Aktionen: Tipp schaltet um (`light.toggle`, `media_player.toggle`; ein Player ohne Ein und Aus: `media_player.media_play_pause`, sonst More-Info), Halten öffnet More-Info, Doppeltipp tut nichts. Konfigurierte Aktionen gewinnen.
+- Der optimistische Wert wartet bis zu 10 s auf die Entity, wie ein Cover, und bleibt, solange die Entity zuerst andere Werte meldet. Prozent und `brightness` laufen ohne Drift hin und zurück (Home Assistant speichert `round(255 * pct / 100)`).
+- Nicht abgedeckt: ein getrenntes `bar.entity`, das geschrieben wird, weitere Attribute (Farbtemperatur, Farbe), Gruppen-Lautstärke, relative Lautstärke-Schritte (`volume_up` / `volume_down` ohne Lautstärke setzen).
+- Die Schnellstart-Kacheln Lautstärke und Licht filtern nur nach Domain. Die Karte prüft die Funktion zur Laufzeit und bleibt ohne sie nur lesend.
 
 ## Covers
 

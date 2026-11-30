@@ -29,6 +29,8 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Thermostat | a `climate.*` entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; the mode stays `state` |
 | Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open; the colors are `var(--slabton-shutter-closed-color, #757575)` and `var(--slabton-shutter-open-color, #2196f3)`) |
 | Balance | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
+| Volume | a `media_player.*` entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
+| Light | a `light.*` entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Battery | a battery `sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
 
 - The result is a normal config: every option stays editable in the form and in the code editor, nothing refers back to the tile.
@@ -38,6 +40,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Thermostat** only reads the measured temperature (read-only bar, the handle keeps its normal actions). The range comes from `min_temp` / `max_temp` of the entity.
 - **Shutter** lists every `cover.*`, not only shutters: a garage door or gate shows up too, and a tap switches it without asking. Choose the entity with care. The slat colors follow the variables `--slabton-shutter-open-color` and `--slabton-shutter-closed-color` (theme, a parent of the card or card-mod on `:host`); without them the card stays blue and grey, see [Segmented bar](appearance.md#segmented-bar).
 - **Balance** fills from the middle of the range, so a range of -100 to 100 makes 0 the neutral point; the handle sets the entity. For a range that is not symmetric (for example -50 to 100) set `bar.origin: 0` yourself, see [Fill from an origin](appearance.md#fill-from-an-origin).
+- **Volume** and **Light** list every `media_player.*` and `light.*` (the picker only filters by domain). A player without the volume feature and a light that cannot be dimmed (only the `onoff` color mode) cannot be dragged; the tap still works. See [Setting an attribute](#setting-an-attribute).
 - **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `preset: soc` yourself. The tile shows the level only; there is no charging animation yet.
 
 ## General options
@@ -78,6 +81,30 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 A `cover` entity runs in the `value` mode without further options: drag sets the position, tap toggles, hold stops, see [Covers](modes.md#covers).
 
 `call-service` (with `service` / `service_data`) is accepted as a deprecated alias of `perform-action` and may be removed in a later version.
+
+## Setting an attribute
+
+With `mode: value` and a `bar.attribute` of the card's own entity, the bar can also **set** that attribute. Two attributes are known:
+
+| Entity | `bar.attribute` | Service | Notes |
+| --- | --- | --- | --- |
+| `light.*` | `brightness` | `light.turn_on` with `brightness_pct` | 0 to 255 shown as whole percent; a light that is on never shows 0 % |
+| `media_player.*` | `volume_level` | `media_player.volume_set` with `volume_level` | 0 to 1 shown as whole percent |
+
+```yaml
+type: custom:slabton-card
+entity: light.living_room
+mode: value
+bar:
+  attribute: brightness
+```
+
+- Unit `%`, range 0 to 100, step 1 and no decimals are the defaults; `min`, `max`, `step`, `unit` and `decimals` still override them. Keep `min` and `max` within 0 to 100: a value outside is sent as it is (for example `brightness_pct: 500`) and Home Assistant rejects it.
+- Drag the handle or use the arrow keys (1 % per press). The bar keeps the new value until the entity reports it, at most 10 s (also when it first reports the old value, as Zigbee lights do).
+- **Off** shows an empty bar. Dragging a light switches it on at the chosen brightness. A player that is off cannot be dragged (many integrations refuse `volume_set` while off): a tap switches it on first.
+- A tap runs `light.toggle` or `media_player.toggle`. A player without turn-on and turn-off uses `media_player.media_play_pause`, and opens more-info when it has neither. A hold opens more-info. `tap_action`, `double_tap_action` and `hold_action` override this like everywhere else.
+- The entity must support it: a light needs a dimming color mode (more than `onoff`), a player the volume-set feature. Otherwise the bar is read-only: an active entity without the attribute shows "–", a value it does report stays visible (the tap still works).
+- Only with an explicit `mode: value`. A light or player card in the `state` mode (the default) does not change, also with `bar.attribute`. Other attributes and a separate `bar.entity` stay read-only. Light groups and players with only relative volume steps are not covered.
 
 ## Switch states and handle zones
 

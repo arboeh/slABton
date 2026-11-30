@@ -149,6 +149,35 @@ export const TEMPLATES = Object.freeze([
     build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, bar: { origin: "center" } }),
   }),
   entry({
+    id: "volume",
+    icon: "mdi:volume-high",
+    labelKey: "editor.template.volume",
+    descriptionKey: "editor.template.volume_desc",
+    // The picker only filters by domain; a player without the volume feature shows its volume but cannot be dragged.
+    entity: { domains: ["media_player"] },
+    sample: {
+      entity: "media_player.sample",
+      state: "playing",
+      attributes: { friendly_name: "Speaker", volume_level: 0.6, supported_features: 4 },
+    },
+    // Explicit `mode: value`: a player card in the state mode stays unchanged. Percent, drag and toggle come with the attribute.
+    build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, bar: { attribute: "volume_level", unit: "%" } }),
+  }),
+  entry({
+    id: "light",
+    icon: "mdi:lightbulb",
+    labelKey: "editor.template.light",
+    descriptionKey: "editor.template.light_desc",
+    // The picker only filters by domain; a light that cannot be dimmed shows its brightness but cannot be dragged.
+    entity: { domains: ["light"] },
+    sample: {
+      entity: "light.sample",
+      state: "on",
+      attributes: { friendly_name: "Light", brightness: 153, supported_color_modes: ["brightness"] },
+    },
+    build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, bar: { attribute: "brightness", unit: "%" } }),
+  }),
+  entry({
     id: "battery",
     icon: "mdi:battery-70",
     labelKey: "editor.template.battery",
