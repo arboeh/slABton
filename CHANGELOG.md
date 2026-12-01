@@ -22,11 +22,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 - The visual editor's drag switch for a light or player bar also shows when `bar.entity` names the card's own entity (the config already allowed setting then).
 - The editor hint color uses the theme's `--error-color` without a hard-coded fallback.
+- `preset:` on a settable attribute (light brightness, player volume) no longer bypasses the 0 to 100 range; it is ignored with a console warning.
 
 ### Changed
 
 - A card with `mode: value` and `bar.attribute: brightness` (on a `light.*`) or `bar.attribute: volume_level` (on a `media_player.*`) used to be read-only and showed the raw value (0 to 255, 0 to 1). It is now a percent bar that can be set, and `min`, `max`, `step`, `unit` and `decimals` count in percent: an old `max: 1` or `max: 255` no longer fits, remove it (or set `drag: false` to keep the bar read-only).
-- Setting an attribute (light brightness, player volume): a value that is next to the one you set now counts as reached once the entity has moved from its old value (tolerance 1 point for a light, 5 for a player, whose steps of 0.05 report e.g. 55 for 53), so the bar no longer holds your value for 10 s and then jumps. An update that leaves the entity at its old value still keeps the value (arrow key steps of 1 %).
+- Setting an attribute (light brightness, player volume): a value that is next to the one you set and lies at or beyond it, seen from the old value, counts as reached once the entity has moved (tolerance 1 point for a light, 5 for a player, whose steps of 0.05 report e.g. 55 for 53), so the bar no longer holds your value for 10 s and then jumps. A value that stops short of the target keeps the bar pending until the 10 s timeout; the handle stays on the target. An update that leaves the entity at its old value still keeps the value (arrow key steps of 1 %).
 - Setting an attribute: dragging a light to 0 % now calls `light.turn_off` instead of `light.turn_on` with `brightness_pct: 0`, which integrations treat differently. A player is never turned off by the volume bar.
 - Setting an attribute: an explicit `min` or `max` outside 0 to 100 is limited to 0 or 100 with a console warning (before, `max: 500` sent `brightness_pct: 500` and Home Assistant rejected it). If `max` is then not greater than `min`, the card shows the configuration error.
 - The Shutter quick start tile writes its slat colors as `var(--slabton-shutter-open-color, #2196f3)` and `var(--slabton-shutter-closed-color, #757575)`. Without the variables nothing changes; a theme can now set them without touching the card YAML.

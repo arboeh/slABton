@@ -1435,6 +1435,17 @@ describe("min / max of a settable attribute", () => {
     expect(() => normalizeConfig({ ...lightBase, bar: { attribute: "brightness", min: 150, max: 200 } })).toThrow(/max must be greater than min/);
   });
 
+  it("ignores a preset on a settable attribute with a warning and keeps 0..100", () => {
+    for (const preset of ["energy", "thermometer"]) {
+      const warn = warnSpy();
+      for (const extra of [{ bar: { attribute: "brightness", preset } }, { entity: "media_player.tv", bar: { attribute: "volume_level", preset } }, { preset, bar: { attribute: "brightness" } }]) {
+        const config = normalizeConfig({ ...lightBase, ...extra });
+        expect(config).toMatchObject({ min: 0, max: 100, unit: "%" });
+      }
+      expect(warn.mock.calls.flat().join(" ")).toContain(`preset ${preset} has no effect`);
+    }
+  });
+
   it("leaves other entities alone (no limit, no warning)", () => {
     const warn = warnSpy();
     expect(rangeOf({ entity: "sensor.x", min: -50, max: 500 })).toEqual({ min: -50, max: 500 });

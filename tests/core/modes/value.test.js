@@ -429,8 +429,38 @@ describe("settable attributes", () => {
       expect(keepsPending(light(), lamp("on", { brightness: 130 }), 51, origin)).toBe(false); // 51 % reported
       expect(keepsPending(light(), lamp("on", { brightness: 125 }), 49, origin)).toBe(false); // 49 %
       expect(keepsPending(light(), lamp("on", { brightness: 140 }), 51, origin)).toBe(true); // 55 %: too far
-      // 50 % reported for 51 asked: next to it, and moved away from the origin of 49 %
-      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 51, lamp("on", { brightness: 125 }))).toBe(false);
+      // 50 % reported for 51 asked, origin 49 %: still short of the target, so the value is held until the timeout
+      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 51, lamp("on", { brightness: 125 }))).toBe(true);
+    });
+
+    it("keeps the target while a report lies between the origin and the target", () => {
+      const origin = lamp("on", { brightness: 128 }); // 50 %
+      expect(keepsPending(light(), lamp("on", { brightness: 151 }), 60, origin)).toBe(true); // 59 %: next to 60, but on the way
+      expect(keepsPending(light(), lamp("on", { brightness: 153 }), 60, origin)).toBe(false); // 60 %: exact
+      expect(keepsPending(light(), lamp("on", { brightness: 155 }), 60, origin)).toBe(false); // 61 %: beyond, within the tolerance
+    });
+
+    it("keeps the target of a move downwards while a report lies between", () => {
+      const origin = lamp("on", { brightness: 153 }); // 60 %
+      expect(keepsPending(light(), lamp("on", { brightness: 130 }), 50, origin)).toBe(true); // 51 %: on the way
+      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 50, origin)).toBe(false); // 50 %: exact
+    });
+
+    it("treats a target equal to the origin as reached when the entity reports the value", () => {
+      const origin = lamp("on", { brightness: 128 }); // 50 %
+      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 50, origin)).toBe(false);
+      expect(keepsPending(light(), lamp("on", { brightness: 130 }), 50, origin)).toBe(false); // 51 %: within the tolerance
+    });
+
+    it("holds the target when the origin differs from the base (50 -> 51, report 40, then 50)", () => {
+      const origin = lamp("on", { brightness: 128 }); // 50 %
+      expect(keepsPending(light(), lamp("on", { brightness: 102 }), 51, origin)).toBe(true); // 40 %
+      expect(keepsPending(light(), lamp("on", { brightness: 128 }), 51, origin)).toBe(true); // 50 %: the old value
+    });
+
+    it("falls back to the tolerance alone without an origin", () => {
+      expect(keepsPending(light(), lamp("on", { brightness: 130 }), 51)).toBe(false);
+      expect(keepsPending(light(), lamp("on", { brightness: 140 }), 51)).toBe(true);
     });
 
     it("keeps a one percent arrow key step until the entity left its origin", () => {
@@ -589,6 +619,13 @@ describe("settable attributes", () => {
       expect(keepsPending(player(), tv("playing", { volume_level: 0.55 }), 53, origin)).toBe(false);
       expect(keepsPending(player(), tv("playing", { volume_level: 0.5 }), 53, origin)).toBe(true);
       expect(keepsPending(player(), tv("playing", { volume_level: 0.7 }), 53, origin)).toBe(true);
+    });
+
+    it("keeps the target while a report lies between the origin and the target (60 asked from 50)", () => {
+      const origin = tv("playing", { volume_level: 0.5 });
+      expect(keepsPending(player(), tv("playing", { volume_level: 0.55 }), 60, origin)).toBe(true); // within 5, but on the way
+      expect(keepsPending(player(), tv("playing", { volume_level: 0.6 }), 60, origin)).toBe(false);
+      expect(keepsPending(player(), tv("playing", { volume_level: 0.62 }), 60, origin)).toBe(false); // overshoot
     });
 
     it("never calls turn_off at zero percent", () => {

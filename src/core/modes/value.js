@@ -247,15 +247,17 @@ export const pendingTimeoutMs = (config) => {
 export const keptPendingTimeoutMs = (config) => (settableOf(config) ? null : undefined);
 
 /**
- * The entity has reached the held percent `pending`: it reports exactly that, or (within the `pendingTolerance` of the
- * entry) a value next to it that differs from the one before the input (`origin`). Without the second condition the
- * old value would pass for "near enough" at a one percent arrow key step.
+ * The entity has reached the held percent `pending`: it reports exactly that, or a value within the `pendingTolerance`
+ * of the entry that lies at or beyond it, seen from the one before the input (`origin`). A value between `origin` and
+ * `pending` is an intermediate step of the move (a quick second arrow key press, a transition) and keeps the pending
+ * value; so does the old value itself, which would pass for "near enough" at a one percent step otherwise.
  */
 function reachedPending(settable, stateObj, pending, origin) {
   const percent = settablePercent(settable, stateObj);
   if (percent === pending) return true;
-  if (!Number.isFinite(percent) || Math.abs(percent - pending) > settable.pendingTolerance) return false;
-  return percent !== settablePercent(settable, origin);
+  if (!Number.isFinite(percent) || Math.abs(percent - pending) > (settable.pendingTolerance ?? 0)) return false;
+  const originPercent = settablePercent(settable, origin);
+  return !((percent - pending) * (pending - originPercent) < 0);
 }
 
 /**

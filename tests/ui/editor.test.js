@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../src/core/i18n.js";
 import { SlabtonCardEditor, buildSchema, cleanConfig, validationHints } from "../../src/ui/editor.js";
@@ -142,7 +143,7 @@ describe("bar.segments survive the form", () => {
   });
 
   it("styles the hints with the theme's error color only (no hex fallback)", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/ui/editor.js"), "utf8");
+    const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/ui/editor.js"), "utf8");
     expect(source).toContain("color: var(--error-color);");
     expect(source).not.toMatch(/var\(--error-color,/);
   });

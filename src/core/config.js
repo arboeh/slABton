@@ -1060,7 +1060,9 @@ export function normalizeConfig(raw) {
   // A settable attribute is the card's own value: the card handles it like the value mode of the entity itself.
   const barEntity = settable ? null : resolvedBarEntity;
   const preset = pickEnum(source.preset, PRESET_NAMES, "none", "preset");
-  const presetDefaults = PRESETS[preset] ?? (settable ? SETTABLE_DEFAULTS : coverDefaults(mode, domain, barEntity));
+  // A preset sets range, unit and icon of a sensor; a settable attribute is always 0..100 percent.
+  if (settable && preset !== "none") warn(`preset ${preset} has no effect on a settable attribute and was ignored`);
+  const presetDefaults = settable ? SETTABLE_DEFAULTS : (PRESETS[preset] ?? coverDefaults(mode, domain, barEntity));
   const states = normalizeStates(raw.states, { actions: stickshiftRequested(raw.stickshift) });
   if (mode === MODE.STATE) warnUnreachableStates(states, domain);
   warnUnusedKeys(raw, mode);
