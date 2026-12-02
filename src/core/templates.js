@@ -12,7 +12,7 @@
  * More fields can be added later without breaking users of the catalog.
  */
 
-import { MODE } from "./constants.js";
+import { MEDIA_KEYS, MODE } from "./constants.js";
 import { isPlainObject } from "./util.js";
 
 /** Keys Home Assistant manages on a card: the quick start keeps them when it replaces the other options. */
@@ -37,6 +37,9 @@ const SHUTTER_GAP = 3;
 const SHUTTER_THICKNESS = 64;
 const SHUTTER_OPEN_COLOR = "var(--slabton-shutter-open-color, #2196f3)";
 const SHUTTER_CLOSED_COLOR = "var(--slabton-shutter-closed-color, #757575)";
+
+/** `supported_features` of the player tile's sample: every media key (see `MEDIA_KEYS`). */
+const PLAYER_SAMPLE_FEATURES = MEDIA_KEYS.reduce((bits, key) => bits | key.feature, 0);
 
 const entry = (fields) => Object.freeze({
   entity: null,
@@ -162,6 +165,22 @@ export const TEMPLATES = Object.freeze([
     },
     // Explicit `mode: value`: a player card in the state mode stays unchanged. Percent, drag and toggle come with the attribute.
     build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, bar: { attribute: "volume_level", unit: "%" } }),
+  }),
+  entry({
+    id: "player",
+    icon: "mdi:play-pause",
+    labelKey: "editor.template.player",
+    descriptionKey: "editor.template.player_desc",
+    // The picker only filters by domain; the keys come from the player's `supported_features`, a key it lacks is not drawn.
+    entity: { domains: ["media_player"] },
+    sample: {
+      entity: "media_player.sample",
+      state: "playing",
+      // Pause (1), previous track (16), next track (32), stop (4096) and play (16384): all five keys.
+      attributes: { friendly_name: "Speaker", supported_features: PLAYER_SAMPLE_FEATURES },
+    },
+    // Stickshift without `states`: the points are the media keys. `mode: state` is the default of a player, set for clarity.
+    build: (entityId) => ({ entity: entityId, mode: MODE.STATE, stickshift: true }),
   }),
   entry({
     id: "light",

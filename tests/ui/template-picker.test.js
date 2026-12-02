@@ -30,7 +30,7 @@ describe("tiles", () => {
     const { picker } = mount();
     const tiles = [...root(picker).querySelectorAll(".tile")];
     expect(tiles.map((el) => el.dataset.template)).toEqual([
-      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "light", "battery",
+      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery",
     ]);
     for (const el of tiles) {
       expect(el.tagName).toBe("BUTTON");
@@ -58,7 +58,7 @@ describe("tiles", () => {
   it("puts a live preview card with the example state into every tile except none", () => {
     const { picker } = mount();
     const modes = {
-      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", light: "value", battery: "value",
+      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
     };
     for (const [id, mode] of Object.entries(modes)) {
       const preview = tile(picker, id).querySelector(".preview");
@@ -368,7 +368,7 @@ describe("choosing", () => {
     const { picker } = mount();
     tile(picker, "timer").click();
     root(picker).querySelector(".button:not(.filled)").click();
-    expect(root(picker).querySelectorAll(".tile")).toHaveLength(11);
+    expect(root(picker).querySelectorAll(".tile")).toHaveLength(12);
   });
 
   it.each([

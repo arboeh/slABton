@@ -30,6 +30,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open; the colors are `var(--slabton-shutter-closed-color, #757575)` and `var(--slabton-shutter-open-color, #2196f3)`) |
 | Balance | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
 | Volume | a `media_player.*` entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
+| Player | a `media_player.*` entity | `entity`, `mode: state`, `stickshift: true` (media keys, see [Media keys](modes.md#media-keys)) |
 | Light | a `light.*` entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Battery | a battery `sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
 
@@ -42,6 +43,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Balance** fills from the middle of the range, so a range of -100 to 100 makes 0 the neutral point; the handle sets the entity. For a range that is not symmetric (for example -50 to 100) set `bar.origin: 0` yourself, see [Fill from an origin](appearance.md#fill-from-an-origin).
 - **Volume** and **Light** list every `media_player.*` and `light.*` (the picker only filters by domain). A player without the volume feature and a light that cannot be dimmed (only the `onoff` color mode) cannot be dragged; the tap still works. See [Setting an attribute](#setting-an-attribute).
 - **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `preset: soc` yourself. The tile shows the level only; there is no charging animation yet.
+- **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
 
 ## General options
 

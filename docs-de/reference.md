@@ -65,6 +65,18 @@ Details zu `stickshift:` (siehe [Modus state](modes.md#stickshift)):
 - Nicht unterstützt: Stickshift in den anderen Modi, mit `bar.attribute` auf der Haupt-Entity, mit einem Griff, der dem Zustand nicht folgt (`handle_position` außer `flex` wird auf `flex` zurückgesetzt).
 - Bekannte Grenze: Die Punktgröße ist der einzige Schutz gegen Überlappen; ohne `length` hat die Bar ihre natürliche Breite und die Karte kann nicht warnen.
 
+### Medientasten
+
+Details zu den Medientasten (siehe [Modus state](modes.md#medientasten)):
+
+- Werden zur Laufzeit aus `supported_features` eines `media_player` mit `stickshift` und ohne `states` abgeleitet. Bits: 16 vorheriger Titel, 32 nächster Titel, 1 Pause, 4096 Stopp, 16384 Abspielen. Tasten ohne ihr Bit werden nicht gezeichnet und nie aufgerufen.
+- Die Taste-Werte `previous`, `stop`, `pause`, `play`, `next` sind intern. Ein konfigurierter Zustand mit so einem Wert ist ein gewöhnlicher Zustand.
+- Aktive Taste aus dem Zustand des Players: `playing`, `buffering` = Abspielen; `paused` = Pause; `idle`, `standby`, `off`, `on` = Stopp; jeder andere Zustand = keine aktive Taste. Ein ausstehender Wert gewinnt wie sonst.
+- Aktionspunkte (vorheriger, nächster Titel): kein ausstehender Wert, nie aktiv, `aria-label` ist ihr Name, beim Ziehen kein Rastpunkt. Loslassen des Griffs über ihnen führt den Service aus wie ein Tipp.
+- Service: `media_player.<service>` mit `target.entity_id` der Karten-Entity, ohne `data`.
+- Standard-Tipp der Tasten: `none`. Doppeltipp und Halten wirken nur auf dem aktiven Punkt, wie bei anderen Zuständen.
+- Der Marker `momentary` entsteht nur zur Laufzeit; in YAML lässt er sich nicht setzen (wird ignoriert).
+
 ## Entwicklung
 
 ```bash

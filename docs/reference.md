@@ -64,6 +64,18 @@ Details of `stickshift:` (see [Mode state](modes.md#stickshift)):
 - Not supported: stickshift in the other modes, with `bar.attribute` on the main entity, with a handle that does not follow the state (`handle_position` other than `flex` is set back to `flex`).
 - Known limit: the point size is the only guard against overlap; with `length` unset the bar has its natural width and the card cannot warn.
 
+### Media keys
+
+Details of the media keys (see [Mode state](modes.md#media-keys)):
+
+- Derived at runtime from `supported_features` of a `media_player` with `stickshift` and no `states`. Bits: 16 previous track, 32 next track, 1 pause, 4096 stop, 16384 play. Keys without their bit are not drawn and never called.
+- Key values `previous`, `stop`, `pause`, `play`, `next` are internal. A configured state with such a value is an ordinary state.
+- Active key from the player state: `playing`, `buffering` = play; `paused` = pause; `idle`, `standby`, `off`, `on` = stop; any other state = no active key. A pending value wins as usual.
+- Action points (previous, next): no pending value, never active, `aria-label` = their name, not a snap target for drag. A drag release over them runs the service like a tap.
+- Service: `media_player.<service>` with `target.entity_id` of the card entity, no `data`.
+- Default tap of the keys: `none`. Double tap and hold work on the active point only, as for other states.
+- The `momentary` marker is set at runtime only; YAML cannot set it (ignored).
+
 ## Development
 
 ```bash

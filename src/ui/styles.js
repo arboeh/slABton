@@ -460,8 +460,12 @@ function stickshiftCss() {
     .sx-pt ha-icon, .sx-pt .sx-text { color: color-mix(in srgb, var(--slabton-sx-c, ${ink}) 60%, ${ink}); }
     .sx-pt:active { transform: translate(-50%, -50%) scale(0.94); }
     .sx-pt:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+    /* Action point (previous / next track): its handle never moves, so the state layer lights up once after a tap. */
+    .sx-pt.flash::before { animation: slabton-sx-flash 350ms ease-out; }
+    @keyframes slabton-sx-flash { from { opacity: 0.35; } to { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
       .sx-pt { transition: none; }
+      .sx-pt.flash::before { animation: none; }
       .sx-pt::before, .handle::before, .sw::before { transition: none; }
       .sx-pt:active { transform: translate(-50%, -50%); }
     }`;

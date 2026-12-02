@@ -599,6 +599,194 @@ describe("stickshift card", () => {
   });
 });
 
+describe("stickshift media keys card", () => {
+  const PLAYER = "media_player.tv";
+  // PAUSE 1, PREVIOUS_TRACK 16, NEXT_TRACK 32, STOP 4096, PLAY 16384.
+  const ALL_KEYS = 1 + 16 + 32 + 4096 + 16384;
+  const playerState = (state = "playing", features = ALL_KEYS) => makeState(PLAYER, state, { supported_features: features });
+  const REV = 0;
+  const STOP = 1;
+  const PAUSE = 2;
+  const PLAY = 3;
+  const FF = 4;
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    document.body.innerHTML = "";
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function create(state = playerState(), config = {}, extra = {}) {
+    const el = document.createElement("slabton-card");
+    const hass = createHass({ [PLAYER]: state }, extra);
+    el.setConfig({ type: "custom:slabton-card", entity: PLAYER, mode: "state", stickshift: true, ...config });
+    el.hass = hass;
+    document.body.appendChild(el);
+    vi.advanceTimersByTime(0);
+    return { el, hass };
+  }
+  const q = (el, selector) => el.shadowRoot.querySelector(selector);
+  const points = (el) => [...el.shadowRoot.querySelectorAll(".sx-pt")];
+  const tap = (target) => {
+    pointer(target, "pointerdown");
+    pointer(target, "pointerup");
+  };
+  const services = (hass) => hass.callService.mock.calls.filter(([domain]) => domain === "media_player").map(([, service]) => service);
+  const edge = (el) => Number(q(el, ".root").style.getPropertyValue("--slabton-e"));
+  const key = (name) => new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+
+  it("draws one point per key with an icon and a translated name", () => {
+    const { el } = create();
+    expect(points(el)).toHaveLength(5);
+    expect(points(el).map((b) => b.getAttribute("aria-label"))).toEqual(["Previous track", "Stop", "Pause", "Play", "Next track"]);
+    expect(points(el).map((b) => b.querySelector("ha-icon").getAttribute("icon"))).toEqual([
+      "mdi:skip-previous", "mdi:stop", "mdi:pause", "mdi:play", "mdi:skip-next",
+    ]);
+    const german = create(playerState(), {}, { language: "de" }).el;
+    expect(points(german).map((b) => b.getAttribute("aria-label"))).toEqual(["Vorheriger Titel", "Stopp", "Pause", "Abspielen", "Nächster Titel"]);
+  });
+
+  it("marks the point of the player state and puts the handle on it, rev and ff never", () => {
+    for (const [state, index] of [["playing", PLAY], ["buffering", PLAY], ["paused", PAUSE], ["idle", STOP], ["off", STOP], ["standby", STOP]]) {
+      const { el } = create(playerState(state));
+      const active = points(el).map((b) => b.getAttribute("aria-current") === "true");
+      expect(active, state).toEqual([0, 1, 2, 3, 4].map((i) => i === index));
+      expect(edge(el), state).toBeCloseTo(index / 4, 3);
+      expect(points(el)[REV].classList.contains("active")).toBe(false);
+      expect(points(el)[FF].classList.contains("active")).toBe(false);
+    }
+  });
+
+  it("calls the service of a state key and moves the handle ahead of the answer", () => {
+    const { el, hass } = create(playerState("playing"));
+    tap(points(el)[PAUSE]);
+    expect(services(hass)).toEqual(["media_pause"]);
+    expect(hass.callService).toHaveBeenCalledWith("media_player", "media_pause", {}, { entity_id: PLAYER });
+    expect(edge(el)).toBeCloseTo(PAUSE / 4, 3);
+    expect(points(el)[PAUSE].classList.contains("active")).toBe(true);
+  });
+
+  it("counts every quick tap on ff: two taps within the duplicate window skip two tracks", () => {
+    const { el, hass } = create(playerState("playing"));
+    tap(points(el)[FF]);
+    tap(points(el)[FF]);
+    expect(services(hass)).toEqual(["media_next_track", "media_next_track"]);
+  });
+
+  it("jumps the track with rev and ff: no pending state, the handle stays on the real state", () => {
+    const { el, hass } = create(playerState("playing"));
+    tap(points(el)[REV]);
+    expect(services(hass)).toEqual(["media_previous_track"]);
+    tap(points(el)[FF]);
+    expect(services(hass)).toEqual(["media_previous_track", "media_next_track"]);
+    expect(edge(el)).toBeCloseTo(PLAY / 4, 3);
+    for (const index of [REV, FF]) {
+      expect(points(el)[index].classList.contains("active")).toBe(false);
+      expect(points(el)[index].hasAttribute("aria-current")).toBe(false);
+    }
+    expect(points(el)[PLAY].classList.contains("active")).toBe(true);
+  });
+
+  it("keeps rev and ff in the tab order and takes only the covered state key out of it", () => {
+    const { el } = create(playerState("playing"));
+    expect(points(el).map((b) => b.tabIndex)).toEqual([0, 0, 0, -1, 0]);
+  });
+
+  it("does not call a service when the active key is tapped (the default tap is none)", () => {
+    const { el, hass } = create(playerState("playing"));
+    tap(points(el)[PLAY]);
+    tap(q(el, ".handle"));
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("runs the tap action the user sets on the card for the active key", () => {
+    const { el, hass } = create(playerState("playing"), { tap_action: { action: "more-info" } });
+    const opened = vi.fn();
+    el.addEventListener("hass-more-info", opened);
+    tap(points(el)[PLAY]);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("draws only the keys the player supports and rebuilds them when the features change", () => {
+    const { el, hass } = create(playerState("playing", 1 + 16384));
+    expect(points(el).map((b) => b.getAttribute("aria-label"))).toEqual(["Pause", "Play"]);
+    el.hass = withState(hass, PLAYER, "playing", { supported_features: ALL_KEYS });
+    expect(points(el)).toHaveLength(5);
+    el.hass = withState(hass, PLAYER, "playing", { supported_features: 16 + 32 + 4096 });
+    expect(points(el).map((b) => b.getAttribute("aria-label"))).toEqual(["Previous track", "Stop", "Next track"]);
+  });
+
+  it("leaves one listener per point after a rebuild", () => {
+    const { el, hass } = create(playerState("playing"));
+    el.hass = withState(hass, PLAYER, "playing", { supported_features: ALL_KEYS - 4096 });
+    expect(points(el)).toHaveLength(4);
+    hass.callService.mockClear();
+    tap(points(el)[0]);
+    expect(services(hass)).toEqual(["media_previous_track"]);
+  });
+
+  it("draws no point for a player without media features and sends nothing", () => {
+    const { el, hass } = create(playerState("playing", 0));
+    expect(points(el)).toHaveLength(0);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("snaps a drag to the nearest state key when released between the keys", () => {
+    const { el, hass } = create(playerState("playing"));
+    mockRect(q(el, ".rail"), { left: 0, top: 0, width: 300, height: 48 });
+    const handle = q(el, ".handle");
+    pointer(handle, "pointerdown", { clientX: 225 });
+    pointer(handle, "pointermove", { clientX: 80 });
+    pointer(handle, "pointerup", { clientX: 80 });
+    expect(services(hass)).toEqual(["media_stop"]);
+  });
+
+  it("runs rev on a drag released over it and lights the point up, the handle stays on the state", () => {
+    const { el, hass } = create(playerState("playing"));
+    mockRect(q(el, ".rail"), { left: 0, top: 0, width: 300, height: 48 });
+    const handle = q(el, ".handle");
+    pointer(handle, "pointerdown", { clientX: 225 });
+    pointer(handle, "pointermove", { clientX: 4 });
+    pointer(handle, "pointerup", { clientX: 4 });
+    expect(services(hass)).toEqual(["media_previous_track"]);
+    expect(points(el)[0].classList.contains("flash")).toBe(true);
+    expect(points(el)[0].classList.contains("active")).toBe(false);
+    vi.advanceTimersByTime(400);
+    expect(points(el)[0].classList.contains("flash")).toBe(false);
+  });
+
+  it("lights an action point up after a tap", () => {
+    const { el, hass } = create(playerState("playing"));
+    tap(points(el)[4]);
+    expect(services(hass)).toEqual(["media_next_track"]);
+    expect(points(el)[4].classList.contains("flash")).toBe(true);
+    expect(points(el)[3].classList.contains("flash")).toBe(false);
+  });
+
+  it("steps over the state keys with the arrow keys and skips rev and ff", () => {
+    const { el, hass } = create(playerState("paused"));
+    points(el)[STOP].dispatchEvent(key("ArrowRight"));
+    expect(services(hass)).toEqual(["media_play"]);
+    vi.advanceTimersByTime(400);
+    points(el)[STOP].dispatchEvent(key("ArrowRight"));
+    expect(services(hass)).toEqual(["media_play", "media_stop"]);
+  });
+
+  it("does nothing while the player is unavailable", () => {
+    const { el, hass } = create(makeState(PLAYER, "unavailable", { supported_features: ALL_KEYS }));
+    for (const button of points(el)) tap(button);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("rests the handle on the first state key for an unknown player state", () => {
+    const { el } = create(playerState("unknown"));
+    expect(edge(el)).toBeCloseTo(STOP / 4, 3);
+    expect(points(el).some((b) => b.classList.contains("active"))).toBe(false);
+  });
+});
+
 describe("stickshift editor", () => {
   const flat = (items) => items.flatMap((item) => (item.schema ? [item, ...flat(item.schema)] : [item]));
   const fieldNames = (config) => flat(buildSchema(config)).map((f) => f.name);

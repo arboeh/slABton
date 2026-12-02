@@ -8,13 +8,13 @@ import {
 
 const withEntity = TEMPLATES.filter((template) => template.build);
 const SAMPLE_MODES = {
-  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", light: "value", battery: "value",
+  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
 };
 
 describe("catalog", () => {
   it("has the phase A and B templates in order with unique ids", () => {
     const ids = TEMPLATES.map((template) => template.id);
-    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "light", "battery"]);
+    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery"]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -50,7 +50,7 @@ describe("build", () => {
 
   it("asks for an entity exactly where the config needs one", () => {
     expect(findTemplate("clock").entity).toBeNull();
-    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "light", "battery"]) {
+    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "player", "light", "battery"]) {
       expect(findTemplate(id).entity.domains.length).toBeGreaterThan(0);
     }
   });
@@ -96,6 +96,21 @@ describe("build", () => {
     const config = findTemplate("volume").build("media_player.tv");
     expect(config).toEqual({ entity: "media_player.tv", mode: "value", bar: { attribute: "volume_level", unit: "%" } });
     expect(normalizeConfig(config)).toMatchObject({ mode: "value", settable_attribute: "volume_level", drag: true, step: 1 });
+  });
+
+  it("expands the player to a stickshift of media keys in the state mode", () => {
+    const config = findTemplate("player").build("media_player.tv");
+    expect(config).toEqual({ entity: "media_player.tv", mode: "state", stickshift: true });
+    expect(normalizeConfig(config)).toMatchObject({ mode: "state", entity: "media_player.tv", states: [], drag: true });
+    expect(normalizeConfig(config).stickshift).not.toBeNull();
+  });
+
+  it("gives the player sample every key: rev, stop, pause, play and ff", () => {
+    const { sample, icon } = findTemplate("player");
+    expect(icon).toBe("mdi:play-pause");
+    expect(sample.entity).toMatch(/^media_player\./);
+    for (const bit of [16, 4096, 1, 16384, 32]) expect(sample.attributes.supported_features & bit, String(bit)).toBe(bit);
+    expect(sample.state).toBe("playing");
   });
 
   it("keeps the sample of the light and the volume tile at 60 percent", () => {
@@ -166,6 +181,7 @@ describe("entity question", () => {
     expect(entityFilter(findTemplate("shutter").entity)).toEqual([{ domain: ["cover"] }]);
     expect(entityFilter(findTemplate("battery").entity)).toEqual([{ domain: ["sensor"], device_class: ["battery"] }]);
     expect(entityFilter(findTemplate("volume").entity)).toEqual([{ domain: ["media_player"] }]);
+    expect(entityFilter(findTemplate("player").entity)).toEqual([{ domain: ["media_player"] }]);
     expect(entityFilter(findTemplate("light").entity)).toEqual([{ domain: ["light"] }]);
     expect(entityFilter(null)).toEqual([]);
   });

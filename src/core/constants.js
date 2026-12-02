@@ -77,11 +77,48 @@ const MEDIA_PLAYER_PAUSE = 1;
 const MEDIA_PLAYER_TURN_ON = 128;
 const MEDIA_PLAYER_TURN_OFF = 256;
 const MEDIA_PLAYER_PLAY = 16384;
+/** `supported_features` bits of the media keys that have no tap role: previous track, next track, stop. */
+const MEDIA_PLAYER_PREVIOUS_TRACK = 16;
+const MEDIA_PLAYER_NEXT_TRACK = 32;
+const MEDIA_PLAYER_STOP = 4096;
 
-const playerFeatures = (stateObj) => {
+/** `supported_features` of a media player as a number, 0 when missing or not a number. */
+export const playerFeatures = (stateObj) => {
   const features = Number(stateObj?.attributes?.supported_features);
   return Number.isFinite(features) ? features : 0;
 };
+
+/**
+ * Media keys (stickshift on a `media_player` without `states`): the points of the gate, in this order. Per key:
+ *  - `value`: the point's state value; `service`: the `media_player` service a tap calls on the entity
+ *  - `feature`: the `supported_features` bit the player needs for the key (a key it does not support is not drawn)
+ *  - `icon`, `labelKey` (dictionary key of its name)
+ *  - `playerStates`: states of the player that make the key the active point; none for an action key
+ *  - `momentary`: an action point (previous / next track): it never becomes active, the handle never rests on it
+ */
+const mediaKey = (fields) => Object.freeze({ momentary: false, playerStates: Object.freeze([]), ...fields });
+export const MEDIA_KEYS = Object.freeze([
+  mediaKey({
+    value: "previous", service: "media_previous_track", feature: MEDIA_PLAYER_PREVIOUS_TRACK, icon: "mdi:skip-previous",
+    labelKey: "media_key.previous", momentary: true,
+  }),
+  mediaKey({
+    value: "stop", service: "media_stop", feature: MEDIA_PLAYER_STOP, icon: "mdi:stop", labelKey: "media_key.stop",
+    playerStates: Object.freeze(["idle", "standby", "off", "on"]),
+  }),
+  mediaKey({
+    value: "pause", service: "media_pause", feature: MEDIA_PLAYER_PAUSE, icon: "mdi:pause", labelKey: "media_key.pause",
+    playerStates: Object.freeze(["paused"]),
+  }),
+  mediaKey({
+    value: "play", service: "media_play", feature: MEDIA_PLAYER_PLAY, icon: "mdi:play", labelKey: "media_key.play",
+    playerStates: Object.freeze(["playing", "buffering"]),
+  }),
+  mediaKey({
+    value: "next", service: "media_next_track", feature: MEDIA_PLAYER_NEXT_TRACK, icon: "mdi:skip-next",
+    labelKey: "media_key.next", momentary: true,
+  }),
+]);
 
 /**
  * Tap service of a media player: `toggle` needs turn on and turn off (a Sonos has neither and would answer with an

@@ -10,6 +10,30 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("stickshift on a media player (media keys)", () => {
+  const playerBase = { type: "custom:slabton-card", entity: "media_player.tv", mode: "state", stickshift: true };
+
+  it("accepts stickshift without states: the keys come from the player at runtime, not from the config", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig(playerBase);
+    expect(config.stickshift).not.toBeNull();
+    expect(config.states).toEqual([]);
+    expect(config.mode).toBe("state");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the media keys out of the config: a state with the value of a key is an ordinary state", () => {
+    const config = normalizeConfig({ ...playerBase, states: ["play", "pause"] });
+    expect(config.states.map((s) => s.value)).toEqual(["play", "pause"]);
+    expect(config.states.every((s) => s.momentary === undefined)).toBe(true);
+  });
+
+  it("does not take a momentary marker from the YAML", () => {
+    const config = normalizeConfig({ ...playerBase, states: [{ value: "a", momentary: true }, "b"] });
+    expect(config.states[0].momentary).toBeUndefined();
+  });
+});
+
 describe("direction of a horizontal cover with bar.segments", () => {
   const coverBase = { type: "custom:slabton-card", entity: "cover.shutter", orientation: "horizontal", bar: { segments: 10 } };
   const directionOf = (extra = {}, bar = coverBase.bar) => {

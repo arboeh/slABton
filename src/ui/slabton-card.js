@@ -39,6 +39,8 @@ export const MIN_CALL_INTERVAL_MS = 250;
 export const PENDING_TIMEOUT_MS = 3000;
 /** How long a pending cover position is kept while the cover travels towards it, in ms. */
 export const TRAVEL_PENDING_TIMEOUT_MS = 180000;
+/** How long an action point (previous / next track) lights up after it ran, in ms (matches the CSS animation). */
+const POINT_FLASH_MS = 350;
 
 const MODES = {
   [MODE.STATE]: stateMode,
@@ -79,6 +81,8 @@ export class SlabtonCard extends HTMLElement {
     // Timer start / end actions: no re-entry, and the end time whose end action the card ran by cancelling.
     this._runningTimerAction = false;
     this._endRanFor = null;
+    // A point action runs while another one is running: no re-entry (see `_runPointAction`).
+    this._runningPointAction = false;
     this._noticed = new Set();
     this._onVisibility = () => this._handleVisibility();
   }
@@ -418,7 +422,7 @@ export class SlabtonCard extends HTMLElement {
 
   /** Value of the active state: the optimistic value while a change is pending, else the entity's state. */
   _currentValue() {
-    return this._pendingValue() ?? this._stateObj()?.state;
+    return stateMode.currentValue(this._config, this._stateObj(), this._pendingValue());
   }
 
   /** The state entry (with its own actions) for `value`, else undefined. */
@@ -437,11 +441,15 @@ export class SlabtonCard extends HTMLElement {
     return matchState(entry.states, this._hass?.states?.[entry.entity]);
   }
 
-  /** The point as shown: icon, color and text of the matching state of its own entity win over its own. */
+  /**
+   * The point as shown: a media key gets its translated name as label; icon, color and text of the matching state of
+   * the point's own entity win over its own.
+   */
   _pointDisplay(entry) {
-    const match = this._pointMatch(entry);
-    if (!match) return entry;
-    return { ...entry, icon: match.icon ?? entry.icon, color: match.color ?? entry.color, text: match.text ?? entry.text };
+    const named = entry.labelKey ? { ...entry, label: t(resolveLanguage(this._hass), entry.labelKey) } : entry;
+    const match = this._pointMatch(named);
+    if (!match) return named;
+    return { ...named, icon: match.icon ?? named.icon, color: match.color ?? named.color, text: match.text ?? named.text };
   }
 
   /** Keep the points in step with the states of the entity; they are rebuilt only when the list changed. */
@@ -470,7 +478,7 @@ export class SlabtonCard extends HTMLElement {
       // Double tap and hold belong to the active point (the handle): an inactive point only selects its state.
       hasDoubleTap: () => !this._blocked && this._isActivePoint(state) && hasAction(state.double_tap_action),
       hasHold: () => !this._blocked && this._isActivePoint(state) && hasAction(state.hold_action),
-      onTap: () => this._pointTap(state),
+      onTap: () => this._pointTap(state, button),
       onDoubleTap: () => this._runPointAction(state, "double_tap_action"),
       onHold: () => this._runPointAction(state, "hold_action"),
       onStep: (step) => this._step(step),
@@ -480,9 +488,14 @@ export class SlabtonCard extends HTMLElement {
   /**
    * Tap on a point. An inactive point selects its state at once (any distance) and then runs its own tap action;
    * the active point only runs its own action (else the card's or the mode's default), without a state change.
+   * An action point (previous / next track) only runs its service: no pending value, it never becomes active.
    */
-  _pointTap(state) {
+  _pointTap(state, button) {
     if (this._blocked) return;
+    if (state.momentary) {
+      this._runActionPoint(stateMode.selectAction(this._config, state.value), button);
+      return;
+    }
     if (state.value === this._currentValue()) {
       this._runTrigger("tap_action");
       return;
@@ -491,6 +504,25 @@ export class SlabtonCard extends HTMLElement {
     this._setPending(state.value);
     this._runPointAction(state, "tap_action");
     this._update();
+  }
+
+  /**
+   * Run an action point's service and light the point up. Every tap counts (two quick taps on "next" skip two
+   * tracks), so the duplicate filter of `_call` is reset first.
+   */
+  _runActionPoint(action, button) {
+    this._lastCall = { key: "", at: 0 };
+    this._runAction(action);
+    this._flashPoint(button);
+  }
+
+  /** Short light-up of an action point: its handle does not move, so this is the only sign that it ran. */
+  _flashPoint(button) {
+    if (!button) return;
+    button.classList.remove("flash");
+    void button.offsetWidth; // restart the animation on a quick second tap
+    button.classList.add("flash");
+    setTimeout(() => button.classList.remove("flash"), POINT_FLASH_MS);
   }
 
   _isActivePoint(state) {
@@ -650,7 +682,11 @@ export class SlabtonCard extends HTMLElement {
       pending: this._pendingValue() ?? undefined,
     });
     if (!result) return;
-    this._runAction(result.action);
+    if (result.point !== undefined) {
+      this._runActionPoint(result.action, this._refs.points?.[result.point]);
+    } else {
+      this._runAction(result.action);
+    }
     // A result without a pending value leaves the display to the entity.
     if (result.pending === undefined) return;
     this._setPending(result.pending);

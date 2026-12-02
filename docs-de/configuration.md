@@ -31,6 +31,7 @@ Optionen ein:
 | Jalousie | eine `cover.*`-Entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 Lamellen, grau geschlossen, blau offen; die Farben sind `var(--slabton-shutter-closed-color, #757575)` und `var(--slabton-shutter-open-color, #2196f3)`) |
 | Balance | eine `input_number.*`- oder `number.*`-Entity | `entity`, `mode: value`, `bar.origin: center` (der Bereich kommt aus `min` und `max` der Entity) |
 | Lautstärke | eine `media_player.*`-Entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
+| Player | eine `media_player.*`-Entity | `entity`, `mode: state`, `stickshift: true` (Medientasten, siehe [Medientasten](modes.md#medientasten)) |
 | Licht | eine `light.*`-Entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Batterie | ein Batterie-`sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
 
@@ -43,6 +44,7 @@ Optionen ein:
 - **Balance** füllt von der Mitte des Bereichs aus, bei -100 bis 100 ist 0 also der neutrale Punkt; der Griff setzt die Entity. Bei einem nicht symmetrischen Bereich (etwa -50 bis 100) setze `bar.origin: 0` selbst, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung).
 - **Lautstärke** und **Licht** listen jede `media_player.*` und `light.*` (die Auswahl filtert nur nach Domain). Ein Player ohne Lautstärke-Funktion und ein Licht, das sich nicht dimmen lässt (nur Farbmodus `onoff`), lassen sich nicht ziehen; der Tipp funktioniert weiter. Siehe [Ein Attribut setzen](#ein-attribut-setzen).
 - **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `preset: soc` selbst. Die Kachel zeigt nur den Ladestand, eine Lade-Animation gibt es noch nicht.
+- **Player** listet jede `media_player.*`. Ihre Tasten folgen den Funktionen des Players: vorheriger und nächster Titel sind Aktionspunkte, Stopp, Pause und Abspielen folgen dem Zustand des Players, siehe [Medientasten](modes.md#medientasten).
 
 ## Allgemeine Optionen
 

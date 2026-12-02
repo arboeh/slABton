@@ -108,6 +108,25 @@ the [handle zones](configuration.md#switch-states-and-handle-zones)):
 With many states the points can overlap on a short bar; the card warns when `length` is too small for the points
 (`states` listed in the config). Colors and CSS variables: [Appearance](appearance.md#stickshift).
 
+### Media keys
+
+A stickshift on a `media_player` without `states:` shows the media keys instead of off / on. Only the keys the player supports are drawn (from its `supported_features`):
+
+| Key | Service | Active when the player is |
+| --- | --- | --- |
+| Previous track | `media_player.media_previous_track` | never (action point) |
+| Stop | `media_player.media_stop` | `idle`, `standby`, `off`, `on` |
+| Pause | `media_player.media_pause` | `paused` |
+| Play | `media_player.media_play` | `playing`, `buffering` |
+| Next track | `media_player.media_next_track` | never (action point) |
+
+- Previous and next track are action points: a tap, or a drag released over them, calls the service and lights the point up. The handle does not move, no state is set, and a drag does not snap to them.
+- A tap on the active key does nothing by default; a `tap_action` of the card replaces that.
+- A player in another state (for example `unknown`) has no active key; the handle rests on the first state key, never on previous track.
+- A player that supports only previous and next track shows no points. The position number (`handle_content: position`) counts the action points too: pause shows 3 of 5.
+- Configured `states:` win. Without `stickshift` a player keeps off / on.
+- The quick start tile **Player** sets `mode: state` and `stickshift: true`.
+
 ## Mode `lock`
 
 ![lock mode](assets/shots/lock-light.png#only-light)

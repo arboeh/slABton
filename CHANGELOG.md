@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - The bar can set an attribute of the card's own entity: `mode: value` with `bar.attribute: brightness` on a `light.*` (service `light.turn_on` with `brightness_pct`) or `bar.attribute: volume_level` on a `media_player.*` (`media_player.volume_set`). The bar shows the attribute in whole percent (0 to 100, step 1, unit `%`); drag the handle or use the arrow keys to set it. Off = empty bar; dragging a light switches it on, a player that is off cannot be dragged. Tap toggles the entity (`light.toggle`, `media_player.toggle`; a player without turn-on / turn-off uses `media_player.media_play_pause`, or opens more-info when it has neither), hold opens more-info. The optimistic value waits up to 10 s for the answer and stays while the entity first reports the old or an intermediate value (Zigbee lights, transitions). Only with an explicit `mode: value`: light and player cards in the state mode, other attributes and a separate `bar.entity` are unchanged. A light without a dimming color mode and a player without the volume feature, or one that reports no volume yet, show "–" read-only; the tap still works. Docs: *Setting an attribute*. Quick start tiles Volume (`media_player.*`) and Light (`light.*`) use it; the entity picker only filters by domain.
 
 - A media player that can be turned on but not off (`TURN_ON` without `TURN_OFF`) and is off: a tap now calls `media_player.turn_on` instead of opening more-info.
+- Quick start tile **Player** (`media_player.*`): a stickshift with media keys. Previous track and next track are action points (they call `media_previous_track` / `media_next_track`, never stay active, do not move the handle); stop, pause and play follow the player state (`playing` = play, `paused` = pause, `idle` / `standby` / `off` / `on` = stop). Keys the player does not support are not drawn. Docs: *Media keys*.
 
 ### Fixed
 
@@ -34,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - A horizontal cover with `bar.segments` runs reversed only when the bar shows the cover position itself (value mode, no `bar.entity`, no `bar.attribute`). With `mode: state`, `bar.entity` or `bar.attribute` it keeps the normal direction. Segments are not released yet, so no existing card changes.
 - Docs: which animations work with `bar.segments` (`shimmer` has no effect, `slide` moves only the handle, `fade`, `pulse` and the timer expiry pulse work).
 - The visual editor labels the `preset` field "Value profile" (German "Wertprofil") instead of "Preset" / "Vorlage", so it is not confused with the quick start templates. The YAML key `preset` is unchanged.
+- A stickshift on a `media_player` without `states` shows the media keys the player supports instead of off / on. Existing cards with this config look different; set `states:` to keep off / on. A tap on the active key does nothing by default (set `tap_action` to change it). Docs: *Media keys*.
 
 ## [1.3.0] - 2026-11-24
 

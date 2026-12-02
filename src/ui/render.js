@@ -307,7 +307,7 @@ export function renderCard(shadow, config, css) {
 
 /** The structure of the points (values and names); a change of it rebuilds them. */
 export function stickshiftSignature(states) {
-  return states.map((s) => [s.value, s.label].join("\u0001")).join("\u0002");
+  return states.map((s) => [s.value, s.label, ...(s.momentary ? ["momentary"] : [])].join("\u0001")).join("\u0002");
 }
 
 /** What a point shows (icon, text, color): a change of it only redraws the content, the button stays. */
@@ -355,7 +355,7 @@ export function renderPoints(refs, config, states) {
   refs.points = states.map((state, i) => {
     const button = doc.createElement("button");
     button.type = "button";
-    button.className = "sx-pt";
+    button.className = state.momentary ? "sx-pt momentary" : "sx-pt";
     button.setAttribute("aria-label", state.label ?? state.value);
     button.style.setProperty("--slabton-sx-e", String(axisFraction(i / last, horizontal, reversed)));
     button.appendChild(pointContent(doc, state));
@@ -380,7 +380,8 @@ export function updatePointContent(refs, states) {
 }
 
 /**
- * Mark the point of the active state (`aria-current`, `.active`); the covered point leaves the tab order.
+ * Mark the point of the active state (`aria-current`, `.active`); the covered point leaves the tab order. An action
+ * point (`.momentary`) is never the active one (its index is never `activeIndex`), so it stays in the tab order.
  * `blocked`: the entity cannot be set (unavailable), the points look clickable but do nothing.
  */
 export function updatePoints(refs, activeIndex, blocked = false) {

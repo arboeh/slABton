@@ -109,6 +109,26 @@ Aktionen je Zustand (`tap_action`, `double_tap_action`, `hold_action`, je mit op
 Bei vielen Zuständen können sich die Punkte auf einer kurzen Bar überlappen; die Karte warnt, wenn `length` für die
 Punkte zu klein ist (`states` in der Konfiguration gelistet). Farben und CSS-Variablen: [Aussehen](appearance.md#stickshift).
 
+### Medientasten
+
+Ein Stickshift auf einem `media_player` ohne `states:` zeigt statt aus / an die Medientasten. Gezeichnet werden nur die Tasten, die der Player unterstützt (aus seinen `supported_features`):
+
+| Taste | Service | Aktiv, wenn der Player ist |
+| --- | --- | --- |
+| Vorheriger Titel | `media_player.media_previous_track` | nie (Aktionspunkt) |
+| Stopp | `media_player.media_stop` | `idle`, `standby`, `off`, `on` |
+| Pause | `media_player.media_pause` | `paused` |
+| Abspielen | `media_player.media_play` | `playing`, `buffering` |
+| Nächster Titel | `media_player.media_next_track` | nie (Aktionspunkt) |
+
+- Vorheriger und nächster Titel sind Aktionspunkte: Ein Tipp oder ein Loslassen des Griffs über ihnen ruft den Service auf und lässt den Punkt kurz aufleuchten. Der Griff bewegt sich nicht, es wird kein Zustand gesetzt, Ziehen rastet dort nicht ein.
+- Ein Tipp auf die aktive Taste tut standardmäßig nichts; eine `tap_action` der Karte ersetzt das.
+- Ist der Player in einem anderen Zustand (z. B. `unknown`), gibt es keine aktive Taste; der Griff ruht dann auf der ersten Zustandstaste, nie auf vorherigem Titel.
+- Unterstützt der Player nur vorherigen und nächsten Titel, gibt es keine Punkte. Die Positionsnummer (`handle_content: position`) zählt die Aktionspunkte mit: Pause steht bei 3 von 5.
+- Bestehende Karten dieser Art zeigen jetzt Medientasten statt aus / an. Mit `states:` bleibt es bei aus / an.
+- Konfigurierte `states:` gewinnen. Ohne `stickshift` bleibt ein Player bei aus / an.
+- Die Schnellstart-Kachel **Player** setzt `mode: state` und `stickshift: true`.
+
 ## Modus `lock`
 
 ![Modus lock](/assets/shots/lock-light.png#only-light)
