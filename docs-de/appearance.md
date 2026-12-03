@@ -231,6 +231,60 @@ scale:
 - Visueller Editor: Abschnitt „Skala“ mit Schalter „Skala anzeigen“. Ausschalten entfernt alle Skala-Optionen; Einschalten startet mit den Standardwerten.
 
 
+## Zielmarke
+
+Ein zweiter, nur lesender Wert als Marke an der Bar, zum Beispiel ein Sollwert neben der gemessenen Temperatur. Die Marke ist ein kurzes Fadenkreuz mit kleinem Ring am Rand der Bar, unter dem Griff bei ihrem Wert, und folgt ihrer Entity.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.wohnzimmer_temperatur
+mode: value
+bar:
+  min: 15
+  max: 30
+  unit: "°C"
+target:
+  entity: input_number.wohnzimmer_sollwert
+  placement: outside
+  position: end
+```
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `entity` | Pflicht | Entity, deren Wert markiert wird. Ohne gültige Entity-ID gibt es keine Marke, mit Warnung |
+| `attribute` | Zustand | Attribut von `entity` statt des Zustands, zum Beispiel `temperature` |
+| `placement` | `inside` | `inside`: die Marke steht in der Bar am Rand. `outside`: neben der Bar, zwischen Bar und den Strichen und der Beschriftung außen |
+| `position` | gegenüber von `scale.position`; ohne `scale:` `start` | `start` oder `end`: die Seite der Bar. Die Seitennamen der Bar gehen auch (`top` / `bottom` waagerecht, `left` / `right` senkrecht) |
+| `color` | Skalenfarbe, sonst Textfarbe mit 45 % | Jede CSS-Farbe, die `styles:` akzeptiert; unsichere Werte werden mit Konsolenwarnung ignoriert |
+| `size` | 1,5-fache Strichlänge (12 px bei 8 px) | Ringdurchmesser in px, 6 bis 60 |
+
+- Der Wert wird auf dem Bereich der Bar gelesen: `bar.min` und `bar.max`, sonst der Bereich der Bar-Entity. Ein Wert außerhalb des Bereichs steht am nächsten Rand.
+- Fehlende Entity, `unavailable`, `unknown` oder ein Wert, der keine Zahl ist, blendet die Marke aus. Der Rest der Karte bleibt unverändert.
+- Mit und ohne `scale:` möglich. Die Standardfarbe ist die Skalenfarbe; mit Skala unterscheidet sich die Marke daher durch Größe und Fadenkreuz. Für eine andere Farbe `color` setzen.
+- Die Marke hat keine eigene Skala: ihre Beschriftung ist die der Bar, ein Wert außerhalb des Bereichs wird an den Rand gesetzt.
+- Nur `mode: value`. In anderen Modi wird der Block mit Warnung ignoriert; mit `stickshift` gibt es keine Bar und keine Marke.
+- Visueller Editor: Abschnitt „Zielmarke“ (nur im Modus `value`) mit Feldern für Entity, Attribut, Lage und Seite.
+- Browser-Hinweis: Außen liegende Striche auf derselben Seite wie eine äußere Marke stehen hinter der Marke. Das nutzt den CSS-Selektor `:has()`; Firefox vor Version 121 ignoriert ihn, dann ist der Abstand zwischen Strichen und Bar doppelt.
+- Datenschutz: Der Wert ist Teil des Namens des Griffs für Bedienhilfen und damit für jeden lesbar, der die Karte sieht. Auf geteilten Dashboards keine Entity mit sensiblem Wert als `target.entity` nehmen.
+
+## Griff ohne Form
+
+`handle_shape: none` lässt nur Text oder Icon des Griffs an seiner Position stehen. Es gibt keine Fläche, keinen Ring, keinen Schatten und keine Bedienung.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.akku_soc
+preset: soc
+handle_shape: none
+handle_content: text
+```
+
+- Der Griff dient nur der Anzeige: Er lässt sich nicht ziehen, hat keine Aktion für Tippen, Halten, Doppeltippen oder Pfeiltasten und keinen Tab-Stopp.
+- Bedienhilfen erhalten den Kartennamen und den Wert als Bezeichnung eines Bildes, zum Beispiel „Akku: 80 %“. Mit `target:` steht der Zielwert in der Bezeichnung mit.
+- Text und Icon nehmen `button_color`, sonst `text_color`, sonst die Textfarbe des Themes.
+- Nicht kombinierbar mit `stickshift` (dessen Punkte sind die Griffpositionen) oder mit `handle_position: switch`. Beides gibt eine Warnung aus und setzt die Form auf `round` zurück.
+- Visueller Editor: `none` steht in der Liste der Griffform; die Punktform der Stickshift hat es nicht, weil ein Punkt sichtbar bleiben muss.
+
 ## Zustandsfarbe
 
 ![Ganze Bar in der Zustandsfarbe](/assets/shots/state-color-light.png#only-light)

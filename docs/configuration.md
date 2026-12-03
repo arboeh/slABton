@@ -63,7 +63,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `length` | 0 | Bar length in px (0 = full width; vertical default 160) |
 | `thickness` | 48 | Bar thickness in px (12 to 200) |
 | `handle_size` | 40 | Handle size in px |
-| `handle_shape` | `round` | `round`, `oval`, `square` |
+| `handle_shape` | `round` | `round`, `oval`, `square`, `none` (only the text or icon, no control, see [Handle without shape](appearance.md#handle-without-shape)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % for `fixed` |
 | `handle_overhang` | `false` | Handle centre travels edge to edge and sticks out at both ends; fill is empty at 0 and full at 100 |
@@ -79,6 +79,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `handle_zones` | none | `start`, `mid`, `end`, each with own actions, `entity`, `icon`, `states` for the handle |
 | `text` | defaults | Font size and color per text area, see [Text appearance](appearance.md#text-appearance) |
 | `scale` | none | Tick marks and labels, each inside or outside the bar, see [Scale](appearance.md#scale) |
+| `target` | none | Second, read-only value as a mark on the bar (mode `value` only), see [Target marker](appearance.md#target-marker) |
 
 A `cover` entity runs in the `value` mode without further options: drag sets the position, tap toggles, hold stops, see [Covers](modes.md#covers).
 

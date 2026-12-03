@@ -1594,3 +1594,127 @@ describe("settable attribute (light brightness, player volume)", () => {
     expect(normalizeConfig({ entity: "cover.x" })).toMatchObject({ settable_attribute: null, step: null, unit: "%" });
   });
 });
+
+describe("handle_shape none (bar without a visible handle)", () => {
+  const noneBase = { ...valueBase, handle_shape: "none" };
+
+  it("accepts none and turns the drag off: a display only", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig(noneBase);
+    expect(config.handle_shape).toBe("none");
+    expect(config.drag).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the drag option of a round handle", () => {
+    expect(normalizeConfig({ ...valueBase, handle_shape: "round", entity: "input_number.v" }).drag).toBe(true);
+  });
+
+  it("is ignored with a stickshift: the points need the handle", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, mode: "state", handle_shape: "none", stickshift: true, states: ["off", "on"] });
+    expect(config.handle_shape).toBe("round");
+    expect(config.stickshift).not.toBeNull();
+    expect(warn.mock.calls.some((call) => call[0].includes("handle_shape"))).toBe(true);
+  });
+
+  it("is ignored with handle_position switch: the switches sit under the handle", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...noneBase, handle_position: "switch" });
+    expect(config.handle_shape).toBe("round");
+    expect(warn.mock.calls.some((call) => call[0].includes("handle_shape"))).toBe(true);
+  });
+
+  it("stays out of the stickshift point shapes: a point must be visible", () => {
+    expect(() => normalizeConfig({ ...base, mode: "state", stickshift: { shape: "none" }, states: ["off", "on"] })).toThrow("stickshift.shape");
+  });
+});
+
+describe("target (read-only second value on the bar)", () => {
+  const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target }).target;
+
+  it("is null without the option", () => {
+    expect(normalizeConfig(valueBase).target).toBeNull();
+    expect(targetOf(false)).toBeNull();
+  });
+
+  it("takes entity, attribute, color and size", () => {
+    expect(targetOf({ entity: "input_number.goal" })).toEqual({
+      entity: "input_number.goal", attribute: null, placement: "inside", position: "start", color: null, size: null,
+    });
+    expect(targetOf({ entity: "climate.room", attribute: "temperature", color: "red", size: 18 })).toEqual({
+      entity: "climate.room", attribute: "temperature", placement: "inside", position: "start", color: "red", size: 18,
+    });
+  });
+
+  it("limits the size and drops an unsafe color with a warning", () => {
+    const warn = warnSpy();
+    expect(targetOf({ entity: "input_number.goal", size: 500 }).size).toBeLessThanOrEqual(60);
+    expect(targetOf({ entity: "input_number.goal", color: "red; background: url(x)" }).color).toBeNull();
+    expect(warn.mock.calls.some((call) => call[0].includes("target.color"))).toBe(true);
+  });
+
+  it("warns and gives null without an entity", () => {
+    const warn = warnSpy();
+    expect(targetOf({ attribute: "temperature" })).toBeNull();
+    expect(warn.mock.calls[0][0]).toContain("target");
+  });
+
+  it("rejects an entity that is no entity id", () => {
+    expect(() => targetOf({ entity: "goal" })).toThrow("target.entity");
+  });
+
+  it("rejects a value that is no map", () => {
+    expect(() => targetOf("input_number.goal")).toThrow("target");
+  });
+
+  it("warns about unknown options", () => {
+    const warn = warnSpy();
+    targetOf({ entity: "input_number.goal", shape: "x" });
+    expect(warn.mock.calls.some((call) => call[0].includes("target.shape"))).toBe(true);
+  });
+
+  it("is ignored outside the value mode", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, mode: "state", target: { entity: "input_number.goal" } });
+    expect(config.target).toBeNull();
+    expect(warn.mock.calls.some((call) => call[0].includes("target"))).toBe(true);
+  });
+});
+
+describe("target placement and position (edge tick like the scale)", () => {
+  const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target }).target;
+  const goal = { entity: "input_number.goal" };
+
+  it("defaults to inside, on the start side without a scale", () => {
+    expect(targetOf(goal)).toMatchObject({ placement: "inside", position: "start" });
+  });
+
+  it("stands opposite the scale: the default scale position is end, so the mark takes the start side", () => {
+    expect(targetOf(goal, { scale: true }).position).toBe("start");
+    expect(targetOf(goal, { scale: { position: "end" } }).position).toBe("start");
+    expect(targetOf(goal, { scale: { position: "start" } }).position).toBe("end");
+    expect(targetOf(goal, { scale: { position: "center" } }).position).toBe("start");
+  });
+
+  it("takes placement outside and an explicit side over the scale", () => {
+    expect(targetOf({ ...goal, placement: "outside", position: "end" })).toMatchObject({ placement: "outside", position: "end" });
+    expect(targetOf({ ...goal, position: "end" }, { scale: { position: "start" } }).position).toBe("end");
+  });
+
+  it("accepts top/bottom on a horizontal and left/right on a vertical bar", () => {
+    expect(targetOf({ ...goal, position: "bottom" }).position).toBe("end");
+    expect(targetOf({ ...goal, position: "right" }, { orientation: "vertical" }).position).toBe("end");
+    expect(targetOf({ ...goal, position: "left" }, { orientation: "vertical" }).position).toBe("start");
+  });
+
+  it("warns about a side that does not fit the orientation and falls back to the default", () => {
+    const warn = warnSpy();
+    expect(targetOf({ ...goal, position: "left" }).position).toBe("start");
+    expect(warn.mock.calls.some((call) => call[0].includes("target.position"))).toBe(true);
+  });
+
+  it("rejects an unknown placement", () => {
+    expect(() => targetOf({ ...goal, placement: "above" })).toThrow("target.placement");
+  });
+});

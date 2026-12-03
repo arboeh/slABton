@@ -13,7 +13,7 @@ import {
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
   MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
-  MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, READ_ONLY_MODES, SCALE_ALIASES,
+  MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, READ_ONLY_MODES, SCALE_ALIASES,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
@@ -23,10 +23,13 @@ import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { clamp, isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
 
-export { ACTION_TYPES, IGNORED_HA_ACTIONS, MODES };
+export { ACTION_TYPES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
 export const DIRECTIONS = ["ltr", "rtl"];
-export const HANDLE_SHAPES = ["round", "oval", "square"];
+/** Shapes of a stickshift point; the handle also knows "none" (no visible handle, only its text or icon). */
+export const POINT_SHAPES = ["round", "oval", "square"];
+export const HANDLE_NONE = "none";
+export const HANDLE_SHAPES = [...POINT_SHAPES, HANDLE_NONE];
 export const HANDLE_POSITIONS = ["flex", "fixed", "switch", "start", "mid", "end"];
 export const HANDLE_CONTENTS = ["icon", "position", "text", "none"];
 export const HEADER_POSITIONS = ["top", "bottom", "none"];
@@ -322,7 +325,7 @@ function normalizeStickshift(raw, mode, context) {
     if (!STICKSHIFT_OPTIONS.includes(key)) warn(`stickshift.${key} is not a known option and was ignored`);
   }
   const handleSize = context.layout.handle_size;
-  const shape = pickEnum(source.shape, HANDLE_SHAPES, DEFAULTS.handle_shape, "stickshift.shape");
+  const shape = pickEnum(source.shape, POINT_SHAPES, DEFAULTS.handle_shape, "stickshift.shape");
   const fallbackSize = Math.max(STICKSHIFT_MIN_POINT_SIZE, Math.round(handleSize * STICKSHIFT_POINT_RATIO));
   const size = toNumber(source.point_size, fallbackSize, STICKSHIFT_MIN_POINT_SIZE, handleSize);
   warnCrowdedPoints(shape, size, { length: context.layout.length, states: context.states });
@@ -340,6 +343,19 @@ function stickshiftLayout(layout) {
   if (layout.handle_position === HANDLE_FLEX) return layout;
   warn(`stickshift needs handle_position "flex" (is "${layout.handle_position}"); using "flex"`);
   return { ...layout, handle_position: HANDLE_FLEX };
+}
+
+/**
+ * `handle_shape: none` shows only the handle's text or icon and does nothing. A stickshift (its points are the clickable
+ * handle positions) or `handle_position: switch` (the handle is the switch) cannot work without a handle: the shape
+ * falls back to the default then, with a warning.
+ */
+function resolveHandleNone(layout, { stickshift }) {
+  if (layout.handle_shape !== HANDLE_NONE) return layout;
+  const blocker = stickshift ? "a stickshift" : (layout.handle_position === "switch" ? 'handle_position "switch"' : null);
+  if (!blocker) return layout;
+  warn(`handle_shape "none" cannot be combined with ${blocker} and was ignored`);
+  return { ...layout, handle_shape: DEFAULTS.handle_shape };
 }
 
 /** Bar and handle geometry options. */
@@ -873,6 +889,51 @@ function normalizeScale(raw, mode, context) {
   };
 }
 
+/**
+ * Side of the bar the target mark stands on: `start` / `end` (or the aliases of the orientation, like `scale.position`).
+ * Without a value the side opposite the scale, so ticks and mark keep apart; without a scale the start side.
+ */
+function targetPosition(value, orientation, scale) {
+  const opposite = scale?.position === "start" ? "end" : "start";
+  if (isBlank(value)) return opposite;
+  if (value === "start" || value === "end") return value;
+  const aliases = SCALE_ALIASES[orientation];
+  if (typeof value === "string" && Object.hasOwn(aliases, value)) return aliases[value];
+  const allowed = [...Object.keys(aliases), "start", "end"].join(", ");
+  warn(`target.position "${String(value)}" is not valid for a ${orientation} bar (allowed: ${allowed}) and was ignored`);
+  return opposite;
+}
+
+/**
+ * The `target:` block (value mode): a second, read-only value shown as a mark at the edge of the bar, like a scale tick.
+ * `entity` is required, `attribute` reads that attribute instead of the state; `placement` puts the mark inside the bar or
+ * outside beside it, `position` on its start or end side. Null when missing; a mode or block it cannot work with warns
+ * and gives null. `context`: the resolved scale and the orientation.
+ */
+function normalizeTarget(raw, mode, context) {
+  if (isBlank(raw) || raw === false) return null;
+  if (!isPlainObject(raw)) throw new Error("slabton-card: target must be a map");
+  if (mode !== MODE.VALUE) {
+    warn(`target is only available in mode "value" (is "${mode}") and was ignored`);
+    return null;
+  }
+  for (const key of Object.keys(raw)) {
+    if (!TARGET_OPTIONS.includes(key)) warn(`target.${key} is not a known option and was ignored`);
+  }
+  if (isBlank(raw.entity)) {
+    warn("target needs an entity and was ignored");
+    return null;
+  }
+  return {
+    entity: checkEntity(raw.entity, "target.entity"),
+    attribute: str(raw.attribute),
+    placement: pickEnum(raw.placement, TARGET_PLACEMENTS, "inside", "target.placement"),
+    position: targetPosition(raw.position, context.orientation, context.scale),
+    color: textColor(raw.color, "target.color"),
+    size: toNumber(raw.size, null, MIN_TARGET_SIZE, MAX_TARGET_SIZE),
+  };
+}
+
 function normalizeTimeZone(value, key) {
   if (value == null || value === "") return null;
   if (!isValidTimeZone(value)) throw new Error(`slabton-card: ${key} "${String(value)}" is not a known time zone`);
@@ -1067,8 +1128,9 @@ export function normalizeConfig(raw) {
   if (mode === MODE.STATE) warnUnreachableStates(states, domain);
   warnUnusedKeys(raw, mode);
   const barOwnAttribute = Boolean(barAttribute && resolvedBarEntity === entity);
-  const plainLayout = normalizeLayout(raw, mode);
-  const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: plainLayout });
+  const rawLayout = normalizeLayout(raw, mode);
+  const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: rawLayout });
+  const plainLayout = resolveHandleNone(rawLayout, { stickshift: stickshift != null });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
   const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
   const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
@@ -1078,6 +1140,7 @@ export function normalizeConfig(raw) {
   const counter = mode === MODE.COUNTER ? normalizeCounter(raw) : { ...COUNTER_DEFAULTS };
   const range = normalizeRange(settable ? limitSettableRange(source) : source, presetDefaults);
 
+  const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
   // `thresholds`, `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
@@ -1098,13 +1161,14 @@ export function normalizeConfig(raw) {
     timer: mode === MODE.TIMER ? normalizeTimer(raw, domain) : { ...TIMER_DEFAULTS },
     clock,
     ...layout,
-    scale: normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout }),
+    scale,
+    target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
     ...normalizeLook(raw),
     ...normalizeTriggers(raw),
     states,
     hold_reverse: raw.hold_reverse === true,
     allow_unavailable_actions: normalizeAllowUnavailable(raw.allow_unavailable_actions, mode),
-    drag: raw.drag !== false && isDragCapable(mode, domain, settable),
+    drag: raw.drag !== false && layout.handle_shape !== HANDLE_NONE && isDragCapable(mode, domain, settable),
     ...normalizeLock(raw),
     preset,
     ...range,

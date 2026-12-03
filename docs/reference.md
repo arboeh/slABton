@@ -76,6 +76,19 @@ Details of the media keys (see [Mode state](modes.md#media-keys)):
 - Default tap of the keys: `none`. Double tap and hold work on the active point only, as for other states.
 - The `momentary` marker is set at runtime only; YAML cannot set it (ignored).
 
+## Target marker and handle without shape
+
+Details of [Target marker](appearance.md#target-marker) and [Handle without shape](appearance.md#handle-without-shape):
+
+- `target` keys: `entity`, `attribute`, `placement`, `position`, `color`, `size`. Unknown keys are ignored with a warning.
+- `target.placement`: `inside` (default) or `outside`. Any other value is a configuration error.
+- `target.position`: `start` / `end` and the side names of the orientation, as for `scale.position`. An unknown value warns and takes the side opposite the scale.
+- `target.size`: number, limited to 6 to 60 px. Default: 1.5 times the tick size.
+- The target value is read like the bar value: a number, or text that reads as a number. Anything else hides the mark.
+- The card observes the target entity: a change of its state or attribute redraws the mark.
+- `handle_shape` accepts `none`; `stickshift.shape` does not and reports an error, like an invalid shape.
+- `none` with `stickshift` or `handle_position: switch`: warning, shape back to `round`. With `none` `drag` is off.
+
 ## Development
 
 ```bash

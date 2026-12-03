@@ -230,6 +230,60 @@ scale:
 - Visual editor: section "Scale" with a "Show scale" switch. Switching it off removes all scale options; switching it on again starts with the defaults.
 
 
+## Target marker
+
+A second, read-only value as a mark on the bar, for example a setpoint next to the measured temperature. The mark is a short crosshair with a small ring at the edge of the bar, under the handle at its value, and follows its entity.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.room_temperature
+mode: value
+bar:
+  min: 15
+  max: 30
+  unit: "°C"
+target:
+  entity: input_number.room_setpoint
+  placement: outside
+  position: end
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `entity` | required | Entity whose value is marked. Without a valid entity id there is no mark, with a warning |
+| `attribute` | state | Attribute of `entity` instead of its state, for example `temperature` |
+| `placement` | `inside` | `inside`: the mark stands in the bar at its edge. `outside`: beside the bar, between the bar and the ticks and labels outside |
+| `position` | opposite of `scale.position`; without `scale:` `start` | `start` or `end`: the side of the bar. The side names of the bar work too (`top` / `bottom` horizontal, `left` / `right` vertical) |
+| `color` | scale color, else text color at 45 % | Any CSS color that `styles:` accepts; unsafe values are ignored with a console warning |
+| `size` | 1.5 x the tick size (12 px at the default 8 px) | Ring diameter in px, 6 to 60 |
+
+- The value is read on the range of the bar: `bar.min` and `bar.max`, else the range of the bar entity. A value outside the range sits on the nearest edge.
+- A missing entity, `unavailable`, `unknown` or a value that is not a number hides the mark. The rest of the card is not affected.
+- Works with and without `scale:`. The default color is the scale color, so with a scale the mark is told apart by its size and its crosshair; set `color` for a different one.
+- The target has no scale of its own: its labels are the labels of the bar, and a target outside that range is clamped to the edge.
+- Only `mode: value`. In other modes the block is ignored with a warning; with `stickshift` there is no bar and no mark.
+- Visual editor: section "Target marker" (only in mode `value`), with fields for the entity, the attribute, the placement and the side.
+- Browser note: outside ticks on the same side as an outside mark sit behind the mark. This uses the CSS `:has()` selector; Firefox before version 121 ignores it, and then the gap between ticks and bar is doubled.
+- Privacy: the value is part of the accessible name of the handle, so anyone who sees the card can read it. Do not use an entity with a sensitive value as `target.entity` on shared dashboards.
+
+## Handle without shape
+
+`handle_shape: none` keeps only the text or icon of the handle, at its position. There is no surface, ring or shadow, and no control.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.battery_soc
+preset: soc
+handle_shape: none
+handle_content: text
+```
+
+- The handle is display only: it cannot be dragged, has no tap, hold, double tap or arrow key action, and no tab stop.
+- Screen readers get the card name and the value as the label of an image, for example "Battery: 80 %". With a `target:` the target value is in the label too.
+- The text and the icon take `button_color`, else `text_color`, else the theme text color.
+- Not combinable with a `stickshift` (its points are the handle positions) or with `handle_position: switch`. Either one logs a warning and sets the shape back to `round`.
+- Visual editor: `none` is an entry of the handle shape list; the stickshift point shape does not have it, since a point must stay visible.
+
 ## State color
 
 ![whole bar in the state color](assets/shots/state-color-light.png#only-light)

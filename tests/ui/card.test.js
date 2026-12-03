@@ -1954,3 +1954,108 @@ describe("settable attribute (light brightness, player volume)", () => {
     expect(el._config.mode).toBe("state");
   });
 });
+
+describe("target marker on the card", () => {
+  const BAR = "sensor.level";
+  const GOAL = "input_number.goal";
+  const states = (goal = "75", goalAttributes = {}) => ({
+    [BAR]: makeState(BAR, "40", {}),
+    [GOAL]: makeState(GOAL, goal, goalAttributes),
+  });
+  const setup = (extra = {}, goal = "75", goalAttributes = {}) => create(
+    { entity: BAR, mode: "value", min: 0, max: 100, target: { entity: GOAL }, ...extra },
+    states(goal, goalAttributes),
+  );
+  const mark = (el) => q(el, ".tgt-mark");
+  const edge = (el) => mark(el).style.getPropertyValue("--slabton-tgt-e");
+
+  it("places the marker at the value of the target entity", () => {
+    const { el } = setup();
+    expect(mark(el).hidden).toBe(false);
+    expect(edge(el)).toBe("0.75");
+  });
+
+  it("follows the entity when it changes", () => {
+    const { el, hass } = setup();
+    el.hass = withState(hass, GOAL, "20");
+    expect(edge(el)).toBe("0.2");
+  });
+
+  it("reads an attribute of the target entity", () => {
+    const { el } = setup({ target: { entity: GOAL, attribute: "temperature" } }, "heat", { temperature: 30 });
+    expect(edge(el)).toBe("0.3");
+  });
+
+  it("clamps a target outside the range to the edge", () => {
+    expect(edge(setup({}, "250").el)).toBe("1");
+    expect(edge(setup({}, "-40").el)).toBe("0");
+  });
+
+  it("hides the marker while the target is unavailable, unknown or not a number", () => {
+    for (const goal of ["unavailable", "unknown", "abc"]) {
+      expect(mark(setup({}, goal).el).hidden, goal).toBe(true);
+    }
+  });
+
+  it("hides the marker when the target entity does not exist", () => {
+    const { el } = create(
+      { entity: BAR, mode: "value", min: 0, max: 100, target: { entity: GOAL } },
+      { [BAR]: makeState(BAR, "40", {}) },
+    );
+    expect(mark(el).hidden).toBe(true);
+  });
+
+  it("does not move the handle or the fill", () => {
+    const { el } = setup();
+    expect(q(el, ".root").style.getPropertyValue("--slabton-p")).toBe("0.4");
+  });
+
+  it("measures the target on the range of the bar entity", () => {
+    const { el } = setup({ bar: { entity: "sensor.other", min: 0, max: 200 }, min: undefined, max: undefined }, "100");
+    expect(edge(el)).toBe("0.5");
+  });
+
+  it("adds the target value to the screen reader text of the handle", () => {
+    const { el } = setup();
+    expect(q(el, ".handle").getAttribute("aria-valuetext")).toMatch(/40.*target 75/);
+  });
+
+  it("leaves the screen reader text alone while the target is unreadable", () => {
+    const { el } = setup({}, "unavailable");
+    expect(q(el, ".handle").getAttribute("aria-valuetext")).not.toContain("target");
+  });
+
+  it("reads the target in the label of a handle_shape none bar", () => {
+    const { el } = setup({ handle_shape: "none" });
+    expect(q(el, ".handle").getAttribute("aria-label")).toMatch(/40.*target 75/);
+  });
+
+  it("redraws when only the target entity changed", () => {
+    const { el, hass } = setup();
+    const before = edge(el);
+    el.hass = { ...hass, states: { ...hass.states, [GOAL]: makeState(GOAL, "10", {}) } };
+    expect(edge(el)).not.toBe(before);
+  });
+});
+
+describe("handle_shape none on the card", () => {
+  const BAR = "sensor.level";
+  const setup = () => create(
+    { entity: BAR, mode: "value", min: 0, max: 100, handle_shape: "none", handle_content: "text" },
+    { [BAR]: makeState(BAR, "40", {}) },
+  );
+
+  it("shows the text at the handle position", () => {
+    const { el } = setup();
+    expect(q(el, ".h-text").textContent).toContain("40");
+    expect(q(el, ".root").style.getPropertyValue("--slabton-e")).toBe("0.4");
+  });
+
+  it("does nothing on a tap and ignores the keyboard", () => {
+    const { el, hass } = setup();
+    tap(q(el, ".handle"));
+    q(el, ".handle").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(1000);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+});

@@ -241,7 +241,9 @@ export class SlabtonCard extends HTMLElement {
     const zones = Object.values(this._config.handle_zones).map((z) => z.entity);
     // Stickshift points show the state of their own entity: a change of it redraws the card, too.
     const points = this._config.stickshift ? this._config.states.map((state) => state.entity) : [];
-    return [this._config.entity, this._config.bar_entity, ...switches, ...zones, ...points].filter(Boolean);
+    // The target marker follows its own entity.
+    const target = this._config.target?.entity;
+    return [this._config.entity, this._config.bar_entity, target, ...switches, ...zones, ...points].filter(Boolean);
   }
 
   _relevantChanged(previous, next) {
@@ -328,6 +330,24 @@ export class SlabtonCard extends HTMLElement {
     return originFraction(config.bar_origin, min, max);
   }
 
+  /** Position 0..1 of the `target:` value on the range of the bar (the bar entity, else the main entity), or null. */
+  _targetPos(stateObj, barState) {
+    const { target, bar_entity: barEntity, bar_attribute: barAttribute } = this._config;
+    if (!target) return null;
+    const targetState = this._hass?.states?.[target.entity];
+    return barEntity
+      ? valueMode.targetFraction(this._config, barState, barAttribute ?? undefined, targetState, target.attribute)
+      : valueMode.targetFraction(this._config, stateObj, undefined, targetState, target.attribute);
+  }
+
+  /** Screen reader text of the `target:` value ("target 75 %"), or null without a readable target. */
+  _targetAria(lang) {
+    const target = this._config.target;
+    if (!target) return null;
+    const reading = valueMode.measure(this._config, this._hass?.states?.[target.entity], undefined, target.attribute ?? undefined);
+    return reading.valid ? t(lang, "aria.target", { value: reading.text }) : null;
+  }
+
   _decorate(view, stateObj, ctx) {
     const config = this._config;
     const barState = config.bar_entity ? this._hass?.states?.[config.bar_entity] : null;
@@ -356,8 +376,10 @@ export class SlabtonCard extends HTMLElement {
     const zoneState = zone ? matchState(zone.states, zone.entity ? this._hass?.states?.[zone.entity] : null) : null;
     // Stickshift: the active point with an own entity shows that entity's state (above the zone and the main state).
     const pointState = this._pointMatch(this._activeEntry());
+    const targetAria = this._targetAria(ctx.lang);
     return {
       ...view,
+      ariaText: targetAria && view.ariaText ? `${view.ariaText}, ${targetAria}` : view.ariaText,
       icon: pointState?.icon ?? zoneState?.icon ?? zone?.icon ?? view.icon,
       iconColor: pointState?.color ?? zoneState?.color ?? this._stickshiftIconColor(view),
       pos,
@@ -366,6 +388,7 @@ export class SlabtonCard extends HTMLElement {
       unavailableText: unavailableKey ? t(ctx.lang, `unavailable.${unavailableKey}`) : null,
       fillPos: bar ? bar.frac : view.fillPos,
       originPos: valueInvalid ? 0 : this._originPos(stateObj, barState),
+      targetPos: this._targetPos(stateObj, barState),
       modeFillPos: view.fillPos,
       scaleLabels: this._boundScaleLabels(barState),
       // A travelling cover pulses like an expired timer, but only with `animation: pulse` (opt-in).

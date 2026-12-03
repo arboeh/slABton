@@ -285,6 +285,19 @@ export function measure(config, stateObj, pending, attribute) {
   return measureValue(config, stateObj, value, attribute);
 }
 
+/**
+ * Position (0..1) of the `target:` value on the range of the bar, or null when there is nothing to show: the target
+ * entity is missing or unavailable, its value is no number, or the range is not valid. A value outside the range
+ * sits on the nearest edge. `rangeState` / `rangeAttribute` are the entity (and attribute) the bar is measured on.
+ */
+export function targetFraction(config, rangeState, rangeAttribute, targetState, targetAttribute) {
+  if (!targetState || isUnavailable(targetState)) return null;
+  const value = targetAttribute ? parseAttribute(targetState, targetAttribute) : parseNumericState(targetState);
+  const { min, max } = range(config, rangeState, rangeAttribute);
+  if (!Number.isFinite(value) || !(max > min)) return null;
+  return clamp((value - min) / (max - min), 0, 1);
+}
+
 /** `measure` for a value that is already read. */
 function measureValue(config, stateObj, value, attribute) {
   const valid = Number.isFinite(value) && !isUnavailable(stateObj);

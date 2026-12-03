@@ -302,6 +302,19 @@ export const CLOCK_SCALE_TICKS_12 = 12;
 export const DEFAULT_SCALE_SIZE = 8;
 export const MIN_SCALE_SIZE = 2;
 
+/** `target:` marker: block options and the limits of its size in px (the default is the tick size, `DEFAULT_SCALE_SIZE`). */
+export const TARGET_OPTIONS = Object.freeze(["entity", "attribute", "placement", "position", "color", "size"]);
+/** Where the mark stands: in the bar at its edge, or outside it beside the bar (like the scale ticks). */
+export const TARGET_PLACEMENTS = Object.freeze(["inside", "outside"]);
+/**
+ * How far the arms of the crosshair reach beyond the ring, in px, and the default size (the ring diameter) as a multiple of the
+ * tick size. Whole numbers of pixels at the default tick size (8 px: ring 12, mark 16): half pixels would blur the lines.
+ */
+export const TARGET_ARM_PX = 2;
+export const TARGET_SIZE_FACTOR = 1.5;
+export const MIN_TARGET_SIZE = 6;
+export const MAX_TARGET_SIZE = 60;
+
 /**
  * Analog clock face (`clock.face`). Numbers: none, the quarters (12, 3, 6, 9) or all hours.
  * The handle needs a minimum cross size (`handle_size`, px) for the dial and for each numbers level.

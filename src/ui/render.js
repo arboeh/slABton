@@ -5,7 +5,7 @@
  */
 
 import { animationClass, playsOnChange, restartAnimation } from "./animations.js";
-import { SWITCH_SLOTS } from "../core/config.js";
+import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
 import { MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
 import { axisFraction, escapeHtml } from "../core/util.js";
 
@@ -90,6 +90,32 @@ function scaleHtml(config) {
   return `<div class="scale ${position}" aria-hidden="true">${tickSpansHtml(config)}</div>`;
 }
 
+const targetOutside = (config) => config.target?.placement === "outside";
+
+/**
+ * The mark hangs from the edge that faces the bar: inside the bar the start side is the low edge (top / left) of the
+ * track and the mark grows inwards, outside the bar it is the other way round (the track lies beside the bar).
+ */
+function targetMarkHtml(config) {
+  const low = (config.target.position === "start") !== targetOutside(config);
+  return `<span class="tgt-mark ${low ? "a-lo" : "a-hi"}" hidden></span>`;
+}
+
+/**
+ * The `target:` mark inside the bar: a track like the scale's with one mark that `updateTarget` places and shows. Under
+ * the handle (before the rail), hidden until the target has a value.
+ */
+function targetHtml(config) {
+  if (!config.target || targetOutside(config)) return "";
+  return `<div class="tgt" aria-hidden="true">${targetMarkHtml(config)}</div>`;
+}
+
+/** The `target:` mark outside the bar: a track beside it, nearest to the bar (before the ticks and labels outside). */
+function outsideTargetHtml(config) {
+  if (!targetOutside(config)) return "";
+  return `<div class="tgt-out tg-${config.target.position}" aria-hidden="true">${targetMarkHtml(config)}</div>`;
+}
+
 /** Container of the ticks outside the bar (beside it, between bar and labels). */
 function outsideTicksHtml(config) {
   if (!ticksOutside(config)) return "";
@@ -151,6 +177,8 @@ const DIAL_NUMBERS_RADIUS = Object.freeze({ withTicks: 30, withoutTicks: 37 });
 const DIAL_PRECISION = 100;
 
 const isAnalog = (config) => config.clock.display === "analog";
+/** `handle_shape: none`: the handle only shows its text or icon, it is no control. */
+const isDisplayOnly = (config) => config.handle_shape === HANDLE_NONE;
 const roundDial = (n) => Math.round(n * DIAL_PRECISION) / DIAL_PRECISION;
 
 function dialTicksSvg() {
@@ -238,9 +266,12 @@ export function renderCard(shadow, config, css) {
   const side = outsideLabels || outsideTicks ? outsideSide(config) : "";
   const labelClass = outsideLabels ? ` lbl-out lbl-${side}` : "";
   const tickClass = outsideTicks ? ` tk-out tk-${side}` : "";
-  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}`;
-  const outsideBefore = side === "start" ? outsideLabels + outsideTicks : "";
-  const outsideAfter = side === "end" ? outsideTicks + outsideLabels : "";
+  const targetOut = outsideTargetHtml(config);
+  const targetClass = targetOut ? ` tg-out tg-${config.target.position}` : "";
+  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}${targetClass}`;
+  // Away from the bar: labels, ticks, target (the target stands nearest to it).
+  const outsideBefore = (side === "start" ? outsideLabels + outsideTicks : "") + (config.target?.position === "start" ? targetOut : "");
+  const outsideAfter = (config.target?.position === "end" ? targetOut : "") + (side === "end" ? outsideTicks + outsideLabels : "");
   shadow.innerHTML = `
     <style>${css}</style>
     <ha-card>
@@ -253,12 +284,13 @@ export function renderCard(shadow, config, css) {
             <div class="fill-clip"><div class="fill"></div></div>
             ${segmentsHtml(config)}
             ${scaleHtml(config)}
+            ${targetHtml(config)}
             ${barText}
             ${horizontal ? info : ""}
             ${switchesHtml(config)}
             ${stickshiftHtml(config)}
             <div class="rail"><div class="carrier">
-              <div class="handle" tabindex="0">
+              <div class="handle"${isDisplayOnly(config) ? "" : ' tabindex="0"'}>
                 <div class="content"><ha-icon class="h-icon"></ha-icon><span class="h-text" hidden></span>${isAnalog(config) ? dialHtml(config) : ""}</div>
               </div>
             </div></div>
@@ -295,6 +327,7 @@ export function renderCard(shadow, config, css) {
     text: q(".h-text"),
     dial: dialRefs(q, config),
     barText: q(".bar-text"),
+    target: q(".tgt-mark"),
     info: q(".info"),
     boundLabels,
     switches,
@@ -396,7 +429,23 @@ export function updatePoints(refs, activeIndex, blocked = false) {
   });
 }
 
+/** Display-only handle (`handle_shape: none`): an image with the value as its label, no slider and no tab stop. */
+function setDisplayRole(handle, config, view) {
+  for (const name of [
+    "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext", "aria-orientation", "aria-checked",
+    "aria-disabled", "aria-description", "tabindex",
+  ]) handle.removeAttribute(name);
+  handle.setAttribute("role", "img");
+  const name = config.name ?? config.entity ?? "slABton";
+  const shown = view.unavailable && view.unavailableText ? view.unavailableText : view.ariaText;
+  handle.setAttribute("aria-label", shown == null ? name : `${name}: ${shown}`);
+}
+
 function setRole(handle, config, view) {
+  if (isDisplayOnly(config)) {
+    setDisplayRole(handle, config, view);
+    return;
+  }
   if (config.mode === MODE.LOCK) {
     handle.setAttribute("role", "switch");
     handle.setAttribute("aria-checked", String(!view.locked));
@@ -447,6 +496,17 @@ function setContent(refs, config, view) {
   text.textContent = label ?? "";
   // Length of the text in characters: the CSS shrinks the handle font size until it fits.
   handle.style.setProperty("--slabton-chars", String(Math.max(1, [...(label ?? "")].length)));
+}
+
+/** Place the target marker (position 0..1 along the bar, mirrored like the handle) or hide it without a position. */
+function updateTarget(refs, config, view) {
+  const mark = refs.target;
+  if (!mark) return;
+  const shown = Number.isFinite(view.targetPos);
+  mark.hidden = !shown;
+  if (!shown) return;
+  const edge = axisFraction(view.targetPos, config.orientation === "horizontal", config.direction === "rtl");
+  mark.style.setProperty("--slabton-tgt-e", String(Math.round(edge * TICK_PRECISION) / TICK_PRECISION));
 }
 
 /** Scale labels that show the range of the bar entity: text only, written when it changed. */
@@ -501,6 +561,7 @@ export function updateView(refs, config, view, options = {}) {
   }
 
   updateBoundLabels(refs, view);
+  updateTarget(refs, config, view);
   setRole(handle, config, view);
 
   // Timer and clock text changes every second; only the icon (state) change replays an animation.

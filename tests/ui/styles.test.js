@@ -187,10 +187,10 @@ describe("scale labels outside (css)", () => {
   });
 
   it("frees the stage padding on the label side", () => {
-    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start { padding-top: 0; }");
-    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end { padding-bottom: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start { padding-left: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end { padding-right: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start, .o-h .stage.tg-start { padding-top: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end, .o-h .stage.tg-end { padding-bottom: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start, .o-v .stage.tg-start { padding-left: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end, .o-v .stage.tg-end { padding-right: 0; }");
   });
 });
 
@@ -238,10 +238,10 @@ describe("scale ticks outside (css)", () => {
   });
 
   it("frees the stage padding on the tick side", () => {
-    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start { padding-top: 0; }");
-    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end { padding-bottom: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start { padding-left: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end { padding-right: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start, .o-h .stage.tg-start { padding-top: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end, .o-h .stage.tg-end { padding-bottom: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start, .o-v .stage.tg-start { padding-left: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end, .o-v .stage.tg-end { padding-right: 0; }");
   });
 
   it("takes the handle-centre track as the margin of the tick container and the tick length as its size", () => {
@@ -714,16 +714,16 @@ describe("buildCss", () => {
 
   it("draws the scale behind the handle without capturing the pointer", () => {
     const css = buildCss();
-    expect(css).toMatch(/\.rail, \.switches, \.scale, \.sx \{[^}]*pointer-events: none/);
-    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx \{[^}]*left: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
-    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx \{[^}]*top: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
+    expect(css).toMatch(/\.rail, \.switches, \.scale, \.sx, \.tgt \{[^}]*pointer-events: none/);
+    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx, \.o-h \.tgt \{[^}]*left: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
+    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx, \.o-v \.tgt \{[^}]*top: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
   });
 
   it("keeps the scale and the switches on the handle-centre track in every mode (no full-bar scale)", () => {
     const css = buildCss();
     expect(css).not.toContain("scale-full");
-    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx \{[^}]*width: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
-    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx \{[^}]*height: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
+    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx, \.o-h \.tgt \{[^}]*width: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
+    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx, \.o-v \.tgt \{[^}]*height: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
   });
 
   it("centres every label on its tick, the first and the last one too (no edge alignment)", () => {
@@ -945,3 +945,98 @@ describe("segmented bar", () => {
 function escapeRe(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+describe("handle_shape none (display only)", () => {
+  const cfg = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", handle_shape: "none", ...extra });
+
+  it("sizes the invisible handle like a round one", () => {
+    expect(handleDimensions(cfg({ handle_size: 30 }))).toEqual({ cross: 30, along: 30 });
+  });
+
+  it("draws no surface and takes no pointer", () => {
+    const css = buildCss();
+    const rule = css.match(/\.shape-none \.handle\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("background: transparent");
+    expect(rule).toContain("box-shadow: none");
+  });
+
+  it("keeps the round bar radius", () => {
+    expect(buildVars(cfg({ thickness: 20 }))["--slabton-bar-radius"]).toBe("10px");
+  });
+});
+
+describe("target marker styles", () => {
+  const cfg = (target) => normalizeConfig({ entity: "sensor.x", mode: "value", target });
+
+  it("positions the marker on the track like the switches and ticks", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.o-h \.tgt[\s,]/);
+    expect(css).toContain("--slabton-tgt-e");
+    expect(css).toContain(".tgt-mark");
+  });
+
+  it("draws the target as a crosshair: two crossing lines and a thin ring, no frame, no fill", () => {
+    const css = buildCss();
+    const lines = css.match(/\.tgt-mark::before \{[^}]*\}/)?.[0] ?? "";
+    expect(lines.match(/linear-gradient/g)).toHaveLength(2);
+    expect(lines).toContain("center / 2px 100%");
+    expect(lines).toContain("center / 100% 2px");
+    const ring = css.match(/\n\s*\.tgt-mark::after \{[^}]*\}/)?.[0] ?? "";
+    expect(ring).toContain("border: 2px solid currentColor");
+    expect(ring).not.toMatch(/background|box-shadow|radial-gradient/);
+    expect(css.match(/\.tgt-mark[^{]*\{[^}]*box-shadow/)).toBeNull();
+  });
+
+  it("takes color and size from the ticks unless the target sets its own", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.tgt-mark \{[^}]*color: var\(--slabton-target-color, var\(--slabton-scale-color, color-mix\(/);
+    expect(css).toContain("var(--slabton-target-size, calc(var(--slabton-scale-size, 8px) * 1.5))");
+  });
+
+  it("sets size and color only when configured", () => {
+    expect(buildVars(cfg({ entity: "input_number.goal" }))["--slabton-target-size"]).toBeUndefined();
+    expect(buildVars(cfg({ entity: "input_number.goal" }))["--slabton-target-color"]).toBeUndefined();
+    const vars = buildVars(cfg({ entity: "input_number.goal", size: 20, color: "tomato" }));
+    expect(vars["--slabton-target-size"]).toBe("20px");
+    expect(vars["--slabton-target-color"]).toBe("tomato");
+  });
+
+  it("keeps the marker out of the way of the pointer and of the handle", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.rail,[^{]*\.tgt[^{]*\{\s*position: absolute; pointer-events: none/);
+  });
+});
+
+describe("target marker at the edge (css)", () => {
+  const cfg = (target, extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", target, ...extra });
+  const goal = { entity: "input_number.goal" };
+
+  it("hangs the mark from the low or the high edge of its track", () => {
+    const css = buildCss();
+    expect(css).toContain(".o-h .tgt-mark.a-lo { top: 0; }");
+    expect(css).toContain(".o-h .tgt-mark.a-hi { bottom: 0; }");
+    expect(css).toContain(".o-v .tgt-mark.a-lo { left: 0; }");
+    expect(css).toContain(".o-v .tgt-mark.a-hi { right: 0; }");
+  });
+
+  it("gives the track beside the bar the margin of the handle-centre track and the mark length as its size", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.o-h \.tgt-out \{ margin-inline: calc\(var\(--slabton-border-width\) \+ var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\); height: calc\(var\(--slabton-target-size, calc\(var\(--slabton-scale-size, 8px\) \* 1\.5\)\) \+ 4px\)/);
+    expect(css).toContain(".stage.lbl-out, .stage.tk-out, .stage.tg-out { display: grid; justify-content: center; }");
+  });
+
+  it("adds the mark length (ring plus an arm at each end) to a horizontal card only when the mark stands outside", () => {
+    const inside = cardHeightPx(cfg(goal));
+    expect(cardHeightPx(cfg({ ...goal, placement: "outside" }))).toBe(inside + 16);
+    expect(cardHeightPx(cfg({ ...goal, placement: "outside", size: 20 }))).toBe(inside + 24);
+    // Without an own size the ring is 1.5 x the tick: scale.size 12 gives a ring of 18 and a mark of 22.
+    const scaled = cfg({ ...goal, placement: "outside" }, { scale: { size: 12 } });
+    expect(cardHeightPx(scaled)).toBe(cardHeightPx(cfg(goal, { scale: { size: 12 } })) + 22);
+  });
+
+  it("leaves a vertical card as high as before", () => {
+    const vertical = { orientation: "vertical", length: 200 };
+    expect(cardHeightPx(cfg({ ...goal, placement: "outside" }, vertical))).toBe(cardHeightPx(cfg(goal, vertical)));
+  });
+});

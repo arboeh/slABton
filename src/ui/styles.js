@@ -6,7 +6,7 @@
 
 import { animationCss } from "./animations.js";
 import {
-  CARD_CHROME_PX, CARD_SIDE_CHROME_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, GRID, GRID_COLUMN_GAP_PX,
+  CARD_CHROME_PX, CARD_SIDE_CHROME_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
   SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_OPTIONS,
 } from "../core/constants.js";
@@ -122,6 +122,14 @@ function outsideTicksPx(config) {
   return stylePx(config, "--slabton-scale-size") ?? config.scale.size ?? DEFAULT_SCALE_SIZE;
 }
 
+/** Height the target mark outside the bar adds to a horizontal card, in px: the mark length (its size plus an arm at each end, the size defaults to 1.5 x the tick size). Zero inside. */
+function outsideTargetPx(config) {
+  if (config.target?.placement !== "outside") return 0;
+  const tick = stylePx(config, "--slabton-scale-size") ?? config.scale?.size ?? DEFAULT_SCALE_SIZE;
+  const size = stylePx(config, "--slabton-target-size") ?? config.target.size ?? tick * TARGET_SIZE_FACTOR;
+  return Math.ceil(size + 2 * TARGET_ARM_PX);
+}
+
 /**
  * Height the card needs in px (without a header): horizontal, the chrome plus the larger of bar and handle
  * (plus the ticks and labels outside the bar); vertical, the bar length (or its default) plus the chrome plus the overhang
@@ -130,7 +138,7 @@ function outsideTicksPx(config) {
 export function cardHeightPx(config) {
   if (config.orientation !== "vertical") {
     return CARD_CHROME_PX + 2 * handleGapCross(config) + Math.max(config.thickness, config.handle_size)
-      + outsideTicksPx(config) + outsideLabelsPx(config);
+      + outsideTicksPx(config) + outsideLabelsPx(config) + outsideTargetPx(config);
   }
   const length = config.length > 0 ? config.length : DEFAULT_VERTICAL_LENGTH;
   return length + CARD_CHROME_PX + 2 * (handleOverhang(config) + handleGapAlong(config));
@@ -147,6 +155,74 @@ function textVars(text) {
     }
   }
   return vars;
+}
+
+/**
+ * Target marker (`target:`): a crosshair at the edge of the bar (inside it, or outside beside it), drawn like a scale tick: the
+ * same stroke (2px), the same color (`scale.color`, else the tick default) and a size of 1.5 x the tick (`scale.size`, else the tick
+ * default), overridable by `target.color` / `target.size`. Two crossing lines in a square of the size plus an arm of 2px at each end and a thin ring
+ * of the size around the crossing; no frame, no fill. `a-lo` hangs from the low edge (top / left), `a-hi` from the high one
+ * (bottom / right). It sits on the handle-centre track, inside the bar under the handle.
+ */
+function targetCss() {
+  const d = `var(--slabton-target-size, calc(var(--slabton-scale-size, ${DEFAULT_SCALE_SIZE}px) * ${TARGET_SIZE_FACTOR}))`;
+  const length = `calc(${d} + ${2 * TARGET_ARM_PX}px)`;
+  const ringOffset = `${TARGET_ARM_PX}px`;
+  const tick = "color-mix(in srgb, var(--slabton-text-color, var(--primary-text-color, #212121)) 45%, transparent)";
+  const line = "linear-gradient(currentColor, currentColor)";
+  return `
+    .tgt-mark {
+      position: absolute; width: 0; height: 0;
+      color: var(--slabton-target-color, var(--slabton-scale-color, ${tick}));
+    }
+    .tgt-mark[hidden] { display: none; }
+    .o-h .tgt-mark { left: calc(var(--slabton-tgt-e, 0) * 100%); }
+    .o-v .tgt-mark { top: calc(var(--slabton-tgt-e, 0) * 100%); }
+    .o-h .tgt-mark.a-lo { top: 0; }
+    .o-h .tgt-mark.a-hi { bottom: 0; }
+    .o-v .tgt-mark.a-lo { left: 0; }
+    .o-v .tgt-mark.a-hi { right: 0; }
+    .tgt-mark::before, .tgt-mark::after { content: ""; position: absolute; }
+    .tgt-mark::before {
+      width: ${length}; height: ${length};
+      background: ${line} center / 2px 100% no-repeat, ${line} center / 100% 2px no-repeat;
+    }
+    .o-h .tgt-mark::before { left: calc(${length} / -2); }
+    .o-v .tgt-mark::before { top: calc(${length} / -2); }
+    .o-h .a-lo::before, .o-h .a-lo::after { top: 0; }
+    .o-h .a-hi::before, .o-h .a-hi::after { bottom: 0; }
+    .o-v .a-lo::before, .o-v .a-lo::after { left: 0; }
+    .o-v .a-hi::before, .o-v .a-hi::after { right: 0; }
+    .tgt-mark::after { box-sizing: border-box; border-radius: 50%; width: ${d}; height: ${d}; border: 2px solid currentColor; }
+    .o-h .tgt-mark::after { left: calc(${d} / -2); margin-block: ${ringOffset}; }
+    .o-v .tgt-mark::after { top: calc(${d} / -2); margin-inline: ${ringOffset}; }
+    /* Outside the bar: a track beside it like the ticks outside, nearest to the bar; the gap is the handle's reach out of it. */
+    .tgt-out { position: relative; pointer-events: none; }
+    .o-h .tgt-out { margin-inline: ${OUTSIDE_TRACK}; height: ${length}; }
+    .o-v .tgt-out { margin-block: ${OUTSIDE_TRACK}; width: ${length}; }
+    .o-h .tgt-out.tg-start { margin-bottom: var(--slabton-cross-extra, 0px); }
+    .o-h .tgt-out.tg-end { margin-top: var(--slabton-cross-extra, 0px); }
+    .o-v .tgt-out.tg-start { margin-right: var(--slabton-cross-extra, 0px); }
+    .o-v .tgt-out.tg-end { margin-left: var(--slabton-cross-extra, 0px); }
+    /* Ticks outside on the same side lie behind the target: the gap to the bar is already taken by the target. */
+    .o-h .scale-ticks.tk-start:has(~ .tgt-out.tg-start) { margin-bottom: 0; }
+    .o-h .tgt-out.tg-end + .scale-ticks.tk-end { margin-top: 0; }
+    .o-v .scale-ticks.tk-start:has(~ .tgt-out.tg-start) { margin-right: 0; }
+    .o-v .tgt-out.tg-end + .scale-ticks.tk-end { margin-left: 0; }
+  `;
+}
+
+/**
+ * `handle_shape: none`: no surface, ring or shadow, no pointer; the text or icon stays at the handle position. It takes the
+ * text color (the contrast pick of the handle fill has no fill to read against). Placed after the handle rules: same specificity wins by order.
+ */
+function handleNoneCss() {
+  return `
+    .root.shape-none .handle {
+      pointer-events: none; cursor: default; background: transparent; box-shadow: none;
+      --slabton-none-ink: var(--slabton-text-color, var(--primary-text-color, #212121));
+      color: var(--slabton-button-color, var(--slabton-none-ink));
+    }`;
 }
 
 /** Variables of the stickshift layer: point size and opacity and the gate; colors only when configured. */
@@ -208,6 +284,8 @@ export function buildVars(config) {
   Object.assign(vars, stickshiftVars(config.stickshift), segmentVars(config.bar_segments));
   if (config.scale?.size != null) vars["--slabton-scale-size"] = `${config.scale.size}px`;
   if (config.scale?.color) vars["--slabton-scale-color"] = config.scale.color;
+  if (config.target?.size != null) vars["--slabton-target-size"] = `${config.target.size}px`;
+  if (config.target?.color) vars["--slabton-target-color"] = config.target.color;
   // `text:` comes after `styles:` so that it wins: text option > styles > default.
   return { ...vars, ...config.styles, ...textVars(config.text) };
 }
@@ -266,13 +344,13 @@ const OUTSIDE_TRACK = "calc(var(--slabton-border-width) + var(--slabton-pad) + v
 function outsideLabelCss() {
   const gap = `calc(var(--slabton-cross-extra, 0px) + ${SCALE_LABEL_GAP_PX}px)`;
   return `
-    .stage.lbl-out, .stage.tk-out { display: grid; justify-content: center; }
-    .o-h .stage.lbl-out, .o-h .stage.tk-out { grid-template-columns: var(--slabton-length); }
-    .o-v .stage.lbl-out, .o-v .stage.tk-out { grid-template-rows: var(--slabton-length); grid-auto-flow: column; }
-    .o-h .stage.lbl-start, .o-h .stage.tk-start { padding-top: 0; }
-    .o-h .stage.lbl-end, .o-h .stage.tk-end { padding-bottom: 0; }
-    .o-v .stage.lbl-start, .o-v .stage.tk-start { padding-left: 0; }
-    .o-v .stage.lbl-end, .o-v .stage.tk-end { padding-right: 0; }
+    .stage.lbl-out, .stage.tk-out, .stage.tg-out { display: grid; justify-content: center; }
+    .o-h .stage.lbl-out, .o-h .stage.tk-out, .o-h .stage.tg-out { grid-template-columns: var(--slabton-length); }
+    .o-v .stage.lbl-out, .o-v .stage.tk-out, .o-v .stage.tg-out { grid-template-rows: var(--slabton-length); grid-auto-flow: column; }
+    .o-h .stage.lbl-start, .o-h .stage.tk-start, .o-h .stage.tg-start { padding-top: 0; }
+    .o-h .stage.lbl-end, .o-h .stage.tk-end, .o-h .stage.tg-end { padding-bottom: 0; }
+    .o-v .stage.lbl-start, .o-v .stage.tk-start, .o-v .stage.tg-start { padding-left: 0; }
+    .o-v .stage.lbl-end, .o-v .stage.tk-end, .o-v .stage.tg-end { padding-right: 0; }
     .o-h .scale-labels.lbl-start { margin-bottom: ${gap}; }
     .o-h .scale-labels.lbl-end { margin-top: ${gap}; }
     .o-v .scale-labels.lbl-start { margin-right: ${gap}; }
@@ -623,12 +701,12 @@ export function buildCss() {
     .o-v .stage.has-info { flex-direction: column; align-items: center; gap: 6px; }
     .o-v .info { position: static; max-width: 100%; }
 
-    .rail, .switches, .scale, .sx { position: absolute; pointer-events: none; }
+    .rail, .switches, .scale, .sx, .tgt { position: absolute; pointer-events: none; }
     .o-h .rail { left: var(--slabton-pad); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
     .o-v .rail { top: var(--slabton-pad); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
     /* Switches, stickshift points (and ticks in state and lock) sit on the handle-centre track, so a mark is exactly under the handle at its value. */
-    .o-h .switches, .o-h .scale, .o-h .sx { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
-    .o-v .switches, .o-v .scale, .o-v .sx { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-h .switches, .o-h .scale, .o-h .sx, .o-h .tgt { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-v .switches, .o-v .scale, .o-v .sx, .o-v .tgt { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
 
     /* Scale ticks (scale:): across the bar at the start, centre or end edge. */
     .tick { position: absolute; background: var(--slabton-scale-color, color-mix(in srgb, var(--slabton-text-color, var(--primary-text-color, #212121)) 45%, transparent)); }
@@ -641,6 +719,8 @@ export function buildCss() {
     .o-v .sc-end .tick { right: 0; }
     .o-v .sc-center .tick { left: 50%; margin-left: calc(var(--slabton-scale-size, ${DEFAULT_SCALE_SIZE}px) / -2); }
     ${scaleLabelCss()}
+    ${targetCss()}
+
     .carrier { position: absolute; inset: 0; }
     .o-h .carrier { transform: translateX(calc(var(--slabton-e, 0) * 100%)); }
     .o-v .carrier { transform: translateY(calc(var(--slabton-e, 0) * 100%)); }
@@ -657,6 +737,7 @@ export function buildCss() {
         max(${MIN_FONT_SIZE}px, calc((var(--slabton-hw) - ${HANDLE_TEXT_SPACE_PX}px) / (var(--slabton-chars, 1) * ${HANDLE_CHAR_WIDTH_EM}))));
     }
     ${handleFillCss()}
+    ${handleNoneCss()}
     .o-h .handle { --slabton-hw: var(--slabton-hl); }
     .o-v .handle { --slabton-hw: var(--slabton-hc); }
     .o-h .handle { left: 0; top: 50%; margin-top: calc(var(--slabton-hc) / -2); width: var(--slabton-hl); height: var(--slabton-hc); touch-action: pan-y; }

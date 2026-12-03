@@ -77,6 +77,19 @@ Details zu den Medientasten (siehe [Modus state](modes.md#medientasten)):
 - Standard-Tipp der Tasten: `none`. Doppeltipp und Halten wirken nur auf dem aktiven Punkt, wie bei anderen Zuständen.
 - Der Marker `momentary` entsteht nur zur Laufzeit; in YAML lässt er sich nicht setzen (wird ignoriert).
 
+## Zielmarke und Griff ohne Form
+
+Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance.md#griff-ohne-form):
+
+- Schlüssel von `target`: `entity`, `attribute`, `placement`, `position`, `color`, `size`. Unbekannte Schlüssel werden mit Warnung ignoriert.
+- `target.placement`: `inside` (Standard) oder `outside`. Jeder andere Wert ist ein Konfigurationsfehler.
+- `target.position`: `start` / `end` und die Seitennamen der Ausrichtung, wie bei `scale.position`. Ein unbekannter Wert warnt und nimmt die Seite gegenüber der Skala.
+- `target.size`: Zahl, begrenzt auf 6 bis 60 px. Standard: 1,5-fache Strichlänge.
+- Der Zielwert wird wie der Bar-Wert gelesen: eine Zahl oder Text, der wie eine Zahl lesbar ist. Alles andere blendet die Marke aus.
+- Die Karte beobachtet die Entity des Ziels: eine Änderung ihres Zustands oder Attributs zeichnet die Marke neu.
+- `handle_shape` akzeptiert `none`; `stickshift.shape` nicht und meldet einen Fehler, wie bei einer ungültigen Form.
+- `none` mit `stickshift` oder `handle_position: switch`: Warnung, Form zurück auf `round`. Bei `none` ist `drag` aus.
+
 ## Entwicklung
 
 ```bash

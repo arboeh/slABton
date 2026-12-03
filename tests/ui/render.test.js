@@ -1034,3 +1034,156 @@ describe("segmented bar", () => {
     expect(vertical).toContain("seg-on");
   });
 });
+
+describe("handle_shape none", () => {
+  const view = { pos: 0.5, fillPos: 0.5, text: "50%", icon: "mdi:gauge", ariaNow: 50, ariaText: "50 %" };
+
+  it("marks the root and makes the handle a display: no slider, no tab stop", () => {
+    const { config, refs } = setup({ mode: "value", entity: "sensor.x", handle_shape: "none" });
+    updateView(refs, config, view);
+    expect(refs.root.className).toContain("shape-none");
+    expect(refs.handle.getAttribute("role")).toBe("img");
+    expect(refs.handle.hasAttribute("tabindex")).toBe(false);
+    expect(refs.handle.hasAttribute("aria-valuenow")).toBe(false);
+    expect(refs.handle.getAttribute("aria-label")).toContain("50 %");
+  });
+
+  it("keeps the text of the handle", () => {
+    const { config, refs } = setup({ mode: "value", entity: "sensor.x", handle_shape: "none", handle_content: "text" });
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("50%");
+  });
+
+  it("leaves a round handle a focusable slider", () => {
+    const { config, refs } = setup({ mode: "value", entity: "sensor.x" });
+    updateView(refs, config, view);
+    expect(refs.handle.getAttribute("role")).toBe("slider");
+    expect(refs.handle.getAttribute("tabindex")).toBe("0");
+  });
+});
+
+describe("target marker", () => {
+  const withTarget = (extra = {}) => setup({ mode: "value", entity: "sensor.x", target: { entity: "input_number.goal" }, ...extra });
+  const view = { pos: 0.5, fillPos: 0.5, text: "50%", icon: "mdi:gauge", ariaNow: 50, ariaText: "50 %" };
+
+  it("renders no marker without the option", () => {
+    const { shadow, refs } = setup({ mode: "value", entity: "sensor.x" });
+    expect(shadow.querySelector(".tgt")).toBeNull();
+    expect(refs.target).toBeNull();
+  });
+
+  it("renders a hidden marker on the handle-centre track, under the handle", () => {
+    const { shadow, refs } = withTarget();
+    const mark = shadow.querySelector(".bar > .tgt > .tgt-mark");
+    expect(mark).not.toBeNull();
+    expect(mark.hidden).toBe(true);
+    expect(refs.target).toBe(mark);
+    expect(shadow.querySelector(".tgt").getAttribute("aria-hidden")).toBe("true");
+    const bar = shadow.querySelector(".bar");
+    expect([...bar.children].indexOf(shadow.querySelector(".tgt"))).toBeLessThan([...bar.children].indexOf(shadow.querySelector(".rail")));
+  });
+
+  it("shows the marker at its position, mirrored like the handle", () => {
+    const { config, refs } = withTarget();
+    updateView(refs, config, { ...view, targetPos: 0.75 });
+    expect(refs.target.hidden).toBe(false);
+    expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.75");
+
+    const rtl = withTarget({ direction: "rtl" });
+    updateView(rtl.refs, rtl.config, { ...view, targetPos: 0.75 });
+    expect(rtl.refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+
+    const vertical = withTarget({ orientation: "vertical" });
+    updateView(vertical.refs, vertical.config, { ...view, targetPos: 0.75 });
+    expect(vertical.refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+  });
+
+  it("hides the marker without a position", () => {
+    const { config, refs } = withTarget();
+    updateView(refs, config, { ...view, targetPos: 0.5 });
+    updateView(refs, config, { ...view, targetPos: null });
+    expect(refs.target.hidden).toBe(true);
+    updateView(refs, config, { ...view });
+    expect(refs.target.hidden).toBe(true);
+  });
+
+  it("shows the marker with and without a scale", () => {
+    const { shadow } = withTarget({ scale: { ticks: 4 } });
+    expect(shadow.querySelector(".scale .tick")).not.toBeNull();
+    expect(shadow.querySelector(".tgt-mark")).not.toBeNull();
+  });
+});
+
+describe("targetFraction", () => {
+  const config = normalizeConfig({ entity: "sensor.x", mode: "value", min: 0, max: 200 });
+  const bar = makeState("sensor.x", "50", {});
+  const goal = (state, attributes = {}) => makeState("input_number.goal", state, attributes);
+
+  it("maps the target value on the range of the bar", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("100"), null)).toBe(0.5);
+  });
+
+  it("reads an attribute when asked to", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("heat", { temperature: 50 }), "temperature")).toBe(0.25);
+  });
+
+  it("clamps a value outside the range to the edge", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("500"), null)).toBe(1);
+    expect(valueMode.targetFraction(config, bar, undefined, goal("-5"), null)).toBe(0);
+  });
+
+  it("gives null for a value that is not a number, a missing or an unavailable entity", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("abc"), null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, goal("unavailable"), null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, goal("unknown"), null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, undefined, null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, goal("5", {}), "temperature")).toBeNull();
+  });
+
+  it("gives null for a range that is not valid", () => {
+    const flat = { ...config, min: 10, max: 10 };
+    expect(valueMode.targetFraction(flat, bar, undefined, goal("10"), null)).toBeNull();
+  });
+});
+
+describe("target marker at the edge of the bar", () => {
+  const goal = { entity: "input_number.goal" };
+  const withTarget = (target, extra = {}) => setup({ mode: "value", entity: "sensor.x", target: { ...goal, ...target }, ...extra });
+  const markOf = (shadow) => shadow.querySelector(".tgt-mark");
+
+  it("hangs inside the bar from the start edge (low) and from the end edge (high)", () => {
+    expect(markOf(withTarget({ position: "start" }).shadow).className).toContain("a-lo");
+    expect(markOf(withTarget({ position: "end" }).shadow).className).toContain("a-hi");
+    expect(withTarget({}).shadow.querySelector(".bar > .tgt > .tgt-mark")).not.toBeNull();
+  });
+
+  it("stands beside the bar when placed outside: before the bar on the start side, after it on the end side", () => {
+    const start = withTarget({ placement: "outside", position: "start" }).shadow;
+    const stage = start.querySelector(".stage");
+    expect(stage.className).toContain("tg-out");
+    expect(stage.className).toContain("tg-start");
+    expect(start.querySelector(".bar .tgt")).toBeNull();
+    expect(stage.firstElementChild.className).toContain("tgt-out");
+    expect(markOf(start).className).toContain("a-hi");
+
+    const end = withTarget({ placement: "outside", position: "end" }).shadow;
+    expect(end.querySelector(".stage").lastElementChild.className).toContain("tgt-out");
+    expect(markOf(end).className).toContain("a-lo");
+  });
+
+  it("keeps the order away from the bar: labels, ticks, target", () => {
+    const { shadow } = withTarget(
+      { placement: "outside", position: "start" },
+      { scale: { ticks: 4, labels: true, ticks_placement: "outside", labels_placement: "outside", position: "start" } },
+    );
+    const order = [...shadow.querySelector(".stage").children].map((el) => el.className.split(" ")[0]);
+    expect(order.slice(0, 3)).toEqual(["scale-labels", "scale-ticks", "tgt-out"]);
+  });
+
+  it("places the outside mark like the inside one", () => {
+    const { config, refs } = withTarget({ placement: "outside" });
+    updateView(refs, config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
+    expect(refs.target.hidden).toBe(false);
+    expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+  });
+});

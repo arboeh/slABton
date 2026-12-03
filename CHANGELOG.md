@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - A media player that can be turned on but not off (`TURN_ON` without `TURN_OFF`) and is off: a tap now calls `media_player.turn_on` instead of opening more-info.
 - Quick start tile **Player** (`media_player.*`): a stickshift with media keys. Previous track and next track are action points (they call `media_previous_track` / `media_next_track`, never stay active, do not move the handle); stop, pause and play follow the player state (`playing` = play, `paused` = pause, `idle` / `standby` / `off` / `on` = stop). Keys the player does not support are not drawn. Docs: *Media keys*.
 
+- `target:` (mode `value`) shows a second, read-only value as a mark on the bar: a crosshair with a small ring, inside the bar at its edge or outside beside it (`placement`), on the side set by `position`. The value comes from `target.entity` (or one of its attributes) on the range of the bar; a value outside sits on the edge, a missing or non-numeric value hides the mark. Size and color follow the scale unless `target.size` / `target.color` are set; works without `scale:` too. Visual editor section "Target marker", docs: *Target marker*.
+- `handle_shape: none` leaves only the handle's text or icon at its position: no surface, ring or shadow, no drag, tap or key control, no tab stop; screen readers get the card name and value. Not combinable with a stickshift or `handle_position: switch` (warning, the shape falls back to `round`). Docs: *Handle without shape*.
+
 ### Fixed
 
 - The visual editor's drag switch for a light or player bar also shows when `bar.entity` names the card's own entity (the config already allowed setting then).

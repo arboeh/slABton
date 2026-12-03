@@ -64,7 +64,7 @@ Optionen ein:
 | `length` | 0 | Bar-Länge in px (0 = volle Breite; vertikal Standard 160) |
 | `thickness` | 48 | Bar-Dicke in px (12 bis 200) |
 | `handle_size` | 40 | Griffgröße in px |
-| `handle_shape` | `round` | `round`, `oval`, `square` |
+| `handle_shape` | `round` | `round`, `oval`, `square`, `none` (nur Text oder Icon, keine Bedienung, siehe [Griff ohne Form](appearance.md#griff-ohne-form)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % bei `fixed` |
 | `handle_overhang` | `false` | Handle-Mitte läuft von Rand zu Rand und ragt an beiden Enden heraus; Füllung ist bei 0 leer und bei 100 voll |
@@ -80,6 +80,7 @@ Optionen ein:
 | `handle_zones` | keine | `start`, `mid`, `end`, je mit eigenen Aktionen, `entity`, `icon`, `states` für den Griff |
 | `text` | Standardwerte | Schriftgröße und Farbe je Textbereich, siehe [Textdarstellung](appearance.md#textdarstellung) |
 | `scale` | keine | Striche und Beschriftung, je innen oder außerhalb der Bar, siehe [Skala](appearance.md#skala) |
+| `target` | keine | Zweiter, nur lesender Wert als Marke an der Bar (nur Modus `value`), siehe [Zielmarke](appearance.md#zielmarke) |
 
 Ein `cover`-Entity läuft ohne weitere Optionen im Modus `value`: Ziehen setzt die Position, Tippen schaltet um, Halten stoppt, siehe [Covers](modes.md#covers).
 

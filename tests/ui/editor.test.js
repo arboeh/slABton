@@ -885,3 +885,32 @@ describe("bar attribute field", () => {
     expect(names(buildSchema({ entity: "input_number.a", bar: { attribute: "x" } }))).not.toContain("drag");
   });
 });
+
+describe("target section and handle shape none in the editor", () => {
+  const section = (config) => buildSchema(config).find((item) => item.name === "target");
+
+  it("offers entity, attribute, placement and side of the target in the value mode", () => {
+    const target = section({ entity: "sensor.x", mode: "value" });
+    expect(target).toBeDefined();
+    expect(target.schema.map((f) => f.name)).toEqual(["entity", "attribute", "placement", "position"]);
+    expect(target.schema[0].selector).toEqual({ entity: {} });
+  });
+
+  it("has no target section in the other modes", () => {
+    expect(section({ entity: "input_select.mode", mode: "state" })).toBeUndefined();
+    expect(section({ entity: "sensor.x", mode: "counter" })).toBeUndefined();
+  });
+
+  it("offers none among the handle shapes, but not among the stickshift points", () => {
+    const layout = buildSchema({ entity: "sensor.x", mode: "value" }).flatMap((item) => item.schema ?? [item]).find((f) => f.name === "handle_shape");
+    expect(layout.selector.select.options.map((o) => o.value ?? o)).toContain("none");
+    const sx = buildSchema({ entity: "input_select.mode", mode: "state", stickshift: true }).find((item) => item.name === "stickshift");
+    const shape = sx.schema.find((f) => f.name === "shape");
+    expect(shape.selector.select.options.map((o) => o.value ?? o)).not.toContain("none");
+  });
+
+  it("drops a target the form cleared", () => {
+    expect(cleanConfig({ entity: "sensor.x", target: { entity: "", attribute: undefined } })).toEqual({ entity: "sensor.x" });
+    expect(cleanConfig({ entity: "sensor.x", target: { entity: "input_number.goal", attribute: "" } }).target).toEqual({ entity: "input_number.goal" });
+  });
+});

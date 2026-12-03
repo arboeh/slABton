@@ -7,7 +7,7 @@
  */
 
 import {
-  ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES,
+  ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES, POINT_SHAPES, TARGET_PLACEMENTS,
   HEADER_ALIGNS, HEADER_ICON_POSITIONS, HEADER_POSITIONS, HOUR_FORMATS, ORIENTATIONS, PRESET_NAMES, fontWeightCss, inferMode,
   isLegacyCoverConfig,
 } from "../core/config.js";
@@ -85,7 +85,7 @@ function stickshiftFields(config, lang) {
   if (!stickshiftOn(config.stickshift)) return [];
   return [{
     ...section("stickshift", t(lang, "editor.section.stickshift"), [
-      { name: "shape", labelKey: "editor.sx_shape", selector: select(HANDLE_SHAPES) },
+      { name: "shape", labelKey: "editor.sx_shape", selector: select(POINT_SHAPES) },
       { name: "point_size", labelKey: "editor.sx_point_size", selector: number(STICKSHIFT_MIN_POINT_SIZE, 200) },
       { name: "point_opacity", labelKey: "editor.sx_point_opacity", selector: number(0, 1, 0.05) },
       { name: "active_color", labelKey: "editor.sx_active_color", selector: text() },
@@ -173,6 +173,16 @@ function layoutFields(config) {
   ];
 }
 
+/** Fields of the `target:` block (value mode): the entity (and attribute) whose value is marked on the bar. */
+function targetFields() {
+  return [
+    { name: "entity", labelKey: "editor.target_entity", selector: { entity: {} } },
+    { name: "attribute", labelKey: "editor.target_attribute", selector: text() },
+    { name: "placement", labelKey: "editor.target_placement", selector: select(TARGET_PLACEMENTS) },
+    { name: "position", labelKey: "editor.target_position", selector: select(["start", "end"]) },
+  ];
+}
+
 /** Bar value options: a separate entity and the range/unit it is measured with. */
 function barFields() {
   return [
@@ -243,6 +253,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
     ...modeFields(mode, lang, config),
     { name: "bar_text", selector: text() },
     section("bar", t(lang, "editor.section.bar"), barFields()),
+    ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields())] : []),
     section("", t(lang, "editor.section.layout"), layoutFields(config)),
     section("", t(lang, "editor.section.colors"), [
       { name: "bar_color", selector: text() },
@@ -264,7 +275,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
 }
 
 /** Top-level blocks whose cleared fields are dropped at every depth (so no `header: {}` stays behind). */
-const NESTED_CLEAN_KEYS = ["text", "scale", "clock", "bar", "timer"];
+const NESTED_CLEAN_KEYS = ["text", "scale", "clock", "bar", "timer", "target"];
 
 const isCleared = (value) => value === undefined || value === null || value === "";
 
