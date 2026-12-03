@@ -1,7 +1,8 @@
 /*
  * Quick start picker of the visual editor: tiles for the templates of the catalog (core/templates.js), each with a
  * live preview (a real, inert slabton-card fed with a fixed example), and for a template that needs an entity one
- * `ha-form` question (an entity selector filtered by the catalog). The picker only reports what the user chose:
+ * `ha-form` question (an entity selector filtered by the catalog), plus an optional second entity selector for a template
+ * with an `optional` question (it may stay empty). The picker only reports what the user chose:
  *  - `template-apply` with `detail.config`, the expanded card config (without `type`)
  *  - `template-dismiss` for the tile "none"
  * It writes no config itself. Every text comes from the dictionaries (`t()`), nothing from entity values goes into
@@ -10,7 +11,9 @@
  */
 
 import { DEFAULT_LANGUAGE, resolveLanguage, t } from "../core/i18n.js";
-import { NONE_TEMPLATE_ID, TEMPLATES, entityFilter, findTemplate, isEntityFor } from "../core/templates.js";
+import {
+  NONE_TEMPLATE_ID, TEMPLATES, entityFilter, findTemplate, isEntityFor, isOptionalEntityFor,
+} from "../core/templates.js";
 import { warn } from "../core/util.js";
 
 export const PICKER_TAG = "slabton-template-picker";
@@ -84,6 +87,8 @@ export class SlabtonTemplatePicker extends HTMLElement {
     this._previews = new Map();
     this._pending = null;
     this._entity = "";
+    // The optional entity of the question (empty = not chosen).
+    this._optional = "";
     this._applyButton = null;
     // The `ha-form` of the entity question while it is shown: it follows `hass` like the editor's own form.
     this._form = null;
@@ -210,7 +215,13 @@ export class SlabtonTemplatePicker extends HTMLElement {
     }
     this._pending = template;
     this._entity = "";
+    this._optional = "";
     this._render(".title");
+  }
+
+  /** The entity is right for the template and the optional one is either not chosen or right for its question. */
+  _canApply(template) {
+    return isEntityFor(template, this._entity) && (!this._optional || isOptionalEntityFor(template, this._optional));
   }
 
   // --- entity question ------------------------------------------------------------
@@ -232,22 +243,27 @@ export class SlabtonTemplatePicker extends HTMLElement {
 
     const form = document.createElement("ha-form");
     form.hass = this._hass;
-    form.data = { entity: this._entity };
-    form.schema = [{ name: "entity", required: true, selector: { entity: { filter: entityFilter(template.entity) } } }];
-    form.computeLabel = () => t(lang, "editor.entity");
+    const { optional } = template;
+    form.data = { entity: this._entity, ...(optional ? { optional: this._optional } : {}) };
+    form.schema = [
+      { name: "entity", required: true, selector: { entity: { filter: entityFilter(template.entity) } } },
+      ...(optional ? [{ name: "optional", required: false, selector: { entity: { filter: entityFilter(optional) } } }] : []),
+    ];
+    form.computeLabel = (item) => t(lang, item?.name === "optional" ? optional.labelKey : "editor.entity");
     this._form = form;
     form.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       this._entity = event.detail?.value?.entity ?? "";
-      if (this._applyButton) this._applyButton.disabled = !isEntityFor(template, this._entity);
+      this._optional = optional ? (event.detail?.value?.optional ?? "") : "";
+      if (this._applyButton) this._applyButton.disabled = !this._canApply(template);
     });
 
     const back = button("button", t(lang, "editor.template.back"), () => {
       this._pending = null;
       this._render(`.tile[data-template="${template.id}"]`);
     });
-    const apply = button("button filled", t(lang, "editor.template.apply"), () => this._emitApply(template, this._entity));
-    apply.disabled = !isEntityFor(template, this._entity);
+    const apply = button("button filled", t(lang, "editor.template.apply"), () => this._emitApply(template, this._entity, this._optional));
+    apply.disabled = !this._canApply(template);
     this._applyButton = apply;
     const actions = document.createElement("div");
     actions.className = "actions";
@@ -256,11 +272,14 @@ export class SlabtonTemplatePicker extends HTMLElement {
     return wrap;
   }
 
-  _emitApply(template, entityId) {
+  /** `optionalId`: the optional entity ("" = not chosen); a template without that question never receives one. */
+  _emitApply(template, entityId, optionalId = "") {
     const known = findTemplate(template.id);
     if (!known?.build || (known.entity && !isEntityFor(known, entityId))) return;
+    const optional = known.optional && optionalId ? optionalId : "";
+    if (optional && !isOptionalEntityFor(known, optional)) return;
     this._pending = null;
-    this.dispatchEvent(new CustomEvent("template-apply", { detail: { config: known.build(entityId) } }));
+    this.dispatchEvent(new CustomEvent("template-apply", { detail: { config: known.build(entityId, optional || undefined) } }));
   }
 }
 

@@ -69,6 +69,7 @@
   "editor.entity_bar": "Entity for the bar value (optional)",
   "editor.bar_attribute": "Attribute for the bar value (optional)",
   "editor.bar_origin": "Fill origin: min, center or a number (optional)",
+  "editor.bar_charging_entity": "Charging entity: runs a flow on the fill while charging or discharging (optional)",
   "editor.pulse": "Pulse when expired",
   "editor.pulse_seconds": "Pulse duration in seconds (0 = until tap)",
   "editor.info": "Extra info text (placeholders)",
@@ -155,6 +156,7 @@
   "editor.template.light": "Light",
   "editor.template.light_desc": "Brightness in percent: drag to set",
   "editor.template.entity_prompt": "Choose the entity for this card.",
+  "editor.template.charging_entity": "Charging entity (optional): shows a flow while charging or discharging",
   "editor.template.back": "Back",
   "editor.template.apply": "Apply",
   "editor.no_form": "The visual editor needs Home Assistant's form component. Use the YAML editor instead."

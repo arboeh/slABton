@@ -20,7 +20,7 @@ bar:
 bar_text: "{value}"
 ```
 
-`bar` kennt `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`. Die flachen Optionen (`min`, `max`, `unit`,
+`bar` kennt `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `charging_entity`. Die flachen Optionen (`min`, `max`, `unit`,
 `decimals`, `preset` auf oberster Ebene) bleiben Alias für `bar.*`; sind beide gesetzt, gewinnt `bar:` und
 es gibt eine Warnung. Ohne `bar.entity` folgt die Bar wie bisher `entity`. `{value}` ist dann der Bar-Wert.
 
@@ -120,6 +120,35 @@ Die Kachel "Jalousie" schreibt die beiden Farben als CSS-Variablen mit dem Blau 
 - Variablen an der Karte (`styles:` kann sie überschreiben): `--slabton-seg-n` (Anzahl), `--slabton-seg-gap`, `--slabton-seg-on-color`, `--slabton-seg-off-color`.
 - Nicht mit `stickshift` kombinierbar, das keine Bar hat: die Option wird mit Warnung ignoriert. Ungültige Werte werden mit einer Konsolenwarnung ignoriert und der Standard gilt; unbekannte Schlüssel werden gemeldet.
 - Visueller Editor: dafür gibt es noch keine Felder, der Code-Editor zeigt den Block.
+
+## Ladefluss
+
+Ein helles Band läuft über die Füllung, solange ein Akku lädt oder entlädt. Die Karte liest nur eine zweite Entity mit dem Ladezustand; sie setzt nichts. Die Schnellstart-Kachel „Batterie“ fragt danach.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.akku_soc
+mode: value
+preset: soc
+bar:
+  charging_entity: binary_sensor.akku_laedt
+```
+
+| Zustand von `charging_entity` | Fluss |
+| --- | --- |
+| `on`, `charging` | Laden: das Band läuft in die Richtung, in der die Füllung wächst |
+| `discharging` | Entladen: das Band läuft zurück |
+| alles andere (`off`, `idle`, `unavailable`, `unknown`, ...) | Ruhe: kein Band |
+
+- Option `bar.charging_entity`: Entity-ID `domain.object_id`. Eine ungültige ID wird mit Konsolenwarnung ignoriert.
+- Nur mit `mode: value` oder eigener `bar.entity`. In anderen Modi und mit `stickshift` wird sie mit Konsolenwarnung ignoriert.
+- Das Band läuft nur über den gefüllten Teil: Eine leere Bar oder ein unlesbarer Wert zeigt kein Band. Mit `bar.origin` läuft es zwischen Ursprung und Wert, mit `bar.segments` über die leuchtenden Segmente. Die Kante kann um höchstens einen halben Abstand abweichen.
+- Die Richtung folgt der Füllung: links nach rechts, mit `direction: rtl` gespiegelt; senkrecht von unten nach oben.
+- Ein Durchlauf dauert 1,8 s. Das Band ist weiß mit 40 % über der Füllung; `--slabton-flow-color` in `styles:` ändert es.
+- Unabhängig von `animation`: `animation: none` stoppt den Fluss nicht, die Option allein schaltet ihn ein. Bei `prefers-reduced-motion` ist das Band aus.
+- Das Band läuft nur, solange die Entity lädt oder entlädt; ein ruhender Akku hat keine Animation.
+- Die Schnellstart-Kachel bietet dafür nur `sensor` und `binary_sensor` an; in YAML und im Editor-Feld geht jede Entity, solange ihr Zustand einer der genannten ist (zum Beispiel ein `input_select` mit der Option `charging`).
+- Visueller Editor: Feld „Lade-Entität“ im Abschnitt „Bar“. Demo: „Batterie, Ladefluss“.
 
 ## Platzhalter
 

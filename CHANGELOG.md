@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 - `target:` (mode `value`) shows a second, read-only value as a mark on the bar: a crosshair with a small ring, inside the bar at its edge or outside beside it (`placement`), on the side set by `position`. The value comes from `target.entity` (or one of its attributes) on the range of the bar; a value outside sits on the edge, a missing or non-numeric value hides the mark. Size and color follow the scale unless `target.size` / `target.color` are set; works without `scale:` too. Visual editor section "Target marker", docs: *Target marker*.
 - `handle_shape: none` leaves only the handle's text or icon at its position: no surface, ring or shadow, no drag, tap or key control, no tab stop; screen readers get the card name and value. Not combinable with a stickshift or `handle_position: switch` (warning, the shape falls back to `round`). Docs: *Handle without shape*.
+- Battery charge flow: `bar.charging_entity` names an entity whose state runs a light band over the fill while the battery charges (`on` / `charging`: forward) or discharges (`discharging`: backward); every other state is calm. Only with `mode: value` or `bar.entity`, not with `stickshift`. Quick start tile Battery asks for it as an optional second question. Visual editor field in section Bar, docs: *Charge flow*.
 
 ### Fixed
 

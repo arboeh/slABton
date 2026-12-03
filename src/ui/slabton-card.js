@@ -17,6 +17,7 @@ import {
 } from "../core/constants.js";
 import { resolveLanguage, resolveLocale, t } from "../core/i18n.js";
 import { Pulse } from "../core/pulse.js";
+import { chargeFlow } from "./animations.js";
 import { createInteraction } from "./interaction.js";
 import * as clockMode from "../core/modes/clock.js";
 import * as counterMode from "../core/modes/counter.js";
@@ -243,7 +244,9 @@ export class SlabtonCard extends HTMLElement {
     const points = this._config.stickshift ? this._config.states.map((state) => state.entity) : [];
     // The target marker follows its own entity.
     const target = this._config.target?.entity;
-    return [this._config.entity, this._config.bar_entity, target, ...switches, ...zones, ...points].filter(Boolean);
+    // The charge flow follows the charging entity.
+    const charging = this._config.bar_charging_entity;
+    return [this._config.entity, this._config.bar_entity, target, charging, ...switches, ...zones, ...points].filter(Boolean);
   }
 
   _relevantChanged(previous, next) {
@@ -389,6 +392,7 @@ export class SlabtonCard extends HTMLElement {
       fillPos: bar ? bar.frac : view.fillPos,
       originPos: valueInvalid ? 0 : this._originPos(stateObj, barState),
       targetPos: this._targetPos(stateObj, barState),
+      chargeFlow: config.bar_charging_entity ? chargeFlow(this._hass?.states?.[config.bar_charging_entity]) : null,
       modeFillPos: view.fillPos,
       scaleLabels: this._boundScaleLabels(barState),
       // A travelling cover pulses like an expired timer, but only with `animation: pulse` (opt-in).

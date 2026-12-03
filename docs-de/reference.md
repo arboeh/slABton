@@ -77,6 +77,17 @@ Details zu den Medientasten (siehe [Modus state](modes.md#medientasten)):
 - Standard-Tipp der Tasten: `none`. Doppeltipp und Halten wirken nur auf dem aktiven Punkt, wie bei anderen Zuständen.
 - Der Marker `momentary` entsteht nur zur Laufzeit; in YAML lässt er sich nicht setzen (wird ignoriert).
 
+## Ladefluss
+
+Details zum [Ladefluss](appearance.md#ladefluss):
+
+- Schlüssel `bar.charging_entity`: Zeichenkette `domain.object_id`. Ungültige Werte, `stickshift` und Modi ohne Wert-Bar warnen und ergeben keinen Fluss.
+- Zustände, ohne Groß-/Kleinschreibung und getrimmt: `on` und `charging` = Laden (Wurzelklasse `chg`), `discharging` = Entladen (`dchg`). Jeder andere Zustand, `unavailable` und eine fehlende Entity = keine Klasse.
+- Die Klasse wird nur bei lesbarem Wert und sichtbarer Füllung gesetzt (leere Bar = keine Klasse). Eine Karte ohne die Option bekommt nie die Klassen.
+- Das Band ist das `::before` der Füllung, bei `bar.segments` das der Segmentschicht; das CSS entsteht aus Konstanten in `src/ui/animations.js`. Kein Konfigurationswert erreicht das Stylesheet.
+- Die Karte beobachtet die Lade-Entität: eine Zustandsänderung zeichnet die Bar neu.
+- Die festen Zustandslisten sind die einzige Prüfung: ein Herstellerzustand außerhalb der Listen ist ruhig; eine konfigurierbare Liste gibt es nicht.
+
 ## Zielmarke und Griff ohne Form
 
 Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance.md#griff-ohne-form):

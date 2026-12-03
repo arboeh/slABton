@@ -1228,6 +1228,96 @@ describe("text block", () => {
   );
 });
 
+describe("bar.charging_entity", () => {
+  const sensor = { ...base, entity: "sensor.soc", mode: "value" };
+  const chargingOf = (bar, extra = {}) => normalizeConfig({ ...sensor, ...extra, bar }).bar_charging_entity;
+
+  it("is null without the option, in every mode, and raises no warning", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig(sensor).bar_charging_entity).toBeNull();
+    expect(normalizeConfig(base).bar_charging_entity).toBeNull();
+    expect(normalizeConfig({ ...sensor, bar: { origin: "center" } }).bar_charging_entity).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps a valid entity in the value mode without a warning", () => {
+    const warn = warnSpy();
+    expect(chargingOf({ charging_entity: "binary_sensor.battery_charging" })).toBe("binary_sensor.battery_charging");
+    expect(chargingOf({ charging_entity: "sensor.phone_battery_state" })).toBe("sensor.phone_battery_state");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps it for a bar that measures a separate entity, whatever the mode of the card is", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, bar: { entity: "sensor.soc", charging_entity: "binary_sensor.charging" } });
+    expect(config.mode).toBe("state");
+    expect(config.bar_charging_entity).toBe("binary_sensor.charging");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps it for a settable attribute bar (the light brightness is a value bar in the value mode)", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      type: "custom:slabton-card", entity: "light.lamp", mode: "value", bar: { attribute: "brightness", charging_entity: "binary_sensor.c" },
+    });
+    expect(config.bar_charging_entity).toBe("binary_sensor.c");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([[undefined], [null], [""]])("treats %j as not set, without a warning", (value) => {
+    const warn = warnSpy();
+    expect(chargingOf({ charging_entity: value })).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([["charging"], ["binary_sensor."], [".charging"], ["Binary_Sensor.Charging"], ["binary sensor.charging"], ["a.b.c"], [5], [true], [false], [{}], [["a.b"]]])(
+    "ignores the unusable value %j with a warning",
+    (value) => {
+      const warn = warnSpy();
+      expect(chargingOf({ charging_entity: value })).toBeNull();
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity must look like "domain\.object_id"/));
+    },
+  );
+
+  it("warns and ignores it in a mode without a value bar", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, bar: { charging_entity: "binary_sensor.charging" } });
+    expect(config.mode).toBe("state");
+    expect(config.bar_charging_entity).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity needs the value mode or bar\.entity and was ignored/));
+    for (const mode of ["lock", "counter", "timer"]) {
+      expect(normalizeConfig({ ...base, mode, bar: { charging_entity: "binary_sensor.charging" } }).bar_charging_entity, mode).toBeNull();
+    }
+  });
+
+  it("warns and ignores it together with a stickshift", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      ...base, states: ["off", "auto"], stickshift: true, bar: { entity: "sensor.soc", charging_entity: "binary_sensor.charging" },
+    });
+    expect(config.stickshift).not.toBeNull();
+    expect(config.bar_charging_entity).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity cannot be combined with stickshift and was ignored/));
+  });
+
+  it("leaves the other bar options as they are", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      ...sensor, bar: { charging_entity: "binary_sensor.charging", origin: "center", segments: 4 },
+    });
+    expect(config.bar_charging_entity).toBe("binary_sensor.charging");
+    expect(config.bar_origin).toBe("center");
+    expect(config.bar_segments).toMatchObject({ count: 4 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not mutate the input", () => {
+    const raw = { ...sensor, bar: { charging_entity: "binary_sensor.charging" } };
+    normalizeConfig(raw);
+    expect(raw.bar).toEqual({ charging_entity: "binary_sensor.charging" });
+  });
+});
+
 describe("bar_state_color", () => {
   it("defaults to false", () => {
     expect(normalizeConfig(base).bar_state_color).toBe(false);

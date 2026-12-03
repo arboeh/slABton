@@ -20,7 +20,7 @@ bar:
 bar_text: "{value}"
 ```
 
-`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin` and `segments`. The flat options (`min`, `max`, `unit`,
+`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin`, `segments` and `charging_entity`. The flat options (`min`, `max`, `unit`,
 `decimals`, `preset` at the top level) stay as an alias of `bar.*`; if both are set, `bar:` wins and a
 warning is logged. Without `bar.entity` the bar follows `entity` as before. `{value}` is then the bar value.
 
@@ -119,6 +119,35 @@ The "Shutter" tile writes the two colors as CSS variables with the blue and grey
 - Variables on the card (`styles:` can override them): `--slabton-seg-n` (count), `--slabton-seg-gap`, `--slabton-seg-on-color`, `--slabton-seg-off-color`.
 - Not combinable with `stickshift`, which has no bar: the option is ignored with a warning. Invalid values are ignored with a console warning and the default applies; unknown keys are warned about.
 - Visual editor: no fields for it yet, the code editor shows the block.
+
+## Charge flow
+
+A light band runs over the fill while a battery charges or discharges. The card only reads a second entity that reports the charging state; it sets nothing. The quick start tile "Battery" asks for it.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+preset: soc
+bar:
+  charging_entity: binary_sensor.battery_charging
+```
+
+| State of `charging_entity` | Flow |
+| --- | --- |
+| `on`, `charging` | Charging: the band runs in the direction the fill grows |
+| `discharging` | Discharging: the band runs back |
+| anything else (`off`, `idle`, `unavailable`, `unknown`, ...) | Calm: no band |
+
+- Option `bar.charging_entity`: an entity id `domain.object_id`. An invalid id is ignored with a console warning.
+- Only with `mode: value` or a separate `bar.entity`. In other modes, and with `stickshift`, it is ignored with a console warning.
+- The band runs over the filled part only: an empty bar or an unreadable value shows no band. With `bar.origin` it runs between origin and value, with `bar.segments` over the lit segments. Its edge can be off by up to half a gap.
+- Direction follows the fill: left to right, mirrored with `direction: rtl`; bottom to top when vertical.
+- One pass takes 1.8 s. The band is white at 40 % over the fill; set `--slabton-flow-color` in `styles:` to change it.
+- Independent of `animation`: `animation: none` does not stop the flow, the option alone enables it. With `prefers-reduced-motion` the band is off.
+- The band runs only while the entity charges or discharges, so an idle battery costs no animation.
+- The quick start tile offers only `sensor` and `binary_sensor` entities for it; in YAML and in the editor field any entity works, as long as its state is one of the listed ones (for example an `input_select` with the option `charging`).
+- Visual editor: field "Charging entity" in section *Bar*. Demo: "Battery, charge flow".
 
 ## Placeholders
 

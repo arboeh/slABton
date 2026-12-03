@@ -76,6 +76,17 @@ Details of the media keys (see [Mode state](modes.md#media-keys)):
 - Default tap of the keys: `none`. Double tap and hold work on the active point only, as for other states.
 - The `momentary` marker is set at runtime only; YAML cannot set it (ignored).
 
+## Charge flow
+
+Details of [Charge flow](appearance.md#charge-flow):
+
+- Key `bar.charging_entity`: a string `domain.object_id`. Invalid values, `stickshift` and modes without a value bar warn and give no flow.
+- Flow states, compared case-insensitively after trimming: `on` and `charging` = charging (root class `chg`), `discharging` = discharging (root class `dchg`). Every other state, `unavailable` and a missing entity = no class.
+- The class is set only with a readable value and a visible fill (empty bar = no class). A card without the option never gets the classes.
+- The band is the `::before` of the fill, or of the segment layer with `bar.segments`; its CSS is generated from constants in `src/ui/animations.js`. No config value reaches the stylesheet.
+- The card observes the charging entity: a change of its state redraws the bar.
+- The fixed state lists are the only check: a manufacturer state other than those listed is calm, there is no config list for it.
+
 ## Target marker and handle without shape
 
 Details of [Target marker](appearance.md#target-marker) and [Handle without shape](appearance.md#handle-without-shape):

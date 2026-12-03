@@ -6,8 +6,10 @@
  * Entry fields:
  *  - `id`, `icon` (mdi icon name), `labelKey` / `descriptionKey` (dictionary keys, see i18n.js)
  *  - `entity`: `null` (the template asks nothing) or `{ domains, deviceClasses? }`, the filter of the entity question
+ *  - `optional`: `null` or `{ labelKey, domains, deviceClasses? }`, a second entity question the user may leave empty
  *  - `sample`: static example for the preview tile (`entity`, `state`, `attributes`), never a real entity
- *  - `build(entity)`: pure, returns a new config object; `null` for the entry that only closes the selection
+ *  - `build(entity, optionalEntity?)`: pure, returns a new config object; `optionalEntity` is only given when the user
+ *    chose one; `null` for the entry that only closes the selection
  *
  * More fields can be added later without breaking users of the catalog.
  */
@@ -43,11 +45,16 @@ const PLAYER_SAMPLE_FEATURES = MEDIA_KEYS.reduce((bits, key) => bits | key.featu
 
 const entry = (fields) => Object.freeze({
   entity: null,
+  optional: null,
   build: null,
   sample: null,
   ...fields,
   ...(fields.entity ? { entity: Object.freeze({ ...fields.entity }) } : {}),
+  ...(fields.optional ? { optional: Object.freeze({ ...fields.optional }) } : {}),
 });
+
+/** Domains of the battery's charging entity: a battery state sensor (`charging` / `discharging`) or a charging binary sensor (`on`). */
+const CHARGING_DOMAINS = Object.freeze(["sensor", "binary_sensor"]);
 
 export const TEMPLATES = Object.freeze([
   entry({
@@ -207,7 +214,14 @@ export const TEMPLATES = Object.freeze([
       state: "73",
       attributes: { friendly_name: "Battery", device_class: "battery", unit_of_measurement: "%" },
     },
-    build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, preset: "soc" }),
+    // Optional second question: the entity that says whether the battery charges. Without it no flow runs on the bar.
+    optional: { labelKey: "editor.template.charging_entity", domains: CHARGING_DOMAINS },
+    build: (entityId, chargingId) => ({
+      entity: entityId,
+      mode: MODE.VALUE,
+      preset: "soc",
+      ...(chargingId ? { bar: { charging_entity: chargingId } } : {}),
+    }),
   }),
 ]);
 
@@ -233,9 +247,19 @@ export function entityFilter(entityQuestion) {
   return [{ domain: [...domains], ...(deviceClasses ? { device_class: [...deviceClasses] } : {}) }];
 }
 
+/** True when `entityId` looks like `domain.object_id` with one of the `domains`. */
+function isEntityOfDomains(domains, entityId) {
+  if (typeof entityId !== "string") return false;
+  const [domain, objectId, ...rest] = entityId.split(".");
+  return rest.length === 0 && Boolean(objectId) && /^[a-z0-9_]+$/.test(objectId) && domains.includes(domain);
+}
+
 /** True when `entityId` looks like `domain.object_id` with a domain the template asks for. */
 export function isEntityFor(template, entityId) {
-  if (!template?.entity || typeof entityId !== "string") return false;
-  const [domain, objectId, ...rest] = entityId.split(".");
-  return rest.length === 0 && Boolean(objectId) && /^[a-z0-9_]+$/.test(objectId) && template.entity.domains.includes(domain);
+  return Boolean(template?.entity) && isEntityOfDomains(template.entity.domains, entityId);
+}
+
+/** True when the template has an optional question and `entityId` is an entity of a domain it asks for. */
+export function isOptionalEntityFor(template, entityId) {
+  return Boolean(template?.optional) && isEntityOfDomains(template.optional.domains, entityId);
 }

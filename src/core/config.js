@@ -557,6 +557,28 @@ function normalizeBarOrigin(raw, { mode, barEntity, stickshift }) {
   return origin;
 }
 
+/**
+ * `bar.charging_entity`: the entity (`domain.object_id`) that tells whether the battery charges, for the flow on the fill.
+ * Like `bar.origin` only a value bar has it (value mode or a separate bar entity); a stickshift has no fill. Anything
+ * unusable warns and gives null (no flow).
+ */
+function normalizeChargingEntity(raw, { mode, barEntity, stickshift }) {
+  if (isBlank(raw)) return null;
+  if (typeof raw !== "string" || !DOT_ID_RE.test(raw)) {
+    warn('bar.charging_entity must look like "domain.object_id" and was ignored');
+    return null;
+  }
+  if (stickshift) {
+    warn("bar.charging_entity cannot be combined with stickshift and was ignored");
+    return null;
+  }
+  if (mode !== MODE.VALUE && !barEntity) {
+    warn("bar.charging_entity needs the value mode or bar.entity and was ignored");
+    return null;
+  }
+  return raw;
+}
+
 /** Segments of the bar; a stickshift has no bar, so they warn and are dropped there. */
 function normalizeBarSegments(raw, stickshift) {
   const segments = normalizeSegments(raw);
@@ -1133,6 +1155,7 @@ export function normalizeConfig(raw) {
   const plainLayout = resolveHandleNone(rawLayout, { stickshift: stickshift != null });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
   const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
+  const barChargingEntity = normalizeChargingEntity(raw.bar?.charging_entity, { mode, barEntity, stickshift: stickshift != null });
   const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
     barSegments, domain, raw, mode, barEntity, barAttribute,
   });
@@ -1152,6 +1175,8 @@ export function normalizeConfig(raw) {
     bar_attribute: barAttribute,
     bar_segments: barSegments,
     bar_origin: barOrigin,
+    // Entity whose state runs the charge / discharge flow on the fill (null = no flow).
+    bar_charging_entity: barChargingEntity,
     // The bar measures an attribute of the main entity itself (no separate `bar.entity`).
     bar_own_attribute: barOwnAttribute,
     // Name of the settable attribute the bar shows and sets (light `brightness`, player `volume_level`), else null.

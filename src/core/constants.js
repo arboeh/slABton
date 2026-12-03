@@ -405,6 +405,14 @@ export const ANIMATIONS = ["none", "slide", "fade", "pulse", "shimmer"];
 export const DEFAULT_ANIMATION = "slide";
 /** Animation a travelling cover opts into. */
 export const ANIMATION_PULSE = "pulse";
+/**
+ * Charge flow (`bar.charging_entity`): a light band runs over the fill while the charging entity reports charging
+ * (forward, in the direction of rising values) or discharging (backwards). `on` is a binary sensor (device class
+ * battery_charging), `charging` / `discharging` the states of a battery state sensor. Every other state is calm.
+ */
+export const CHARGE_FLOW = Object.freeze({ CHARGING: "charging", DISCHARGING: "discharging" });
+export const CHARGING_STATES = Object.freeze(["on", "charging"]);
+export const DISCHARGING_STATES = Object.freeze(["discharging"]);
 /** `handle_position` value: the handle follows the value freely (the only one that can be dragged). */
 export const HANDLE_FLEX = "flex";
 

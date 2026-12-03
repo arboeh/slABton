@@ -40,6 +40,8 @@
     "lock.front_door": entity("lock.front_door", "locked"),
     "sensor.living_room_temperature": entity("sensor.living_room_temperature", "21.4", { humidity: 48 }),
     "sensor.battery_soc": entity("sensor.battery_soc", "64"),
+    // Charging state of the battery: the demo switches it (input_select.select_next) to try the flow on the bar.
+    "input_select.battery_state": entity("input_select.battery_state", "charging", { options: ["charging", "discharging", "idle"] }),
     "input_number.target_temperature": entity("input_number.target_temperature", "21", { min: 15, max: 25, step: 0.5 }),
     "counter.guests": entity("counter.guests", "3", { minimum: 0, maximum: 10 }),
     "timer.sauna": entity("timer.sauna", "active", { duration: "0:10:00", remaining: "0:10:00", finishes_at: minutes(5) }),
@@ -193,6 +195,9 @@
       return Promise.resolve();
     } else if (service === "select_option") {
       next = { ...current, state: data.option };
+    } else if (service === "select_next") {
+      const options = current.attributes.options ?? [];
+      if (options.length) next = { ...current, state: options[(options.indexOf(current.state) + 1) % options.length] };
     } else if (service === "set_value") {
       next = { ...current, state: String(data.value) };
     } else if (["lock", "unlock"].includes(service)) {

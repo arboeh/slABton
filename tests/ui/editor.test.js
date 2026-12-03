@@ -116,6 +116,34 @@ describe("bar.segments survive the form", () => {
     expect(JSON.stringify(barSection)).toContain('"origin"');
   });
 
+  it("offers an entity field for bar.charging_entity, keeps it, and drops it when it is cleared", () => {
+    const config = { entity: "sensor.soc", mode: "value", bar: { charging_entity: "binary_sensor.charging" } };
+    const { events, change } = editorFor(config);
+    const barSection = buildSchema(config).find((item) => item.name === "bar");
+    expect(barSection.schema.find((item) => item.name === "charging_entity")).toEqual({
+      name: "charging_entity", labelKey: "editor.bar_charging_entity", selector: { entity: {} },
+    });
+    change({ ...config, thickness: 48 });
+    expect(events.at(-1).bar).toEqual({ charging_entity: "binary_sensor.charging" });
+    change({ ...config, bar: { charging_entity: "sensor.phone_battery_state" } });
+    expect(events.at(-1).bar).toEqual({ charging_entity: "sensor.phone_battery_state" });
+    change({ ...config, bar: { charging_entity: "" } });
+    expect(events.at(-1).bar).toBeUndefined();
+  });
+
+  it("keeps bar.charging_entity next to the origin and the segments", () => {
+    const config = { entity: "sensor.soc", mode: "value", bar: { charging_entity: "binary_sensor.charging", origin: "center", segments: 5 } };
+    const { events, change } = editorFor(config);
+    change({ ...config, thickness: 56 });
+    expect(events.at(-1).bar).toEqual({ charging_entity: "binary_sensor.charging", origin: "center", segments: 5 });
+  });
+
+  it("labels the charging entity field in both languages", () => {
+    for (const lang of ["en", "de"]) {
+      expect(t(lang, "editor.bar_charging_entity")).not.toBe("editor.bar_charging_entity");
+    }
+  });
+
   it("keeps mode and bar.attribute of a light bar when another field changes", () => {
     const config = { entity: "light.lamp", mode: "value", bar: { attribute: "brightness", unit: "%" } };
     const { events, change } = editorFor(config);

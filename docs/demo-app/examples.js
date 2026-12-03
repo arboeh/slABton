@@ -282,6 +282,31 @@ text:
   header: { font_size: 16, color: "#4caf50" }
 `,
   },
+  {
+    id: "battery-flow",
+    label: "Battery, charge flow",
+    // The switch cycles the mock charging state (charging, discharging, idle) so the flow can be tried in the demo.
+    yaml: `type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+preset: soc
+name: Battery
+bar:
+  charging_entity: input_select.battery_state
+switches:
+  end:
+    entity: input_select.battery_state
+    name: Charging state (tap to switch)
+    tap_action:
+      action: perform-action
+      perform_action: input_select.select_next
+      target: { entity_id: input_select.battery_state }
+    states:
+      - { value: charging, icon: mdi:battery-charging, color: green }
+      - { value: discharging, icon: mdi:battery-minus, color: orange }
+      - { value: idle, icon: mdi:battery, color: grey }
+`,
+  },
 ];
 
 // Translated example names (fallback: the English `label` above).
@@ -291,5 +316,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     lock: "Sperre (Swipe)", value: "Wert (Sensor)", "labels-outside": "Wert, Beschriftung außen", "ticks-outside": "Wert, Striche und Beschriftung außen", draggable: "Wert (ziehbare Zahl)", cover: "Jalousie (Position)", "cover-simple": "Jalousie (ohne Position)", "cover-auto": "Jalousie mit Auto-Modus", counter: "Zähler",
     stickshift: "Zustand, Stickshift", "state-color": "Zustand, ganze Bar in Zustandsfarbe", "timer-actions": "Timer, Start- und Endaktion",
     timer: "Timer", clock: "Uhr (digital)", analog: "Uhr (analog)", "bar-attribute": "Wert aus Attribut", styled: "Farben und Text",
+    "battery-flow": "Batterie, Ladefluss",
   },
 };

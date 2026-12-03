@@ -4,9 +4,9 @@
  * handle element (and its pointer capture) survives every state update.
  */
 
-import { animationClass, playsOnChange, restartAnimation } from "./animations.js";
+import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
+import { CHARGE_FLOW, MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
 import { axisFraction, escapeHtml } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
@@ -518,6 +518,24 @@ function updateBoundLabels(refs, view) {
   }
 }
 
+/** True when the bar shows a fill between its origin and `fillPos` (with `bar.segments`: at least one whole segment). */
+function hasVisibleFill(config, fillPos, originPos) {
+  if (!Number.isFinite(fillPos)) return false;
+  if (!config.bar_segments) return fillPos !== originPos;
+  const { from, to } = segmentsRange(config.bar_segments.count, originPos, fillPos);
+  return to > from;
+}
+
+/**
+ * Charge flow (`bar.charging_entity`): the root class `chg` (charging) or `dchg` (discharging) lets the CSS run the band over
+ * the fill. Only for a readable value and a fill that shows something: an empty bar or an unreadable value stays calm, and
+ * a card without the option never gets a class (`view.chargeFlow` is missing then).
+ */
+function updateChargeFlow(root, config, view, fillPos, originPos) {
+  const running = !view.unavailable && hasVisibleFill(config, fillPos, originPos) ? view.chargeFlow : null;
+  for (const flow of Object.values(CHARGE_FLOW)) root.classList.toggle(chargeClass(flow), running === flow);
+}
+
 /**
  * Apply a view model to the DOM.
  * @param {object} refs - result of renderCard
@@ -552,6 +570,7 @@ export function updateView(refs, config, view, options = {}) {
   // `blocked` (gestures locked) can differ from `unavailable` (hint only): a bar attribute that cannot be read.
   root.classList.toggle("blocked", Boolean(view.blocked ?? view.unavailable));
   root.classList.toggle("expired", Boolean(view.expired));
+  updateChargeFlow(root, config, view, fillPos, originPos);
   setUnavailableTitle(root, view);
 
   if (refs.barText) setText(refs.barText, view.barText);

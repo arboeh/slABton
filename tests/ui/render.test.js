@@ -6,7 +6,8 @@ import { buildCss } from "../../src/ui/styles.js";
 import * as stateMode from "../../src/core/modes/state.js";
 import * as lockMode from "../../src/core/modes/lock.js";
 import * as valueMode from "../../src/core/modes/value.js";
-import { createHass, makeState } from "../helpers/mock-hass.js";
+import { CHARGE_FLOW } from "../../src/core/constants.js";
+import { createHass, makeState, withState } from "../helpers/mock-hass.js";
 
 function setup(extra = {}) {
   const config = normalizeConfig({ entity: "input_select.mode", ...extra });
@@ -1185,5 +1186,146 @@ describe("target marker at the edge of the bar", () => {
     updateView(refs, config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
     expect(refs.target.hidden).toBe(false);
     expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+  });
+});
+
+describe("charge flow (bar.charging_entity)", () => {
+  const raw = { entity: "sensor.soc", mode: "value", min: 0, max: 100, bar: { charging_entity: "binary_sensor.charging" } };
+  const view = (extra = {}) => ({
+    pos: 0.6, fillPos: 0.6, originPos: 0, icon: "mdi:x", text: "60", positionText: "60", ariaNow: 60, ariaText: "60", ...extra,
+  });
+  const running = (refs) => ["chg", "dchg"].filter((name) => refs.root.classList.contains(name));
+
+  it("sets chg while charging and dchg while discharging, and clears the class when the flow ends", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual(["chg"]);
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.DISCHARGING }));
+    expect(running(refs)).toEqual(["dchg"]);
+    updateView(refs, config, view({ chargeFlow: null }));
+    expect(running(refs)).toEqual([]);
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.CHARGING }));
+    updateView(refs, config, view());
+    expect(running(refs)).toEqual([]);
+  });
+
+  it("never sets a class for a card without the option", () => {
+    const { config, refs } = setup({ entity: "sensor.soc", mode: "value", min: 0, max: 100 });
+    updateView(refs, config, view());
+    expect(running(refs)).toEqual([]);
+    expect(refs.root.className).not.toMatch(/\bd?chg\b/);
+  });
+
+  it("stays calm for an empty fill and for a fill that cannot be read", () => {
+    const { config, refs } = setup(raw);
+    for (const fillPos of [0, Number.NaN, undefined]) {
+      updateView(refs, config, view({ pos: 0, fillPos, chargeFlow: CHARGE_FLOW.CHARGING }));
+      expect(running(refs), String(fillPos)).toEqual([]);
+    }
+  });
+
+  it("stays calm while the value is unavailable", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view({ unavailable: true, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual([]);
+  });
+
+  it("runs on the fill between the origin and the value, above or below the origin, and rests on the origin", () => {
+    const { config, refs } = setup({ ...raw, min: -100, max: 100, bar: { ...raw.bar, origin: "center" } });
+    updateView(refs, config, view({ fillPos: 0.8, originPos: 0.5, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual(["chg"]);
+    updateView(refs, config, view({ fillPos: 0.2, originPos: 0.5, chargeFlow: CHARGE_FLOW.DISCHARGING }));
+    expect(running(refs)).toEqual(["dchg"]);
+    updateView(refs, config, view({ fillPos: 0.5, originPos: 0.5, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual([]);
+  });
+
+  it("runs with bar.segments only while at least one whole segment is on", () => {
+    const { config, refs } = setup({ ...raw, bar: { ...raw.bar, segments: 10 } });
+    updateView(refs, config, view({ fillPos: 0.04, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual([]);
+    updateView(refs, config, view({ fillPos: 0.06, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual(["chg"]);
+  });
+
+  it("keeps the class on the same root element (no rebuild)", () => {
+    const { config, shadow, refs } = setup(raw);
+    const rootEl = shadow.querySelector(".root");
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.CHARGING }));
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.DISCHARGING }));
+    expect(shadow.querySelector(".root")).toBe(rootEl);
+    expect(shadow.querySelectorAll(".fill")).toHaveLength(1);
+  });
+
+  describe("in the card", () => {
+    const card = (extra = {}) => {
+      const el = document.createElement("slabton-card");
+      el.setConfig({ type: "custom:slabton-card", ...raw, ...extra });
+      return el;
+    };
+    const hassOf = (soc, charging) => createHass({
+      "sensor.soc": makeState("sensor.soc", soc),
+      ...(charging === undefined ? {} : { "binary_sensor.charging": makeState("binary_sensor.charging", charging) }),
+    });
+    const flow = (el) => ["chg", "dchg"].filter((name) => el.shadowRoot.querySelector(".root").classList.contains(name));
+
+    it("follows the state of the charging entity: on, off, charging, discharging", () => {
+      const el = card();
+      el.hass = hassOf("60", "on");
+      expect(flow(el)).toEqual(["chg"]);
+      el.hass = withState(el.hass, "binary_sensor.charging", "off");
+      expect(flow(el)).toEqual([]);
+      el.hass = withState(el.hass, "binary_sensor.charging", "discharging");
+      expect(flow(el)).toEqual(["dchg"]);
+      el.hass = withState(el.hass, "binary_sensor.charging", "Charging");
+      expect(flow(el)).toEqual(["chg"]);
+    });
+
+    it("stays calm for a missing, unavailable or unknown charging entity", () => {
+      const el = card();
+      el.hass = hassOf("60", undefined);
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("60", "unavailable");
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("60", "unknown");
+      expect(flow(el)).toEqual([]);
+    });
+
+    it("stays calm while the measured entity is unavailable and when the bar is empty", () => {
+      const el = card();
+      el.hass = hassOf("unavailable", "on");
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("0", "on");
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("40", "on");
+      expect(flow(el)).toEqual(["chg"]);
+    });
+
+    it("redraws when only the charging entity changes", () => {
+      const el = card();
+      const first = hassOf("60", "off");
+      el.hass = first;
+      expect(flow(el)).toEqual([]);
+      el.hass = { ...first, states: { ...first.states, "binary_sensor.charging": makeState("binary_sensor.charging", "on") } };
+      expect(flow(el)).toEqual(["chg"]);
+    });
+
+    it("never runs without bar.charging_entity, whatever other entities say", () => {
+      const el = card({ bar: undefined });
+      el.hass = hassOf("60", "on");
+      expect(flow(el)).toEqual([]);
+    });
+
+    it("never runs for a charging entity that the config ignored (state mode)", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const state = document.createElement("slabton-card");
+      state.setConfig({
+        type: "custom:slabton-card", entity: "input_select.mode", bar: { charging_entity: "binary_sensor.charging" },
+      });
+      state.hass = createHass({ "input_select.mode": modeState, "binary_sensor.charging": makeState("binary_sensor.charging", "on") });
+      expect(flow(state)).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity needs the value mode/));
+      warn.mockRestore();
+    });
   });
 });

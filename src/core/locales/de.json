@@ -69,6 +69,7 @@
   "editor.entity_bar": "Entität für den Balkenwert (optional)",
   "editor.bar_attribute": "Attribut für den Balkenwert (optional)",
   "editor.bar_origin": "Füllung beginnt bei: min, center oder Zahl (optional)",
+  "editor.bar_charging_entity": "Lade-Entität: lässt die Füllung beim Laden oder Entladen fließen (optional)",
   "editor.pulse": "Bei Ablauf pulsieren",
   "editor.pulse_seconds": "Pulsdauer in Sekunden (0 = bis Tippen)",
   "editor.info": "Zusatzinfo-Text (Platzhalter)",
@@ -155,6 +156,7 @@
   "editor.template.light": "Licht",
   "editor.template.light_desc": "Helligkeit in Prozent: Ziehen setzt den Wert",
   "editor.template.entity_prompt": "Wähle die Entität für diese Karte.",
+  "editor.template.charging_entity": "Lade-Entität (optional): zeigt beim Laden oder Entladen einen Fluss",
   "editor.template.back": "Zurück",
   "editor.template.apply": "Übernehmen",
   "editor.no_form": "Der visuelle Editor braucht die Formular-Komponente von Home Assistant. Nutze stattdessen den YAML-Editor."

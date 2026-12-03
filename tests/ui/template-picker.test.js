@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createHass } from "../helpers/mock-hass.js";
+import { t } from "../../src/core/i18n.js";
 import { findTemplate } from "../../src/core/templates.js";
 import "../../src/ui/slabton-card.js";
 import { PICKER_TAG } from "../../src/ui/template-picker.js";
@@ -393,6 +394,129 @@ describe("choosing", () => {
     expect(applied[0].entity).toBe(entity);
     if (expected) expect(applied[0]).toEqual(expected);
     else expect(applied[0]).toMatchObject({ mode: "value", orientation: "vertical" });
+  });
+});
+
+describe("optional second question (battery)", () => {
+  const CHARGING = "binary_sensor.charging";
+
+  function open(hassValue) {
+    const context = mount(hassValue);
+    tile(context.picker, "battery").click();
+    const form = root(context.picker).querySelector("ha-form");
+    const apply = root(context.picker).querySelector(".button.filled");
+    const change = (value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value }, bubbles: true }));
+    return { ...context, form, apply, change };
+  }
+
+  it("asks a second entity question, not required, filtered to sensors and binary sensors", () => {
+    const { form } = open();
+    expect(form.schema).toHaveLength(2);
+    expect(form.schema[0].name).toBe("entity");
+    expect(form.schema[0].required).toBe(true);
+    expect(form.schema[1]).toEqual({
+      name: "optional", required: false, selector: { entity: { filter: [{ domain: ["sensor", "binary_sensor"] }] } },
+    });
+    expect(form.data).toEqual({ entity: "", optional: "" });
+  });
+
+  it("labels the two questions in the language of the user", () => {
+    for (const lang of ["en", "de"]) {
+      const { form } = open(hass(lang));
+      expect(form.computeLabel({ name: "entity" }), lang).toBe(t(lang, "editor.entity"));
+      expect(form.computeLabel({ name: "optional" }), lang).toBe(t(lang, "editor.template.charging_entity"));
+    }
+  });
+
+  it("applies without the optional entity: no charging entity in the config", () => {
+    const { applied, apply, change } = open();
+    expect(apply.disabled).toBe(true);
+    change({ entity: "sensor.battery" });
+    expect(apply.disabled).toBe(false);
+    apply.click();
+    expect(applied).toEqual([{ entity: "sensor.battery", mode: "value", preset: "soc" }]);
+  });
+
+  it("applies with the optional entity: it goes into bar.charging_entity", () => {
+    const { applied, apply, change } = open();
+    change({ entity: "sensor.battery", optional: CHARGING });
+    expect(apply.disabled).toBe(false);
+    apply.click();
+    expect(applied).toEqual([{ entity: "sensor.battery", mode: "value", preset: "soc", bar: { charging_entity: CHARGING } }]);
+  });
+
+  it("takes a battery state sensor as the charging entity, too", () => {
+    const { applied, apply, change } = open();
+    change({ entity: "sensor.battery", optional: "sensor.phone_battery_state" });
+    apply.click();
+    expect(applied[0].bar).toEqual({ charging_entity: "sensor.phone_battery_state" });
+  });
+
+  it("keeps Apply disabled for a wrong optional entity until it is changed or cleared", () => {
+    const { apply, change } = open();
+    change({ entity: "sensor.battery", optional: "light.lamp" });
+    expect(apply.disabled).toBe(true);
+    change({ entity: "sensor.battery", optional: CHARGING });
+    expect(apply.disabled).toBe(false);
+    change({ entity: "sensor.battery", optional: "light.lamp" });
+    change({ entity: "sensor.battery", optional: undefined });
+    expect(apply.disabled).toBe(false);
+  });
+
+  it("still needs the first entity, with or without the optional one", () => {
+    const { apply, change } = open();
+    change({ entity: "", optional: CHARGING });
+    expect(apply.disabled).toBe(true);
+    change({ entity: "binary_sensor.charging", optional: CHARGING });
+    expect(apply.disabled).toBe(true);
+  });
+
+  it("does not apply a wrong optional entity even when the button is forced", () => {
+    const { picker, applied, apply } = open();
+    picker._entity = "sensor.battery";
+    picker._optional = "light.lamp";
+    apply.disabled = false;
+    apply.click();
+    expect(applied).toEqual([]);
+  });
+
+  it("forgets the optional entity after Back and when the tile is opened again", () => {
+    const { picker, change } = open();
+    change({ entity: "sensor.battery", optional: CHARGING });
+    root(picker).querySelector(".button:not(.filled)").click();
+    tile(picker, "battery").click();
+    expect(picker._optional).toBe("");
+    expect(root(picker).querySelector("ha-form").data).toEqual({ entity: "", optional: "" });
+    expect(root(picker).querySelector(".button.filled").disabled).toBe(true);
+  });
+
+  it("keeps the first question alone for every other template, and ignores an optional value there", () => {
+    const { picker, applied } = mount();
+    tile(picker, "thermometer").click();
+    const form = root(picker).querySelector("ha-form");
+    expect(form.schema).toHaveLength(1);
+    expect(form.data).toEqual({ entity: "" });
+    form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { entity: "sensor.t", optional: CHARGING } }, bubbles: true }));
+    root(picker).querySelector(".button.filled").click();
+    expect(applied).toEqual([{ entity: "sensor.t", mode: "value", preset: "thermometer" }]);
+  });
+
+  it("applies the battery to the editor with the charging entity in the bar", () => {
+    const el = document.createElement("slabton-card-editor");
+    el.hass = hass();
+    document.body.append(el);
+    const events = [];
+    el.addEventListener("config-changed", (event) => events.push(event.detail.config));
+    el.setConfig({ type: "custom:slabton-card", entity: "" });
+    const picker = el.shadowRoot.querySelector(PICKER_TAG);
+    picker.shadowRoot.querySelector('.tile[data-template="battery"]').click();
+    picker.shadowRoot.querySelector("ha-form").dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: { entity: "sensor.battery", optional: CHARGING } } }),
+    );
+    picker.shadowRoot.querySelector(".button.filled").click();
+    expect(events.at(-1)).toEqual({
+      type: "custom:slabton-card", entity: "sensor.battery", mode: "value", preset: "soc", bar: { charging_entity: CHARGING },
+    });
   });
 });
 

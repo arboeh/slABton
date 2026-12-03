@@ -189,6 +189,7 @@ function barFields() {
     { name: "entity", labelKey: "editor.entity_bar", selector: { entity: {} } },
     { name: "attribute", labelKey: "editor.bar_attribute", selector: text() },
     { name: "origin", labelKey: "editor.bar_origin", selector: text() },
+    { name: "charging_entity", labelKey: "editor.bar_charging_entity", selector: { entity: {} } },
     { type: "grid", name: "", schema: [
       { name: "min", selector: number(-1e9, 1e9) },
       { name: "max", selector: number(-1e9, 1e9) },

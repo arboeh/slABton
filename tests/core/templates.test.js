@@ -3,7 +3,8 @@ import de from "../../src/core/locales/de.json";
 import en from "../../src/core/locales/en.json";
 import { normalizeConfig } from "../../src/core/config.js";
 import {
-  HA_MANAGED_KEYS, NONE_TEMPLATE_ID, STUB_DOMAINS, TEMPLATES, entityFilter, findTemplate, isEntityFor, isUntouchedConfig,
+  HA_MANAGED_KEYS, NONE_TEMPLATE_ID, STUB_DOMAINS, TEMPLATES, entityFilter, findTemplate, isEntityFor, isOptionalEntityFor,
+  isUntouchedConfig,
 } from "../../src/core/templates.js";
 
 const withEntity = TEMPLATES.filter((template) => template.build);
@@ -123,6 +124,33 @@ describe("build", () => {
     expect(normalizeConfig(findTemplate("battery").build("sensor.battery"))).toMatchObject({ preset: "soc", min: 0, max: 100, unit: "%" });
   });
 
+  it("puts the chosen charging entity of the battery into the bar, and nothing without one", () => {
+    const battery = findTemplate("battery");
+    const withCharging = battery.build("sensor.battery", "binary_sensor.charging");
+    expect(withCharging).toEqual({
+      entity: "sensor.battery", mode: "value", preset: "soc", bar: { charging_entity: "binary_sensor.charging" },
+    });
+    expect(normalizeConfig(withCharging)).toMatchObject({
+      preset: "soc", min: 0, max: 100, unit: "%", bar_charging_entity: "binary_sensor.charging",
+    });
+    for (const none of [undefined, null, ""]) {
+      expect(battery.build("sensor.battery", none), String(none)).toEqual({ entity: "sensor.battery", mode: "value", preset: "soc" });
+    }
+    expect(normalizeConfig(battery.build("sensor.battery")).bar_charging_entity).toBeNull();
+  });
+
+  it("builds a new bar object for every call", () => {
+    const battery = findTemplate("battery");
+    const first = battery.build("sensor.a", "binary_sensor.c");
+    first.bar.charging_entity = "x.y";
+    expect(battery.build("sensor.a", "binary_sensor.c").bar.charging_entity).toBe("binary_sensor.c");
+  });
+
+  it("ignores a second argument where the template asks no second question", () => {
+    expect(findTemplate("lock").build("lock.door", "binary_sensor.x")).toEqual({ entity: "lock.door", mode: "lock" });
+    expect(findTemplate("thermometer").build("sensor.t", "binary_sensor.x")).toEqual({ entity: "sensor.t", mode: "value", preset: "thermometer" });
+  });
+
   it("builds the new templates without touching their input or sharing nested objects", () => {
     const first = findTemplate("shutter").build("cover.a");
     first.bar.segments.count = 99;
@@ -152,6 +180,46 @@ describe("build", () => {
   it("keeps the thermometer preset defaults", () => {
     const normalized = normalizeConfig(findTemplate("thermometer").build("sensor.t"));
     expect(normalized).toMatchObject({ preset: "thermometer", icon: "mdi:thermometer" });
+  });
+});
+
+describe("optional question", () => {
+  const battery = findTemplate("battery");
+
+  it("is asked by the battery only, for sensors and binary sensors, with a label in both languages", () => {
+    for (const template of TEMPLATES) {
+      if (template.id !== "battery") expect(template.optional, template.id).toBeNull();
+    }
+    expect(battery.optional).toEqual({ labelKey: "editor.template.charging_entity", domains: ["sensor", "binary_sensor"] });
+    expect(typeof en[battery.optional.labelKey]).toBe("string");
+    expect(typeof de[battery.optional.labelKey]).toBe("string");
+    expect(Object.isFrozen(battery.optional)).toBe(true);
+  });
+
+  it("builds the ha-form filter from the catalog", () => {
+    expect(entityFilter(battery.optional)).toEqual([{ domain: ["sensor", "binary_sensor"] }]);
+  });
+
+  it("accepts only entities of the asked domains", () => {
+    expect(isOptionalEntityFor(battery, "binary_sensor.charging")).toBe(true);
+    expect(isOptionalEntityFor(battery, "sensor.phone_battery_state")).toBe(true);
+    expect(isOptionalEntityFor(battery, "input_select.battery_state")).toBe(false);
+    expect(isOptionalEntityFor(battery, "binary_sensor.")).toBe(false);
+    expect(isOptionalEntityFor(battery, "binary_sensor.a.b")).toBe(false);
+    expect(isOptionalEntityFor(battery, "binary_sensor.<b>")).toBe(false);
+    expect(isOptionalEntityFor(battery, "")).toBe(false);
+    expect(isOptionalEntityFor(battery, undefined)).toBe(false);
+  });
+
+  it("is never true for a template without the question", () => {
+    expect(isOptionalEntityFor(findTemplate("lock"), "lock.door")).toBe(false);
+    expect(isOptionalEntityFor(findTemplate("clock"), "binary_sensor.x")).toBe(false);
+    expect(isOptionalEntityFor(undefined, "binary_sensor.x")).toBe(false);
+  });
+
+  it("leaves the first question as it was", () => {
+    expect(isEntityFor(battery, "sensor.battery")).toBe(true);
+    expect(isEntityFor(battery, "binary_sensor.charging")).toBe(false);
   });
 });
 
