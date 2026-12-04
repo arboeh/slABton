@@ -51,7 +51,7 @@ const STYLE = `
   min-height: 40px; padding: 0 16px; font: inherit; font-weight: 500; cursor: pointer; border-radius: 20px;
   border: 1px solid var(--outline-color, var(--divider-color, currentColor)); background: transparent; color: var(--primary-color);
 }
-.button.filled { border-color: transparent; background: var(--primary-color); color: var(--text-primary-color, #fff); }
+.button.filled { border-color: transparent; background: var(--primary-color); color: var(--text-primary-color); }
 .button:disabled { cursor: default; opacity: 0.38; }
 .button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .button::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; pointer-events: none; transition: opacity var(--st-motion); }
@@ -237,9 +237,6 @@ export class SlabtonTemplatePicker extends HTMLElement {
     // Focus target after the view changed: not in the tab order, a screen reader reads the heading.
     title.tabIndex = -1;
     title.textContent = t(lang, template.labelKey);
-    const prompt = document.createElement("p");
-    prompt.className = "hint";
-    prompt.textContent = t(lang, "editor.template.entity_prompt");
 
     const form = document.createElement("ha-form");
     form.hass = this._hass;
@@ -249,7 +246,8 @@ export class SlabtonTemplatePicker extends HTMLElement {
       { name: "entity", required: true, selector: { entity: { filter: entityFilter(template.entity) } } },
       ...(optional ? [{ name: "optional", required: false, selector: { entity: { filter: entityFilter(optional) } } }] : []),
     ];
-    form.computeLabel = (item) => t(lang, item?.name === "optional" ? optional.labelKey : "editor.entity");
+    // The question is the label of the entity field: "Entity" would show twice next to the entity field of the editor below.
+    form.computeLabel = (item) => t(lang, item?.name === "optional" ? optional.labelKey : "editor.template.entity_prompt");
     this._form = form;
     form.addEventListener("value-changed", (event) => {
       event.stopPropagation();
@@ -268,7 +266,7 @@ export class SlabtonTemplatePicker extends HTMLElement {
     const actions = document.createElement("div");
     actions.className = "actions";
     actions.append(back, apply);
-    wrap.append(title, prompt, form, actions);
+    wrap.append(title, form, actions);
     return wrap;
   }
 

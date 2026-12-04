@@ -161,10 +161,10 @@ describe("charge flow CSS", () => {
       expect(rule).toContain("no-repeat");
     }
     expect(segRule(".o-h.chg")).toMatch(/left: var\(--slabton-fa\); width: var\(--slabton-fl\)/);
-    expect(segRule(".o-h.chg")).toMatch(/background-position: 100% 0; animation: slabton-flow-seg-x/);
+    expect(segRule(".o-h.chg")).toMatch(/background-size: 200% 100%; background-position: 100% 0; animation: slabton-flow-seg-x/);
     expect(segRule(".o-h.rev.chg")).toMatch(/left: auto; right: var\(--slabton-fa\)/);
     expect(segRule(".o-v.chg")).toMatch(/bottom: var\(--slabton-fa\); height: var\(--slabton-fl\)/);
-    expect(segRule(".o-v.chg")).toMatch(/background-position: 0 100%; animation: slabton-flow-seg-y/);
+    expect(segRule(".o-v.chg")).toMatch(/background-size: 100% 200%; background-position: 0 100%; animation: slabton-flow-seg-y/);
     expect(segRule(".o-v.rev.chg")).toMatch(/bottom: auto; top: var\(--slabton-fa\)/);
     expect(flowPart()).not.toMatch(/\.segs::before[^{]*\{[^}]*translate/);
     for (const axis of ["x", "y"]) {

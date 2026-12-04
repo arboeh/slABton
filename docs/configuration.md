@@ -25,24 +25,26 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Clock | none | `mode: clock` |
 | Timer | a `timer.*` entity | `entity`, `mode: timer` |
 | Lock | a `lock.*` or `alarm_control_panel.*` entity | `entity`, `mode: lock` |
-| Thermometer | a temperature `sensor.*` | `entity`, `mode: value`, `preset: thermometer` |
+| Thermometer | a temperature `sensor.*` | `entity`, `mode: value`, `min: -10`, `max: 40`, `unit: "°C"`, `decimals: 1`, `icon: mdi:thermometer` |
 | Thermostat | a `climate.*` entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; the mode stays `state` |
 | Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open; the colors are `var(--slabton-shutter-closed-color, #757575)` and `var(--slabton-shutter-open-color, #2196f3)`) |
-| Balance | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
+| Balance / positive-negative | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
 | Volume | a `media_player.*` entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
 | Player | a `media_player.*` entity | `entity`, `mode: state`, `stickshift: true` (media keys, see [Media keys](modes.md#media-keys)) |
 | Light | a `light.*` entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
-| Battery | a battery `sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
+| Battery | a battery `sensor.*` (`device_class: battery`), optional: a charging entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, with a charging entity `bar.charging_entity` |
 
 - The result is a normal config: every option stays editable in the form and in the code editor, nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
-- The quick start is only in the visual editor, not in YAML. It is not the same as `preset:`, which only sets range defaults for the `value` mode (shown as "Value profile" in the visual editor).
+- The quick start is only in the visual editor, not in YAML. The tiles Thermometer and Battery write range, unit, decimals and icon out; they no longer use `preset:`, which only sets range defaults for the `value` mode and keeps working in YAML. The visual editor shows the field "Value profile" only when the config already sets `preset`.
+- `min` and `max` of a tile are explicit values. If you change the entity afterwards to an `input_number` / `number` or set `bar.attribute`, adjust or delete `min` and `max`, otherwise they win over the range of the entity.
+- In the visual editor the option `mode` sits in the collapsed section **Advanced**, directly below the entity.
 - Once the card has any other option, the quick start no longer shows.
 - **Thermostat** only reads the measured temperature (read-only bar, the handle keeps its normal actions). The range comes from `min_temp` / `max_temp` of the entity.
 - **Shutter** lists every `cover.*`, not only shutters: a garage door or gate shows up too, and a tap switches it without asking. Choose the entity with care. The slat colors follow the variables `--slabton-shutter-open-color` and `--slabton-shutter-closed-color` (theme, a parent of the card or card-mod on `:host`); without them the card stays blue and grey, see [Segmented bar](appearance.md#segmented-bar).
 - **Balance** fills from the middle of the range, so a range of -100 to 100 makes 0 the neutral point; the handle sets the entity. For a range that is not symmetric (for example -50 to 100) set `bar.origin: 0` yourself, see [Fill from an origin](appearance.md#fill-from-an-origin).
 - **Volume** and **Light** list every `media_player.*` and `light.*` (the picker only filters by domain). A player without the volume feature and a light that cannot be dimmed (only the `onoff` color mode) cannot be dragged; the tap still works. See [Setting an attribute](#setting-an-attribute).
-- **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `preset: soc` yourself. The tile shows the level only; there is no charging animation yet.
+- **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `min: 0`, `max: 100`, `unit: "%"` yourself (or `preset: soc`). The tile asks for a charging entity as an optional second question, see [Charge flow](appearance.md#charge-flow).
 - **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
 
 ## General options

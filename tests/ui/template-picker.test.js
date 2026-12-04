@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createHass } from "../helpers/mock-hass.js";
 import { t } from "../../src/core/i18n.js";
@@ -11,6 +14,10 @@ beforeAll(() => {
 });
 
 const hass = (language = "en") => createHass({}, { language });
+
+/** What the battery and thermometer tiles write instead of the legacy `preset:` key. */
+const BATTERY_OPTIONS = { min: 0, max: 100, unit: "%", icon: "mdi:battery", decimals: 0 };
+const THERMOMETER_OPTIONS = { min: -10, max: 40, unit: "°C", icon: "mdi:thermometer", decimals: 1 };
 
 function mount(hassValue = hass()) {
   const picker = document.createElement(PICKER_TAG);
@@ -381,7 +388,7 @@ describe("choosing", () => {
       entity: "input_number.balance", mode: "value", bar: { origin: "center" },
     }],
     ["battery", "sensor.battery", [{ domain: ["sensor"], device_class: ["battery"] }], {
-      entity: "sensor.battery", mode: "value", preset: "soc",
+      entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS,
     }],
   ])("asks for the entity of %s and applies the expanded config", (id, entity, filter, expected) => {
     const { picker, applied } = mount();
@@ -409,6 +416,18 @@ describe("optional second question (battery)", () => {
     return { ...context, form, apply, change };
   }
 
+  it("asks the entity question once: the question is the label, no hint line repeats it", () => {
+    const { picker } = open();
+    expect(root(picker).querySelector(".hint")).toBeNull();
+    expect(root(picker).textContent).not.toContain(t("en", "editor.template.entity_prompt"));
+  });
+
+  it("styles the filled button with the theme's text color only (no hex fallback)", () => {
+    const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/ui/template-picker.js"), "utf8");
+    expect(source).toContain("color: var(--text-primary-color); }");
+    expect(source).not.toMatch(/var\(--text-primary-color,/);
+  });
+
   it("asks a second entity question, not required, filtered to sensors and binary sensors", () => {
     const { form } = open();
     expect(form.schema).toHaveLength(2);
@@ -423,7 +442,8 @@ describe("optional second question (battery)", () => {
   it("labels the two questions in the language of the user", () => {
     for (const lang of ["en", "de"]) {
       const { form } = open(hass(lang));
-      expect(form.computeLabel({ name: "entity" }), lang).toBe(t(lang, "editor.entity"));
+      // The question is the label: "Entity" would show twice next to the entity field of the editor below.
+      expect(form.computeLabel({ name: "entity" }), lang).toBe(t(lang, "editor.template.entity_prompt"));
       expect(form.computeLabel({ name: "optional" }), lang).toBe(t(lang, "editor.template.charging_entity"));
     }
   });
@@ -434,7 +454,7 @@ describe("optional second question (battery)", () => {
     change({ entity: "sensor.battery" });
     expect(apply.disabled).toBe(false);
     apply.click();
-    expect(applied).toEqual([{ entity: "sensor.battery", mode: "value", preset: "soc" }]);
+    expect(applied).toEqual([{ entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS }]);
   });
 
   it("applies with the optional entity: it goes into bar.charging_entity", () => {
@@ -442,7 +462,7 @@ describe("optional second question (battery)", () => {
     change({ entity: "sensor.battery", optional: CHARGING });
     expect(apply.disabled).toBe(false);
     apply.click();
-    expect(applied).toEqual([{ entity: "sensor.battery", mode: "value", preset: "soc", bar: { charging_entity: CHARGING } }]);
+    expect(applied).toEqual([{ entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS, bar: { charging_entity: CHARGING } }]);
   });
 
   it("takes a battery state sensor as the charging entity, too", () => {
@@ -498,7 +518,7 @@ describe("optional second question (battery)", () => {
     expect(form.data).toEqual({ entity: "" });
     form.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { entity: "sensor.t", optional: CHARGING } }, bubbles: true }));
     root(picker).querySelector(".button.filled").click();
-    expect(applied).toEqual([{ entity: "sensor.t", mode: "value", preset: "thermometer" }]);
+    expect(applied).toEqual([{ entity: "sensor.t", mode: "value", ...THERMOMETER_OPTIONS }]);
   });
 
   it("applies the battery to the editor with the charging entity in the bar", () => {
@@ -515,7 +535,7 @@ describe("optional second question (battery)", () => {
     );
     picker.shadowRoot.querySelector(".button.filled").click();
     expect(events.at(-1)).toEqual({
-      type: "custom:slabton-card", entity: "sensor.battery", mode: "value", preset: "soc", bar: { charging_entity: CHARGING },
+      type: "custom:slabton-card", entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS, bar: { charging_entity: CHARGING },
     });
   });
 });

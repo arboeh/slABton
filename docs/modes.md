@@ -52,6 +52,8 @@ Color the whole bar in the color of the current state with `bar_state_color: tru
 
 Switches can show the state of their entity with `states`, the handle can have actions and an icon per zone with `handle_zones`: see [Switch states and handle zones](configuration.md#switch-states-and-handle-zones).
 
+> A light or a media player in the `state` mode only shows and toggles. To set brightness or volume with the bar, use `mode: value` together with `bar.attribute`, see [Setting an attribute](configuration.md#setting-an-attribute).
+
 ### Stickshift
 
 `stickshift:` replaces the bar with a fixed gate (the bar itself, its fill and border are not drawn) with one directly clickable point per state (like the gear gate of

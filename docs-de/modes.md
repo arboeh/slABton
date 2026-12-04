@@ -52,6 +52,8 @@ Mit `bar_state_color: true` färbt sich die ganze Bar in der Farbe des aktuellen
 
 Switches können mit `states` den Zustand ihrer Entity zeigen, der Griff mit `handle_zones` je Zone eigene Aktionen und ein Icon haben: siehe [Switch-Zustände und Griff-Zonen](configuration.md#switch-zustande-und-griff-zonen).
 
+> Ein Licht oder ein Media-Player im Modus `state` zeigt und schaltet nur. Um Helligkeit oder Lautstärke mit der Bar zu setzen, nutze `mode: value` zusammen mit `bar.attribute`, siehe [Ein Attribut setzen](configuration.md#ein-attribut-setzen).
+
 ### Stickshift
 
 `stickshift:` ersetzt die Bar durch eine feste Schaltkulisse (die Bar selbst, ihre Füllung und ihr Rand entfallen) mit einem direkt anklickbaren Punkt je Zustand (wie

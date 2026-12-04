@@ -50,8 +50,8 @@ export function restartAnimation(el) {
 
 const FLOW_LAYERS = [".fill", ".segs"];
 
-/** Selectors of the flow band (`::before` of the fill and of the segment layer) under `root` in the given flow states. */
-function flowBand(root, states = ["chg", "dchg"], layers = FLOW_LAYERS) {
+/** Selectors of the flow band (`::before` of the given `layers`, default fill and segment layer) under `root` in the given flow `states`. */
+function flowBand(root, layers = FLOW_LAYERS, states = ["chg", "dchg"]) {
   return states.flatMap((state) => layers.map((layer) => `${root}.${state} ${layer}::before`)).join(", ");
 }
 
@@ -74,8 +74,8 @@ function chargeFlowCss() {
   const fill = [".fill"];
   const segs = [".segs"];
   const reversed = [
-    flowBand(".o-h:not(.rev)", ["dchg"]), flowBand(".o-h.rev", ["chg"]),
-    flowBand(".o-v:not(.rev)", ["chg"]), flowBand(".o-v.rev", ["dchg"]),
+    flowBand(".o-h:not(.rev)", FLOW_LAYERS, ["dchg"]), flowBand(".o-h.rev", FLOW_LAYERS, ["chg"]),
+    flowBand(".o-v:not(.rev)", FLOW_LAYERS, ["chg"]), flowBand(".o-v.rev", FLOW_LAYERS, ["dchg"]),
   ].join(", ");
   return `
     .root.chg .fill, .root.dchg .fill { --slabton-fa: 0px; --slabton-fl: var(--slabton-ext); }
@@ -84,20 +84,20 @@ function chargeFlowCss() {
       --slabton-fa: calc(var(--slabton-seg-from, 0) / var(--slabton-seg-n, 10) * 100%);
       --slabton-fl: calc((var(--slabton-seg-k, 0) - var(--slabton-seg-from, 0)) / var(--slabton-seg-n, 10) * 100%);
     }
-    ${flowBand(".o-h", undefined, fill)} {
+    ${flowBand(".o-h", fill)} {
       content: ""; position: absolute; pointer-events: none; top: 0; bottom: 0; left: var(--slabton-fa); width: var(--slabton-fl);
       background: ${band("to right")}; transform: translateX(-100%); animation: ${run("x")};
     }
-    ${flowBand(".o-h", undefined, segs)} {
+    ${flowBand(".o-h", segs)} {
       content: ""; position: absolute; pointer-events: none; top: 0; bottom: 0; left: var(--slabton-fa); width: var(--slabton-fl);
       background: ${segBand("to right")} no-repeat; background-size: 200% 100%; background-position: 100% 0; animation: ${run("seg-x")};
     }
     ${flowBand(".o-h.rev")} { left: auto; right: var(--slabton-fa); }
-    ${flowBand(".o-v", undefined, fill)} {
+    ${flowBand(".o-v", fill)} {
       content: ""; position: absolute; pointer-events: none; left: 0; right: 0; bottom: var(--slabton-fa); height: var(--slabton-fl);
       background: ${band("to bottom")}; transform: translateY(-100%); animation: ${run("y")};
     }
-    ${flowBand(".o-v", undefined, segs)} {
+    ${flowBand(".o-v", segs)} {
       content: ""; position: absolute; pointer-events: none; left: 0; right: 0; bottom: var(--slabton-fa); height: var(--slabton-fl);
       background: ${segBand("to bottom")} no-repeat; background-size: 100% 200%; background-position: 0 100%; animation: ${run("seg-y")};
     }

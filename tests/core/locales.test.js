@@ -60,6 +60,15 @@ describe("locale files", () => {
   });
 });
 
+describe("editor cleanup texts", () => {
+  it("name the Advanced section and the balance tile in both languages", () => {
+    expect(en["editor.section.advanced"]).toBe("Advanced");
+    expect(de["editor.section.advanced"]).toBe("Erweitert");
+    expect(en["editor.template.balance"]).toBe("Balance / positive-negative");
+    expect(de["editor.template.balance"]).toBe("Balance / Positiv-Negativ");
+  });
+});
+
 describe("charging entity texts", () => {
   it("are in both languages, without placeholders", () => {
     for (const key of ["editor.bar_charging_entity", "editor.template.charging_entity"]) {

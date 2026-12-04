@@ -29,6 +29,9 @@ const number = (min, max, step) => ({ number: { min, max, mode: "box", ...(step 
 const text = () => ({ text: {} });
 const bool = () => ({ boolean: {} });
 
+/** True for an option the config sets (not undefined, null or an empty string). */
+const isSet = (value) => value !== undefined && value !== null && value !== "";
+
 /** Named expandable section: ha-form passes `data[name]` to its fields. */
 const section = (name, title, schema) => ({ type: "expandable", name, title, schema });
 
@@ -55,17 +58,36 @@ const isSettableAttributeConfig = (config, domain, bar) => (
   config.mode === MODE.VALUE && (!bar.entity || bar.entity === config.entity) && Boolean(settableAttribute(domain, bar.attribute))
 );
 
+/** Domain of the card's entity ("" without one) and its `bar` map (empty when it is not a map). */
+const domainOf = (config) => (typeof config.entity === "string" ? config.entity.split(".")[0] : "");
+const barOf = (config) => (isPlainObject(config.bar) ? config.bar : {});
+
+/** True when the bar is a settable attribute of the card's own entity (light brightness, player volume). */
+const hasSettableAttribute = (config) => isSettableAttributeConfig(config, domainOf(config), barOf(config));
+
 /**
  * The value mode can be dragged only for a settable entity (input_number, number, cover) that is its own bar:
  * with a sensor or a separate bar entity the `drag` switch would do nothing.
  */
 function canDrag(config) {
-  const domain = typeof config.entity === "string" ? config.entity.split(".")[0] : "";
-  const bar = isPlainObject(config.bar) ? config.bar : {};
-  if (isSettableAttributeConfig(config, domain, bar)) return true;
+  if (hasSettableAttribute(config)) return true;
+  const domain = domainOf(config);
+  const bar = barOf(config);
   const ownBar = !(bar.entity || bar.attribute);
   return (VALUE_SETTABLE_DOMAINS.includes(domain) || domain === COVER_DOMAIN) && ownBar;
 }
+
+/** Limit of the `min` / `max` boxes; a settable attribute is a percentage, which the card clamps to 0..100. */
+const RANGE_LIMIT = 1e9;
+const rangeSelector = (config) => (hasSettableAttribute(config) ? number(0, 100) : number(-RANGE_LIMIT, RANGE_LIMIT));
+
+/**
+ * The value profile (`preset`) is legacy: the quick start writes the range out. The field appears only where the
+ * config still sets it (flat in the value mode, or in `bar`), so it can be changed or cleared; the YAML key works as before.
+ */
+const presetField = () => ({ name: "preset", selector: select(PRESET_NAMES) });
+const showsFlatPreset = (config) => isSet(config.preset);
+const showsBarPreset = (config) => isSet(barOf(config).preset);
 
 /** True for a Home Assistant `timer.*` entity: only there the start and end actions have a run to hook onto. */
 const isTimerEntity = (config) => typeof config.entity === "string" && config.entity.startsWith("timer.");
@@ -115,10 +137,10 @@ function modeFields(mode, lang, config) {
     ],
     [MODE.VALUE]: [
       ...(canDrag(config) ? [{ name: "drag", selector: bool() }] : []),
-      { name: "preset", selector: select(PRESET_NAMES) },
+      ...(showsFlatPreset(config) ? [presetField()] : []),
       { type: "grid", name: "", schema: [
-        { name: "min", selector: number(-1e9, 1e9) },
-        { name: "max", selector: number(-1e9, 1e9) },
+        { name: "min", selector: rangeSelector(config) },
+        { name: "max", selector: rangeSelector(config) },
         { name: "step", selector: number(MIN_STEP, 1e9, "any") },
         { name: "unit", selector: text() },
         { name: "decimals", selector: number(0, 6) },
@@ -184,19 +206,19 @@ function targetFields() {
 }
 
 /** Bar value options: a separate entity and the range/unit it is measured with. */
-function barFields() {
+function barFields(config) {
   return [
     { name: "entity", labelKey: "editor.entity_bar", selector: { entity: {} } },
     { name: "attribute", labelKey: "editor.bar_attribute", selector: text() },
     { name: "origin", labelKey: "editor.bar_origin", selector: text() },
     { name: "charging_entity", labelKey: "editor.bar_charging_entity", selector: { entity: {} } },
     { type: "grid", name: "", schema: [
-      { name: "min", selector: number(-1e9, 1e9) },
-      { name: "max", selector: number(-1e9, 1e9) },
+      { name: "min", selector: rangeSelector(config) },
+      { name: "max", selector: rangeSelector(config) },
       { name: "unit", selector: text() },
       { name: "decimals", selector: number(0, 6) },
     ] },
-    { name: "preset", selector: select(PRESET_NAMES) },
+    ...(showsBarPreset(config) ? [presetField()] : []),
   ];
 }
 
@@ -245,7 +267,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
 
   return [
     { name: "entity", required: mode !== MODE.CLOCK, selector: { entity: {} } },
-    { name: "mode", selector: select(MODES) },
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
     { name: "name", selector: text() },
     { name: "icon", selector: { icon: {} } },
     { name: "header_position", selector: select(HEADER_POSITIONS) },
@@ -253,7 +275,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
     { name: "header_align", selector: select(HEADER_ALIGNS) },
     ...modeFields(mode, lang, config),
     { name: "bar_text", selector: text() },
-    section("bar", t(lang, "editor.section.bar"), barFields()),
+    section("bar", t(lang, "editor.section.bar"), barFields(config)),
     ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields())] : []),
     section("", t(lang, "editor.section.layout"), layoutFields(config)),
     section("", t(lang, "editor.section.colors"), [
@@ -436,8 +458,6 @@ function scaleForThickness(scale, from, to) {
 
 /** Top-level color options (same list as `COLOR_KEYS` in config.js). */
 const COLOR_FIELDS = ["bar_color", "fill_color", "handle_color", "text_color", "border_color"];
-
-const isSet = (value) => value !== undefined && value !== null && value !== "";
 
 /** `[name, value]` of the color options of a `stickshift` map (active point, gate). */
 function stickshiftColors(sx) {

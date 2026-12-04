@@ -14,6 +14,7 @@
  * More fields can be added later without breaking users of the catalog.
  */
 
+import { PRESETS } from "./config.js";
 import { MEDIA_KEYS, MODE } from "./constants.js";
 import { isPlainObject } from "./util.js";
 
@@ -42,6 +43,15 @@ const SHUTTER_CLOSED_COLOR = "var(--slabton-shutter-closed-color, #757575)";
 
 /** `supported_features` of the player tile's sample: every media key (see `MEDIA_KEYS`). */
 const PLAYER_SAMPLE_FEATURES = MEDIA_KEYS.reduce((bits, key) => bits | key.feature, 0);
+
+/**
+ * Range, unit, icon and decimals of a value preset as plain card options: the tiles write them out instead of the
+ * legacy `preset:` key (the card resolves the key to the same values).
+ */
+function presetOptions(name) {
+  const { min, max, unit, icon, decimals } = PRESETS[name];
+  return { min, max, unit, icon, decimals };
+}
 
 const entry = (fields) => Object.freeze({
   entity: null,
@@ -105,7 +115,7 @@ export const TEMPLATES = Object.freeze([
       state: "21.5",
       attributes: { friendly_name: "Temperature", device_class: "temperature", unit_of_measurement: "°C" },
     },
-    build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, preset: "thermometer" }),
+    build: (entityId) => ({ entity: entityId, mode: MODE.VALUE, ...presetOptions("thermometer") }),
   }),
   entry({
     id: "thermostat",
@@ -219,7 +229,7 @@ export const TEMPLATES = Object.freeze([
     build: (entityId, chargingId) => ({
       entity: entityId,
       mode: MODE.VALUE,
-      preset: "soc",
+      ...presetOptions("soc"),
       ...(chargingId ? { bar: { charging_entity: chargingId } } : {}),
     }),
   }),

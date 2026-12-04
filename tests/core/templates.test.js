@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import de from "../../src/core/locales/de.json";
 import en from "../../src/core/locales/en.json";
-import { normalizeConfig } from "../../src/core/config.js";
+import { PRESETS, normalizeConfig } from "../../src/core/config.js";
 import {
   HA_MANAGED_KEYS, NONE_TEMPLATE_ID, STUB_DOMAINS, TEMPLATES, entityFilter, findTemplate, isEntityFor, isOptionalEntityFor,
   isUntouchedConfig,
 } from "../../src/core/templates.js";
 
 const withEntity = TEMPLATES.filter((template) => template.build);
+/** What the tiles write instead of the legacy `preset:` key (the values of the presets they replace). */
+const THERMOMETER_OPTIONS = { min: -10, max: 40, unit: "°C", icon: "mdi:thermometer", decimals: 1 };
+const BATTERY_OPTIONS = { min: 0, max: 100, unit: "%", icon: "mdi:battery", decimals: 0 };
 const SAMPLE_MODES = {
   clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
 };
@@ -119,22 +122,34 @@ describe("build", () => {
     expect(findTemplate("volume").sample.attributes.volume_level).toBe(0.6);
   });
 
-  it("expands the battery to the soc preset", () => {
-    expect(findTemplate("battery").build("sensor.battery")).toEqual({ entity: "sensor.battery", mode: "value", preset: "soc" });
-    expect(normalizeConfig(findTemplate("battery").build("sensor.battery"))).toMatchObject({ preset: "soc", min: 0, max: 100, unit: "%" });
+  it("expands the battery to the soc range, written out without the preset key", () => {
+    const config = findTemplate("battery").build("sensor.battery");
+    expect(config).toEqual({ entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS });
+    expect(config).not.toHaveProperty("preset");
+    expect(normalizeConfig(config)).toMatchObject(BATTERY_OPTIONS);
+  });
+
+  it("writes the same values as the presets it replaces, so the look stays the same", () => {
+    expect(THERMOMETER_OPTIONS).toEqual(PRESETS.thermometer);
+    expect(BATTERY_OPTIONS).toEqual(PRESETS.soc);
+    const legacy = (preset) => normalizeConfig({ entity: "sensor.a", mode: "value", preset });
+    const fromTile = (id) => normalizeConfig(findTemplate(id).build("sensor.a"));
+    // `preset` (the name) and `range_set` (min / max given explicitly) differ by design; only a settable entity reads `range_set`.
+    const lookOf = (normalized) => Object.fromEntries(Object.entries(normalized).filter(([key]) => key !== "preset" && key !== "range_set"));
+    for (const [id, preset] of [["thermometer", "thermometer"], ["battery", "soc"]]) {
+      expect(lookOf(fromTile(id)), id).toEqual(lookOf(legacy(preset)));
+    }
   });
 
   it("puts the chosen charging entity of the battery into the bar, and nothing without one", () => {
     const battery = findTemplate("battery");
     const withCharging = battery.build("sensor.battery", "binary_sensor.charging");
     expect(withCharging).toEqual({
-      entity: "sensor.battery", mode: "value", preset: "soc", bar: { charging_entity: "binary_sensor.charging" },
+      entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS, bar: { charging_entity: "binary_sensor.charging" },
     });
-    expect(normalizeConfig(withCharging)).toMatchObject({
-      preset: "soc", min: 0, max: 100, unit: "%", bar_charging_entity: "binary_sensor.charging",
-    });
+    expect(normalizeConfig(withCharging)).toMatchObject({ ...BATTERY_OPTIONS, bar_charging_entity: "binary_sensor.charging" });
     for (const none of [undefined, null, ""]) {
-      expect(battery.build("sensor.battery", none), String(none)).toEqual({ entity: "sensor.battery", mode: "value", preset: "soc" });
+      expect(battery.build("sensor.battery", none), String(none)).toEqual({ entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS });
     }
     expect(normalizeConfig(battery.build("sensor.battery")).bar_charging_entity).toBeNull();
   });
@@ -148,7 +163,7 @@ describe("build", () => {
 
   it("ignores a second argument where the template asks no second question", () => {
     expect(findTemplate("lock").build("lock.door", "binary_sensor.x")).toEqual({ entity: "lock.door", mode: "lock" });
-    expect(findTemplate("thermometer").build("sensor.t", "binary_sensor.x")).toEqual({ entity: "sensor.t", mode: "value", preset: "thermometer" });
+    expect(findTemplate("thermometer").build("sensor.t", "binary_sensor.x")).toEqual({ entity: "sensor.t", mode: "value", ...THERMOMETER_OPTIONS });
   });
 
   it("builds the new templates without touching their input or sharing nested objects", () => {
@@ -173,13 +188,20 @@ describe("build", () => {
   it("never carries a type (HA owns it) and puts the entity in", () => {
     expect(findTemplate("clock").build()).toEqual({ mode: "clock" });
     expect(findTemplate("lock").build("lock.door")).toEqual({ entity: "lock.door", mode: "lock" });
-    expect(findTemplate("thermometer").build("sensor.t")).toEqual({ entity: "sensor.t", mode: "value", preset: "thermometer" });
+    expect(findTemplate("thermometer").build("sensor.t")).toEqual({ entity: "sensor.t", mode: "value", ...THERMOMETER_OPTIONS });
     for (const template of withEntity) expect(template.build(entityOf(template))).not.toHaveProperty("type");
   });
 
-  it("keeps the thermometer preset defaults", () => {
-    const normalized = normalizeConfig(findTemplate("thermometer").build("sensor.t"));
-    expect(normalized).toMatchObject({ preset: "thermometer", icon: "mdi:thermometer" });
+  it("keeps the thermometer values and icon without the preset key", () => {
+    const config = findTemplate("thermometer").build("sensor.t");
+    expect(config).not.toHaveProperty("preset");
+    expect(normalizeConfig(config)).toMatchObject(THERMOMETER_OPTIONS);
+  });
+
+  it("writes no preset key in any tile (the quick start no longer uses the legacy option)", () => {
+    for (const template of withEntity) {
+      expect(template.build(template.sample.entity, "binary_sensor.x"), template.id).not.toHaveProperty("preset");
+    }
   });
 });
 

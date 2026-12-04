@@ -263,7 +263,7 @@ describe("buildSchema", () => {
   });
 
   it("shows value fields for sensors and honors an explicit mode", () => {
-    expect(names(buildSchema({ entity: "sensor.a" }))).toEqual(expect.arrayContaining(["preset", "min", "max", "unit", "decimals"]));
+    expect(names(buildSchema({ entity: "sensor.a" }))).toEqual(expect.arrayContaining(["min", "max", "unit", "decimals"]));
     expect(names(buildSchema({ entity: "sensor.a", mode: "lock" }))).toContain("swipe_threshold");
   });
 
@@ -359,10 +359,47 @@ describe("buildSchema", () => {
     }
   });
 
+  it("shows the value profile only where the config still sets it", () => {
+    const flat = (config) => buildSchema(config).some((item) => item.name === "preset");
+    const inBar = (config) => buildSchema(config).find((item) => item.name === "bar").schema.some((item) => item.name === "preset");
+    expect(flat({ entity: "sensor.a" })).toBe(false);
+    expect(inBar({ entity: "sensor.a" })).toBe(false);
+    expect(flat({ entity: "sensor.a", preset: "soc" })).toBe(true);
+    expect(inBar({ entity: "sensor.a", preset: "soc" })).toBe(false);
+    expect(inBar({ entity: "sensor.a", bar: { preset: "energy" } })).toBe(true);
+    expect(flat({ entity: "sensor.a", bar: { preset: "energy" } })).toBe(false);
+    expect(flat({ entity: "sensor.a", preset: "none" })).toBe(true);
+    expect(flat({ entity: "sensor.a", preset: "" })).toBe(false);
+  });
+
+  it("keeps the mode out of the main list: it sits in the Advanced section", () => {
+    const schema = buildSchema({ entity: "sensor.a" });
+    expect(schema.some((item) => item.name === "mode")).toBe(false);
+    const advanced = schema.find((item) => item.type === "expandable" && item.title === "Advanced");
+    expect(advanced.name).toBe("");
+    expect(advanced.schema.map((item) => item.name)).toEqual(["mode"]);
+  });
+
+  it("limits min and max to 0..100 for a light or player bar, flat and in bar", () => {
+    const range = (config, where) => {
+      const fields = where === "bar" ? buildSchema(config).find((item) => item.name === "bar").schema : buildSchema(config);
+      const grid = fields.find((item) => item.type === "grid" && item.schema.some((field) => field.name === "min"));
+      return grid.schema.filter((field) => field.name === "min" || field.name === "max").map((field) => field.selector.number);
+    };
+    const light = { entity: "light.lamp", mode: "value", bar: { attribute: "brightness" } };
+    for (const where of ["flat", "bar"]) {
+      for (const limit of range(light, where)) expect(limit).toMatchObject({ min: 0, max: 100 });
+      for (const limit of range({ ...light, entity: "media_player.tv", bar: { attribute: "volume_level" } }, where)) expect(limit).toMatchObject({ min: 0, max: 100 });
+      for (const limit of range({ entity: "sensor.a", mode: "value" }, where)) expect(limit).toMatchObject({ min: -1e9, max: 1e9 });
+    }
+    // a separate bar entity is no settable attribute: the wide range stays
+    for (const limit of range({ ...light, bar: { entity: "light.other", attribute: "brightness" } }, "flat")) expect(limit).toMatchObject({ min: -1e9 });
+  });
+
   it("translates section titles", () => {
     const titles = (lang) => buildSchema({ entity: "switch.a" }, lang).filter((i) => i.type === "expandable").map((i) => i.title);
-    expect(titles("en")).toEqual(["Bar value", "Layout", "Colors", "Scale", "Appearance", "Actions"]);
-    expect(titles("de")).toEqual(["Balkenwert", "Layout", "Farben", "Skala", "Darstellung", "Aktionen"]);
+    expect(titles("en")).toEqual(["Advanced", "Bar value", "Layout", "Colors", "Scale", "Appearance", "Actions"]);
+    expect(titles("de")).toEqual(["Erweitert", "Balkenwert", "Layout", "Farben", "Skala", "Darstellung", "Aktionen"]);
   });
 
   it("offers the scale fields in every mode", () => {

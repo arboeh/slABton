@@ -40,6 +40,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Docs: which animations work with `bar.segments` (`shimmer` has no effect, `slide` moves only the handle, `fade`, `pulse` and the timer expiry pulse work).
 - The visual editor labels the `preset` field "Value profile" (German "Wertprofil") instead of "Preset" / "Vorlage", so it is not confused with the quick start templates. The YAML key `preset` is unchanged.
 - A stickshift on a `media_player` without `states` shows the media keys the player supports instead of off / on. Existing cards with this config look different; set `states:` to keep off / on. A tap on the active key does nothing by default (set `tap_action` to change it). Docs: *Media keys*.
+- Visual editor cleanup: the field "Value profile" (`preset`) shows only when the config already sets `preset` (flat or in `bar`); the YAML key works as before. The option `mode` moved from the main list into the collapsed section **Advanced** directly below the entity. For a light or player bar (settable attribute) the `min` / `max` boxes are limited to 0 to 100.
+- Quick start: the tiles Thermometer and Battery write `min`, `max`, `unit`, `decimals` and `icon` out instead of `preset:` (same look). The values are explicit: when you change the entity to an `input_number` / `number` or set `bar.attribute` afterwards, adjust or delete `min` and `max`. The picker shows the question as the label of the entity field (no second "Entity" line, no hint line); the tile Balance is named "Balance / positive-negative" (German "Balance / Positiv-Negativ"). Docs: *Quick start in the visual editor*, *Mode `state`* (hint on setting an attribute).
+- Internal: `flowBand` of the charge flow takes default arguments instead of an `undefined` placeholder; the picker button color has no hard-coded fallback. No change in look.
 
 ## [1.3.0] - 2026-11-24
 
