@@ -8,12 +8,13 @@
 import {
   ACTION, ACTION_TYPES, ANIMATIONS, CLOCK_FACE_NUMBERS, CLOCK_FACE_OPTIONS, CLOCK_LABEL_STEP,
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
+  DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
   MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
-  MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, READ_ONLY_MODES, SCALE_ALIASES,
+  MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
@@ -23,7 +24,7 @@ import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { clamp, isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
 
-export { ACTION_TYPES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS };
+export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
 export const DIRECTIONS = ["ltr", "rtl"];
 /** Shapes of a stickshift point; the handle also knows "none" (no visible handle, only its text or icon). */
@@ -376,9 +377,26 @@ function normalizeLayout(raw, mode) {
     fixed_position: toNumber(raw.fixed_position, DEFAULTS.fixed_position, 0, 100),
     handle_overhang: raw.handle_overhang === true,
     handle_content: pickEnum(
-      raw.handle_content, HANDLE_CONTENTS, READ_ONLY_MODES.includes(mode) || mode === MODE.VALUE ? "text" : "icon", "handle_content",
+      raw.handle_content, HANDLE_CONTENTS, defaultHandleContent(mode), "handle_content",
     ),
+    handle_text_position: pickEnum(
+      raw.handle_text_position, HANDLE_TEXT_POSITIONS, DEFAULT_HANDLE_TEXT_POSITION, "handle_text_position",
+    ),
+    handle_text_align: pickEnum(raw.handle_text_align, TEXT_PLACEMENTS, DEFAULT_HANDLE_TEXT_ALIGN, "handle_text_align"),
   };
+}
+
+/**
+ * `handle_text_position: outside` and `outside-fixed` need a text to move: `handle_content` "text" or "position", and no analog dial
+ * (it replaces the text). Anything else warns and keeps the text inside, where the handle shows what it shows today.
+ */
+function resolveHandleTextPosition(layout, clock) {
+  const position = layout.handle_text_position;
+  if (position === DEFAULT_HANDLE_TEXT_POSITION) return position;
+  const hasText = layout.handle_content === "text" || layout.handle_content === "position";
+  if (hasText && clock.display !== "analog") return position;
+  warn(`handle_text_position "${position}" needs handle_content "text" or "position" and no analog clock and was ignored`);
+  return DEFAULT_HANDLE_TEXT_POSITION;
 }
 
 /** Colors, border, animation and CSS overrides. */
@@ -1182,10 +1200,14 @@ export function normalizeConfig(raw) {
     // Name of the settable attribute the bar shows and sets (light `brightness`, player `volume_level`), else null.
     settable_attribute: settable ? barAttribute : null,
     bar_text: normalizeText(raw.bar_text, "bar_text", mode),
+    // `bar_text_halign` is an alias of `bar_text_align` (pairs with `bar_text_valign`); `bar_text_align` wins if both are set.
+    bar_text_align: pickEnum(raw.bar_text_align ?? raw.bar_text_halign, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, "bar_text_align"),
+    bar_text_valign: pickEnum(raw.bar_text_valign, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, "bar_text_valign"),
     counter,
     timer: mode === MODE.TIMER ? normalizeTimer(raw, domain) : { ...TIMER_DEFAULTS },
     clock,
     ...layout,
+    handle_text_position: resolveHandleTextPosition(layout, clock),
     scale,
     target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
     ...normalizeLook(raw),

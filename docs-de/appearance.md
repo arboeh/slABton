@@ -205,6 +205,8 @@ text:
 | `button` | `color` | Textfarbe | Gesamter Griffinhalt, auch das Griff-Icon |
 | `scale` | `font_size` | 10 px | Beschriftung an den Skala-Strichen (`scale.labels`) |
 | `scale` | `color` | Textfarbe | Beschriftung an den Skala-Strichen (`scale.labels`) |
+| `handle_label` | `font_size` | Bar-Textgröße (`bar.font_size`) | Griff-Text neben der Bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
+| `handle_label` | `color` | Kartentextfarbe | Griff-Text neben der Bar; CSS `--slabton-handle-label-color`, nicht die Gegenfarbe des Griffs |
 
 - `font_size`: Zahl von 8 bis 48 (px) oder Dezimaltext wie `"12"`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
@@ -213,6 +215,45 @@ text:
 - Rangfolge: `text:` schlägt `styles:`, `styles:` schlägt den Standardwert. Ungültige Werte stoppen die Karte nicht; die übrigen Werte gelten weiter.
 - `button.font_size` setzt nur den Griff-Text; das Griff-Icon folgt `handle_size`. `button.color` färbt auch das Icon.
 - Große Schrift wird abgeschnitten: Bar-Text, Timer-Info und Griff-Text haben `overflow: hidden`. Das Ergebnis im Dashboard prüfen.
+
+## Textplatzierung
+
+`bar_text` und der Griff-Text können an einem eigenen Platz stehen.
+
+```yaml
+type: custom:slabton-card
+entity: input_number.speaker_balance
+mode: value
+bar_text: "{value}"
+bar_text_align: end
+bar_text_valign: start
+handle_content: text
+handle_text_position: outside-fixed
+handle_text_align: start
+```
+
+**Bar-Text** (`bar_text_align`, `bar_text_valign`; Werte `start`, `center`, `end`; Standard `center` für beide):
+
+- `bar_text_align` ist die Bildschirmseite: `start` links, `end` rechts. `bar_text_valign` ist ebenfalls die Bildschirmseite: `start` oben, `end` unten. Beides wirkt in horizontalen und vertikalen Bars und wird durch `direction: rtl` nie gespiegelt.
+- `bar_text_halign` ist Alias von `bar_text_align` (für das Paar mit `bar_text_valign`). Sind beide gesetzt, gewinnt `bar_text_align`. Nicht im visuellen Editor.
+- Der Text steht am Ende seines Platzes, der Griff kann ihn daher verdecken, wenn der Wert nahe an diesem Ende liegt. Die Textfarbe folgt dem Platz: Text am unteren Ende wechselt früher zur Füllung, am oberen später. Eine explizite `text.bar.color` gewinnt weiter.
+- Die Timer-Info (`.info`) teilt sich den Rand der Bar mit dem Bar-Text: sie hat Vorrang, der Bar-Text weicht nicht aus (wie bisher).
+- Ohne `bar_text_align` / `bar_text_valign` (oder mit `center`) bleibt der Text, wo er war.
+
+**Griff-Text** (`handle_text_position`, `handle_text_align`):
+
+| Wert von `handle_text_position` | Wo der Griff-Text steht |
+| --- | --- |
+| `inside` (Standard) | Im Griff, wie bisher |
+| `outside` | Neben der Bar, oben (horizontal) bzw. rechts (vertikal), folgt dem Griff. Vertikal: Platz für etwa 6 Zeichen, ein längerer Text wird mit Auslassungszeichen gekürzt |
+| `outside-fixed` | Neben der Bar, auf derselben Seite, an fester Stelle entlang der Bar; er wandert nicht mit dem Griff. Platz über `handle_text_align` (`start`, `center`, `end`, Standard `end`; Bildschirmseiten wie `bar_text_align`) |
+
+- `outside` und `outside-fixed` brauchen `handle_content: text` oder `position` und keine analoge Uhr (das Zifferblatt ersetzt den Text). Sonst wird die Option mit Konsolenwarnung ignoriert, und der Text bleibt im Griff.
+- Die Seite wechselt auf die andere, wenn Skalen-Striche, Skalen-Beschriftungen oder die Ziel-Markierung die erste Seite belegen. Sind beide Seiten belegt, überlappen die Beschriftungen; das ist noch nicht gelöst.
+- Das Griff-Icon ist leer, wenn der Text außen steht; der Griff ist dann nur die Bedienfläche.
+- Schrift und Farbe: `text.handle_label` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
+- Ungültige Werte der drei Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
+- Visueller Editor: Die Felder erscheinen mit `bar_text` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`handle_text_position`; `handle_text_align` nur bei `outside-fixed`).
 
 ## Skala
 

@@ -24,6 +24,115 @@ const mapAll = (shadow, selector, read) => [...shadow.querySelectorAll(selector)
 const textOf = (el) => el.textContent;
 const edgeOf = (el) => el.style.getPropertyValue("--slabton-tick-e");
 
+describe("bar text placement classes", () => {
+  const text = { entity: "input_select.mode", bar_text: "Hello" };
+
+  it("adds no placement class for the centered default (existing configs stay as they are)", () => {
+    expect(rootClasses(normalizeConfig(text))).not.toMatch(/\bbt-/);
+    expect(rootClasses(normalizeConfig({ ...text, bar_text_align: "center", bar_text_valign: "center" }))).not.toMatch(/\bbt-/);
+  });
+
+  it("adds one class per axis that is not centered", () => {
+    const classes = rootClasses(normalizeConfig({ ...text, bar_text_align: "start", bar_text_valign: "end" })).split(" ");
+    expect(classes).toContain("bt-a-start");
+    expect(classes).toContain("bt-v-end");
+    expect(rootClasses(normalizeConfig({ ...text, bar_text_align: "end" })).split(" ")).toContain("bt-a-end");
+  });
+
+  it("adds none without a bar_text", () => {
+    expect(rootClasses(normalizeConfig({ entity: "input_select.mode", bar_text_align: "start" }))).not.toMatch(/\bbt-/);
+  });
+});
+
+describe("handle text outside the bar", () => {
+  const value = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text" };
+  const outside = { ...value, handle_text_position: "outside" };
+  const view = { pos: 0.5, fillPos: 0.5, text: "21 °C", positionText: "50 %", icon: null, color: null, ariaNow: 50, ariaText: "21 °C" };
+
+  it("keeps the text in the handle by default and builds no outside label", () => {
+    const { shadow } = setup(value);
+    expect(shadow.querySelector(".handle .h-text")).not.toBeNull();
+    expect(shadow.querySelector(".h-out")).toBeNull();
+    expect(shadow.querySelector(".stage").className).not.toContain("ht-");
+  });
+
+  it("puts the text on the carrier beside the handle, not into it", () => {
+    const { shadow, refs } = setup(outside);
+    const label = shadow.querySelector(".carrier > .h-text.h-out");
+    expect(label).not.toBeNull();
+    expect(shadow.querySelector(".handle .h-text")).toBeNull();
+    expect(refs.text).toBe(label);
+  });
+
+  it("fills the label with the handle text and hides it when empty", () => {
+    const { config, refs } = setup(outside);
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("21 °C");
+    expect(refs.text.hidden).toBe(false);
+    updateView(refs, config, { ...view, text: "" });
+    expect(refs.text.hidden).toBe(true);
+  });
+
+  it("keeps the slider label on the handle (the outside label is no extra control)", () => {
+    const { config, refs } = setup(outside);
+    updateView(refs, config, view);
+    expect(refs.handle.getAttribute("role")).toBe("slider");
+    expect(refs.handle.getAttribute("aria-valuetext")).toBe("21 °C");
+  });
+
+  it("stands above a horizontal bar and right of a vertical one", () => {
+    expect(setup(outside).shadow.querySelector(".stage").className).toContain("ht-out ht-start");
+    expect(setup({ ...outside, orientation: "vertical" }).shadow.querySelector(".stage").className).toContain("ht-out ht-end");
+  });
+
+  it("moves to the other side when ticks outside use its side", () => {
+    const ticks = { ticks_placement: "outside", position: "start" };
+    expect(setup({ ...outside, scale: ticks }).shadow.querySelector(".stage").className).toContain("ht-end");
+    // The default scale side is the end: a vertical bar's preferred right side is taken.
+    expect(setup({ ...outside, orientation: "vertical", scale: { ticks_placement: "outside" } }).shadow.querySelector(".stage").className)
+      .toContain("ht-start");
+  });
+
+  it("moves to the other side when the target mark outside uses its side", () => {
+    const target = { entity: "sensor.t", placement: "outside", position: "start" };
+    expect(setup({ ...outside, target }).shadow.querySelector(".stage").className).toContain("ht-end");
+  });
+});
+
+describe("handle text outside at a fixed place (outside-fixed)", () => {
+  const fixed = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", handle_text_position: "outside-fixed" };
+  const view = { pos: 0.5, fillPos: 0.5, text: "21 °C", positionText: "50 %", icon: null, color: null, ariaNow: 50, ariaText: "21 °C" };
+
+  it("puts the label on the bar, not on the carrier, so it does not follow the handle", () => {
+    const { shadow, refs } = setup(fixed);
+    const label = shadow.querySelector(".bar > .h-text.h-out.h-fixed");
+    expect(label).not.toBeNull();
+    expect(shadow.querySelector(".carrier .h-out")).toBeNull();
+    expect(shadow.querySelector(".handle .h-text")).toBeNull();
+    expect(refs.text).toBe(label);
+  });
+
+  it("has the room and side classes of outside, and the place class from handle_text_align", () => {
+    expect(setup(fixed).shadow.querySelector(".stage").className).toContain("ht-out ht-start");
+    expect(setup(fixed).shadow.querySelector(".h-fixed").className).toContain("h-a-end");
+    for (const align of ["start", "center"]) {
+      expect(setup({ ...fixed, handle_text_align: align }).shadow.querySelector(".h-fixed").className).toContain(`h-a-${align}`);
+    }
+  });
+
+  it("fills the label with the handle text", () => {
+    const { config, refs } = setup(fixed);
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("21 °C");
+    expect(refs.text.hidden).toBe(false);
+  });
+
+  it("builds no fixed label for outside or inside", () => {
+    expect(setup({ ...fixed, handle_text_position: "outside" }).shadow.querySelector(".h-fixed")).toBeNull();
+    expect(setup({ ...fixed, handle_text_position: "inside" }).shadow.querySelector(".h-fixed")).toBeNull();
+  });
+});
+
 describe("renderCard", () => {
   it("builds the core structure", () => {
     const { shadow, refs } = setup();

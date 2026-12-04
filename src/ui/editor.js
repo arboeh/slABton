@@ -9,11 +9,11 @@
 import {
   ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES, POINT_SHAPES, TARGET_PLACEMENTS,
   HEADER_ALIGNS, HEADER_ICON_POSITIONS, HEADER_POSITIONS, HOUR_FORMATS, ORIENTATIONS, PRESET_NAMES, fontWeightCss, inferMode,
-  isLegacyCoverConfig,
+  isLegacyCoverConfig, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
 } from "../core/config.js";
 import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
-  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
+  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
   SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
@@ -177,8 +177,17 @@ function modeFields(mode, lang, config) {
   }[mode];
 }
 
+/** Handle content the config resolves to: the mode's default (as in `normalizeLayout`) without `handle_content`. */
+function handleContentOf(config, mode) {
+  if (isSet(config.handle_content)) return config.handle_content;
+  return defaultHandleContent(mode);
+}
+
+/** True when the handle shows a text (`text` or `position`, no analog dial): only then the text can stand outside the bar. */
+const showsHandleText = (config, mode) => ["text", "position"].includes(handleContentOf(config, mode)) && !isAnalog(config);
+
 /** Bar and handle geometry fields. */
-function layoutFields(config) {
+function layoutFields(config, mode) {
   return [
     { name: "orientation", selector: select(ORIENTATIONS) },
     { name: "direction", selector: select(DIRECTIONS) },
@@ -191,6 +200,9 @@ function layoutFields(config) {
     { name: "handle_overhang", selector: bool() },
     { name: "bar_state_color", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
+    ...(showsHandleText(config, mode) ? [{ name: "handle_text_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),
+    ...(showsHandleText(config, mode) && config.handle_text_position === "outside-fixed"
+      ? [{ name: "handle_text_align", selector: select(TEXT_PLACEMENTS) }] : []),
     { name: "animation", selector: select(ANIMATIONS) },
   ];
 }
@@ -275,9 +287,13 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
     { name: "header_align", selector: select(HEADER_ALIGNS) },
     ...modeFields(mode, lang, config),
     { name: "bar_text", selector: text() },
+    ...(isSet(config.bar_text) ? [
+      { name: "bar_text_align", selector: select(TEXT_PLACEMENTS) },
+      { name: "bar_text_valign", selector: select(TEXT_PLACEMENTS) },
+    ] : []),
     section("bar", t(lang, "editor.section.bar"), barFields(config)),
     ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields())] : []),
-    section("", t(lang, "editor.section.layout"), layoutFields(config)),
+    section("", t(lang, "editor.section.layout"), layoutFields(config, mode)),
     section("", t(lang, "editor.section.colors"), [
       { name: "bar_color", selector: text() },
       { name: "fill_color", selector: text() },

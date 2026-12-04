@@ -10,6 +10,87 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("bar text placement (bar_text_align, bar_text_valign)", () => {
+  const textBase = { ...base, bar_text: "Hello" };
+
+  it("centers the text without options, like before", () => {
+    const config = normalizeConfig(textBase);
+    expect(config.bar_text_align).toBe("center");
+    expect(config.bar_text_valign).toBe("center");
+  });
+
+  it("takes start, center and end for both axes", () => {
+    for (const place of ["start", "center", "end"]) {
+      const config = normalizeConfig({ ...textBase, bar_text_align: place, bar_text_valign: place });
+      expect(config.bar_text_align).toBe(place);
+      expect(config.bar_text_valign).toBe(place);
+    }
+  });
+
+  it("rejects an unknown placement like every other enum", () => {
+    expect(() => normalizeConfig({ ...textBase, bar_text_align: "left" })).toThrow(/bar_text_align/);
+    expect(() => normalizeConfig({ ...textBase, bar_text_valign: "top" })).toThrow(/bar_text_valign/);
+  });
+
+  it("takes bar_text_halign as alias of bar_text_align; bar_text_align wins when both are set", () => {
+    expect(normalizeConfig({ ...textBase, bar_text_halign: "end" }).bar_text_align).toBe("end");
+    expect(normalizeConfig({ ...textBase, bar_text_halign: "end", bar_text_align: "start" }).bar_text_align).toBe("start");
+  });
+});
+
+describe("handle text position (handle_text_position)", () => {
+  const valueText = { ...valueBase, handle_content: "text" };
+
+  it("keeps the text inside the handle without the option", () => {
+    expect(normalizeConfig(valueText).handle_text_position).toBe("inside");
+    expect(normalizeConfig(base).handle_text_position).toBe("inside");
+  });
+
+  it("moves the text outside for handle_content text and position, and for the value mode default", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueText, handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueBase, handle_content: "position", handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueBase, handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("ignores outside with a warning when the handle shows no text", () => {
+    const warn = warnSpy();
+    for (const handle_content of ["icon", "none"]) {
+      expect(normalizeConfig({ ...valueBase, handle_content, handle_text_position: "outside" }).handle_text_position).toBe("inside");
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0][0]).toContain("handle_text_position");
+  });
+
+  it("ignores outside with a warning for the analog clock (the dial replaces the text)", () => {
+    const warn = warnSpy();
+    const clock = { type: "custom:slabton-card", mode: "clock", clock: { display: "analog" }, thickness: 60, handle_size: 80, handle_text_position: "outside" };
+    expect(normalizeConfig(clock).handle_text_position).toBe("inside");
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("rejects an unknown position", () => {
+    expect(() => normalizeConfig({ ...valueText, handle_text_position: "above" })).toThrow(/handle_text_position/);
+  });
+
+  it("takes outside-fixed like outside: it needs a text in the handle, else it is ignored with a warning", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueText, handle_text_position: "outside-fixed" }).handle_text_position).toBe("outside-fixed");
+    expect(warn).not.toHaveBeenCalled();
+    expect(normalizeConfig({ ...valueBase, handle_content: "icon", handle_text_position: "outside-fixed" }).handle_text_position).toBe("inside");
+    expect(warn.mock.calls[0][0]).toContain("outside-fixed");
+  });
+
+  it("places a fixed text at the end by default and accepts start, center and end", () => {
+    expect(normalizeConfig(valueText).handle_text_align).toBe("end");
+    for (const align of ["start", "center", "end"]) {
+      expect(normalizeConfig({ ...valueText, handle_text_position: "outside-fixed", handle_text_align: align }).handle_text_align).toBe(align);
+    }
+    expect(() => normalizeConfig({ ...valueText, handle_text_align: "middle" })).toThrow(/handle_text_align/);
+  });
+});
+
 describe("stickshift on a media player (media keys)", () => {
   const playerBase = { type: "custom:slabton-card", entity: "media_player.tv", mode: "state", stickshift: true };
 
@@ -1122,6 +1203,7 @@ describe("text block", () => {
     info: { font_size: null, color: null },
     button: { font_size: null, color: null },
     scale: { font_size: null, color: null },
+    handle_label: { font_size: null, color: null },
   };
 
   it("defaults every value to null without text:", () => {
@@ -1138,6 +1220,7 @@ describe("text block", () => {
         info: { font_size: 11, color: "grey" },
         button: { font_size: 18, color: "white" },
         scale: { font_size: 9, color: "#888" },
+        handle_label: { font_size: 11, color: "teal" },
       },
     });
     expect(c.text).toEqual({
@@ -1146,6 +1229,7 @@ describe("text block", () => {
       info: { font_size: 11, color: "grey" },
       button: { font_size: 18, color: "white" },
       scale: { font_size: 9, color: "#888" },
+      handle_label: { font_size: 11, color: "teal" },
     });
   });
 

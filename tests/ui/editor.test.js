@@ -9,6 +9,53 @@ if (!customElements.get("slabton-card-editor")) customElements.define("slabton-c
 
 const names = (schema) => schema.flatMap((item) => (item.schema ? names(item.schema) : [item.name]));
 
+describe("text placement fields", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const fieldOf = (config, name) => flat(buildSchema(config)).find((item) => item.name === name);
+
+  it("shows the bar text placement only with a bar text, right after it", () => {
+    expect(names(buildSchema({ entity: "sensor.a" }))).not.toContain("bar_text_align");
+    expect(names(buildSchema({ entity: "sensor.a", bar_text: "" }))).not.toContain("bar_text_valign");
+    const all = names(buildSchema({ entity: "sensor.a", bar_text: "Hi" }));
+    expect(all.indexOf("bar_text_align")).toBe(all.indexOf("bar_text") + 1);
+    expect(all.indexOf("bar_text_valign")).toBe(all.indexOf("bar_text") + 2);
+  });
+
+  it("offers start, center and end for both axes", () => {
+    for (const name of ["bar_text_align", "bar_text_valign"]) {
+      const field = fieldOf({ entity: "sensor.a", bar_text: "Hi" }, name);
+      expect(field.selector.select.options.map((o) => o.value), name).toEqual(["start", "center", "end"]);
+    }
+  });
+
+  it("shows handle_text_position only while the handle shows a text", () => {
+    // The value mode shows a text by default, the state mode an icon.
+    expect(fieldOf({ entity: "sensor.a" }, "handle_text_position")).toBeDefined();
+    expect(fieldOf({ entity: "input_select.a" }, "handle_text_position")).toBeUndefined();
+    expect(fieldOf({ entity: "input_select.a", handle_content: "text" }, "handle_text_position")).toBeDefined();
+    expect(fieldOf({ entity: "input_select.a", handle_content: "position" }, "handle_text_position")).toBeDefined();
+    expect(fieldOf({ entity: "sensor.a", handle_content: "icon" }, "handle_text_position")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_content: "none" }, "handle_text_position")).toBeUndefined();
+    expect(fieldOf({ clock: { display: "analog" }, handle_content: "text" }, "handle_text_position")).toBeUndefined();
+  });
+
+  it("shows handle_text_align only for outside-fixed, right after handle_text_position", () => {
+    expect(fieldOf({ entity: "sensor.a" }, "handle_text_align")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_text_position: "outside" }, "handle_text_align")).toBeUndefined();
+    const fixed = { entity: "sensor.a", handle_text_position: "outside-fixed" };
+    const layout = names(buildSchema(fixed));
+    expect(layout.indexOf("handle_text_align")).toBe(layout.indexOf("handle_text_position") + 1);
+    expect(fieldOf(fixed, "handle_text_align").selector.select.options.map((o) => o.value)).toEqual(["start", "center", "end"]);
+  });
+
+  it("puts handle_text_position after handle_content and offers inside and outside", () => {
+    const layout = names(buildSchema({ entity: "sensor.a" }));
+    expect(layout.indexOf("handle_text_position")).toBe(layout.indexOf("handle_content") + 1);
+    const field = fieldOf({ entity: "sensor.a" }, "handle_text_position");
+    expect(field.selector.select.options.map((o) => o.value)).toEqual(["inside", "outside", "outside-fixed"]);
+  });
+});
+
 describe("scale labels placement", () => {
   const scaleSection = (config) => buildSchema(config).find((item) => item.name === "scale");
 
@@ -443,10 +490,10 @@ describe("buildSchema", () => {
   it("offers font size and color per text area, the icon color only in the header", () => {
     const appearance = buildSchema({ entity: "switch.a" }).find((item) => item.name === "text");
     expect(appearance.type).toBe("expandable");
-    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale"]);
+    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale", "handle_label"]);
     const fields = (area) => appearance.schema.find((item) => item.name === area).schema.map((f) => f.name);
     expect(fields("header")).toEqual(["font_size", "color", "font_weight", "icon_color"]);
-    for (const area of ["bar", "info", "button", "scale"]) expect(fields(area)).toEqual(["font_size", "color"]);
+    for (const area of ["bar", "info", "button", "scale", "handle_label"]) expect(fields(area)).toEqual(["font_size", "color"]);
   });
 
   it("limits the font size like the config does", () => {
@@ -588,12 +635,12 @@ describe("SlabtonCardEditor", () => {
     };
     expect(labelsOf("en")).toEqual({
       section: "Appearance",
-      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels"],
+      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels", "Handle text outside the bar"],
       fields: ["Font size in px", "Color", "Font weight (number, bold or var(...))", "Icon color"],
     });
     expect(labelsOf("de")).toEqual({
       section: "Darstellung",
-      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung"],
+      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung", "Griff-Text außerhalb der Bar"],
       fields: ["Schriftgröße in px", "Farbe", "Schriftstärke (Zahl, bold oder var(...))", "Symbolfarbe"],
     });
   });

@@ -204,6 +204,8 @@ text:
 | `button` | `color` | text color | Whole handle content, including the handle icon |
 | `scale` | `font_size` | 10 px | Labels at the scale ticks (`scale.labels`) |
 | `scale` | `color` | text color | Labels at the scale ticks (`scale.labels`) |
+| `handle_label` | `font_size` | bar text size (`bar.font_size`) | Handle text beside the bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
+| `handle_label` | `color` | card text color | Handle text beside the bar; CSS `--slabton-handle-label-color`, not the on-color of the handle |
 
 - `font_size`: number from 8 to 48 (px), or decimal text such as `"12"`. Other values are ignored with a console warning.
 - `color`: any CSS color accepted by `styles:`. Unsafe values are ignored with a console warning.
@@ -212,6 +214,45 @@ text:
 - Priority: `text:` beats `styles:`, `styles:` beats the default. Invalid values do not stop the card; the other values still apply.
 - `button.font_size` sets only the handle text; the handle icon follows `handle_size`. `button.color` also colors the icon.
 - Large sizes are cut off: bar text, timer info and handle text have `overflow: hidden`. Check the result on the dashboard.
+
+## Text placement
+
+`bar_text` and the handle text can stand at a place of their own.
+
+```yaml
+type: custom:slabton-card
+entity: input_number.speaker_balance
+mode: value
+bar_text: "{value}"
+bar_text_align: end
+bar_text_valign: start
+handle_content: text
+handle_text_position: outside-fixed
+handle_text_align: start
+```
+
+**Bar text** (`bar_text_align`, `bar_text_valign`; values `start`, `center`, `end`; default `center` for both):
+
+- `bar_text_align` is the screen side: `start` left, `end` right. `bar_text_valign` is the screen side too: `start` top, `end` bottom. Both work in horizontal and vertical bars and are never mirrored by `direction: rtl`.
+- `bar_text_halign` is an alias of `bar_text_align` (for the pair with `bar_text_valign`). If both are set, `bar_text_align` wins. Not in the visual editor.
+- The text is placed at its end, so the handle may cover it where the value is near that end. The text color follows the place: text at the low end turns to the fill earlier, at the high end later. An explicit `text.bar.color` still wins.
+- The timer info (`.info`) shares the edge of the bar with bar text: it has priority and the bar text does not step aside (as before).
+- Without `bar_text_align` / `bar_text_valign` (or with `center`) the text stays where it was.
+
+**Handle text** (`handle_text_position`, `handle_text_align`):
+
+| Value of `handle_text_position` | Where the handle text stands |
+| --- | --- |
+| `inside` (default) | In the handle, as before |
+| `outside` | Beside the bar, on the top (horizontal) or right side (vertical), follows the handle. Vertical: about 6 characters of room, a longer text is cut with an ellipsis |
+| `outside-fixed` | Beside the bar, on the same side, at a fixed place along the bar; it does not move with the handle. Place set by `handle_text_align` (`start`, `center`, `end`, default `end`; screen sides like `bar_text_align`) |
+
+- `outside` and `outside-fixed` need `handle_content: text` or `position` and no analog clock (the dial replaces the text). Otherwise the option is ignored with a console warning and the text stays inside.
+- The side is switched to the other one when scale ticks, scale labels or the target marker use the first side. If both sides are taken, the labels overlap; this is not solved yet.
+- The handle icon is empty when the text stands outside; the handle is then only the control.
+- Font size and color: `text.handle_label` (see the table above), else the bar text size and the card text color.
+- Invalid values of the three options are a configuration error, like other choice options.
+- Visual editor: the fields appear with `bar_text` (bar text placement) and with a handle text (`handle_text_position`; `handle_text_align` only for `outside-fixed`).
 
 ## Scale
 

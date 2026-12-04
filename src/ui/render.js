@@ -6,7 +6,7 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { CHARGE_FLOW, MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
+import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
 import { axisFraction, escapeHtml } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
@@ -225,6 +225,34 @@ function updateDial(dial, angles) {
   rotateHand(dial.second, angles.second);
 }
 
+/** True when the handle's text stands beside the bar instead of in the handle (`handle_text_position: outside` or `outside-fixed`). */
+export const handleTextOutside = (config) => config.handle_text_position !== "inside";
+
+/** True when that text keeps a place along the bar (`outside-fixed`, set by `handle_text_align`) instead of following the handle. */
+export const handleTextFixed = (config) => config.handle_text_position === "outside-fixed";
+
+/**
+ * Side of the bar (`start` = above / left, `end` = below / right) the handle text outside stands on: the horizontal bar's top, the
+ * vertical bar's right side, unless scale ticks, scale labels or the target mark outside already use it, then the other side.
+ */
+export function handleTextSide(config) {
+  const preferred = config.orientation === "horizontal" ? "start" : "end";
+  const taken = new Set();
+  if (ticksOutside(config) || labelsOutside(config)) taken.add(outsideSide(config));
+  if (targetOutside(config)) taken.add(config.target.position);
+  if (!taken.has(preferred)) return preferred;
+  return preferred === "start" ? "end" : "start";
+}
+
+/** Root classes of the bar text placement: only a side other than the centered default gets one (`bt-a-*`, `bt-v-*`). */
+function barTextClasses(config) {
+  if (!config.bar_text) return [];
+  const classes = [];
+  if (config.bar_text_align && config.bar_text_align !== DEFAULT_TEXT_PLACEMENT) classes.push(`bt-a-${config.bar_text_align}`);
+  if (config.bar_text_valign && config.bar_text_valign !== DEFAULT_TEXT_PLACEMENT) classes.push(`bt-v-${config.bar_text_valign}`);
+  return classes;
+}
+
 export function rootClasses(config) {
   const horizontal = config.orientation === "horizontal";
   const classes = [
@@ -241,6 +269,7 @@ export function rootClasses(config) {
   if (config.bar_state_color) classes.push("bar-state");
   if (config.stickshift) classes.push("sx-on");
   if (config.bar_segments) classes.push("seg-on");
+  classes.push(...barTextClasses(config));
   return classes.join(" ");
 }
 
@@ -268,7 +297,15 @@ export function renderCard(shadow, config, css) {
   const tickClass = outsideTicks ? ` tk-out tk-${side}` : "";
   const targetOut = outsideTargetHtml(config);
   const targetClass = targetOut ? ` tg-out tg-${config.target.position}` : "";
-  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}${targetClass}`;
+  const textOut = handleTextOutside(config);
+  const textClass = textOut ? ` ht-out ht-${handleTextSide(config)}` : "";
+  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}${targetClass}${textClass}`;
+  // Handle text outside: a label beside the bar, not a child of the handle. It sits on the carrier and follows the handle, or
+  // (outside-fixed) on the bar at its place along it.
+  const fixedText = handleTextFixed(config);
+  const insideText = textOut ? "" : '<span class="h-text" hidden></span>';
+  const followText = textOut && !fixedText ? '<span class="h-text h-out" hidden></span>' : "";
+  const placedText = fixedText ? `<span class="h-text h-out h-fixed h-a-${config.handle_text_align}" hidden></span>` : "";
   // Away from the bar: labels, ticks, target (the target stands nearest to it).
   const outsideBefore = (side === "start" ? outsideLabels + outsideTicks : "") + (config.target?.position === "start" ? targetOut : "");
   const outsideAfter = (config.target?.position === "end" ? targetOut : "") + (side === "end" ? outsideTicks + outsideLabels : "");
@@ -286,13 +323,15 @@ export function renderCard(shadow, config, css) {
             ${scaleHtml(config)}
             ${targetHtml(config)}
             ${barText}
+            ${placedText}
             ${horizontal ? info : ""}
             ${switchesHtml(config)}
             ${stickshiftHtml(config)}
             <div class="rail"><div class="carrier">
               <div class="handle"${isDisplayOnly(config) ? "" : ' tabindex="0"'}>
-                <div class="content"><ha-icon class="h-icon"></ha-icon><span class="h-text" hidden></span>${isAnalog(config) ? dialHtml(config) : ""}</div>
+                <div class="content"><ha-icon class="h-icon"></ha-icon>${insideText}${isAnalog(config) ? dialHtml(config) : ""}</div>
               </div>
+              ${followText}
             </div></div>
           </div>
           ${outsideAfter}

@@ -30,6 +30,123 @@ describe("segmented bar css (bar.segments)", () => {
   });
 });
 
+describe("bar text placement css", () => {
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+
+  it("maps left / right to justify-content and top / bottom to align-items in a horizontal bar", () => {
+    expect(ruleOf(".o-h.bt-a-start .bar-text")).toContain("justify-content: flex-start");
+    expect(ruleOf(".o-h.bt-a-end .bar-text")).toContain("justify-content: flex-end");
+    expect(ruleOf(".o-h.bt-v-start .bar-text")).toContain("align-items: flex-start");
+    expect(ruleOf(".o-h.bt-v-end .bar-text")).toContain("align-items: flex-end");
+  });
+
+  it("maps top / bottom to justify-content and left / right to align-items in a vertical bar (vertical-rl: the cross axis runs right to left)", () => {
+    expect(ruleOf(".o-v.bt-v-start .bar-text")).toContain("justify-content: flex-start");
+    expect(ruleOf(".o-v.bt-v-end .bar-text")).toContain("justify-content: flex-end");
+    expect(ruleOf(".o-v.bt-a-start .bar-text")).toContain("align-items: flex-end");
+    expect(ruleOf(".o-v.bt-a-end .bar-text")).toContain("align-items: flex-start");
+  });
+
+  it("keeps air across the bar with padding-block in the vertical box, so the room for the handle along the bar stays", () => {
+    // vertical-rl: padding-inline would be top / bottom and replace the handle room of `.o-v .bar-text`.
+    expect(ruleOf(".o-v.bt-a-start .bar-text, .o-v.bt-a-end .bar-text")).toContain("padding-block: 4px");
+    expect(css).not.toContain("padding-inline");
+  });
+
+  it("pushes the text to the very end of the bar: only the end it is pushed to loses the room kept for the handle", () => {
+    // Horizontal: left / right; vertical: top / bottom. The centered default keeps the room on both sides (`.o-h .bar-text` / `.o-v .bar-text`).
+    expect(ruleOf(".o-h.bt-a-start .bar-text")).toContain("padding-left: 12px");
+    expect(ruleOf(".o-h.bt-a-end .bar-text")).toContain("padding-right: 12px");
+    expect(ruleOf(".o-v.bt-v-start .bar-text")).toContain("padding-top: 12px");
+    expect(ruleOf(".o-v.bt-v-end .bar-text")).toContain("padding-bottom: 12px");
+  });
+
+  it("keeps the centered default untouched: no rule for a centered text", () => {
+    expect(css).not.toContain("bt-a-center");
+    expect(css).not.toContain("bt-v-center");
+  });
+
+  it("takes the text centre from --slabton-bt-at, the middle without a placement", () => {
+    expect(css).toContain("(var(--slabton-p, 0) - var(--slabton-bt-at, 0.5)) * 1000");
+    expect(css).not.toContain("(var(--slabton-p, 0) - 0.5) * 1000");
+    // Origin bars (bar.origin) use it as well.
+    expect(css).toContain("min(var(--slabton-bt-at, 0.5) - min(var(--slabton-p, 0), var(--slabton-o, 0))");
+  });
+
+  it("puts the text centre near the low-value end for the left side of a normal horizontal bar and near the high-value end for the right side", () => {
+    expect(ruleOf(".o-h:not(.rev).bt-a-start, .o-h.rev.bt-a-end, .o-v.rev.bt-v-start, .o-v:not(.rev).bt-v-end")).toContain("--slabton-bt-at: 0.1");
+    expect(ruleOf(".o-h:not(.rev).bt-a-end, .o-h.rev.bt-a-start, .o-v:not(.rev).bt-v-start, .o-v.rev.bt-v-end")).toContain("--slabton-bt-at: 0.9");
+  });
+});
+
+describe("handle text outside css", () => {
+  it("sizes and colors the outside label by its own variables, falling back to the bar text size", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.h-out \{[^}]*font-size: var\(--slabton-handle-label-size, var\(--slabton-bar-text-size, 13px\)\)/);
+    expect(css).toMatch(/\.h-out \{[^}]*color: var\(--slabton-handle-label-color, var\(--slabton-text-color/);
+  });
+
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+
+  it("stands on the carrier beside the bar, with the card text color and without pointer events", () => {
+    const rule = ruleOf(".h-out");
+    expect(rule).toContain("position: absolute");
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("var(--slabton-bar-text-size, 13px)");
+    expect(rule).toContain("var(--slabton-text-color, var(--primary-text-color, #212121))");
+  });
+
+  it("sits above or below a horizontal bar and left or right of a vertical one", () => {
+    expect(ruleOf(".o-h .ht-start .h-out")).toContain("bottom: 100%");
+    expect(ruleOf(".o-h .ht-end .h-out")).toContain("top: 100%");
+    expect(ruleOf(".o-v .ht-end .h-out")).toContain("left: 100%");
+    expect(ruleOf(".o-v .ht-start .h-out")).toContain("right: 100%");
+  });
+
+  it("reserves its room as stage padding on its side", () => {
+    expect(ruleOf(".o-h .stage.ht-start")).toContain("padding-top");
+    expect(ruleOf(".o-h .stage.ht-end")).toContain("padding-bottom");
+    expect(ruleOf(".o-v .stage.ht-start")).toContain("padding-left");
+    expect(ruleOf(".o-v .stage.ht-end")).toContain("padding-right");
+  });
+
+  it("keeps a fixed text at its end of the bar: the full bar width horizontally, top / bottom vertically", () => {
+    expect(ruleOf(".o-h .h-out.h-fixed")).toContain("left: 0");
+    expect(ruleOf(".o-h .h-out.h-fixed")).toContain("right: 0");
+    expect(ruleOf(".o-h .h-out.h-fixed")).toContain("padding: 0 12px");
+    expect(ruleOf(".o-h .h-fixed.h-a-center")).toContain("text-align: center");
+    expect(ruleOf(".o-h .h-fixed.h-a-end")).toContain("text-align: right");
+    expect(ruleOf(".o-v .h-fixed.h-a-start")).toContain("top: 12px");
+    expect(ruleOf(".o-v .h-fixed.h-a-center")).toContain("translateY(-50%)");
+    expect(ruleOf(".o-v .h-fixed.h-a-end")).toContain("bottom: 12px");
+  });
+
+  it("makes the card as high for outside-fixed as for outside", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside-fixed" }))).toBe(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" })));
+  });
+
+  it("cuts a long text beside a vertical bar (the room holds a few characters)", () => {
+    expect(ruleOf(".o-v .h-out")).toContain("max-width");
+    expect(ruleOf(".o-v .h-out")).toContain("text-overflow: ellipsis");
+  });
+
+  it("makes a horizontal card one line of text plus the gap higher", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" }))).toBe(cardHeightPx(cfg(inside)) + 13 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { bar: { font_size: 20 } } }))).toBe(cardHeightPx(cfg(inside)) + 20 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { bar: { font_size: 20 }, handle_label: { font_size: 16 } } }))).toBe(cardHeightPx(cfg(inside)) + 16 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", styles: { "handle-label-size": "18px" } }))).toBe(cardHeightPx(cfg(inside)) + 18 + 3);
+  });
+
+  it("leaves the height of a vertical card alone (the text widens it)", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text", orientation: "vertical" };
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" }))).toBe(cardHeightPx(cfg(inside)));
+  });
+});
+
 describe("cardHeightPx", () => {
   it("is the chrome plus the larger of bar and handle (horizontal)", () => {
     // Seen in the Home Assistant default theme (screenshot): 74, 68 and 96 px high. A theme with a different
@@ -401,6 +518,7 @@ const TEXT_VAR_NAMES = [
   "--slabton-info-size", "--slabton-info-color",
   "--slabton-button-size", "--slabton-button-color",
   "--slabton-scale-label-size", "--slabton-scale-label-color",
+  "--slabton-handle-label-size", "--slabton-handle-label-color",
 ];
 
 describe("header css", () => {
@@ -696,7 +814,7 @@ describe("buildCss", () => {
   it("colors bar_text and info with the on-color of the fill where they sit on it, the theme's text color otherwise", () => {
     const css = buildCss();
     expect(css).toContain("--slabton-fill-surface: var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)));");
-    expect(css).toMatch(/--slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - 0\.5\) \* 1000\), 1\);/);
+    expect(css).toMatch(/--slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - var\(--slabton-bt-at, 0\.5\)\) \* 1000\), 1\);/);
     expect(css).toMatch(/\.bar-state \{ --slabton-over-bar: 1; --slabton-over-far: 1; \}/);
     expect(css).toMatch(/\.root\.sx-on \{ --slabton-over-bar: 0; --slabton-over-far: 0; \}/);
     expect(css).toMatch(/@supports \(color: oklch\(from red l c h\)\) \{\s*\.bar-text \{ color: var\(--slabton-bar-text-color, var\(--slabton-text-color, color-mix\(in srgb, oklch\(from var\(--slabton-fill-surface\) /);
@@ -878,7 +996,7 @@ describe("segmented bar", () => {
 
   it("puts bar text on the fill only when its centre lies between the origin and the value", () => {
     const css = buildCss();
-    const between = "clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1)";
+    const between = "clamp(0, calc(min(var(--slabton-bt-at, 0.5) - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - var(--slabton-bt-at, 0.5)) * 1000), 1)";
     expect(css).toContain(`.root.org {`);
     expect(css).toMatch(new RegExp("\\.root\\.org \\{[^}]*--slabton-over-bar: " + between.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     // A bar_state_color bar is filled everywhere; with segments the progress rule has to know the origin as well.
@@ -906,7 +1024,7 @@ describe("segmented bar", () => {
 
   it("keeps the bar text on the progress rule with bar_state_color, since the off segments stay grey", () => {
     const css = buildCss();
-    expect(css).toMatch(/\.root\.seg-on\.bar-state \{ --slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - 0\.5\) \* 1000\), 1\); --slabton-over-far: 0; \}/);
+    expect(css).toMatch(/\.root\.seg-on\.bar-state \{ --slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - var\(--slabton-bt-at, 0\.5\)\) \* 1000\), 1\); --slabton-over-far: 0; \}/);
     // Later and more specific than the plain bar-state rule, so it wins.
     expect(css.indexOf(".root.seg-on.bar-state")).toBeGreaterThan(css.indexOf(".bar-state { --slabton-over-bar: 1;"));
   });

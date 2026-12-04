@@ -80,6 +80,17 @@ describe("charging entity texts", () => {
   });
 });
 
+describe("text placement editor texts", () => {
+  it("are in both languages, without placeholders", () => {
+    for (const key of ["editor.bar_text_align", "editor.bar_text_valign", "editor.handle_text_position", "editor.handle_text_align"]) {
+      expect(typeof en[key], key).toBe("string");
+      expect(typeof de[key], key).toBe("string");
+      expect(tokens(en[key]), key).toEqual([]);
+      expect(tokens(de[key]), key).toEqual([]);
+    }
+  });
+});
+
 describe("target editor texts", () => {
   it("are in both languages", () => {
     for (const key of ["editor.section.target", "editor.target_entity", "editor.target_attribute"]) {

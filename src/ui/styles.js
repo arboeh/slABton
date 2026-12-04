@@ -6,7 +6,7 @@
 
 import { animationCss } from "./animations.js";
 import {
-  CARD_CHROME_PX, CARD_SIDE_CHROME_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
+  CARD_CHROME_PX, CARD_SIDE_CHROME_PX, DEFAULT_BAR_TEXT_SIZE, OUTSIDE_TEXT_CHARS, OUTSIDE_TEXT_GAP_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
   SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_OPTIONS,
 } from "../core/constants.js";
@@ -131,14 +131,25 @@ function outsideTargetPx(config) {
 }
 
 /**
+ * Height the handle text outside the bar adds to a horizontal card, in px: one line of the bar text size plus the gap. Zero
+ * for a text inside the handle. The font size ranks `text.bar.font_size`, then a `styles:` override in px, then the default.
+ */
+function outsideHandleTextPx(config) {
+  if (config.handle_text_position === "inside") return 0;
+  const size = config.text?.handle_label?.font_size ?? stylePx(config, "--slabton-handle-label-size")
+    ?? config.text?.bar?.font_size ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
+  return size + OUTSIDE_TEXT_GAP_PX;
+}
+
+/**
  * Height the card needs in px (without a header): horizontal, the chrome plus the larger of bar and handle
- * (plus the ticks and labels outside the bar); vertical, the bar length (or its default) plus the chrome plus the overhang
- * at both ends (labels outside widen the card, they do not make it higher).
+ * (plus the ticks, labels and handle text outside the bar); vertical, the bar length (or its default) plus the chrome plus the overhang
+ * at both ends (labels and handle text outside widen the card, they do not make it higher).
  */
 export function cardHeightPx(config) {
   if (config.orientation !== "vertical") {
     return CARD_CHROME_PX + 2 * handleGapCross(config) + Math.max(config.thickness, config.handle_size)
-      + outsideTicksPx(config) + outsideLabelsPx(config) + outsideTargetPx(config);
+      + outsideTicksPx(config) + outsideLabelsPx(config) + outsideTargetPx(config) + outsideHandleTextPx(config);
   }
   const length = config.length > 0 ? config.length : DEFAULT_VERTICAL_LENGTH;
   return length + CARD_CHROME_PX + 2 * (handleOverhang(config) + handleGapAlong(config));
@@ -437,6 +448,81 @@ function stickshiftGateCss(d, gate, ink) {
     .o-v .sxs-square .sx-seg { top: calc(var(--slabton-sx-a, 0) * 100% + var(--slabton-sx-pl) / 2); height: max(0px, calc((var(--slabton-sx-b, 1) - var(--slabton-sx-a, 0)) * 100% - var(--slabton-sx-pl))); }`;
 }
 
+/** Where along the bar (0..1 of the value) the centre of the bar text lies: the default middle, near the low-value or the high-value end. */
+const TEXT_EDGE_LOW = 0.1;
+const TEXT_EDGE_HIGH = 0.9;
+/** The text centre as a CSS value: `--slabton-bt-at` set by the placement classes, else the middle. */
+const TEXT_AT = "var(--slabton-bt-at, 0.5)";
+/** Distance of the bar text from the bar edge across its placement axis (top / bottom of a horizontal bar, sides of a vertical one), in px. */
+const TEXT_EDGE_PAD_PX = 4;
+/** Distance of the bar text from the bar end it is pushed to (`start` / `end` along the bar), in px: the text stands at the very end, the handle may cover it. */
+const TEXT_END_GAP_PX = 12;
+
+/**
+ * Placement of `bar_text` (root classes `bt-a-start|end` = left / right, `bt-v-start|end` = top / bottom; centered has no class).
+ * A horizontal text box runs its text along x (justify-content = left / right, align-items = top / bottom). The vertical bar's box is
+ * `vertical-rl`: its main axis runs top to bottom (justify-content = top / bottom) and its cross axis from the right to the left
+ * (align-items: flex-start = right). A side other than centered keeps a little air to the bar edge across the axis: `padding-block` in the
+ * vertical box (its block axis runs left / right), since `padding-inline` there would replace the room kept for the handle along the bar.
+ * Along the bar a text at `start` or `end` stands at that very end (`TEXT_END_GAP_PX`): the room kept for the handle goes on that side only,
+ * so the handle can cover the text where the value is near that end. Physical sides, because the room is set in physical px by `.o-h` / `.o-v`.
+ */
+function textPlacementCss() {
+  const pad = `${TEXT_EDGE_PAD_PX}px`;
+  const end = `${TEXT_END_GAP_PX}px`;
+  return `
+    .o-h.bt-a-start .bar-text { justify-content: flex-start; padding-left: ${end}; }
+    .o-h.bt-a-end .bar-text { justify-content: flex-end; padding-right: ${end}; }
+    .o-h.bt-v-start .bar-text { align-items: flex-start; }
+    .o-h.bt-v-end .bar-text { align-items: flex-end; }
+    .o-h.bt-v-start .bar-text, .o-h.bt-v-end .bar-text { padding-block: ${pad}; }
+    .o-v.bt-v-start .bar-text { justify-content: flex-start; padding-top: ${end}; }
+    .o-v.bt-v-end .bar-text { justify-content: flex-end; padding-bottom: ${end}; }
+    .o-v.bt-a-start .bar-text { align-items: flex-end; }
+    .o-v.bt-a-end .bar-text { align-items: flex-start; }
+    .o-v.bt-a-start .bar-text, .o-v.bt-a-end .bar-text { padding-block: ${pad}; }`;
+}
+
+/**
+ * Handle text outside the bar (`handle_text_position: outside`, `.h-out` on the carrier, stage class `ht-out ht-start|ht-end`). The
+ * label stands beside the handle on the side of the stage class, clear of the handle's reach out of the bar, and follows the handle (it
+ * is a sibling of the handle on the carrier). Its room is stage padding on that side: one line of text above or below a horizontal bar,
+ * a few characters (`OUTSIDE_TEXT_CHARS`, the label is cut beyond that) beside a vertical one. Plain bar text size and the text color of
+ * the card (not the on-color of the handle). After the scale rules: the same specificity wins by order.
+ * `outside-fixed` (`.h-fixed`, a child of the bar, `h-a-start|center|end`): the same side and room, but the label keeps its place along
+ * the bar instead of following the handle, `TEXT_END_GAP_PX` from the end it is pushed to (the screen sides, like `bar_text_align`).
+ */
+function handleTextOutsideCss() {
+  const end = `${TEXT_END_GAP_PX}px`;
+  const size = `var(--slabton-handle-label-size, var(--slabton-bar-text-size, ${DEFAULT_BAR_TEXT_SIZE}px))`;
+  const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${OUTSIDE_TEXT_GAP_PX}px)`;
+  const textWidth = `calc(${size} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
+  const margin = "calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)";
+  return `
+    .h-out {
+      position: absolute; padding: 0; line-height: 1; white-space: nowrap; pointer-events: none; font-weight: 600;
+      font-size: ${size};
+      color: var(--slabton-handle-label-color, var(--slabton-text-color, var(--primary-text-color, #212121)));
+    }
+    .o-h .h-out { left: calc(var(--slabton-hl) / 2); transform: translateX(-50%); }
+    .o-h .ht-start .h-out { bottom: 100%; margin-bottom: ${reach}; }
+    .o-h .ht-end .h-out { top: 100%; margin-top: ${reach}; }
+    .o-v .h-out { top: calc(var(--slabton-hl) / 2); transform: translateY(-50%); max-width: ${textWidth}; overflow: hidden; text-overflow: ellipsis; }
+    .o-v .ht-end .h-out { left: 100%; margin-left: ${reach}; }
+    .o-v .ht-start .h-out { right: 100%; margin-right: ${reach}; text-align: right; }
+    .o-h .h-out.h-fixed { left: 0; right: 0; transform: none; box-sizing: border-box; padding: 0 ${end}; overflow: hidden; text-overflow: ellipsis; }
+    .o-h .h-fixed.h-a-center { text-align: center; }
+    .o-h .h-fixed.h-a-end { text-align: right; }
+    .o-v .h-out.h-fixed { transform: none; }
+    .o-v .h-fixed.h-a-start { top: ${end}; }
+    .o-v .h-fixed.h-a-center { top: 50%; transform: translateY(-50%); }
+    .o-v .h-fixed.h-a-end { top: auto; bottom: ${end}; }
+    .o-h .stage.ht-start { padding-top: ${margin} + ${size} + ${OUTSIDE_TEXT_GAP_PX}px); }
+    .o-h .stage.ht-end { padding-bottom: ${margin} + ${size} + ${OUTSIDE_TEXT_GAP_PX}px); }
+    .o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${OUTSIDE_TEXT_GAP_PX}px); }
+    .o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${OUTSIDE_TEXT_GAP_PX}px); }`;
+}
+
 /** Light or dark tint of the hue of `surface` (relative color syntax), by its lightness: the on-color of a filled container. */
 function contrastOn(surface) {
   const light = `clamp(${HANDLE_CONTRAST_DARK_L}, calc((${HANDLE_CONTRAST_SWITCH_L} - l) * 1000), 1)`;
@@ -456,8 +542,12 @@ function barTextCss() {
   return `
     .root {
       --slabton-fill-surface: var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)));
-      --slabton-over-bar: clamp(0, calc((var(--slabton-p, 0) - 0.5) * 1000), 1);
+      --slabton-over-bar: clamp(0, calc((var(--slabton-p, 0) - ${TEXT_AT}) * 1000), 1);
     }
+    /* Text placed along the bar (bt-a-*, bt-v-*, see textPlacementCss): its centre is no longer at half the bar, so the fill reaches it
+       early (on the low-value side) or late (high-value side). The placement is a screen side, the fill grows from the left (rtl: right) or from the bottom (rtl: top). */
+    .o-h:not(.rev).bt-a-start, .o-h.rev.bt-a-end, .o-v.rev.bt-v-start, .o-v:not(.rev).bt-v-end { --slabton-bt-at: ${TEXT_EDGE_LOW}; }
+    .o-h:not(.rev).bt-a-end, .o-h.rev.bt-a-start, .o-v:not(.rev).bt-v-start, .o-v.rev.bt-v-end { --slabton-bt-at: ${TEXT_EDGE_HIGH}; }
     .bar-state { --slabton-over-bar: 1; --slabton-over-far: 1; }
     .root.sx-on { --slabton-over-bar: 0; --slabton-over-far: 0; }
     @supports (color: oklch(from red l c h)) {
@@ -593,7 +683,7 @@ function segmentsCss() {
     /* Bar text: contrast against the segment on-color, not the primary color. */
     .root.seg-on { --slabton-fill-surface: ${on}; }
     /* bar_state_color would put the text on the fill everywhere, but the off segments stay grey: back to the progress rule. */
-    .root.seg-on.bar-state { --slabton-over-bar: clamp(0, calc((var(--slabton-p, 0) - 0.5) * 1000), 1); --slabton-over-far: 0; }
+    .root.seg-on.bar-state { --slabton-over-bar: clamp(0, calc((var(--slabton-p, 0) - ${TEXT_AT}) * 1000), 1); --slabton-over-far: 0; }
     /* No track and no fill behind the segments: the gaps show the card. */
     .root.seg-on .fill-clip { display: none; }
     .root.seg-on .bar { background: none; }`;
@@ -667,10 +757,10 @@ export function buildCss() {
       --slabton-ext0: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-o, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl)));
       --slabton-lo: min(var(--slabton-ext), var(--slabton-ext0));
       --slabton-hi: max(var(--slabton-ext), var(--slabton-ext0));
-      --slabton-over-bar: clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1);
+      --slabton-over-bar: clamp(0, calc(min(${TEXT_AT} - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - ${TEXT_AT}) * 1000), 1);
     }
     .root.org.bar-state:not(.seg-on) { --slabton-over-bar: 1; }
-    .root.org.seg-on.bar-state { --slabton-over-bar: clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1); }
+    .root.org.seg-on.bar-state { --slabton-over-bar: clamp(0, calc(min(${TEXT_AT} - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - ${TEXT_AT}) * 1000), 1); }
     .root.org.o-h .info { --slabton-over-info: 0; }
     .root.org.bar-state.o-h .info { --slabton-over-info: 1; }
     .root.org.o-h:not(.rev) .fill { clip-path: inset(0 calc(100% - var(--slabton-hi)) 0 var(--slabton-lo)); }
@@ -696,6 +786,7 @@ export function buildCss() {
     ${barTextCss()}
     .o-h .bar-text { inset: 0; padding: 0 calc(var(--slabton-hl) + 12px); }
     .o-v .bar-text { inset: 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }
+    ${textPlacementCss()}
     .o-h .info { top: 0; bottom: 0; left: 0; max-width: 40%; padding: 0 12px; }
     .o-h .info.info-right { left: auto; right: 0; }
     .o-v .stage.has-info { flex-direction: column; align-items: center; gap: 6px; }
@@ -748,6 +839,7 @@ export function buildCss() {
     .content[hidden], .h-icon[hidden], .h-text[hidden] { display: none; }
     .h-icon { --mdc-icon-size: calc(var(--slabton-hc) * 0.55); }
     .h-text { padding: 0 min(4px, calc(var(--slabton-hw) / 10)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    ${handleTextOutsideCss()}
     ${dialCss()}
     .handle:focus-visible, .sw:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 

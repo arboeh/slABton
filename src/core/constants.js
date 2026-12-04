@@ -37,6 +37,9 @@ export const MODES = Object.freeze(Object.values(MODE));
  */
 export const READ_ONLY_MODES = Object.freeze([MODE.COUNTER, MODE.TIMER, MODE.CLOCK]);
 
+/** `handle_content` a mode starts with: read-only modes and value show their text, the others an icon. */
+export const defaultHandleContent = (mode) => (READ_ONLY_MODES.includes(mode) || mode === MODE.VALUE ? "text" : "icon");
+
 /** Domains whose number the value mode can set by dragging (`<domain>.set_value`). */
 export const VALUE_SETTABLE_DOMAINS = Object.freeze(["input_number", "number"]);
 
@@ -258,10 +261,36 @@ export const TEXT_OPTIONS = Object.freeze({
     font_size: Object.freeze({ css: "--slabton-scale-label-size", unit: "px" }),
     color: Object.freeze({ css: "--slabton-scale-label-color" }),
   }),
+  // Handle text outside the bar (`handle_text_position: outside | outside-fixed`); unset: the bar text size, the card text color.
+  handle_label: Object.freeze({
+    font_size: Object.freeze({ css: "--slabton-handle-label-size", unit: "px" }),
+    color: Object.freeze({ css: "--slabton-handle-label-color" }),
+  }),
 });
 export const TEXT_AREAS = Object.freeze(Object.keys(TEXT_OPTIONS));
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 48;
+
+/**
+ * Placement of `bar_text` in the bar (`bar_text_align`, `bar_text_valign`): the screen sides, `start` is left (align) or top
+ * (valign), `end` right or bottom, in both orientations and whatever `direction` says. Default: centered.
+ */
+export const TEXT_PLACEMENTS = Object.freeze(["start", "center", "end"]);
+export const DEFAULT_TEXT_PLACEMENT = "center";
+/**
+ * Where the handle's text (`handle_content` text or position) stands: in the handle, beside the bar next to the handle (it follows the
+ * handle), or beside the bar at a fixed place along it (`outside-fixed`, set by `handle_text_align`).
+ */
+export const HANDLE_TEXT_POSITIONS = Object.freeze(["inside", "outside", "outside-fixed"]);
+export const DEFAULT_HANDLE_TEXT_POSITION = "inside";
+/** Place of a handle text at `outside-fixed` along the bar (screen sides like `bar_text_align`): left / top, middle, right / bottom. */
+export const DEFAULT_HANDLE_TEXT_ALIGN = "end";
+/** Default font size (px) of the bar text and of the handle text outside the bar (`text.bar.font_size` overrides). */
+export const DEFAULT_BAR_TEXT_SIZE = 13;
+/** Gap between a handle text outside the bar and the bar (plus the handle's reach), in px. */
+export const OUTSIDE_TEXT_GAP_PX = 3;
+/** Characters of a handle text outside a vertical bar that the room beside it holds (estimate; a longer text is cut). */
+export const OUTSIDE_TEXT_CHARS = 6;
 
 /**
  * The `scale:` block (tick marks in the bar). Positions are across the bar:

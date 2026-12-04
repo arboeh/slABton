@@ -56,6 +56,8 @@ Optionen ein:
 | `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar) |
 | `bar_text` | keiner | Text in der Bar mit [Platzhaltern](appearance.md#platzhalter) |
+| `bar_text_align` | `center` | `start`, `center`, `end`: links, Mitte oder rechts in der Bar, siehe [Textplatzierung](appearance.md#textplatzierung). Alias `bar_text_halign` (gewinnt `bar_text_align`, wenn beide gesetzt sind) |
+| `bar_text_valign` | `center` | `start`, `center`, `end`: oben, Mitte oder unten, siehe [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |
 | `icon` | nach Modus | Header- und Griff-Icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -71,6 +73,8 @@ Optionen ein:
 | `fixed_position` | 50 | Position in % bei `fixed` |
 | `handle_overhang` | `false` | Handle-Mitte läuft von Rand zu Rand und ragt an beiden Enden heraus; Füllung ist bei 0 leer und bei 100 voll |
 | `handle_content` | `icon` (`text` bei `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
+| `handle_text_position` | `inside` | `inside` (im Griff), `outside` (neben der Bar, folgt dem Griff), `outside-fixed` (neben der Bar an fester Stelle). Braucht `handle_content` `text` oder `position` und keine analoge Uhr, sonst ignoriert mit Warnung, siehe [Textplatzierung](appearance.md#textplatzierung) |
+| `handle_text_align` | `end` | `start`, `center`, `end`: Platz des Textes bei `outside-fixed` (Bildschirmseiten wie `bar_text_align`) |
 | `border_width` | 0 | Rand der Bar in px |
 | `border_radius` | automatisch | Eckenradius der Bar in px |
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |

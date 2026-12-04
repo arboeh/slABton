@@ -55,6 +55,8 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar) |
 | `bar_text` | none | Text in the bar with [placeholders](appearance.md#placeholders) |
+| `bar_text_align` | `center` | `start`, `center`, `end`: left, middle or right of the bar, see [Text placement](appearance.md#text-placement). Alias `bar_text_halign` (`bar_text_align` wins if both are set) |
+| `bar_text_valign` | `center` | `start`, `center`, `end`: top, middle or bottom, see [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |
 | `icon` | by mode | Header and handle icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -70,6 +72,8 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `fixed_position` | 50 | Position in % for `fixed` |
 | `handle_overhang` | `false` | Handle centre travels edge to edge and sticks out at both ends; fill is empty at 0 and full at 100 |
 | `handle_content` | `icon` (`text` in `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
+| `handle_text_position` | `inside` | `inside` (in the handle), `outside` (beside the bar, follows the handle), `outside-fixed` (beside the bar at a fixed place). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning, see [Text placement](appearance.md#text-placement) |
+| `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |
 | `border_width` | 0 | Bar border in px |
 | `border_radius` | auto | Bar corner radius in px |
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
