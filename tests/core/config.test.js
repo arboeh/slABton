@@ -10,6 +10,42 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("card frame (card_frame)", () => {
+  it("keeps the frame without the option", () => {
+    expect(normalizeConfig(base).card_frame).toBe(true);
+    expect(normalizeConfig({ ...base, card_frame: null }).card_frame).toBe(true);
+    expect(normalizeConfig({ ...base, card_frame: "" }).card_frame).toBe(true);
+  });
+
+  it("takes true and false", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, card_frame: true }).card_frame).toBe(true);
+    expect(normalizeConfig({ ...base, card_frame: false }).card_frame).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns about anything but a boolean and keeps the frame", () => {
+    const warn = warnSpy();
+    for (const value of ["no", 0, 1, {}, []]) {
+      expect(normalizeConfig({ ...base, card_frame: value }).card_frame).toBe(true);
+    }
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/card_frame must be true or false/));
+  });
+});
+
+describe("unit marks in texts", () => {
+  it("removes unit marks from bar_text and timer.info", () => {
+    const config = normalizeConfig({ ...base, bar_text: "ab {value}" });
+    expect(config.bar_text).toBe("ab {value}");
+    const timer = normalizeConfig({ type: "custom:slabton-card", entity: "timer.t", timer: { info: "xy" } });
+    expect(timer.timer.info).toBe("xy");
+  });
+
+  it("keeps a bar_text that is only marks out of the config", () => {
+    expect(normalizeConfig({ ...base, bar_text: "" }).bar_text).toBeNull();
+  });
+});
+
 describe("bar text placement (bar_text_align, bar_text_valign)", () => {
   const textBase = { ...base, bar_text: "Hello" };
 

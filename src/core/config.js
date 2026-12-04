@@ -8,7 +8,7 @@
 import {
   ACTION, ACTION_TYPES, ANIMATIONS, CLOCK_FACE_NUMBERS, CLOCK_FACE_OPTIONS, CLOCK_LABEL_STEP,
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
-  DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
+  DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
@@ -22,7 +22,7 @@ import {
 } from "./constants.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
-import { clamp, isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
+import { clamp, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
 
 export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
@@ -406,6 +406,7 @@ function normalizeLook(raw) {
     border_radius: toNumber(raw.border_radius, null, 0, 999),
     animation: pickEnum(raw.animation, ANIMATIONS, DEFAULTS.animation, "animation"),
     bar_state_color: raw.bar_state_color === true,
+    card_frame: normalizeCardFrame(raw.card_frame),
     styles: normalizeStyles(raw.styles),
   };
   for (const key of COLOR_KEYS) look[key] = safeCss(raw[key], null);
@@ -628,9 +629,9 @@ function blockOf(raw, key) {
   return raw[key];
 }
 
-/** Text with placeholders, trimmed and capped; warns about names the mode does not know. */
+/** Text with placeholders, trimmed and capped (without unit marks); warns about names the mode does not know. */
 function normalizeText(value, key, mode) {
-  let text = str(value);
+  let text = str(typeof value === "string" ? stripUnitMarks(value) : value);
   if (text == null) return null;
   if (text.length > MAX_TEXT_LENGTH) {
     warn(`${key} was shortened to ${MAX_TEXT_LENGTH} characters`);
@@ -1103,6 +1104,14 @@ function normalizeAllowUnavailable(value, mode) {
     return false;
   }
   return value;
+}
+
+/** `card_frame`: true (default) keeps border, shadow and background of the card; false removes them. Anything but a boolean warns and gives true. */
+function normalizeCardFrame(value) {
+  if (value == null || value === "") return DEFAULT_CARD_FRAME;
+  if (typeof value === "boolean") return value;
+  warn("card_frame must be true or false and was ignored");
+  return DEFAULT_CARD_FRAME;
 }
 
 /** Warn about reserved keys and about mode blocks that the active mode ignores. */

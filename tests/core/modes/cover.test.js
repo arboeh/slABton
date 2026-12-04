@@ -4,6 +4,7 @@ import { COVER_FEATURE } from "../../../src/core/constants.js";
 import {
   defaultActions, isDraggable, keepsPending, onRelease, range, stepRelease, view,
 } from "../../../src/core/modes/value.js";
+import { stripUnitMarks } from "../../../src/core/util.js";
 import { makeState } from "../../helpers/mock-hass.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -72,7 +73,8 @@ describe("cover config", () => {
 describe("cover view with a position", () => {
   it("shows current_position on the range: 0 closed (empty), 100 open (full)", () => {
     const v = view(config(), cover("open"));
-    expect(v).toMatchObject({ fillPos: 0.4, pos: 0.4, text: "40%", positionText: "40", ariaNow: 40, unavailable: false, moving: false });
+    expect(v).toMatchObject({ fillPos: 0.4, pos: 0.4, positionText: "40", ariaNow: 40, unavailable: false, moving: false });
+    expect(stripUnitMarks(v.text)).toBe("40%");
     expect(view(config(), cover("closed", { current_position: 0 })).fillPos).toBe(0);
     expect(view(config(), cover("open", { current_position: 100 })).fillPos).toBe(1);
   });
@@ -103,9 +105,9 @@ describe("cover view with a position", () => {
   });
 
   it("shows the pending value and the value under the finger", () => {
-    expect(view(config(), cover(), 70).text).toBe("70%");
-    expect(view(config(), cover(), undefined, { dragPos: 0.3 }).text).toBe("30%");
-    expect(view(config({ drag: false }), cover(), undefined, { dragPos: 0.3 }).text).toBe("40%");
+    expect(stripUnitMarks(view(config(), cover(), 70).text)).toBe("70%");
+    expect(stripUnitMarks(view(config(), cover(), undefined, { dragPos: 0.3 }).text)).toBe("30%");
+    expect(stripUnitMarks(view(config({ drag: false }), cover(), undefined, { dragPos: 0.3 }).text)).toBe("40%");
   });
 
   it("is unavailable while the entity is", () => {
@@ -153,7 +155,7 @@ describe("cover state fallback (no position)", () => {
   });
 
   it("takes the position path as soon as the entity reports one", () => {
-    expect(view(config(), simple("open", { current_position: 30 })).text).toBe("30%");
+    expect(stripUnitMarks(view(config(), simple("open", { current_position: 30 })).text)).toBe("30%");
   });
 });
 

@@ -1,10 +1,46 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
 import {
-  applyVars, buildCss, buildVars, cardHeightPx, gridColumns, handleDimensions, handleExtra, handleOverhang,
+  applyVars, buildCss, buildVars, cardChromePx, cardHeightPx, cardSideChromePx, gridColumns, handleDimensions, handleExtra,
+  handleOverhang,
 } from "../../src/ui/styles.js";
 
 const cfg = (extra = {}) => normalizeConfig({ entity: "input_select.x", ...extra });
+
+describe("card frame sizes (card_frame)", () => {
+  it("counts the border of ha-card only with a frame: padding 2 x 12 plus border 2 x 1", () => {
+    expect(cardChromePx(cfg())).toBe(26);
+    expect(cardChromePx(cfg({ card_frame: true }))).toBe(26);
+    expect(cardChromePx(cfg({ card_frame: false }))).toBe(24);
+    expect(cardSideChromePx(cfg())).toBe(13);
+    expect(cardSideChromePx(cfg({ card_frame: false }))).toBe(12);
+  });
+
+  it("keeps the frame for a config without the option (a partial config)", () => {
+    expect(cardChromePx({})).toBe(26);
+    expect(cardChromePx(undefined)).toBe(26);
+  });
+
+  it("makes a horizontal card 2 px lower without a frame", () => {
+    expect(cardHeightPx(cfg())).toBe(26 + 48);
+    expect(cardHeightPx(cfg({ card_frame: false }))).toBe(24 + 48);
+  });
+
+  it("makes a vertical card 2 px lower without a frame", () => {
+    const vertical = { orientation: "vertical", length: 200 };
+    expect(cardHeightPx(cfg(vertical)) - cardHeightPx(cfg({ ...vertical, card_frame: false }))).toBe(2);
+  });
+
+  it("needs a column less where the missing border makes a vertical card fit", () => {
+    const wide = { orientation: "vertical", thickness: 93 };
+    expect(gridColumns(cfg(wide))).toBe(4);
+    expect(gridColumns(cfg({ ...wide, card_frame: false }))).toBe(3);
+  });
+
+  it("leaves the padding alone", () => {
+    expect(buildCss()).toContain("ha-card { padding: var(--slabton-card-padding, 12px)");
+  });
+});
 
 describe("segmented bar css (bar.segments)", () => {
   const css = buildCss();

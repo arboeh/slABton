@@ -12,6 +12,14 @@ und Konsolenwarnungen bleiben Englisch.
 ignoriert und mit Warnung protokolliert. Mehrere Bars oder Buttons in einer Karte (`bars:`) sind nicht Teil des Schemas.
 
 
+## Einheiten-Markierung und Kartenrahmen
+
+- `formatValue` (`src/core/util.js`) umschließt die Einheit eines Wertes mit den Privatbereichs-Zeichen U+E000 und U+E001. Der Renderer setzt den Teil dazwischen als `span.unit`. `stripUnitMarks` entfernt die Markierungen für den Bedienhilfen-Text, den Titel, die Zeichenzählung und die Timer-Info. `renderTemplate` (`src/core/placeholders.js`) entfernt sie aus der Vorlage und aus jedem Wert außer `{value}`; `normalizeText` (`src/core/config.js`) entfernt sie aus konfiguriertem Text.
+- `card_frame` akzeptiert nur Booleans. Andere Werte werden mit Konsolenwarnung ignoriert; es gilt der Standard `true`.
+- Höhe: `cardChromePx(config)` in `src/ui/styles.js` ergibt 26 px mit Rahmen und 24 px mit `card_frame: false`; der seitliche Anteil geht von 13 auf 12 px. Nur `card_frame === false` zählt als ohne Rahmen, Teil-Configs in Tests behalten ihren Rahmen.
+- `ha-card.no-frame` setzt die Variablen `--ha-card-*` sowie `border-width`, `box-shadow` und `background` (siehe [Kartenrahmen](appearance.md#kartenrahmen)).
+- Visueller Editor: der Schalter ist der Formular-Schlüssel `no_frame` (`src/ui/editor.js`). Er speichert nur `card_frame: false`; ein ausdrückliches `card_frame: true` in YAML bleibt.
+
 ## Bar-Attribut
 
 Details zu `bar.attribute` (siehe [Bar-Wert](appearance.md#bar-wert-aus-einem-attribut)):

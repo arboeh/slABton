@@ -16,7 +16,7 @@ import {
   ACTION, COVER_DEFAULT_ICON, COVER_DOMAIN, COVER_FEATURE, COVER_ICONS, COVER_POSITION_ATTRIBUTE, COVER_STATE,
   HANDLE_FLEX, MAX_SNAP_DECIMALS, MIN_STEP, MODE, NOTICE, STATE_OFF, VALUE_SETTABLE_DOMAINS, infoActions, settableAttribute,
 } from "../constants.js";
-import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition } from "../util.js";
+import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition, stripUnitMarks } from "../util.js";
 
 export const id = MODE.VALUE;
 
@@ -96,7 +96,7 @@ const hasPosition = (stateObj) => Number.isFinite(coverPosition(stateObj));
 
 const isMoving = (stateObj) => stateObj?.state === COVER_STATE.OPENING || stateObj?.state === COVER_STATE.CLOSING;
 
-/** View shared by all value-mode shapes: handle and fill at `frac`, aria values from `frac` and `text`. */
+/** View shared by all value-mode shapes: handle and fill at `frac`, aria values from `frac` and `text` (the aria text without unit marks). */
 function buildView(config, { frac, text, unavailable, icon, notice = null }) {
   return {
     pos: resolveHandlePosition(config, frac, frac > 0),
@@ -107,7 +107,7 @@ function buildView(config, { frac, text, unavailable, icon, notice = null }) {
     color: null,
     unavailable,
     ariaNow: Math.round(frac * 100),
-    ariaText: text,
+    ariaText: stripUnitMarks(text),
     notice,
   };
 }

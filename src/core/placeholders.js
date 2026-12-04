@@ -6,6 +6,7 @@
  */
 
 import { MODE } from "./constants.js";
+import { stripUnitMarks } from "./util.js";
 
 const BASE = ["name", "state", "value"];
 const TIMER = [...BASE, "remaining", "remaining_text", "days", "hours", "minutes", "seconds", "elapsed", "target"];
@@ -39,16 +40,21 @@ export function unknownPlaceholders(text, mode) {
   return [...unknown];
 }
 
+/** Placeholder whose value carries the fenced unit (see `formatValue`): the only one that keeps unit marks. */
+const UNIT_PLACEHOLDER = "value";
+
 /**
  * Replace allowed placeholders with `values[name]` (`null`/`undefined` ->
  * "–"). Names outside the mode's list stay in the text unchanged.
+ * Unit marks never come from the template or from a value other than `{value}`: a user (or an entity name) cannot fence text as a unit.
  */
 export function renderTemplate(text, values, mode) {
   if (typeof text !== "string" || text === "") return "";
   const allowed = allowedFor(mode);
-  return text.replace(TOKEN_RE, (token, name) => {
+  return stripUnitMarks(text).replace(TOKEN_RE, (token, name) => {
     if (!allowed.includes(name)) return token;
     const value = Object.hasOwn(values ?? {}, name) ? values[name] : null;
-    return value == null || value === "" ? EMPTY_VALUE : String(value);
+    if (value == null || value === "") return EMPTY_VALUE;
+    return name === UNIT_PLACEHOLDER ? String(value) : stripUnitMarks(value);
   });
 }

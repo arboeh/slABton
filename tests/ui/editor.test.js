@@ -56,6 +56,83 @@ describe("text placement fields", () => {
   });
 });
 
+describe("card frame switch (card_frame)", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+
+  /** An editor that holds `config`; `change` feeds `ha-form`'s echo to the handler. `el._form.data` is what the form shows. */
+  function editorFor(config) {
+    const el = document.createElement("slabton-card-editor");
+    el.setConfig(config);
+    el._form = {};
+    const events = [];
+    el.addEventListener("config-changed", (e) => events.push(e.detail.config));
+    const change = (value) => el._onChanged({ stopPropagation() {}, detail: { value } });
+    return { el, events, change };
+  }
+
+  it("offers a boolean no_frame switch in the layout section, for every mode", () => {
+    for (const entity of ["sensor.a", "input_select.a", "lock.a", "counter.a", "timer.a"]) {
+      const field = flat(buildSchema({ entity })).find((item) => item.name === "no_frame");
+      expect(field, entity).toBeDefined();
+      expect(field.selector).toEqual({ boolean: {} });
+    }
+    expect(names(buildSchema({ entity: "sensor.a" }))).toContain("no_frame");
+    expect(names(buildSchema({ mode: "clock" }))).toContain("no_frame");
+  });
+
+  it("labels the switch in both languages", () => {
+    for (const lang of ["en", "de"]) expect(t(lang, "editor.no_frame")).not.toBe("editor.no_frame");
+  });
+
+  it("leaves the form data alone while the frame is on, and shows the switch on for card_frame: false", () => {
+    const { el, change } = editorFor({ entity: "sensor.a" });
+    change({ entity: "sensor.a", thickness: 60 });
+    expect(el._form.data).toEqual({ entity: "sensor.a", thickness: 60 });
+    change({ entity: "sensor.a", thickness: 60, no_frame: true });
+    expect(el._form.data).toEqual({ entity: "sensor.a", thickness: 60, no_frame: true });
+    expect("card_frame" in el._form.data).toBe(false);
+  });
+
+  it("stores card_frame false for the switch on, and keeps the other options", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", thickness: 60 });
+    change({ entity: "sensor.a", thickness: 60, no_frame: true });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", thickness: 60, card_frame: false });
+  });
+
+  it("stores nothing for the switch off: card_frame goes back to its default", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", card_frame: false });
+    change({ entity: "sensor.a", no_frame: false });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a" });
+    expect("card_frame" in events.at(-1)).toBe(false);
+  });
+
+  it("keeps card_frame false when another field changes and the form echoes the switch on", () => {
+    const { el, events, change } = editorFor({ entity: "sensor.a", card_frame: false });
+    expect(el._config.card_frame).toBe(false);
+    change({ entity: "sensor.a", no_frame: true, thickness: 60 });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", thickness: 60, card_frame: false });
+  });
+
+  it("leaves a stored card_frame false alone when the form sends no switch at all", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", card_frame: false });
+    change({ entity: "sensor.a", thickness: 60 });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", thickness: 60, card_frame: false });
+  });
+
+  it("keeps an explicit card_frame true of the YAML", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", card_frame: true });
+    change({ entity: "sensor.a", card_frame: true, thickness: 60 });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", card_frame: true, thickness: 60 });
+  });
+
+  it("never lets the form-only key into the stored config", () => {
+    const { events, change } = editorFor({ entity: "sensor.a" });
+    change({ entity: "sensor.a", no_frame: true });
+    change({ entity: "sensor.a", no_frame: false });
+    for (const config of events) expect("no_frame" in config).toBe(false);
+  });
+});
+
 describe("scale labels placement", () => {
   const scaleSection = (config) => buildSchema(config).find((item) => item.name === "scale");
 

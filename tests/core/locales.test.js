@@ -91,6 +91,15 @@ describe("text placement editor texts", () => {
   });
 });
 
+describe("card frame editor text", () => {
+  it("is in both languages, without placeholders", () => {
+    expect(typeof en["editor.no_frame"]).toBe("string");
+    expect(typeof de["editor.no_frame"]).toBe("string");
+    expect(tokens(en["editor.no_frame"])).toEqual([]);
+    expect(tokens(de["editor.no_frame"])).toEqual([]);
+  });
+});
+
 describe("target editor texts", () => {
   it("are in both languages", () => {
     for (const key of ["editor.section.target", "editor.target_entity", "editor.target_attribute"]) {

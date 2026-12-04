@@ -42,6 +42,7 @@
   "editor.fixed_position": "Feste Position in %",
   "editor.handle_overhang": "Griff ragt an beiden Enden heraus",
   "editor.bar_state_color": "Ganze Bar in der Zustandsfarbe",
+  "editor.no_frame": "Kein Kartenrahmen (ohne Rand, Schatten und Hintergrund)",
   "editor.handle_content": "Griffinhalt",
   "editor.animation": "Animation",
   "editor.bar_color": "Balkenfarbe",

@@ -119,11 +119,47 @@ export function resolveHandlePosition(config, valuePos, isOn) {
   }
 }
 
-/** Format a number with decimals and optional unit. */
+/**
+ * Private-use characters that fence the unit inside a formatted value ("23.5" + UNIT_OPEN + " °C" + UNIT_CLOSE). Text stays plain
+ * text; only `splitUnit` (rendering) turns the fenced part into an element, everything else takes `stripUnitMarks`.
+ */
+export const UNIT_OPEN = "";
+export const UNIT_CLOSE = "";
+const UNIT_MARK_RE = /[]/g;
+const UNIT_SPAN_RE = /([^]*)/g;
+
+/** `text` without unit marks: what a screen reader, a title or a length count must see. */
+export function stripUnitMarks(text) {
+  return String(text ?? "").replace(UNIT_MARK_RE, "");
+}
+
+/**
+ * Parts of a formatted text: `[{ text, unit }]`, `unit` true for the fenced part. Empty parts are left out; a stray mark
+ * (no pair) is dropped. The parts joined give `stripUnitMarks(text)`.
+ */
+export function splitUnit(text) {
+  const source = String(text ?? "");
+  const parts = [];
+  let last = 0;
+  for (const match of source.matchAll(UNIT_SPAN_RE)) {
+    parts.push({ text: stripUnitMarks(source.slice(last, match.index)), unit: false });
+    parts.push({ text: match[1], unit: true });
+    last = match.index + match[0].length;
+  }
+  parts.push({ text: stripUnitMarks(source.slice(last)), unit: false });
+  return parts.filter((part) => part.text !== "");
+}
+
+/**
+ * Format a number with decimals and optional unit. The unit (with its separating space) is fenced by unit marks, so the
+ * display can show it smaller; a mark inside the unit itself is removed (it comes from the config or the entity).
+ */
 export function formatValue(value, decimals, unit) {
   const text = value.toFixed(decimals);
-  if (!unit) return text;
-  return /^[°%]/.test(unit) ? `${text}${unit}` : `${text} ${unit}`;
+  const clean = stripUnitMarks(unit).trim();
+  if (!clean) return text;
+  const separator = /^[°%]/.test(clean) ? "" : " ";
+  return `${text}${UNIT_OPEN}${separator}${clean}${UNIT_CLOSE}`;
 }
 
 /** Numeric state of an entity; NaN for a missing, empty or non-numeric state. */

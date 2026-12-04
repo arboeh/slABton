@@ -199,6 +199,7 @@ function layoutFields(config, mode) {
     ...(config.handle_position === "fixed" ? [{ name: "fixed_position", selector: number(0, 100) }] : []),
     { name: "handle_overhang", selector: bool() },
     { name: "bar_state_color", selector: bool() },
+    { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
     ...(showsHandleText(config, mode) ? [{ name: "handle_text_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),
     ...(showsHandleText(config, mode) && config.handle_text_position === "outside-fixed"
@@ -350,7 +351,7 @@ export function cleanConfig(data) {
  */
 function formData(config) {
   const { scale, ...base } = config;
-  const rest = withStickshiftForm(withFaceDefaults(base));
+  const rest = withStickshiftForm(withFaceDefaults(withFrameForm(base)));
   if (scale === true) return { ...rest, scale: { ...DEFAULT_PLACEMENTS, enabled: true } };
   return isPlainObject(scale) ? { ...rest, scale: { ...DEFAULT_PLACEMENTS, ...scale, enabled: true } } : rest;
 }
@@ -397,6 +398,25 @@ const DEFAULT_PLACEMENTS = Object.freeze({
 });
 
 const isAnalog = (config) => isPlainObject(config.clock) && config.clock.display === "analog";
+
+/**
+ * Form data of the card frame: `no_frame` is form-only, a switch that is off (unset) for the default and on for
+ * `card_frame: false`. The form never has to show a default, and the stored config stays as written (an explicit `card_frame: true` stays).
+ */
+function withFrameForm(config) {
+  if (config.card_frame !== false) return config;
+  return { ...omit(config, "card_frame"), no_frame: true };
+}
+
+/**
+ * Config after a form change: `no_frame` on stores `card_frame: false`, off stores nothing. A form without the field (`noFrame`
+ * undefined) leaves a stored `card_frame: false` alone.
+ */
+function resolveFrame(config, noFrame, previous) {
+  if (noFrame === true) return { ...config, card_frame: false };
+  if (noFrame === undefined && previous === false) return { ...config, card_frame: false };
+  return config;
+}
 
 /** An analog clock draws its tick marks unless told otherwise: show the switch on, not unset. */
 function withFaceDefaults(config) {
@@ -658,8 +678,10 @@ export class SlabtonCardEditor extends HTMLElement {
 
   _onChanged(event) {
     event.stopPropagation();
-    const { scale: formScale, style, stickshift: formStickshift, ...rest } = event.detail.value ?? {};
-    const cleaned = withoutUnusedFace(withoutDefaultFace(cleanConfig(rest)));
+    const { scale: formScale, style, stickshift: formStickshift, no_frame: noFrame, ...rest } = event.detail.value ?? {};
+    const cleaned = resolveFrame(
+      withoutUnusedFace(withoutDefaultFace(cleanConfig(rest))), noFrame, this._config.card_frame,
+    );
     const stickshift = resolveStickshift(style, formStickshift, this._config.stickshift);
     const resolved = scaleForOrientation(
       resolveScale(formScale, this._config.scale), orientationOf(this._config), orientationOf(cleaned),

@@ -169,6 +169,46 @@ not offer stays as written and logs a warning; an offered name without a value s
 
 Texts are limited to 200 characters.
 
+## Unit next to the value
+
+A value with a unit (`%`, `°C`) shows the unit smaller and a little weaker than the number. This holds wherever such a value stands: the handle text, `bar_text` with `{value}`, and counters. Clock, timer and lock have no unit. A unit written as plain text in a `bar_text` template stays as written.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.room_temperature
+mode: value
+bar:
+  unit: "°C"
+bar_text: "{value}"
+```
+
+By default the unit is 2/3 of the text size with an opacity of 0.7. Set both in `styles:`:
+
+```yaml
+styles:
+  unit-size: 0.5
+  unit-opacity: 1
+```
+
+- `unit-size` (`--slabton-unit-size`, default `0.667`) is a factor of the text size, so the unit follows a handle text that shrinks to fit.
+- `unit-opacity` (`--slabton-unit-opacity`, default `0.7`).
+- The unit stays on the baseline of the value. Screen readers read the unit as before.
+
+## Card frame
+
+`card_frame: false` draws the card without its border, shadow and background, so the content sits directly on the dashboard.
+
+```yaml
+type: custom:slabton-card
+entity: input_select.heating_mode
+card_frame: false
+```
+
+- Default `true`: the card looks as before, with the theme's border, shadow and background.
+- Only the frame goes; the padding stays. Without a frame the card is 2 px lower, and the grid sizing takes that into account.
+- A theme that sets border or shadow with more weight than the card can leave a trace. Check the result in your theme.
+- Visual editor: switch in the layout section. It stores `card_frame: false` and nothing else.
+
 ## Text appearance
 
 ![custom text sizes and colors](assets/shots/text-appearance-light.png#only-light)
@@ -416,6 +456,8 @@ The [`text:` block](appearance.md#text-appearance) sets these variables. `styles
 `--slabton-button-size`, `--slabton-button-color`. Size defaults: header 14 px, bar 13 px, info 13 px, button 14 px.
 
 Header only as `styles:` variables (no `text:` option): `--slabton-header-opacity` (default 1) and `--slabton-header-icon-size` (default 20px).
+
+Unit next to the value: `--slabton-unit-size` (default `0.667`, factor of the text size) and `--slabton-unit-opacity` (default `0.7`), see [Unit next to the value](#unit-next-to-the-value).
 
 Scale: `--slabton-scale-size` and `--slabton-scale-color` are set by `scale.size` and `scale.color`; `styles:` can override them.
 Scale labels: `--slabton-scale-label-size` and `--slabton-scale-label-color` (set by `text.scale`).

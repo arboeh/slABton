@@ -34,6 +34,65 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("unit next to a value (whole card)", () => {
+  const SENSOR = "sensor.temp";
+  const GOAL = "sensor.goal";
+  const states = () => ({
+    [SENSOR]: makeState(SENSOR, "21.46", { unit_of_measurement: "°C" }),
+    [GOAL]: makeState(GOAL, "25", { unit_of_measurement: "°C" }),
+  });
+  const make = (extra = {}) => create({ entity: SENSOR, mode: "value", decimals: 1, ...extra }, states());
+
+  it("draws the unit of the handle text and the bar text in a .unit span; the text as a whole stays the same", () => {
+    const { el } = make({ bar_text: "Now {value}" });
+    expect(q(el, ".h-text").textContent).toBe("21.5°C");
+    expect(q(el, ".h-text .unit").textContent).toBe("°C");
+    expect(q(el, ".bar-text").textContent).toBe("Now 21.5°C");
+    expect(q(el, ".bar-text .unit").textContent).toBe("°C");
+  });
+
+  it("gives the screen reader the value without marks or markup", () => {
+    const { el } = make();
+    expect(q(el, ".handle").getAttribute("aria-valuetext")).toBe("21.5°C");
+    expect(el.shadowRoot.innerHTML).not.toMatch(/[]/);
+  });
+
+  it("keeps the marks out of the target text for the screen reader", () => {
+    const { el } = make({ target: { entity: GOAL } });
+    const spoken = q(el, ".handle").getAttribute("aria-valuetext");
+    expect(spoken).toContain("25.0°C");
+    expect(spoken).not.toMatch(/[]/);
+  });
+
+  it("does not let a user text fence a unit", () => {
+    const { el } = make({ bar_text: "fake {name}" });
+    expect(q(el, ".bar-text .unit")).toBeNull();
+    expect(q(el, ".bar-text").textContent).not.toContain("");
+  });
+
+  it("does not rebuild the unit while an update brings the same text", () => {
+    const { el, hass } = make();
+    const unit = q(el, ".h-text .unit");
+    el.hass = withState(hass, SENSOR, "21.46", { unit_of_measurement: "°C", friendly_name: "x" });
+    expect(q(el, ".h-text .unit")).toBe(unit);
+  });
+});
+
+describe("card frame (whole card)", () => {
+  it("draws ha-card without a frame only with card_frame: false", () => {
+    expect(q(create({}).el, "ha-card").classList.contains("no-frame")).toBe(false);
+    document.body.innerHTML = "";
+    expect(q(create({ card_frame: false }).el, "ha-card").classList.contains("no-frame")).toBe(true);
+  });
+
+  it("asks the grid for one column less where the missing border makes a vertical card fit", () => {
+    const wide = { orientation: "vertical", thickness: 93 };
+    expect(create(wide).el.getGridOptions().columns).toBe(4);
+    document.body.innerHTML = "";
+    expect(create({ ...wide, card_frame: false }).el.getGridOptions().columns).toBe(3);
+  });
+});
+
 describe("pending value of a settable attribute with a tolerance", () => {
   const PLAYER = "media_player.tv";
   const volume = (level) => ({ supported_features: 4, volume_level: level });

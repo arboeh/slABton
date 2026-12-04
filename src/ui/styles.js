@@ -6,7 +6,7 @@
 
 import { animationCss } from "./animations.js";
 import {
-  CARD_CHROME_PX, CARD_SIDE_CHROME_PX, DEFAULT_BAR_TEXT_SIZE, OUTSIDE_TEXT_CHARS, OUTSIDE_TEXT_GAP_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
+  CARD_BORDER_PX, CARD_CHROME_PX, DEFAULT_UNIT_OPACITY, DEFAULT_UNIT_SIZE, DEFAULT_BAR_TEXT_SIZE, OUTSIDE_TEXT_CHARS, OUTSIDE_TEXT_GAP_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
   SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_OPTIONS,
 } from "../core/constants.js";
@@ -32,6 +32,19 @@ const TRACK_TONE = `color-mix(in srgb, var(--slabton-text-color, var(--primary-t
 const HANDLE_CONTRAST_SWITCH_L = 0.65;
 const HANDLE_CONTRAST_DARK_L = 0.22;
 const HANDLE_CONTRAST_DARK_CHROMA = 0.4;
+
+/** The card has no frame (`card_frame: false`): a config without the option (a partial one) keeps its frame. */
+const isFrameless = (config) => config?.card_frame === false;
+
+/** Card padding plus border on both sides, in px: the border (2 x `CARD_BORDER_PX`) goes with `card_frame: false`. */
+export function cardChromePx(config) {
+  return isFrameless(config) ? CARD_CHROME_PX - 2 * CARD_BORDER_PX : CARD_CHROME_PX;
+}
+
+/** The same on one side, in px. */
+export function cardSideChromePx(config) {
+  return cardChromePx(config) / 2;
+}
 
 /** Handle size across and along the bar axis, in px. */
 export function handleDimensions(config) {
@@ -85,7 +98,7 @@ export function handleGapCross(config) {
  * the card padding and, when it sticks out, its edge gap). At least the default columns, at most `GRID_MAX_COLUMNS` (one section).
  */
 export function gridColumns(config) {
-  const needed = Math.max(config.thickness, config.handle_size) + 2 * (CARD_SIDE_CHROME_PX + handleGapCross(config));
+  const needed = Math.max(config.thickness, config.handle_size) + 2 * (cardSideChromePx(config) + handleGapCross(config));
   const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
   return Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
 }
@@ -148,11 +161,11 @@ function outsideHandleTextPx(config) {
  */
 export function cardHeightPx(config) {
   if (config.orientation !== "vertical") {
-    return CARD_CHROME_PX + 2 * handleGapCross(config) + Math.max(config.thickness, config.handle_size)
+    return cardChromePx(config) + 2 * handleGapCross(config) + Math.max(config.thickness, config.handle_size)
       + outsideTicksPx(config) + outsideLabelsPx(config) + outsideTargetPx(config) + outsideHandleTextPx(config);
   }
   const length = config.length > 0 ? config.length : DEFAULT_VERTICAL_LENGTH;
-  return length + CARD_CHROME_PX + 2 * (handleOverhang(config) + handleGapAlong(config));
+  return length + cardChromePx(config) + 2 * (handleOverhang(config) + handleGapAlong(config));
 }
 
 /** Variables for the configured `text:` options only; unset options keep the CSS default. */
@@ -696,6 +709,16 @@ export function buildCss() {
   return `
     :host { display: block; }
     ha-card { padding: var(--slabton-card-padding, 12px); box-sizing: border-box; }
+    /* card_frame: false: no border, shadow or background (the variables reach the card's own rules, the properties win over a theme). */
+    ha-card.no-frame {
+      --ha-card-border-width: 0px; --ha-card-border-color: transparent; --ha-card-box-shadow: none; --ha-card-background: transparent;
+      border-width: 0; box-shadow: none; background: none;
+    }
+    /* The unit of a value (%, °C): smaller and weaker than the number, on its baseline. Size is relative to the text, so it follows a shrinking handle text. */
+    .unit {
+      font-size: calc(1em * var(--slabton-unit-size, ${DEFAULT_UNIT_SIZE}));
+      opacity: var(--slabton-unit-opacity, ${DEFAULT_UNIT_OPACITY});
+    }
     .root {
       display: flex; flex-direction: column; gap: 8px; align-items: stretch;
       color: var(--slabton-text-color, var(--primary-text-color, #212121));

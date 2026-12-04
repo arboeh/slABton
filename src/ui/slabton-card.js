@@ -31,7 +31,9 @@ import {
   matchState, renderCard, renderPoints, stickshiftSignature, updatePointContent, updatePoints, updateSwitches, updateView, zoneOf,
 } from "./render.js";
 import { applyVars, buildCss, cardHeightPx, gridColumns, handleDimensions } from "./styles.js";
-import { isUnavailable, originFraction, resolveHandlePosition, safeUrl, unavailableReason, warn } from "../core/util.js";
+import {
+  isUnavailable, originFraction, resolveHandlePosition, safeUrl, stripUnitMarks, unavailableReason, warn,
+} from "../core/util.js";
 import { SlabtonCardEditor } from "./editor.js";
 
 export const CARD_TAG = "slabton-card";
@@ -348,7 +350,7 @@ export class SlabtonCard extends HTMLElement {
     const target = this._config.target;
     if (!target) return null;
     const reading = valueMode.measure(this._config, this._hass?.states?.[target.entity], undefined, target.attribute ?? undefined);
-    return reading.valid ? t(lang, "aria.target", { value: reading.text }) : null;
+    return reading.valid ? t(lang, "aria.target", { value: stripUnitMarks(reading.text) }) : null;
   }
 
   _decorate(view, stateObj, ctx) {

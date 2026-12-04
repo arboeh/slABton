@@ -170,6 +170,46 @@ den der Modus nicht anbietet, bleibt stehen und erzeugt eine Warnung; ein angebo
 
 Texte sind auf 200 Zeichen begrenzt.
 
+## Einheit neben dem Wert
+
+Ein Wert mit Einheit (`%`, `°C`) zeigt die Einheit kleiner und etwas schwächer als die Zahl. Das gilt überall, wo so ein Wert steht: beim Griff-Text, bei `bar_text` mit `{value}` und bei Zählern. Uhr, Timer und Schloss haben keine Einheit. Eine Einheit, die im Vorlagentext von `bar_text` als reiner Text steht, bleibt wie geschrieben.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.wohnzimmer_temperatur
+mode: value
+bar:
+  unit: "°C"
+bar_text: "{value}"
+```
+
+Standardmäßig ist die Einheit 2/3 der Textgröße mit einer Deckkraft von 0,7. Beides setzt du in `styles:`:
+
+```yaml
+styles:
+  unit-size: 0.5
+  unit-opacity: 1
+```
+
+- `unit-size` (`--slabton-unit-size`, Standard `0.667`) ist ein Faktor der Textgröße; die Einheit schrumpft daher mit einem Griff-Text, der sich einpasst.
+- `unit-opacity` (`--slabton-unit-opacity`, Standard `0.7`).
+- Die Einheit bleibt auf der Grundlinie des Wertes. Bedienhilfen lesen die Einheit wie bisher.
+
+## Kartenrahmen
+
+`card_frame: false` zeichnet die Karte ohne Rand, Schatten und Hintergrund, der Inhalt liegt dann direkt auf dem Dashboard.
+
+```yaml
+type: custom:slabton-card
+entity: input_select.heizung_modus
+card_frame: false
+```
+
+- Standard `true`: die Karte sieht aus wie bisher, mit Rand, Schatten und Hintergrund des Themes.
+- Nur der Rahmen entfällt; das Padding bleibt. Ohne Rahmen ist die Karte 2 px niedriger, die Grid-Berechnung berücksichtigt das.
+- Ein Theme, das Rand oder Schatten stärker setzt als die Karte, kann Spuren hinterlassen. Das Ergebnis im eigenen Theme prüfen.
+- Visueller Editor: Schalter im Abschnitt Layout. Er speichert nur `card_frame: false`.
+
 ## Textdarstellung
 
 ![Eigene Schriftgrößen und Farben](/assets/shots/text-appearance-light.png#only-light)
@@ -417,6 +457,8 @@ Der Block [`text:`](appearance.md#textdarstellung) setzt diese Variablen. `style
 `--slabton-button-size`, `--slabton-button-color`. Standardgrößen: Header 14 px, Bar 13 px, Info 13 px, Griff 14 px.
 
 Nur Header, nur als `styles:`-Variablen (keine `text:`-Option): `--slabton-header-opacity` (Standard 1) und `--slabton-header-icon-size` (Standard 20px).
+
+Einheit neben dem Wert: `--slabton-unit-size` (Standard `0.667`, Faktor der Textgröße) und `--slabton-unit-opacity` (Standard `0.7`), siehe [Einheit neben dem Wert](#einheit-neben-dem-wert).
 
 Skala: `--slabton-scale-size` und `--slabton-scale-color` setzen `scale.size` und `scale.color`; `styles:` kann sie überschreiben.
 Skala-Beschriftung: `--slabton-scale-label-size` und `--slabton-scale-label-color` (gesetzt durch `text.scale`).

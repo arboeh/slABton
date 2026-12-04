@@ -221,6 +221,13 @@ export const CARD_SIZE = Object.freeze({ horizontal: 2, vertical: 4 });
 export const CARD_UNIT_PX = 50;
 /** Card height besides the bar (and the handle's excess over it): ha-card padding (2 x 12) plus its border, in px. */
 export const CARD_CHROME_PX = 26;
+/** Border of `ha-card` on one side, in px: it goes with `card_frame: false` (the padding stays). */
+export const CARD_BORDER_PX = 1;
+/** `card_frame` default: the card keeps its border, shadow and background. */
+export const DEFAULT_CARD_FRAME = true;
+/** The unit of a value (`%`, `°C`) next to the number: its size as a share of the text size and its opacity (`styles:` overrides both). */
+export const DEFAULT_UNIT_SIZE = 0.667;
+export const DEFAULT_UNIT_OPACITY = 0.7;
 /** Air between a handle that sticks out of the stage and the card edge, on top of the card padding, in px. */
 export const HANDLE_EDGE_GAP_PX = 4;
 /** Card padding plus border on one side, in px (half of `CARD_CHROME_PX`). */

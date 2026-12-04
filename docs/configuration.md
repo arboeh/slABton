@@ -76,6 +76,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |
 | `border_width` | 0 | Bar border in px |
 | `border_radius` | auto | Bar corner radius in px |
+| `card_frame` | `true` | `false`: card without border, shadow and background (padding stays), see [Card frame](appearance.md#card-frame) |
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | theme | CSS colors |
 | `bar_state_color` | `false` | `true` colors the whole bar in the color of the current state (`states[].color`), see [State color](appearance.md#state-color) |

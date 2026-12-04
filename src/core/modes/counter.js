@@ -7,7 +7,7 @@
  */
 
 import { ACTION, MODE, NOTICE } from "../constants.js";
-import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition } from "../util.js";
+import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition, stripUnitMarks } from "../util.js";
 
 /** A counter holds whole numbers. */
 const COUNTER_DECIMALS = 0;
@@ -40,7 +40,7 @@ export function view(config, stateObj) {
     color: null,
     unavailable: !valid,
     ariaNow: Math.round(frac * 100),
-    ariaText: text,
+    ariaText: stripUnitMarks(text),
     values: { state: stateObj?.state ?? "", value: text },
     notice: rangeOk ? null : NOTICE.INVALID_RANGE,
   };

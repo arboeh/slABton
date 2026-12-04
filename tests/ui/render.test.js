@@ -7,6 +7,7 @@ import * as stateMode from "../../src/core/modes/state.js";
 import * as lockMode from "../../src/core/modes/lock.js";
 import * as valueMode from "../../src/core/modes/value.js";
 import { CHARGE_FLOW } from "../../src/core/constants.js";
+import { UNIT_CLOSE, UNIT_OPEN } from "../../src/core/util.js";
 import { createHass, makeState, withState } from "../helpers/mock-hass.js";
 
 function setup(extra = {}) {
@@ -23,6 +24,108 @@ const modeState = makeState("input_select.mode", "on", { options: ["off", "auto"
 const mapAll = (shadow, selector, read) => [...shadow.querySelectorAll(selector)].map(read);
 const textOf = (el) => el.textContent;
 const edgeOf = (el) => el.style.getPropertyValue("--slabton-tick-e");
+
+describe("unit next to a value", () => {
+  const value = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", bar_text: "{value}" };
+  const fenced = `21.5${UNIT_OPEN}°C${UNIT_CLOSE}`;
+  const view = { pos: 0.5, fillPos: 0.5, text: fenced, barText: fenced, positionText: "50", icon: null, color: null, ariaNow: 50, ariaText: "21.5°C" };
+
+  it("draws the handle text with the unit in its own span, the whole text unchanged", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("21.5°C");
+    const units = refs.text.querySelectorAll("span.unit");
+    expect(units).toHaveLength(1);
+    expect(units[0].textContent).toBe("°C");
+    expect(refs.text.hidden).toBe(false);
+  });
+
+  it("keeps the separating space inside the unit span", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, text: `120${UNIT_OPEN} W${UNIT_CLOSE}` });
+    expect(refs.text.textContent).toBe("120 W");
+    expect(refs.text.querySelector(".unit").textContent).toBe(" W");
+  });
+
+  it("never lets a unit mark reach the DOM", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(shadow.innerHTML).not.toMatch(/[]/);
+  });
+
+  it("counts the characters without marks for the handle font size", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(refs.handle.style.getPropertyValue("--slabton-chars")).toBe("6");
+  });
+
+  it("leaves the DOM alone while the text does not change, and rebuilds it when it does", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    const unit = refs.text.querySelector(".unit");
+    const barUnit = refs.barText.querySelector(".unit");
+    updateView(refs, config, { ...view });
+    expect(refs.text.querySelector(".unit")).toBe(unit);
+    expect(refs.barText.querySelector(".unit")).toBe(barUnit);
+    updateView(refs, config, { ...view, text: `22.0${UNIT_OPEN}°C${UNIT_CLOSE}` });
+    expect(refs.text.textContent).toBe("22.0°C");
+    expect(refs.text.querySelector(".unit")).not.toBe(unit);
+  });
+
+  it("draws the bar text with the unit inside one wrapper, so a flex bar text keeps the space", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, barText: `Now ${fenced}` });
+    expect(refs.barText.children).toHaveLength(1);
+    expect(refs.barText.firstElementChild.querySelector(".unit").textContent).toBe("°C");
+    expect(refs.barText.textContent).toBe("Now 21.5°C");
+    expect(refs.barText.hidden).toBe(false);
+  });
+
+  it("hides the bar text when nothing is left of it", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, barText: "" });
+    expect(refs.barText.hidden).toBe(true);
+    updateView(refs, config, { ...view, barText: `${UNIT_OPEN}${UNIT_CLOSE}` });
+    expect(refs.barText.hidden).toBe(true);
+  });
+
+  it("draws markup in a text as text, not as elements", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, text: "<b>x</b>", barText: "<img src=x>" });
+    expect(refs.text.querySelector("b")).toBeNull();
+    expect(refs.barText.querySelector("img")).toBeNull();
+    expect(refs.text.textContent).toBe("<b>x</b>");
+  });
+
+  it("shows plain text of an element that has no unit (the timer info) without marks", () => {
+    const { config, refs } = setup({ entity: "timer.t", mode: "timer", timer: { info: "{value}" } });
+    updateView(refs, config, { ...view, info: fenced });
+    expect(refs.info.textContent).toBe("21.5°C");
+    expect(refs.info.querySelector(".unit")).toBeNull();
+  });
+
+  it("styles the unit smaller and weaker, overridable by variables", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.unit\s*{[^}]*font-size:\s*calc\(1em \* var\(--slabton-unit-size, 0\.667\)\)/);
+    expect(css).toMatch(/\.unit\s*{[^}]*opacity:\s*var\(--slabton-unit-opacity, 0\.7\)/);
+  });
+});
+
+describe("card frame", () => {
+  it("adds the no-frame class to ha-card only with card_frame: false", () => {
+    expect(setup().shadow.querySelector("ha-card").classList.contains("no-frame")).toBe(false);
+    expect(setup({ card_frame: true }).shadow.querySelector("ha-card").classList.contains("no-frame")).toBe(false);
+    expect(setup({ card_frame: false }).shadow.querySelector("ha-card").classList.contains("no-frame")).toBe(true);
+  });
+
+  it("takes border, shadow and background off ha-card in the css", () => {
+    const css = buildCss();
+    const rule = /ha-card\.no-frame\s*{([^}]*)}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/border-width:\s*0/);
+    expect(rule).toMatch(/box-shadow:\s*none/);
+    expect(rule).toMatch(/background:\s*none/);
+  });
+});
 
 describe("bar text placement classes", () => {
   const text = { entity: "input_select.mode", bar_text: "Hello" };

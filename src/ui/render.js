@@ -7,7 +7,7 @@
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
 import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
-import { axisFraction, escapeHtml } from "../core/util.js";
+import { axisFraction, escapeHtml, splitUnit, stripUnitMarks } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
 const ON_STATES = ["on", "open", "unlocked", "home"];
@@ -273,11 +273,40 @@ export function rootClasses(config) {
   return classes.join(" ");
 }
 
-/** Text elements are filled with textContent only, never with markup. */
+/** Text elements are filled with textContent only, never with markup. Unit marks never show (only `setUnitText` draws a unit). */
 function setText(el, text) {
-  const value = text ?? "";
+  const value = stripUnitMarks(text);
   el.hidden = value === "";
   el.textContent = value;
+}
+
+/** Text last written by `setUnitText` per element: an unchanged text leaves the DOM alone (no flicker, no lost selection). */
+const unitTexts = new WeakMap();
+
+/**
+ * Fill `el` with a text whose unit is fenced by unit marks: text nodes and a `.unit` span per fenced part, built with the DOM
+ * API (never markup). `wrap` puts the parts into one span first, for a flex container whose children would otherwise become
+ * separate flex items (the space of a unit would be lost). `textContent` of `el` is the text without marks.
+ */
+function setUnitText(el, text, wrap = false) {
+  const value = text ?? "";
+  if (unitTexts.get(el) === value) return;
+  unitTexts.set(el, value);
+  const doc = el.ownerDocument;
+  const nodes = splitUnit(value).map((part) => {
+    if (!part.unit) return doc.createTextNode(part.text);
+    const unit = doc.createElement("span");
+    unit.className = "unit";
+    unit.textContent = part.text;
+    return unit;
+  });
+  if (!wrap) {
+    el.replaceChildren(...nodes);
+    return;
+  }
+  const run = doc.createElement("span");
+  run.append(...nodes);
+  el.replaceChildren(run);
 }
 
 /** Build the card DOM inside `shadow` and return element references. */
@@ -311,7 +340,7 @@ export function renderCard(shadow, config, css) {
   const outsideAfter = (config.target?.position === "end" ? targetOut : "") + (side === "end" ? outsideTicks + outsideLabels : "");
   shadow.innerHTML = `
     <style>${css}</style>
-    <ha-card>
+    <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
       <div class="${rootClasses(config)}">
         ${top}
         <div class="${stageClass}">
@@ -532,9 +561,9 @@ function setContent(refs, config, view) {
   if (filled && !warning && fillColor) handle.style.setProperty("--slabton-handle-fill", fillColor);
   else handle.style.removeProperty("--slabton-handle-fill");
   text.hidden = label === "" || label == null;
-  text.textContent = label ?? "";
-  // Length of the text in characters: the CSS shrinks the handle font size until it fits.
-  handle.style.setProperty("--slabton-chars", String(Math.max(1, [...(label ?? "")].length)));
+  setUnitText(text, label);
+  // Length of the text in characters (without unit marks): the CSS shrinks the handle font size until it fits.
+  handle.style.setProperty("--slabton-chars", String(Math.max(1, [...stripUnitMarks(label)].length)));
 }
 
 /** Place the target marker (position 0..1 along the bar, mirrored like the handle) or hide it without a position. */
@@ -612,7 +641,10 @@ export function updateView(refs, config, view, options = {}) {
   updateChargeFlow(root, config, view, fillPos, originPos);
   setUnavailableTitle(root, view);
 
-  if (refs.barText) setText(refs.barText, view.barText);
+  if (refs.barText) {
+    refs.barText.hidden = stripUnitMarks(view.barText) === "";
+    setUnitText(refs.barText, view.barText, true);
+  }
   if (refs.info) {
     setText(refs.info, view.info);
     refs.info.classList.toggle("info-right", edge < 0.5);

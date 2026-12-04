@@ -11,6 +11,14 @@ language of the user. Other languages fall back to English. Config errors and co
 and logged with a warning. Several bars or buttons in one card (`bars:`) are not part of the schema.
 
 
+## Unit marks and card frame
+
+- `formatValue` (`src/core/util.js`) wraps the unit of a value in the private-use characters U+E000 and U+E001. The renderer sets the part between them as `span.unit`. `stripUnitMarks` removes the marks for the aria text, the title, the character count and the timer info. `renderTemplate` (`src/core/placeholders.js`) removes them from the template and from every value except `{value}`; `normalizeText` (`src/core/config.js`) removes them from configured text.
+- `card_frame` accepts booleans only. Other values are ignored with a console warning; the default `true` applies.
+- Height: `cardChromePx(config)` in `src/ui/styles.js` gives 26 px with a frame and 24 px with `card_frame: false`; the side share goes from 13 to 12 px. Only `card_frame === false` counts as no frame, so partial configs in tests keep their frame.
+- `ha-card.no-frame` sets the `--ha-card-*` variables and `border-width`, `box-shadow` and `background` (see [Card frame](appearance.md#card-frame)).
+- Visual editor: the switch is the form key `no_frame` (`src/ui/editor.js`). It stores `card_frame: false` and nothing else; an explicit `card_frame: true` in YAML stays.
+
 ## Bar attribute
 
 Details of `bar.attribute` (see [Bar value](appearance.md#bar-value-from-an-attribute)):
