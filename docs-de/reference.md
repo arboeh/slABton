@@ -101,7 +101,7 @@ Details zum [Ladefluss](appearance.md#ladefluss):
 Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance.md#griff-ohne-form):
 
 - Schlüssel von `target`: `entity`, `attribute`, `placement`, `position`, `color`, `size`. Unbekannte Schlüssel werden mit Warnung ignoriert.
-- `target.placement`: `inside` (Standard) oder `outside`. Jeder andere Wert ist ein Konfigurationsfehler.
+- `target.placement`: `inside` (Standard), `outside` oder `center`. Jeder andere Wert ist ein Konfigurationsfehler. Bei `center` wird `target.position` ignoriert (Konsolenwarnung, wenn gesetzt).
 - `target.position`: `start` / `end` und die Seitennamen der Ausrichtung, wie bei `scale.position`. Ein unbekannter Wert warnt und nimmt die Seite gegenüber der Skala.
 - `target.size`: Zahl, begrenzt auf 6 bis 60 px. Standard: 1,5-fache Strichlänge.
 - Der Zielwert wird wie der Bar-Wert gelesen: eine Zahl oder Text, der wie eine Zahl lesbar ist. Alles andere blendet die Marke aus.

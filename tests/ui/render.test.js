@@ -1393,6 +1393,30 @@ describe("target marker at the edge of the bar", () => {
     expect(order.slice(0, 3)).toEqual(["scale-labels", "scale-ticks", "tgt-out"]);
   });
 
+  it("stands in the middle across the bar when centered: inside the bar, hanging from no edge, whatever the position says", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const position of [undefined, "start", "end"]) {
+      const { shadow } = withTarget({ placement: "center", position });
+      expect(shadow.querySelector(".bar > .tgt > .tgt-mark.a-mid"), String(position)).not.toBeNull();
+      expect(markOf(shadow).className).not.toMatch(/a-lo|a-hi/);
+      expect(shadow.querySelector(".tgt-out")).toBeNull();
+      expect(shadow.querySelector(".stage").className).not.toContain("tg-out");
+    }
+    const vertical = withTarget({ placement: "center" }, { orientation: "vertical" }).shadow;
+    expect(markOf(vertical).className).toContain("a-mid");
+    warn.mockRestore();
+  });
+
+  it("places the centered mark along the bar like the edge marks, mirrored for rtl", () => {
+    const { config, refs } = withTarget({ placement: "center" });
+    updateView(refs, config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
+    expect(refs.target.hidden).toBe(false);
+    expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+    const rtl = withTarget({ placement: "center" }, { direction: "rtl" });
+    updateView(rtl.refs, rtl.config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
+    expect(rtl.refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.75");
+  });
+
   it("places the outside mark like the inside one", () => {
     const { config, refs } = withTarget({ placement: "outside" });
     updateView(refs, config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });

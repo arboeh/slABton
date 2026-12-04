@@ -13,7 +13,7 @@ Weg zur früheren Optik stehen unter [Darstellung](appearance.md#material-3-opti
 ![Modus state mit Griff-Überstand](/assets/shots/state-overhang-light.png#only-light)
 ![Modus state mit Griff-Überstand](/assets/shots/state-overhang-dark.png#only-dark)
 
-Klick schaltet durch die Zustände. Ziehen rastet auf den nächsten Zustand ein.
+Klick schaltet durch die Zustände. Halten öffnet More-Info (mit `hold_reverse: true` schaltet es stattdessen zurück). Ziehen rastet auf den nächsten Zustand ein.
 Zustände kommen aus `states:`, sonst aus der Entity (`options`, `hvac_modes`), sonst `off` / `on`.
 
 ```yaml
@@ -215,7 +215,7 @@ Eigene `tap_action` / `hold_action` gewinnen. Ein Dienst, den die Entity nicht u
 
 Zeigt eine `counter.*`-Entity. Die Bar füllt sich zwischen Minimum und Maximum.
 Tippen zählt um eins hoch, Doppeltippen um eins runter (`counter.increment` / `counter.decrement`).
-Ein Zurücksetzen gibt es nicht als Standard; wer es will, setzt
+Halten öffnet More-Info. Ein Zurücksetzen gibt es nicht als Standard; wer es will, setzt eine eigene `hold_action` (sie ersetzt More-Info):
 `hold_action: {action: perform-action, perform_action: counter.reset, target: {entity_id: counter.gaeste}}`.
 
 ```yaml
@@ -242,7 +242,7 @@ Entity-Attribute `minimum` / `maximum`, dann 0 / 100. Den Zähler durch Ziehen z
 Zwei Quellen:
 
 - **`timer.*`** (Home-Assistant-Timer, gilt geräteübergreifend). Die Bar leert sich von der vollen Dauer bis null.
-  Tippen startet oder pausiert einen laufenden Timer. Halten bricht ab.
+  Tippen startet oder pausiert einen laufenden Timer. Halten bricht ab. Doppeltippen öffnet More-Info (der Tipp wartet 300 ms, um einen Doppeltipp zu erkennen).
 - **`input_datetime.*` mit Datum oder `input_date.*`** (`mode: timer` setzen): Countdown auf diesen Zeitpunkt.
   Die Bar ist ab `timer.span` Tagen Restzeit voll und leert sich bis zum Ziel. Tippen öffnet More-Info.
   Ein `input_datetime` nur mit Uhrzeit wird nicht unterstützt (Anzeige `–`, Warnung in der Konsole).

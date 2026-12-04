@@ -56,6 +56,32 @@ describe("text placement fields", () => {
   });
 });
 
+describe("target placement field", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const targetField = (config, labelKey) => flat(buildSchema(config)).find((item) => item.labelKey === labelKey);
+  const sensor = { entity: "sensor.a", mode: "value" };
+
+  it("offers inside, outside and center", () => {
+    const field = targetField(sensor, "editor.target_placement");
+    expect(field.selector.select.options.map((o) => o.value)).toEqual(["inside", "outside", "center"]);
+  });
+
+  it("shows the side of the bar for the edge placements and leaves it out for center", () => {
+    expect(targetField(sensor, "editor.target_position")).toBeDefined();
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "inside" } }, "editor.target_position")).toBeDefined();
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "outside" } }, "editor.target_position")).toBeDefined();
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "center" } }, "editor.target_position")).toBeUndefined();
+  });
+
+  it("keeps the placement field itself for center, so the choice can be changed back", () => {
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "center" } }, "editor.target_placement")).toBeDefined();
+  });
+
+  it("copes with a target that is not a map", () => {
+    expect(targetField({ ...sensor, target: "x" }, "editor.target_position")).toBeDefined();
+  });
+});
+
 describe("card frame switch (card_frame)", () => {
   const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
 

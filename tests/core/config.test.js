@@ -10,6 +10,48 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("target.placement center", () => {
+  const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target: { entity: "input_number.goal", ...target } }).target;
+
+  it("accepts center as a placement without a warning", () => {
+    const warn = warnSpy();
+    expect(targetOf({ placement: "center" }).placement).toBe("center");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps inside as the default and takes inside and outside as before", () => {
+    const warn = warnSpy();
+    expect(targetOf({}).placement).toBe("inside");
+    expect(targetOf({ placement: "inside" }).placement).toBe("inside");
+    expect(targetOf({ placement: "outside" }).placement).toBe("outside");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("rejects a placement that is none of the three and names all of them", () => {
+    expect(() => targetOf({ placement: "middle" })).toThrow(/target\.placement "middle" \(allowed: inside, outside, center\)/);
+  });
+
+  it("has no side: a position that is set is dropped with a warning, no position gives no warning", () => {
+    const warn = warnSpy();
+    expect(targetOf({ placement: "center" }).position).toBe("start");
+    expect(warn).not.toHaveBeenCalled();
+    expect(targetOf({ placement: "center", position: "end" }).position).toBe("start");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/target\.position has no effect with target\.placement "center"/));
+  });
+
+  it("does not warn about a position that is invalid for the bar while centered: it has no meaning there", () => {
+    const warn = warnSpy();
+    targetOf({ placement: "center", position: "left" });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/has no effect/));
+  });
+
+  it("still resolves the position of the edge placements", () => {
+    expect(targetOf({ placement: "inside", position: "end" }).position).toBe("end");
+    expect(targetOf({ placement: "outside" }).position).toBe("start");
+  });
+});
+
 describe("card frame (card_frame)", () => {
   it("keeps the frame without the option", () => {
     expect(normalizeConfig(base).card_frame).toBe(true);

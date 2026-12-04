@@ -2,7 +2,7 @@
  * Mode `counter`: shows a Home Assistant `counter.*` entity. The bar fills
  * with the value between min and max. Range priority: `counter.min/max`,
  * then `bar.min/max` (or flat `min/max`), then the entity attributes
- * `minimum` / `maximum`, then 0 / 100. Tap increments, double tap decrements;
+ * `minimum` / `maximum`, then 0 / 100. Tap increments, double tap decrements, hold opens more-info;
  * a reset is never a default action (configure `hold_action` for it).
  */
 
@@ -51,7 +51,7 @@ export function defaultActions(config) {
   return {
     tap_action: { action: ACTION.PERFORM, perform_action: "counter.increment", target },
     double_tap_action: { action: ACTION.PERFORM, perform_action: "counter.decrement", target },
-    hold_action: { action: ACTION.NONE },
+    hold_action: { action: ACTION.MORE_INFO },
   };
 }
 

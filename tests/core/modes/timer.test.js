@@ -319,7 +319,8 @@ describe("behaviour", () => {
     expect(defaultActions(config, paused("0:01:00")).tap_action.perform_action).toBe("timer.start");
     expect(defaultActions(config, active(1000)).tap_action.perform_action).toBe("timer.pause");
     expect(defaultActions(config, idle()).hold_action.perform_action).toBe("timer.cancel");
-    expect(defaultActions(config, idle()).double_tap_action).toEqual({ action: "none" });
+    // Hold is cancel, so more-info sits on the double tap.
+    expect(defaultActions(config, idle()).double_tap_action).toEqual({ action: "more-info" });
   });
 
   it("opens more-info for a countdown target", () => {

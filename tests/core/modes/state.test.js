@@ -148,10 +148,14 @@ describe("drag and defaults", () => {
     expect(isDraggable(select({ drag: false }), modeState)).toBe(false);
   });
 
-  it("defaults tap to cycle and hold to none or reverse", () => {
+  it("defaults tap to cycle and hold to more-info or reverse", () => {
     expect(defaultActions(select()).tap_action.action).toBe("cycle");
-    expect(defaultActions(select()).hold_action.action).toBe("none");
+    expect(defaultActions(select()).hold_action.action).toBe("more-info");
     expect(defaultActions(select({ hold_reverse: true })).hold_action.action).toBe("cycle_back");
+  });
+
+  it("leaves the double tap without an action", () => {
+    expect(defaultActions(select()).double_tap_action.action).toBe("none");
   });
 });
 
@@ -271,5 +275,9 @@ describe("media keys (media_player with stickshift)", () => {
   it("does nothing on a tap of the active key unless the user sets an action", () => {
     expect(defaultActions(keys(), player()).tap_action.action).toBe("none");
     expect(defaultActions(select(), modeState).tap_action.action).toBe("cycle");
+  });
+
+  it("opens more-info on hold, so the entity stays reachable without a tap action", () => {
+    expect(defaultActions(keys(), player()).hold_action.action).toBe("more-info");
   });
 });

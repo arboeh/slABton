@@ -6,7 +6,7 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
+import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
 import { axisFraction, escapeHtml, splitUnit, stripUnitMarks } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
@@ -94,9 +94,11 @@ const targetOutside = (config) => config.target?.placement === "outside";
 
 /**
  * The mark hangs from the edge that faces the bar: inside the bar the start side is the low edge (top / left) of the
- * track and the mark grows inwards, outside the bar it is the other way round (the track lies beside the bar).
+ * track and the mark grows inwards, outside the bar it is the other way round (the track lies beside the bar). The centered
+ * mark (`a-mid`) hangs from no edge: it stands in the middle across the bar and reaches both edges.
  */
 function targetMarkHtml(config) {
+  if (config.target.placement === TARGET_CENTER) return '<span class="tgt-mark a-mid" hidden></span>';
   const low = (config.target.position === "start") !== targetOutside(config);
   return `<span class="tgt-mark ${low ? "a-lo" : "a-hi"}" hidden></span>`;
 }

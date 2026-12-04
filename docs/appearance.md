@@ -362,8 +362,8 @@ target:
 | --- | --- | --- |
 | `entity` | required | Entity whose value is marked. Without a valid entity id there is no mark, with a warning |
 | `attribute` | state | Attribute of `entity` instead of its state, for example `temperature` |
-| `placement` | `inside` | `inside`: the mark stands in the bar at its edge. `outside`: beside the bar, between the bar and the ticks and labels outside |
-| `position` | opposite of `scale.position`; without `scale:` `start` | `start` or `end`: the side of the bar. The side names of the bar work too (`top` / `bottom` horizontal, `left` / `right` vertical) |
+| `placement` | `inside` | `inside`: the mark stands in the bar at its edge. `outside`: beside the bar, between the bar and the ticks and labels outside. `center`: across the middle of the bar, see below |
+| `position` | opposite of `scale.position`; without `scale:` `start` | `start` or `end`: the side of the bar. The side names of the bar work too (`top` / `bottom` horizontal, `left` / `right` vertical). Ignored with `placement: center` (console warning when set) |
 | `color` | scale color, else text color at 45 % | Any CSS color that `styles:` accepts; unsafe values are ignored with a console warning |
 | `size` | 1.5 x the tick size (12 px at the default 8 px) | Ring diameter in px, 6 to 60 |
 
@@ -372,6 +372,7 @@ target:
 - Works with and without `scale:`. The default color is the scale color, so with a scale the mark is told apart by its size and its crosshair; set `color` for a different one.
 - The target has no scale of its own: its labels are the labels of the bar, and a target outside that range is clamped to the edge.
 - Only `mode: value`. In other modes the block is ignored with a warning; with `stickshift` there is no bar and no mark.
+- `center`: the mark stands across the middle of the bar on its value, at a right angle to the bar. As a crosshair with a ring: the line across the bar reaches both edges (horizontal bar: above and below; vertical bar: left and right), the second line runs along the bar. Size and color as before.
 - Visual editor: section "Target marker" (only in mode `value`), with fields for the entity, the attribute, the placement and the side.
 - Browser note: outside ticks on the same side as an outside mark sit behind the mark. This uses the CSS `:has()` selector; Firefox before version 121 ignores it, and then the gap between ticks and bar is doubled.
 - Privacy: the value is part of the accessible name of the handle, so anyone who sees the card can read it. Do not use an entity with a sensitive value as `target.entity` on shared dashboards.

@@ -340,8 +340,12 @@ export const MIN_SCALE_SIZE = 2;
 
 /** `target:` marker: block options and the limits of its size in px (the default is the tick size, `DEFAULT_SCALE_SIZE`). */
 export const TARGET_OPTIONS = Object.freeze(["entity", "attribute", "placement", "position", "color", "size"]);
-/** Where the mark stands: in the bar at its edge, or outside it beside the bar (like the scale ticks). */
-export const TARGET_PLACEMENTS = Object.freeze(["inside", "outside"]);
+/**
+ * Where the mark stands: in the bar at its edge, outside it beside the bar (like the scale ticks), or in the middle of the bar
+ * across it, with two arms at a right angle to the bar that reach to its edges (`position` has no meaning there).
+ */
+export const TARGET_PLACEMENTS = Object.freeze(["inside", "outside", "center"]);
+export const TARGET_CENTER = "center";
 /**
  * How far the arms of the crosshair reach beyond the ring, in px, and the default size (the ring diameter) as a multiple of the
  * tick size. Whole numbers of pixels at the default tick size (8 px: ring 12, mark 16): half pixels would blur the lines.

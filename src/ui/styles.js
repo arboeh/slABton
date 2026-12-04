@@ -64,11 +64,22 @@ export function handleExtra(config) {
 
 /**
  * How far the handle sticks out of the stage along the bar, on each end, in px: half its length with
- * `handle_overhang` (the centre travels edge to edge), never less than its excess across the bar.
+ * `handle_overhang` (the centre travels edge to edge; the bar grows on the far side, see `barGrow`), never less than its excess
+ * across the bar. It is the room the stage keeps free either way.
  */
 export function handleOverhang(config) {
   const { along } = handleDimensions(config);
   return Math.max(config.handle_overhang === true ? along / 2 : 0, handleExtra(config), stickshiftOvalExcess(config));
+}
+
+/**
+ * How far the bar reaches beyond the handle-centre track in total along the bar, in px: with `handle_overhang` half the handle
+ * length, else zero. The handle sticks out at the end it stands at, the bar is longer at the other end: `--slabton-bar-a` (left / top)
+ * is `--slabton-grow` (this) times the handle's screen position, `--slabton-bar-b` (right / bottom) the rest. Only the drawn bar grows: fill, ticks,
+ * labels, marks and the value track keep their place on the handle-centre track.
+ */
+export function barGrow(config) {
+  return config.handle_overhang === true ? handleDimensions(config).along / 2 : 0;
 }
 
 /**
@@ -186,7 +197,8 @@ function textVars(text) {
  * same stroke (2px), the same color (`scale.color`, else the tick default) and a size of 1.5 x the tick (`scale.size`, else the tick
  * default), overridable by `target.color` / `target.size`. Two crossing lines in a square of the size plus an arm of 2px at each end and a thin ring
  * of the size around the crossing; no frame, no fill. `a-lo` hangs from the low edge (top / left), `a-hi` from the high one
- * (bottom / right). It sits on the handle-centre track, inside the bar under the handle.
+ * (bottom / right). It sits on the handle-centre track, inside the bar under the handle. `a-mid` (`placement: center`) stands in
+ * the middle across the bar: the same crosshair and ring, the line across the bar reaching to both edges of the bar.
  */
 function targetCss() {
   const d = `var(--slabton-target-size, calc(var(--slabton-scale-size, ${DEFAULT_SCALE_SIZE}px) * ${TARGET_SIZE_FACTOR}))`;
@@ -220,6 +232,14 @@ function targetCss() {
     .tgt-mark::after { box-sizing: border-box; border-radius: 50%; width: ${d}; height: ${d}; border: 2px solid currentColor; }
     .o-h .tgt-mark::after { left: calc(${d} / -2); margin-block: ${ringOffset}; }
     .o-v .tgt-mark::after { top: calc(${d} / -2); margin-inline: ${ringOffset}; }
+    /* Centered (a-mid): the same crosshair and ring as at the edge, in the middle of the bar. The line across the bar runs from edge to edge,
+       the one along it stays the length of the mark, both through the ring. */
+    .o-h .tgt-mark.a-mid { top: 0; height: 100%; }
+    .o-h .tgt-mark.a-mid::before { top: 0; height: 100%; }
+    .o-h .tgt-mark.a-mid::after { top: 50%; margin: calc(${d} / -2) 0 0; }
+    .o-v .tgt-mark.a-mid { left: 0; width: 100%; }
+    .o-v .tgt-mark.a-mid::before { left: 0; width: 100%; }
+    .o-v .tgt-mark.a-mid::after { left: 50%; margin: 0 0 0 calc(${d} / -2); }
     /* Outside the bar: a track beside it like the ticks outside, nearest to the bar; the gap is the handle's reach out of it. */
     .tgt-out { position: relative; pointer-events: none; }
     .o-h .tgt-out { margin-inline: ${OUTSIDE_TRACK}; height: ${length}; }
@@ -276,7 +296,8 @@ export function buildVars(config) {
   const vertical = config.orientation === "vertical";
   const square = config.handle_shape === "square";
   const barRadius = config.border_radius ?? (square ? Math.round(config.thickness * SQUARE_BAR_RADIUS_RATIO) : Math.round(config.thickness / 2));
-  // Overhang: the handle centre travels from edge to edge, so it sticks out half its length at both ends.
+  // Overhang: the handle centre travels from edge to edge of the bar, so the handle sticks out half its length at the end it stands at;
+  // the bar is longer at the other end (`barGrow`, split by the handle position).
   const overhang = config.handle_overhang === true;
   const pad = overhang ? -along / 2 : (config.thickness - cross) / 2 - config.border_width;
   const extra = handleExtra(config);
@@ -287,6 +308,7 @@ export function buildVars(config) {
     "--slabton-hc": `${cross}px`,
     "--slabton-hl": `${along}px`,
     "--slabton-pad": `${pad}px`,
+    "--slabton-grow": `${barGrow(config)}px`,
     // Room the stage keeps free for the handle: along the bar the larger of overhang and
     // the handle's excess over the bar, across the bar the excess only.
     "--slabton-overhang": `${handleOverhang(config)}px`,
@@ -719,13 +741,18 @@ export function buildCss() {
       font-size: calc(1em * var(--slabton-unit-size, ${DEFAULT_UNIT_SIZE}));
       opacity: var(--slabton-unit-opacity, ${DEFAULT_UNIT_OPACITY});
     }
+    /* handle_overhang: the bar reaches past the handle-centre track by --slabton-bar-a (left / top) and --slabton-bar-b (right / bottom);
+       the start side of the value range (fill, origin) is the left (rtl: right), vertical the bottom (rtl: top). */
+    .root { --slabton-bar-a: calc(var(--slabton-grow, 0px) * var(--slabton-e, 0)); --slabton-bar-b: calc(var(--slabton-grow, 0px) * (1 - var(--slabton-e, 0))); }
+    .o-h:not(.rev), .o-v.rev { --slabton-bar-s: var(--slabton-bar-a, 0px); --slabton-bar-t: var(--slabton-bar-b, 0px); }
+    .o-h.rev, .o-v:not(.rev) { --slabton-bar-s: var(--slabton-bar-b, 0px); --slabton-bar-t: var(--slabton-bar-a, 0px); }
     .root {
       display: flex; flex-direction: column; gap: 8px; align-items: stretch;
       color: var(--slabton-text-color, var(--primary-text-color, #212121));
       /* Fill edge: on the handle-centre track (pad + hl/2 + p * travel), so the fill ends under the handle centre
          and a tick of that value; with handle_overhang the track is the whole bar. 100% is the bar's padding box,
          like for .rail and .scale. */
-      --slabton-ext: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-p, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl)));
+      --slabton-ext: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-s, 0px) + var(--slabton-p, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-s, 0px) - var(--slabton-bar-t, 0px)));
     }
     .header { display: flex; align-items: center; gap: 8px; font-size: var(--slabton-header-size, 14px); font-weight: var(--slabton-header-weight, 500); opacity: var(--slabton-header-opacity, 1); }
     .header ha-icon { --mdc-icon-size: var(--slabton-header-icon-size, 20px); flex: none; color: var(--slabton-header-icon-color, inherit); }
@@ -760,8 +787,10 @@ export function buildCss() {
     /* Stickshift: the bar itself is gone (no background, border or fill); the points, the gate and the handle stay on its track. */
     .root.sx-on .bar { background: none; border-color: transparent; }
     .root.sx-on .fill-clip { display: none; }
-    .o-h .bar { width: var(--slabton-length); height: var(--slabton-thickness); }
-    .o-v .bar { height: var(--slabton-length); width: var(--slabton-thickness); }
+    /* handle_overhang: the bar is longer than its length by the room of the handle (half its length) in total, split by the handle position:
+       more on the side the handle has moved away from. The negative margins keep its layout box (and the stage) as it was. */
+    .o-h .bar { width: calc(var(--slabton-length) + var(--slabton-bar-a, 0px) + var(--slabton-bar-b, 0px)); height: var(--slabton-thickness); margin-inline: calc(var(--slabton-bar-a, 0px) * -1) calc(var(--slabton-bar-b, 0px) * -1); }
+    .o-v .bar { height: calc(var(--slabton-length) + var(--slabton-bar-a, 0px) + var(--slabton-bar-b, 0px)); width: var(--slabton-thickness); margin-block: calc(var(--slabton-bar-a, 0px) * -1) calc(var(--slabton-bar-b, 0px) * -1); }
     .fill-clip { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--slabton-bar-radius) - var(--slabton-border-width)); pointer-events: none; }
     .fill {
       position: absolute; inset: 0;
@@ -777,7 +806,7 @@ export function buildCss() {
        (0.5) lies between the origin and the value, else 0. A bar_state_color bar is filled everywhere (1), the info at the bar
        start sits on the track (0) unless the whole bar is colored. */
     .root.org {
-      --slabton-ext0: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-o, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl)));
+      --slabton-ext0: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-s, 0px) + var(--slabton-o, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-s, 0px) - var(--slabton-bar-t, 0px)));
       --slabton-lo: min(var(--slabton-ext), var(--slabton-ext0));
       --slabton-hi: max(var(--slabton-ext), var(--slabton-ext0));
       --slabton-over-bar: clamp(0, calc(min(${TEXT_AT} - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - ${TEXT_AT}) * 1000), 1);
@@ -807,20 +836,20 @@ export function buildCss() {
     }
     .bar-text[hidden], .info[hidden] { display: none; }
     ${barTextCss()}
-    .o-h .bar-text { inset: 0; padding: 0 calc(var(--slabton-hl) + 12px); }
-    .o-v .bar-text { inset: 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }
+    .o-h .bar-text { inset: 0 var(--slabton-bar-b, 0px) 0 var(--slabton-bar-a, 0px); padding: 0 calc(var(--slabton-hl) + 12px); }
+    .o-v .bar-text { inset: var(--slabton-bar-a, 0px) 0 var(--slabton-bar-b, 0px) 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }
     ${textPlacementCss()}
-    .o-h .info { top: 0; bottom: 0; left: 0; max-width: 40%; padding: 0 12px; }
-    .o-h .info.info-right { left: auto; right: 0; }
+    .o-h .info { top: 0; bottom: 0; left: var(--slabton-bar-a, 0px); max-width: 40%; padding: 0 12px; }
+    .o-h .info.info-right { left: auto; right: var(--slabton-bar-b, 0px); }
     .o-v .stage.has-info { flex-direction: column; align-items: center; gap: 6px; }
     .o-v .info { position: static; max-width: 100%; }
 
     .rail, .switches, .scale, .sx, .tgt { position: absolute; pointer-events: none; }
-    .o-h .rail { left: var(--slabton-pad); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
-    .o-v .rail { top: var(--slabton-pad); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-h .rail { left: calc(var(--slabton-pad) + var(--slabton-bar-a, 0px)); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
+    .o-v .rail { top: calc(var(--slabton-pad) + var(--slabton-bar-a, 0px)); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
     /* Switches, stickshift points (and ticks in state and lock) sit on the handle-centre track, so a mark is exactly under the handle at its value. */
-    .o-h .switches, .o-h .scale, .o-h .sx, .o-h .tgt { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
-    .o-v .switches, .o-v .scale, .o-v .sx, .o-v .tgt { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-h .switches, .o-h .scale, .o-h .sx, .o-h .tgt { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-a, 0px)); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
+    .o-v .switches, .o-v .scale, .o-v .sx, .o-v .tgt { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-a, 0px)); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
 
     /* Scale ticks (scale:): across the bar at the start, centre or end edge. */
     .tick { position: absolute; background: var(--slabton-scale-color, color-mix(in srgb, var(--slabton-text-color, var(--primary-text-color, #212121)) 45%, transparent)); }

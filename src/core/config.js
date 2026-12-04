@@ -14,7 +14,7 @@ import {
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
   MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
-  MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
+  MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_CENTER, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
@@ -946,9 +946,19 @@ function targetPosition(value, orientation, scale) {
 }
 
 /**
+ * `target.position` that takes effect. The centered mark stands in the middle of the bar across it, so it has no side: a
+ * `position` that is set warns and is dropped (the side stays "start", only the edge marks use it).
+ */
+function targetSide(value, placement, context) {
+  if (placement !== TARGET_CENTER) return targetPosition(value, context.orientation, context.scale);
+  if (!isBlank(value)) warn(`target.position has no effect with target.placement "${TARGET_CENTER}" and was ignored`);
+  return "start";
+}
+
+/**
  * The `target:` block (value mode): a second, read-only value shown as a mark at the edge of the bar, like a scale tick.
- * `entity` is required, `attribute` reads that attribute instead of the state; `placement` puts the mark inside the bar or
- * outside beside it, `position` on its start or end side. Null when missing; a mode or block it cannot work with warns
+ * `entity` is required, `attribute` reads that attribute instead of the state; `placement` puts the mark inside the bar,
+ * outside beside it or in the middle of the bar (`center`), `position` on its start or end side (not with `center`). Null when missing; a mode or block it cannot work with warns
  * and gives null. `context`: the resolved scale and the orientation.
  */
 function normalizeTarget(raw, mode, context) {
@@ -965,11 +975,12 @@ function normalizeTarget(raw, mode, context) {
     warn("target needs an entity and was ignored");
     return null;
   }
+  const placement = pickEnum(raw.placement, TARGET_PLACEMENTS, "inside", "target.placement");
   return {
     entity: checkEntity(raw.entity, "target.entity"),
     attribute: str(raw.attribute),
-    placement: pickEnum(raw.placement, TARGET_PLACEMENTS, "inside", "target.placement"),
-    position: targetPosition(raw.position, context.orientation, context.scale),
+    placement,
+    position: targetSide(raw.position, placement, context),
     color: textColor(raw.color, "target.color"),
     size: toNumber(raw.size, null, MIN_TARGET_SIZE, MAX_TARGET_SIZE),
   };

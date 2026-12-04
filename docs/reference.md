@@ -100,7 +100,7 @@ Details of [Charge flow](appearance.md#charge-flow):
 Details of [Target marker](appearance.md#target-marker) and [Handle without shape](appearance.md#handle-without-shape):
 
 - `target` keys: `entity`, `attribute`, `placement`, `position`, `color`, `size`. Unknown keys are ignored with a warning.
-- `target.placement`: `inside` (default) or `outside`. Any other value is a configuration error.
+- `target.placement`: `inside` (default), `outside` or `center`. Any other value is a configuration error. With `center`, `target.position` is ignored (console warning when set).
 - `target.position`: `start` / `end` and the side names of the orientation, as for `scale.position`. An unknown value warns and takes the side opposite the scale.
 - `target.size`: number, limited to 6 to 60 px. Default: 1.5 times the tick size.
 - The target value is read like the bar value: a number, or text that reads as a number. Anything else hides the mark.

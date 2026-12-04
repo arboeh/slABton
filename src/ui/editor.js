@@ -13,7 +13,7 @@ import {
 } from "../core/config.js";
 import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
-  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
+  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, TARGET_CENTER, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
   SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
@@ -208,13 +208,17 @@ function layoutFields(config, mode) {
   ];
 }
 
-/** Fields of the `target:` block (value mode): the entity (and attribute) whose value is marked on the bar. */
-function targetFields() {
+/**
+ * Fields of the `target:` block (value mode): the entity (and attribute) whose value is marked on the bar. The side of the bar
+ * (`position`) is left out for the centered mark, which stands in the middle and has none.
+ */
+function targetFields(config) {
+  const centered = isPlainObject(config.target) && config.target.placement === TARGET_CENTER;
   return [
     { name: "entity", labelKey: "editor.target_entity", selector: { entity: {} } },
     { name: "attribute", labelKey: "editor.target_attribute", selector: text() },
     { name: "placement", labelKey: "editor.target_placement", selector: select(TARGET_PLACEMENTS) },
-    { name: "position", labelKey: "editor.target_position", selector: select(["start", "end"]) },
+    ...(centered ? [] : [{ name: "position", labelKey: "editor.target_position", selector: select(["start", "end"]) }]),
   ];
 }
 
@@ -293,7 +297,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
       { name: "bar_text_valign", selector: select(TEXT_PLACEMENTS) },
     ] : []),
     section("bar", t(lang, "editor.section.bar"), barFields(config)),
-    ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields())] : []),
+    ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields(config))] : []),
     section("", t(lang, "editor.section.layout"), layoutFields(config, mode)),
     section("", t(lang, "editor.section.colors"), [
       { name: "bar_color", selector: text() },

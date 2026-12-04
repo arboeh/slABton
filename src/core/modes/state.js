@@ -146,7 +146,8 @@ export function defaultActions(config) {
     // Media keys: a tap on the active key must not send a service call (it would cycle to the next key); the user can set one.
     tap_action: { action: usesMediaKeys(config) ? ACTION.NONE : ACTION.CYCLE },
     double_tap_action: { action: ACTION.NONE },
-    hold_action: { action: config.hold_reverse ? ACTION.CYCLE_BACK : ACTION.NONE },
+    // Hold opens more-info, unless `hold_reverse` gives it the job of stepping back.
+    hold_action: { action: config.hold_reverse ? ACTION.CYCLE_BACK : ACTION.MORE_INFO },
   };
 }
 

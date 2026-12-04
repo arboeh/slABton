@@ -363,8 +363,8 @@ target:
 | --- | --- | --- |
 | `entity` | Pflicht | Entity, deren Wert markiert wird. Ohne gültige Entity-ID gibt es keine Marke, mit Warnung |
 | `attribute` | Zustand | Attribut von `entity` statt des Zustands, zum Beispiel `temperature` |
-| `placement` | `inside` | `inside`: die Marke steht in der Bar am Rand. `outside`: neben der Bar, zwischen Bar und den Strichen und der Beschriftung außen |
-| `position` | gegenüber von `scale.position`; ohne `scale:` `start` | `start` oder `end`: die Seite der Bar. Die Seitennamen der Bar gehen auch (`top` / `bottom` waagerecht, `left` / `right` senkrecht) |
+| `placement` | `inside` | `inside`: die Marke steht in der Bar am Rand. `outside`: neben der Bar, zwischen Bar und den Strichen und der Beschriftung außen. `center`: quer in der Mitte der Bar, siehe unten |
+| `position` | gegenüber von `scale.position`; ohne `scale:` `start` | `start` oder `end`: die Seite der Bar. Die Seitennamen der Bar gehen auch (`top` / `bottom` waagerecht, `left` / `right` senkrecht). Ohne Wirkung bei `placement: center` (Warnung, wenn gesetzt) |
 | `color` | Skalenfarbe, sonst Textfarbe mit 45 % | Jede CSS-Farbe, die `styles:` akzeptiert; unsichere Werte werden mit Konsolenwarnung ignoriert |
 | `size` | 1,5-fache Strichlänge (12 px bei 8 px) | Ringdurchmesser in px, 6 bis 60 |
 
@@ -373,6 +373,7 @@ target:
 - Mit und ohne `scale:` möglich. Die Standardfarbe ist die Skalenfarbe; mit Skala unterscheidet sich die Marke daher durch Größe und Fadenkreuz. Für eine andere Farbe `color` setzen.
 - Die Marke hat keine eigene Skala: ihre Beschriftung ist die der Bar, ein Wert außerhalb des Bereichs wird an den Rand gesetzt.
 - Nur `mode: value`. In anderen Modi wird der Block mit Warnung ignoriert; mit `stickshift` gibt es keine Bar und keine Marke.
+- `center`: die Marke steht quer in der Mitte der Bar auf ihrem Wert, als Fadenkreuz mit Ring: der Strich quer zur Bar reicht bis an beide Ränder (waagerecht: oben und unten; senkrecht: links und rechts), der zweite Strich läuft längs der Bar. Größe und Farbe wie sonst.
 - Visueller Editor: Abschnitt „Zielmarke“ (nur im Modus `value`) mit Feldern für Entity, Attribut, Lage und Seite.
 - Browser-Hinweis: Außen liegende Striche auf derselben Seite wie eine äußere Marke stehen hinter der Marke. Das nutzt den CSS-Selektor `:has()`; Firefox vor Version 121 ignoriert ihn, dann ist der Abstand zwischen Strichen und Bar doppelt.
 - Datenschutz: Der Wert ist Teil des Namens des Griffs für Bedienhilfen und damit für jeden lesbar, der die Karte sieht. Auf geteilten Dashboards keine Entity mit sensiblem Wert als `target.entity` nehmen.

@@ -13,7 +13,7 @@ former look are in [Appearance](appearance.md#material-3-look).
 ![state mode with handle overhang](assets/shots/state-overhang-light.png#only-light)
 ![state mode with handle overhang](assets/shots/state-overhang-dark.png#only-dark)
 
-Click cycles through the states. Dragging snaps to the nearest state.
+Click cycles through the states. Hold opens more-info (with `hold_reverse: true` it steps back instead). Dragging snaps to the nearest state.
 States come from `states:`, else from the entity (`options`, `hvac_modes`), else `off` / `on`.
 
 ```yaml
@@ -213,7 +213,7 @@ Your own `tap_action` / `hold_action` win. A service the entity does not support
 
 Shows a `counter.*` entity. The bar fills between the minimum and maximum.
 Tap adds one, double tap subtracts one (`counter.increment` / `counter.decrement`).
-There is no default reset; add `hold_action: {action: perform-action, perform_action: counter.reset, target: {entity_id: counter.guests}}` if you want one.
+Hold opens more-info. There is no default reset; if you want one, your own `hold_action` replaces more-info: `hold_action: {action: perform-action, perform_action: counter.reset, target: {entity_id: counter.guests}}`.
 
 ```yaml
 type: custom:slabton-card
@@ -239,7 +239,7 @@ attributes `minimum` / `maximum`, then 0 / 100. Dragging the handle to set a val
 Two sources:
 
 - **`timer.*`** (Home Assistant timer, shared by all devices). The bar drains from the full duration to zero.
-  Tap starts, or pauses a running timer. Hold cancels.
+  Tap starts, or pauses a running timer. Hold cancels. Double tap opens more-info (the tap waits 300 ms to tell a double tap apart).
 - **`input_datetime.*` with a date, or `input_date.*`** (set `mode: timer`): countdown to that point in time.
   The bar is full from `timer.span` days left and drains to the target. Tap opens more-info.
   An `input_datetime` with time only is not supported (shown as `–` with a console warning).

@@ -139,6 +139,7 @@ describe("timer start and end actions", () => {
     { [TIMER]: state },
   );
   const calls = (hass) => hass.callService.mock.calls.map(([domain, service]) => `${domain}.${service}`);
+  const DOUBLE_TAP_WAIT_MS = 300;
   const swipe = (el, from, to) => {
     mockRect(q(el, ".rail"), { left: 0, width: 200 });
     const handle = q(el, ".handle");
@@ -150,6 +151,7 @@ describe("timer start and end actions", () => {
   it("runs the start action before timer.start on a tap", () => {
     const { el, hass } = setup(idleState());
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS); // the tap waits for a possible double tap (more-info)
     expect(calls(hass)).toEqual(["climate.turn_on", "timer.start"]);
     expect(hass.callService).toHaveBeenNthCalledWith(1, "climate", "turn_on", {}, { entity_id: CLIMATE });
   });
@@ -157,12 +159,14 @@ describe("timer start and end actions", () => {
   it("does not run the start action again when a paused timer resumes", () => {
     const { el, hass } = setup(pausedState());
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.start"]);
   });
 
   it("runs only timer.start without a start action", () => {
     const { el, hass } = setup(idleState(), { start_action: undefined });
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.start"]);
   });
 
@@ -175,6 +179,7 @@ describe("timer start and end actions", () => {
   it("pauses without the end action", () => {
     const { el, hass } = setup(activeState());
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.pause"]);
   });
 
@@ -363,6 +368,7 @@ describe("timer start and end actions", () => {
     const loop = { action: "perform-action", perform_action: "timer.start", target: { entity_id: TIMER } };
     const { el, hass } = setup(idleState(), { start_action: loop });
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.start"]);
   });
 
@@ -854,6 +860,17 @@ describe("state mode", () => {
     pointer(q(el, ".handle"), "pointerdown");
     vi.advanceTimersByTime(600);
     expect(hass.callService).toHaveBeenLastCalledWith("input_select", "select_option", { option: "off" }, { entity_id: SELECT });
+  });
+
+  it("opens more-info on hold by default, without a service call", () => {
+    const { el, hass } = create({});
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    pointer(q(el, ".handle"), "pointerdown");
+    vi.advanceTimersByTime(600);
+    pointer(q(el, ".handle"), "pointerup");
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
   });
 
   it("runs the double tap action instead of the tap action", () => {
@@ -1436,6 +1453,7 @@ describe("timer mode", () => {
     const root = q(el, ".root");
     expect(root.classList.contains("expired")).toBe(true);
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(300); // a tap waits for a possible double tap (more-info)
     expect(root.classList.contains("expired")).toBe(false);
     expect(hass.callService).not.toHaveBeenCalled();
     vi.advanceTimersByTime(60000);
@@ -1459,14 +1477,28 @@ describe("timer mode", () => {
   it("starts, pauses and cancels the Home Assistant timer", () => {
     const { el, hass } = create({ entity: TIMER }, { [TIMER]: idleTimer() });
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(300); // a tap waits for a possible double tap (more-info)
     expect(hass.callService).toHaveBeenLastCalledWith("timer", "start", {}, { entity_id: TIMER });
     el.hass = withState(hass, TIMER, "active", running(300000).attributes);
     vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(300);
     expect(hass.callService).toHaveBeenLastCalledWith("timer", "pause", {}, { entity_id: TIMER });
     pointer(q(el, ".handle"), "pointerdown");
     vi.advanceTimersByTime(600);
     expect(hass.callService).toHaveBeenLastCalledWith("timer", "cancel", {}, { entity_id: TIMER });
+  });
+
+  it("opens more-info on a double tap, without a timer service call", () => {
+    const { el, hass } = create({ entity: TIMER }, { [TIMER]: idleTimer() });
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".handle"));
+    vi.advanceTimersByTime(100);
+    tap(q(el, ".handle"));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
   });
 
   it("renders bar_text and info with translated placeholders", () => {

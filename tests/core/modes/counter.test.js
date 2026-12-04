@@ -85,13 +85,13 @@ describe("view", () => {
 });
 
 describe("behaviour", () => {
-  it("increments on tap, decrements on double tap and never resets by default", () => {
+  it("increments on tap, decrements on double tap, opens more-info on hold and never resets by default", () => {
     const actions = defaultActions(cfg());
     expect(actions.tap_action).toEqual({
       action: "perform-action", perform_action: "counter.increment", target: { entity_id: ENTITY },
     });
     expect(actions.double_tap_action.perform_action).toBe("counter.decrement");
-    expect(actions.hold_action).toEqual({ action: "none" });
+    expect(actions.hold_action).toEqual({ action: "more-info" });
   });
 
   it("is read-only", () => {

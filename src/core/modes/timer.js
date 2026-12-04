@@ -200,7 +200,8 @@ export function defaultActions(config, stateObj) {
   if (sourceOf(config) !== TIMER_SOURCE.HA) return infoActions();
   return {
     tap_action: timerService(config, stateObj?.state === TIMER_STATUS.ACTIVE ? "pause" : "start"),
-    double_tap_action: { action: ACTION.NONE },
+    // Hold is taken (cancel), so more-info sits on the double tap.
+    double_tap_action: { action: ACTION.MORE_INFO },
     hold_action: timerService(config, "cancel"),
   };
 }

@@ -26,6 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Handle text outside the bar: `handle_text_position` (`inside` default, `outside` follows the handle, `outside-fixed` stays at a fixed place set by `handle_text_align`, `start`, `center`, `end`, default `end`). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning. The text color and size come from the new `text.handle_label` (`font_size` 8 to 48, `color`), else the bar text size and the card text color. Docs: *Text placement*, *Text appearance*.
 - Battery charge flow: `bar.charging_entity` names an entity whose state runs a light band over the fill while the battery charges (`on` / `charging`: forward) or discharges (`discharging`: backward); every other state is calm. Only with `mode: value` or `bar.entity`, not with `stickshift`. Quick start tile Battery asks for it as an optional second question. Visual editor field in section Bar, docs: *Charge flow*.
 
+- `target.placement: center` puts the target mark in the middle of the bar as a crosshair with a ring: the line across the bar reaches both edges (horizontal bar: above and below; vertical: left and right), the second line runs along the bar. `target.position` is ignored there. Docs: *Target marker*.
+
 ### Fixed
 
 - The visual editor's drag switch for a light or player bar also shows when `bar.entity` names the card's own entity (the config already allowed setting then).
@@ -47,6 +49,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Visual editor cleanup: the field "Value profile" (`preset`) shows only when the config already sets `preset` (flat or in `bar`); the YAML key works as before. The option `mode` moved from the main list into the collapsed section **Advanced** directly below the entity. For a light or player bar (settable attribute) the `min` / `max` boxes are limited to 0 to 100.
 - Quick start: the tiles Thermometer and Battery write `min`, `max`, `unit`, `decimals` and `icon` out instead of `preset:` (same look). The values are explicit: when you change the entity to an `input_number` / `number` or set `bar.attribute` afterwards, adjust or delete `min` and `max`. The picker shows the question as the label of the entity field (no second "Entity" line, no hint line); the tile Balance is named "Balance / positive-negative" (German "Balance / Positiv-Negativ"). Docs: *Quick start in the visual editor*, *Mode `state`* (hint on setting an attribute).
 - Internal: `flowBand` of the charge flow takes default arguments instead of an `undefined` placeholder; the picker button color has no hard-coded fallback. No change in look.
+- **Visible change for existing cards:** hold opens more-info where the card had no hold action of its own: state (without `hold_reverse`) and counter. Timer: more-info on double tap, hold still cancels the timer. A `hold_action` / `double_tap_action` of your own wins; `none` switches it off. Lock unchanged.
+- Timer tap waits 300 ms, so a double tap can be told apart from a single tap; start or pause runs after that delay.
+- **Visible change for cards with `handle_overhang`:** the handle sticks out at the end it stands at, and the bar (background and border) is drawn longer by half the handle length at the opposite end (shared between both ends by the handle position, so the total length stays the same). Fill, scale, ticks, labels and the value range stay on the handle track. Without `handle_overhang` nothing changes.
 
 ## [1.3.0] - 2026-11-24
 
