@@ -278,7 +278,7 @@ handle_text_align: start
 - `bar_text_halign` ist Alias von `bar_text_align` (für das Paar mit `bar_text_valign`). Sind beide gesetzt, gewinnt `bar_text_align`. Nicht im visuellen Editor.
 - Der Text steht am Ende seines Platzes, der Griff kann ihn daher verdecken, wenn der Wert nahe an diesem Ende liegt. Die Textfarbe folgt dem Platz: Text am unteren Ende wechselt früher zur Füllung, am oberen später. Eine explizite `text.bar.color` gewinnt weiter.
 - Die Timer-Info (`.info`) teilt sich den Rand der Bar mit dem Bar-Text: sie hat Vorrang, der Bar-Text weicht nicht aus (wie bisher).
-- Ohne `bar_text_align` / `bar_text_valign` (oder mit `center`) bleibt der Text, wo er war.
+- **Mittiger Text weicht dem Griff aus:** Mit `center` (Standard) steht der Text nicht unter dem Griff. Er rückt auf den längeren freien Teil der Bar, die Seite, die vom Griff abgewandt ist, mit oder ohne `handle_overhang`. Die Seite wechselt in der Mitte: Liegt der Griff in einer Hälfte, steht der Text in der anderen; genau in der Mitte rechts bzw. unten. Ist der Text länger als der freie Teil, wird er mit Auslassungszeichen gekürzt. Senkrechte Bars genauso, oben und unten. Eine Karte ohne sichtbaren Griff (`handle_shape: none` mit `handle_content: none`) verschiebt den Text nicht.
 
 **Griff-Text** (`handle_text_position`, `handle_text_align`):
 
@@ -380,7 +380,7 @@ target:
 
 ## Griff ohne Form
 
-`handle_shape: none` lässt nur Text oder Icon des Griffs an seiner Position stehen. Es gibt keine Fläche, keinen Ring, keinen Schatten und keine Bedienung.
+`handle_shape: none` lässt nur Text oder Icon des Griffs an seiner Position stehen. Es gibt keine Fläche, keinen Ring, keinen Schatten und keine Ziehbedienung.
 
 ```yaml
 type: custom:slabton-card
@@ -390,7 +390,8 @@ handle_shape: none
 handle_content: text
 ```
 
-- Der Griff dient nur der Anzeige: Er lässt sich nicht ziehen, hat keine Aktion für Tippen, Halten, Doppeltippen oder Pfeiltasten und keinen Tab-Stopp.
+- Der Griff dient nur der Anzeige: Er lässt sich nicht ziehen, hat keine Pfeiltasten-Aktion und keinen Tab-Stopp.
+- Dafür nimmt die Bar die Zeigeraktionen an: Tippen, Doppeltippen und Halten führen die Aktionen der Karte aus (Standard: more-info), und die Bar zeigt einen Zeiger als Cursor. Die ganze Bar ist die Tippfläche, nicht nur der Griff; eine Aktion wie `call-service` lässt sich daher leicht versehentlich auslösen. Nur Maus und Touch: die Bar ist kein Tab-Stopp, Tastaturnutzer erreichen diese Aktionen nicht. Schalter (`switches:`) in der Bar behalten ihre eigenen Tipps und Tasten.
 - Bedienhilfen erhalten den Kartennamen und den Wert als Bezeichnung eines Bildes, zum Beispiel „Akku: 80 %“. Mit `target:` steht der Zielwert in der Bezeichnung mit.
 - Text und Icon nehmen `button_color`, sonst `text_color`, sonst die Textfarbe des Themes.
 - Nicht kombinierbar mit `stickshift` (dessen Punkte sind die Griffpositionen) oder mit `handle_position: switch`. Beides gibt eine Warnung aus und setzt die Form auf `round` zurück.

@@ -29,6 +29,7 @@ export const DOUBLE_TAP_MS = 300;
  * @property {(frac: number) => void} [onDragEnd] - final position on release
  * @property {() => void} [onDragCancel] - pointercancel during a drag
  * @property {(step: 1 | -1) => void} [onStep] - arrow keys, direction already mapped
+ * @property {(event: Event) => boolean} [ignore] - true for an event that belongs to a control inside `handle` (it takes no part)
  */
 
 /** Single tap with optional double-tap detection. */
@@ -63,6 +64,7 @@ function createKeyHandler(opts, horizontal) {
   const forward = horizontal ? "ArrowRight" : "ArrowUp";
   const backward = horizontal ? "ArrowLeft" : "ArrowDown";
   return (event) => {
+    if (opts.ignore?.(event)) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       opts.onTap?.();
@@ -117,7 +119,7 @@ function createPointerTracker(opts, horizontal, tapDetector) {
   }
 
   function onDown(event) {
-    if (gesture || (event.button != null && event.button !== 0)) return;
+    if (gesture || opts.ignore?.(event) || (event.button != null && event.button !== 0)) return;
     gesture = {
       id: event.pointerId, x: event.clientX, y: event.clientY,
       dragging: false, held: false, cancelled: false, frac: null, holdTimer: null,

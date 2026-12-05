@@ -277,7 +277,7 @@ handle_text_align: start
 - `bar_text_halign` is an alias of `bar_text_align` (for the pair with `bar_text_valign`). If both are set, `bar_text_align` wins. Not in the visual editor.
 - The text is placed at its end, so the handle may cover it where the value is near that end. The text color follows the place: text at the low end turns to the fill earlier, at the high end later. An explicit `text.bar.color` still wins.
 - The timer info (`.info`) shares the edge of the bar with bar text: it has priority and the bar text does not step aside (as before).
-- Without `bar_text_align` / `bar_text_valign` (or with `center`) the text stays where it was.
+- **Centered text steps aside from the handle:** with `center` (the default) the text does not stand under the handle. It moves to the longer free part of the bar, on the side away from the handle, with or without `handle_overhang`. The side switches at the middle: a handle in one half puts the text in the other half; exactly centred, the text goes right or bottom. A text longer than the free part is cut with an ellipsis. Vertical bars work the same, top and bottom. A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text.
 
 **Handle text** (`handle_text_position`, `handle_text_align`):
 
@@ -379,7 +379,7 @@ target:
 
 ## Handle without shape
 
-`handle_shape: none` keeps only the text or icon of the handle, at its position. There is no surface, ring or shadow, and no control.
+`handle_shape: none` keeps only the text or icon of the handle, at its position. There is no surface, ring or shadow, and no drag control.
 
 ```yaml
 type: custom:slabton-card
@@ -389,7 +389,8 @@ handle_shape: none
 handle_content: text
 ```
 
-- The handle is display only: it cannot be dragged, has no tap, hold, double tap or arrow key action, and no tab stop.
+- The handle is display only: it cannot be dragged, has no arrow key action, and no tab stop.
+- The bar takes the taps instead: tap, double tap and hold run the card's actions (default: more-info), and the bar shows a pointer cursor. The whole bar is the tap area, not only the handle, so an action such as `call-service` can be triggered by mistake. Pointer and touch only: the bar is no tab stop, keyboard users do not reach these actions. Switches in the bar (`switches:`) keep their own taps and keys.
 - Screen readers get the card name and the value as the label of an image, for example "Battery: 80 %". With a `target:` the target value is in the label too.
 - The text and the icon take `button_color`, else `text_color`, else the theme text color.
 - Not combinable with a `stickshift` (its points are the handle positions) or with `handle_position: switch`. Either one logs a warning and sets the shape back to `round`.

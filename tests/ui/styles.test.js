@@ -116,6 +116,39 @@ describe("bar text placement css", () => {
   });
 });
 
+describe("bar text dodges the handle (centered placement)", () => {
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+  const horizontal = ".o-h:not(.bt-a-start):not(.bt-a-end):not(.no-handle) .bar-text";
+  const vertical = ".o-v:not(.bt-v-start):not(.bt-v-end):not(.no-handle) .bar-text";
+
+  it("switches the side from the handle position: 1 in the far half, 0 in the near half", () => {
+    expect(css).toContain("--slabton-bt-s: clamp(0, calc((var(--slabton-e, 0) - 0.5) * 1000), 1)");
+  });
+
+  it("computes the handle centre on the fill track, with the width of the box (length minus the borders)", () => {
+    expect(css).toContain("--slabton-bt-c: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-e, 0) * (calc(var(--slabton-length) - 2 * var(--slabton-border-width)) - 2 * var(--slabton-pad) - var(--slabton-hl)))");
+  });
+
+  it("keeps the strip beside the handle in a horizontal bar: padding left while the handle is left, right while it is right", () => {
+    const rule = ruleOf(horizontal);
+    expect(rule).toContain("padding-left: calc(12px + (1 - var(--slabton-bt-s)) * (var(--slabton-bt-c) + var(--slabton-hl) / 2))");
+    expect(rule).toContain("padding-right: calc(12px + var(--slabton-bt-s) * (");
+  });
+
+  it("does the same top / bottom in a vertical bar", () => {
+    const rule = ruleOf(vertical);
+    expect(rule).toContain("padding-top: calc(12px + (1 - var(--slabton-bt-s)) * (var(--slabton-bt-c) + var(--slabton-hl) / 2))");
+    expect(rule).toContain("padding-bottom: calc(12px + var(--slabton-bt-s) * (");
+  });
+
+  it("leaves a text pushed to a side (start / end) to the old fixed room: the handle may cover it there", () => {
+    expect(css).not.toContain(".bt-a-start .bar-text { justify-content: flex-start; padding-left: calc(");
+    expect(ruleOf(".o-h .bar-text")).toContain("padding: 0 calc(var(--slabton-hl) + 12px)");
+    expect(ruleOf(".o-v .bar-text")).toContain("padding: calc(var(--slabton-hl) + 12px) 0");
+  });
+});
+
 describe("handle text outside css", () => {
   it("sizes and colors the outside label by its own variables, falling back to the bar text size", () => {
     const css = buildCss();

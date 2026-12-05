@@ -135,6 +135,12 @@ describe("bar text placement classes", () => {
     expect(rootClasses(normalizeConfig({ ...text, bar_text_align: "center", bar_text_valign: "center" }))).not.toMatch(/\bbt-/);
   });
 
+  it("marks a card whose handle shows nothing (shape none, content none), so the centered text does not dodge it", () => {
+    expect(rootClasses(normalizeConfig({ ...text, handle_shape: "none", handle_content: "none" }))).toMatch(/\bno-handle\b/);
+    expect(rootClasses(normalizeConfig({ ...text, handle_shape: "none", handle_content: "icon" }))).not.toMatch(/\bno-handle\b/);
+    expect(rootClasses(normalizeConfig({ ...text, handle_content: "none" }))).not.toMatch(/\bno-handle\b/);
+  });
+
   it("adds one class per axis that is not centered", () => {
     const classes = rootClasses(normalizeConfig({ ...text, bar_text_align: "start", bar_text_valign: "end" })).split(" ");
     expect(classes).toContain("bt-a-start");

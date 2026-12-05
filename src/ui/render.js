@@ -270,6 +270,8 @@ export function rootClasses(config) {
   if (config.allow_unavailable_actions) classes.push("allow-actions");
   if (config.bar_state_color) classes.push("bar-state");
   if (config.stickshift) classes.push("sx-on");
+  // Nothing of the handle shows (no shape, no text or icon): the centered bar text has nothing to dodge.
+  if (config.handle_shape === HANDLE_NONE && config.handle_content === "none") classes.push("no-handle");
   if (config.bar_segments) classes.push("seg-on");
   classes.push(...barTextClasses(config));
   return classes.join(" ");
@@ -392,6 +394,7 @@ export function renderCard(shadow, config, css) {
     root: q(".root"),
     rail: q(".rail"),
     handle: q(".handle"),
+    bar: q(".bar"),
     content: q(".content"),
     icon: q(".h-icon"),
     text: q(".h-text"),

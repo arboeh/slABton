@@ -11,7 +11,7 @@
  */
 
 import { VERSION } from "../version.js";
-import { normalizeConfig } from "../core/config.js";
+import { HANDLE_NONE, normalizeConfig } from "../core/config.js";
 import {
   ACTION, ANIMATION_PULSE, CARD_SIZE, CARD_UNIT_PX, GRID, GRID_FIT_TOLERANCE_PX, MODE, NOTICE, TICK_MS, hasAction,
 } from "../core/constants.js";
@@ -636,9 +636,12 @@ export class SlabtonCard extends HTMLElement {
     const horizontal = config.orientation === "horizontal";
     const common = { horizontal, reversed: config.direction === "rtl" };
 
+    // Without a handle shape the bar itself takes the taps (a handle that is no control cannot).
     this._interactions.push(createInteraction({
       ...common,
-      handle,
+      handle: config.handle_shape === HANDLE_NONE ? this._refs.bar : handle,
+      // The switches sit inside the bar: their taps and keys are theirs alone.
+      ignore: (event) => Boolean(event.target?.closest?.(".sw")),
       rail,
       handleLength: handleDimensions(config).along,
       isDraggable: () => !this._blocked && this._mode.isDraggable(config, this._stateObj()),

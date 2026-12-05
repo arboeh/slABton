@@ -2142,11 +2142,55 @@ describe("handle_shape none on the card", () => {
     expect(q(el, ".root").style.getPropertyValue("--slabton-e")).toBe("0.4");
   });
 
-  it("does nothing on a tap and ignores the keyboard", () => {
+  it("sets no value on a tap on the handle and ignores the keyboard (it is no control)", () => {
     const { el, hass } = setup();
     tap(q(el, ".handle"));
     q(el, ".handle").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     vi.advanceTimersByTime(1000);
     expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("opens more-info on a tap on the bar (the bar takes the taps)", () => {
+    const { el, hass } = setup();
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".bar"));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("leaves the taps on a switch to the switch (they do not reach the bar)", () => {
+    const { el } = create(
+      { entity: BAR, mode: "value", min: 0, max: 100, handle_shape: "none", handle_content: "text", switches: { end: { icon: "mdi:power", name: "Sw" } } },
+      { [BAR]: makeState(BAR, "40", {}) },
+    );
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".sw"));
+    q(el, ".sw").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).not.toHaveBeenCalled();
+  });
+
+  it("does not drag from the bar", () => {
+    const { el, hass } = setup();
+    pointer(q(el, ".bar"), "pointerdown", { clientX: 10 });
+    pointer(q(el, ".bar"), "pointermove", { clientX: 80 });
+    pointer(q(el, ".bar"), "pointerup", { clientX: 80 });
+    vi.advanceTimersByTime(1000);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("keeps the bar of a card with a handle shape as before (no taps on the bar)", () => {
+    const { el } = create(
+      { entity: BAR, mode: "value", min: 0, max: 100 },
+      { [BAR]: makeState(BAR, "40", {}) },
+    );
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".bar"));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).not.toHaveBeenCalled();
   });
 });

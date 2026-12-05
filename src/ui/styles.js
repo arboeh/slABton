@@ -266,7 +266,8 @@ function handleNoneCss() {
       pointer-events: none; cursor: default; background: transparent; box-shadow: none;
       --slabton-none-ink: var(--slabton-text-color, var(--primary-text-color, #212121));
       color: var(--slabton-button-color, var(--slabton-none-ink));
-    }`;
+    }
+    .root.shape-none .bar { cursor: pointer; }`;
 }
 
 /** Variables of the stickshift layer: point size and opacity and the gate; colors only when configured. */
@@ -481,6 +482,29 @@ function stickshiftGateCss(d, gate, ink) {
     }
     .o-h .sxs-square .sx-seg { left: calc(var(--slabton-sx-a, 0) * 100% + var(--slabton-sx-pl) / 2); width: max(0px, calc((var(--slabton-sx-b, 1) - var(--slabton-sx-a, 0)) * 100% - var(--slabton-sx-pl))); }
     .o-v .sxs-square .sx-seg { top: calc(var(--slabton-sx-a, 0) * 100% + var(--slabton-sx-pl) / 2); height: max(0px, calc((var(--slabton-sx-b, 1) - var(--slabton-sx-a, 0)) * 100% - var(--slabton-sx-pl))); }`;
+}
+
+/**
+ * Centered `bar_text` dodges the handle: the text box (the bar's own length, without the overhang) keeps the free strip on the longer
+ * side of the handle and the text stands in the middle of that strip. The handle centre in box coordinates is
+ * `pad + hl / 2 + e * (W - 2 * pad - hl)` (the same track as the fill edge, `W` = length minus the borders); `--slabton-bt-s` is 1 while
+ * the handle is in the far half (text goes to the near side), else 0. `start` / `end` placements are left alone: the handle may cover them.
+ * Padding is the room: the strip's far side keeps `TEXT_END_GAP_PX`, the handle side the handle's half length plus the distance to the centre.
+ */
+function textDodgeCss() {
+  const gap = `${TEXT_END_GAP_PX}px`;
+  const width = "calc(var(--slabton-length) - 2 * var(--slabton-border-width))";
+  const centre = `calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-e, 0) * (${width} - 2 * var(--slabton-pad) - var(--slabton-hl)))`;
+  return `
+    .root { --slabton-bt-s: clamp(0, calc((var(--slabton-e, 0) - 0.5) * 1000), 1); --slabton-bt-c: ${centre}; }
+    .o-h:not(.bt-a-start):not(.bt-a-end):not(.no-handle) .bar-text {
+      padding-left: calc(${gap} + (1 - var(--slabton-bt-s)) * (var(--slabton-bt-c) + var(--slabton-hl) / 2));
+      padding-right: calc(${gap} + var(--slabton-bt-s) * (${width} - var(--slabton-bt-c) + var(--slabton-hl) / 2));
+    }
+    .o-v:not(.bt-v-start):not(.bt-v-end):not(.no-handle) .bar-text {
+      padding-top: calc(${gap} + (1 - var(--slabton-bt-s)) * (var(--slabton-bt-c) + var(--slabton-hl) / 2));
+      padding-bottom: calc(${gap} + var(--slabton-bt-s) * (${width} - var(--slabton-bt-c) + var(--slabton-hl) / 2));
+    }`;
 }
 
 /** Where along the bar (0..1 of the value) the centre of the bar text lies: the default middle, near the low-value or the high-value end. */
@@ -839,6 +863,7 @@ export function buildCss() {
     .o-h .bar-text { inset: 0 var(--slabton-bar-b, 0px) 0 var(--slabton-bar-a, 0px); padding: 0 calc(var(--slabton-hl) + 12px); }
     .o-v .bar-text { inset: var(--slabton-bar-a, 0px) 0 var(--slabton-bar-b, 0px) 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }
     ${textPlacementCss()}
+    ${textDodgeCss()}
     .o-h .info { top: 0; bottom: 0; left: var(--slabton-bar-a, 0px); max-width: 40%; padding: 0 12px; }
     .o-h .info.info-right { left: auto; right: var(--slabton-bar-b, 0px); }
     .o-v .stage.has-info { flex-direction: column; align-items: center; gap: 6px; }
