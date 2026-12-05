@@ -43,8 +43,8 @@ bar_text: "{value}"
 - The bar is read-only with an attribute, except light `brightness` and media player `volume_level` with `mode: value`
   (see [Setting an attribute](configuration.md#setting-an-attribute)). `drag` has no effect, the handle keeps its normal actions. In the default
   `state` mode the handle sits on the measured value and cannot be dragged. Tap and keys still work.
-- The scale and the fill edge follow the handle track like in every mode: the tick of a value stands under the handle
-  centre at that value, and the fill ends there.
+- The scale, the target marker and the fill edge run over the whole bar: the tick of a value stands at that value on
+  the bar, and the fill ends there. The handle centre stays inset by half a handle at each end (see [Scale](#scale)).
 - Unit: `bar.unit` first, else the `unit_of_measurement` of the entity. Climate and cover entities have none, so
   set `bar.unit` (for example `"°C"` or `"%"`).
 - Range: `bar.min` / `bar.max` first, else the attributes `min_temp` / `max_temp`, else `min` / `max` of the
@@ -277,7 +277,7 @@ handle_text_align: start
 - `bar_text_halign` is an alias of `bar_text_align` (for the pair with `bar_text_valign`). If both are set, `bar_text_align` wins. Not in the visual editor.
 - The text is placed at its end, so the handle may cover it where the value is near that end. The text color follows the place: text at the low end turns to the fill earlier, at the high end later. An explicit `text.bar.color` still wins.
 - The timer info (`.info`) shares the edge of the bar with bar text: it has priority and the bar text does not step aside (as before).
-- **Centered text steps aside from the handle:** with `center` (the default) the text does not stand under the handle. It moves to the longer free part of the bar, on the side away from the handle, with or without `handle_overhang`. The side switches at the middle: a handle in one half puts the text in the other half; exactly centred, the text goes right or bottom. A text longer than the free part is cut with an ellipsis. Vertical bars work the same, top and bottom. A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text.
+- **Centered text steps aside from the handle:** with `center` (the default) the text does not stand under the handle. It moves to the longer free part of the bar, on the side away from the handle. The side switches at the middle: a handle in one half puts the text in the other half; exactly centred, the text goes right or bottom. A text longer than the free part is cut with an ellipsis. Vertical bars work the same, top and bottom. A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text.
 
 **Handle text** (`handle_text_position`, `handle_text_align`):
 
@@ -323,7 +323,7 @@ scale:
 | `labels_placement` | `inside` | `inside`: labels in the bar next to the ticks. `outside`: labels next to the bar, on the side `position` points to (top or left for `start` and `center`, bottom or right for `end`); no minimum thickness. Needs `labels: true`, otherwise ignored with a warning |
 
 - `scale: true` takes all defaults. `scale: false` or a missing block means off.
-- All modes: the ticks sit on the handle's travel (from the handle centre at the start to the handle centre at the end). The tick for value i/ticks stands exactly under the handle centre at that value, and the fill ends there. In state and lock each tick is exactly under the handle at its state. `direction: rtl` mirrors them. Without `handle_overhang` the travel is inset by half the handle at each end; with it, the travel covers the whole bar.
+- All modes: the ticks run over the whole bar, from its start edge to its end edge. The tick for value i/ticks stands at that value on the bar, and the fill ends there too. The handle centre travels inset by half a handle at each end, so near the ends the handle sits up to half a handle away from its tick; in state and lock the handle rests on its state's position on the handle track. `direction: rtl` mirrors them.
 - Clock: one tick per hour (24). With `clock.hour_format: "12"` there are 12 ticks, two hours apart. `auto` gives 24 ticks even in a 12-hour locale. An explicit `ticks` wins over both.
 - Invalid values are ignored with a console warning and the default applies. Unknown keys are warned about and ignored.
 - The key `enabled` exists only as the editor switch. In YAML it is warned about and ignored.
@@ -332,8 +332,9 @@ scale:
 - Order from the bar outwards: bar, ticks, labels. With ticks outside and labels inside, the labels sit in the bar on the side of the ticks, without tick marks in the bar.
 - `position: center` puts outside ticks and labels on the start side (top or left), because the middle of the bar has no outside.
 - The gap between the bar and outside labels follows the handle overhang, plus 3 px. Horizontal cards reserve height for the label font size (plus 3 px) and, for outside ticks, `size`. Vertical cards reserve no width: the dashboard column decides it. With ticks and labels outside, a vertical bar with the default `thickness` needs about 105 to 110 px plus the width of the longest label (an estimate). The default of 3 columns in a sections view (desktop) showed no cut-off in a check; narrower sections (2 columns, phone width) and long `states` names were not measured. If the card is cut off there, give it more columns in the layout (`grid_options.columns`) or use a thinner bar.
-- A handle that sticks out of the bar (`handle_size` larger than `thickness`, or `handle_overhang`) keeps 4 px of air to the card edge on top of the card padding, on the axes where it sticks out, and the card height counts it (such cards are 8 px higher). A vertical card whose handle plus padding is wider than 3 columns asks the sections view for more columns (`columns` and `min_columns`; `handle_size: 120` gets 4). The column width is estimated from a desktop section (34 px plus an 8 px gap); narrow sections such as a phone were not measured, and `border_width` is not counted. If the handle still pokes out of the card, set `grid_options.columns` yourself: your `grid_options` win.
+- A handle that sticks out of the bar (`handle_size` larger than `thickness`) keeps 4 px of air to the card edge on top of the card padding, on the axes where it sticks out, and the card height counts it (such cards are 8 px higher). A vertical card whose handle plus padding is wider than 3 columns asks the sections view for more columns (`columns` and `min_columns`; `handle_size: 120` gets 4). The column width is estimated from a desktop section (34 px plus an 8 px gap); narrow sections such as a phone were not measured, and `border_width` is not counted. If the handle still pokes out of the card, set `grid_options.columns` yourself: your `grid_options` win.
 - All modes: labels are centred on their tick, the first and the last one too. The outer labels can run past the ends of the bar into the card padding. The card clips them 18 px beyond the bar ends (plus the handle overhang); a label that reaches further is cut off. The label size is counted in the card height from `text.scale.font_size`, else from a `styles:` override (`--slabton-scale-label-size`), else 10 px; the tick length from a `styles:` override (`--slabton-scale-size`), else `size`, else 8 px. Only values in `px` ("14px") and `0` count, as CSS does not accept a bare number other than 0 as a size: "14", `em`, `rem`, `%`, `var()` and `calc()` are not counted, the default applies to the height. `text.scale.font_size` wins over `styles:` for the label size. The label itself still shows in the size you set.
+- Room for end labels: with `scale.labels` the bar keeps free on each side half the estimated width of the wider end label (horizontal) or half the font size (vertical). A bar without `length` is shortened by that room; a fixed `length` stays and the card grows instead.
 - Known limits of `scale.labels`: State names need `states` in the config (options of the entity are not used). With labels inside, long names or a large `scale.size` can overlap on thin bars; labels outside avoid that.
 - Visual editor: fields `ticks_placement` and `labels_placement` show `inside` while the scale is on, but `inside` is not stored.
 - Visual editor: default values are not stored (for the analog clock, `clock.face.ticks: true` stays out; `ticks: false` is kept). Under the form, hint lines name values the card ignores or clamps: colors it rejects, a `step` below `1e-9`, a `scale.size` above the bar thickness or below 2. A `scale.size` above the bar is set to the new thickness when `thickness` is lowered.
@@ -342,7 +343,7 @@ scale:
 
 ## Target marker
 
-A second, read-only value as a mark on the bar, for example a setpoint next to the measured temperature. The mark is a short crosshair with a small ring at the edge of the bar, under the handle at its value, and follows its entity.
+A second, read-only value as a mark on the bar, for example a setpoint next to the measured temperature. The mark is a short crosshair with a small ring at the edge of the bar, at its value on the bar (the same track as the scale), and follows its entity.
 
 ```yaml
 type: custom:slabton-card

@@ -41,7 +41,8 @@ BERLIN_ANALOG = {"display": "analog", "time_zone": "Europe/Berlin", "seconds": T
 SHOTS: dict[str, dict[str, Any]] = {
     # State and switches
     "state": {"entity": HEATING, "name": "Heating", "icon": "mdi:radiator", "states": STATES_WITH_ICONS},
-    "state-overhang": {"entity": HEATING, "name": "Overhang", "handle_overhang": True, "handle_shape": "oval", "states": STATES_WITH_ICONS},
+    # Name kept for the docs links (Schritt 6 renames it with them); the option behind it is gone, the handle now stays inside the bar.
+    "state-overhang": {"entity": HEATING, "name": "Oval handle", "handle_shape": "oval", "states": STATES_WITH_ICONS},
     "state-vertical": {"entity": HEATING, "name": "Vertical", "orientation": "vertical", "length": 180, "states": STATES_WITH_ICONS},
     "switches": {
         "entity": HEATING,

@@ -64,13 +64,12 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `header_align` | `start` | `start`, `center`, `end`: where icon and name sit in the header line |
 | `orientation` | `horizontal` | `horizontal`, `vertical` |
 | `direction` | `ltr` | `ltr`, `rtl` |
-| `length` | 0 | Bar length in px (0 = full width; vertical default 160) |
+| `length` | 0 | Bar length in px (0 = full width; vertical default 160), or a percent text such as `"80%"` of the card width (horizontal only, 1 to 100). Scale labels at the bar ends keep room, see [Scale](appearance.md#scale) |
 | `thickness` | 48 | Bar thickness in px (12 to 200) |
 | `handle_size` | 40 | Handle size in px |
 | `handle_shape` | `round` | `round`, `oval`, `square`, `none` (only the text or icon, no control, see [Handle without shape](appearance.md#handle-without-shape)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % for `fixed` |
-| `handle_overhang` | `false` | Handle centre travels edge to edge and sticks out at both ends; fill is empty at 0 and full at 100; at the end the handle has moved away from, the bar (background and border) is longer by half the handle length |
 | `handle_content` | `icon` (`text` in `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
 | `handle_text_position` | `inside` | `inside` (in the handle), `outside` (beside the bar, follows the handle), `outside-fixed` (beside the bar at a fixed place). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning, see [Text placement](appearance.md#text-placement) |
 | `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |

@@ -488,7 +488,7 @@ describe("setConfig", () => {
       expect(create({ orientation: "vertical", ...config }).el.getGridOptions()).toEqual(vertical);
     }
     expect(create({ thickness: 18, handle_size: 120 }).el.getGridOptions()).toEqual(horizontal);
-    expect(create({ orientation: "vertical", length: 400, handle_overhang: true }).el.getGridOptions()).toEqual(vertical);
+    expect(create({ orientation: "vertical", length: 400 }).el.getGridOptions()).toEqual(vertical);
   });
 
   it("widens a vertical card whose handle is wider than the default columns, and keeps it from shrinking below that", () => {
@@ -554,8 +554,8 @@ describe("setConfig", () => {
   it("ignores a handle smaller than the bar and uses the longer side of an oval handle", () => {
     const size = (config) => create({ orientation: "vertical", ...config }).el.getCardSize();
     expect(size({ thickness: 80, handle_size: 40 })).toBe(4); // no excess, need 186
-    expect(size({ thickness: 48, handle_size: 60, handle_overhang: true })).toBe(6); // round: 160 + 26 + 2 x (30 + 4) = 254
-    expect(size({ thickness: 48, handle_size: 60, handle_shape: "oval", handle_overhang: true })).toBe(6); // 290
+    expect(size({ thickness: 48, handle_size: 60 })).toBe(5); // round: 160 + 26 + 2 x (6 + 4) = 206
+    expect(size({ thickness: 48, handle_size: 60, handle_shape: "oval" })).toBe(5); // the oval length stays in the bar: 206
   });
 
   it("follows a config change with the masonry size", () => {
@@ -571,16 +571,21 @@ describe("setConfig", () => {
     expect(el.getGridOptions()).toEqual({ columns: 6, rows: "auto", min_columns: 3 });
   });
 
-  it("counts the overhang along the bar for the vertical masonry size", () => {
+  it("ignores the removed handle_overhang option for the vertical masonry size", () => {
     const base = { orientation: "vertical", thickness: 80, handle_size: 70 };
     expect(create(base).el.getCardSize()).toBe(4);
-    expect(create({ ...base, handle_overhang: true }).el.getCardSize()).toBe(6); // 160 + 26 + 2 x 35 = 256: 54 over 202
+    expect(create({ ...base, handle_overhang: true }).el.getCardSize()).toBe(4); // no room for a handle that stays in the bar
   });
 
-  it("does not let the overhang change a horizontal card", () => {
+  it("ignores the removed handle_overhang option for a horizontal card", () => {
     const { el } = create({ thickness: 48, handle_size: 40, handle_overhang: true });
     expect(el.getCardSize()).toBe(2);
     expect(el.getGridOptions().rows).toBe("auto");
+  });
+
+  it("fills the bar over its whole length: the fill edge is p of the bar, empty at the minimum and full at the maximum", () => {
+    const css = q(create({ entity: "sensor.t", mode: "value", min: 0, max: 100 }, { "sensor.t": makeState("sensor.t", "0") }).el, "style").textContent;
+    expect(css).toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%);");
   });
 
   it("returns a new grid object each time, so a caller cannot change the shared defaults", () => {

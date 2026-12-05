@@ -10,8 +10,8 @@ Weg zur früheren Optik stehen unter [Darstellung](appearance.md#material-3-opti
 ![Modus state](/assets/shots/state-light.png#only-light)
 ![Modus state](/assets/shots/state-dark.png#only-dark)
 
-![Modus state mit Griff-Überstand](/assets/shots/state-overhang-light.png#only-light)
-![Modus state mit Griff-Überstand](/assets/shots/state-overhang-dark.png#only-dark)
+![Modus state mit ovalem Griff](/assets/shots/state-overhang-light.png#only-light)
+![Modus state mit ovalem Griff](/assets/shots/state-overhang-dark.png#only-dark)
 
 Klick schaltet durch die Zustände. Halten öffnet More-Info (mit `hold_reverse: true` schaltet es stattdessen zurück). Ziehen rastet auf den nächsten Zustand ein.
 Zustände kommen aus `states:`, sonst aus der Entity (`options`, `hvac_modes`), sonst `off` / `on`.
@@ -28,12 +28,12 @@ states:
 hold_reverse: true
 ```
 
-Handle ragt an beiden Enden heraus (Füllung am ersten Zustand leer, am letzten voll):
+Ovaler Griff; der Griff bleibt in der Bar:
 
 ```yaml
 type: custom:slabton-card
 entity: input_select.heating_mode
-handle_overhang: true
+handle_shape: oval
 ```
 
 Mit `bar_state_color: true` färbt sich die ganze Bar in der Farbe des aktuellen Zustands, siehe [Zustandsfarbe](appearance.md#zustandsfarbe).

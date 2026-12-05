@@ -21,6 +21,8 @@ const POINT_OUTLINE_PERCENT = 18;
 const ELEVATION_1 = "0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15)";
 /** Ring in the card color around a filled handle (outside a stickshift), in px: keeps it apart from a fill of the same color. */
 const HANDLE_RING_PX = 2;
+/** Average glyph width of a scale label as a share of its font size (digits and short words), for the room of the end labels. */
+const SCALE_LABEL_CHAR_RATIO = 0.6;
 /** Material 3 tonal track: strength of the text color over the card color (surface container highest), in %. */
 const TRACK_TONE_PERCENT = 12;
 const TRACK_TONE = `color-mix(in srgb, var(--slabton-text-color, var(--primary-text-color, #212121)) ${TRACK_TONE_PERCENT}%, var(--card-background-color, #fff))`;
@@ -63,23 +65,12 @@ export function handleExtra(config) {
 }
 
 /**
- * How far the handle sticks out of the stage along the bar, on each end, in px: half its length with
- * `handle_overhang` (the centre travels edge to edge; the bar grows on the far side, see `barGrow`), never less than its excess
- * across the bar. It is the room the stage keeps free either way.
+ * How far the handle sticks out of the stage along the bar, on each end, in px: its excess across the bar (a handle
+ * thicker than the bar is wider than it, too) or the excess of an oval stickshift point. The handle itself stays inside the bar
+ * (flush with the bar ends at the minimum and the maximum), so a handle not larger than the bar needs no room.
  */
 export function handleOverhang(config) {
-  const { along } = handleDimensions(config);
-  return Math.max(config.handle_overhang === true ? along / 2 : 0, handleExtra(config), stickshiftOvalExcess(config));
-}
-
-/**
- * How far the bar reaches beyond the handle-centre track in total along the bar, in px: with `handle_overhang` half the handle
- * length, else zero. The handle sticks out at the end it stands at, the bar is longer at the other end: `--slabton-bar-a` (left / top)
- * is `--slabton-grow` (this) times the handle's screen position, `--slabton-bar-b` (right / bottom) the rest. Only the drawn bar grows: fill, ticks,
- * labels, marks and the value track keep their place on the handle-centre track.
- */
-export function barGrow(config) {
-  return config.handle_overhang === true ? handleDimensions(config).along / 2 : 0;
+  return Math.max(handleExtra(config), stickshiftOvalExcess(config));
 }
 
 /**
@@ -138,6 +129,36 @@ function outsideLabelsPx(config) {
 }
 
 /**
+ * Room the scale labels at the two bar ends need along the bar on each side, in px: a label is centred on its tick and would reach past
+ * the bar by half its extent along the bar. Horizontal that is half the width of the widest end label (estimated from its characters
+ * and font size), vertical half the font height (one line). With a stickshift the labels stand over the points on the handle-centre
+ * track, which already lies half a handle (plus `pad`) inside the bar: only the excess beyond that counts. Zero without labels.
+ */
+export function labelRoomAlong(config) {
+  const labels = config.scale?.labels;
+  if (!labels?.length) return 0;
+  const size = config.text?.scale?.font_size ?? stylePx(config, "--slabton-scale-label-size") ?? DEFAULT_SCALE_LABEL_SIZE;
+  const inset = config.stickshift ? trackInset(config) : 0;
+  if (config.orientation === "vertical") return Math.max(0, Math.ceil(size / 2) - inset);
+  const indexes = labels.map((label) => label.index);
+  const first = Math.min(...indexes);
+  const last = Math.max(...indexes);
+  const chars = Math.max(...labels.filter((label) => label.index === first || label.index === last).map((label) => [...String(label.text)].length));
+  return Math.max(0, Math.ceil((chars * size * SCALE_LABEL_CHAR_RATIO) / 2) - inset);
+}
+
+/** Distance of the handle-centre track from the bar end, in px: half the handle along the bar plus `pad` (see `buildVars`). */
+function trackInset(config) {
+  const { cross, along } = handleDimensions(config);
+  return Math.max(0, along / 2 + (config.thickness - cross) / 2 - config.border_width);
+}
+
+/** Room the stage keeps free at each end of the bar: the larger of the handle's overhang plus its gap and the end labels. */
+function stageRoomAlong(config) {
+  return Math.max(handleOverhang(config) + handleGapAlong(config), labelRoomAlong(config));
+}
+
+/**
  * Height the scale ticks outside the bar add to a horizontal card, in px: the tick length (`scale.size`, then a
  * `styles:` override in px, then the default; the same order as in `buildVars`). Zero for ticks inside.
  */
@@ -176,7 +197,7 @@ export function cardHeightPx(config) {
       + outsideTicksPx(config) + outsideLabelsPx(config) + outsideTargetPx(config) + outsideHandleTextPx(config);
   }
   const length = config.length > 0 ? config.length : DEFAULT_VERTICAL_LENGTH;
-  return length + cardChromePx(config) + 2 * (handleOverhang(config) + handleGapAlong(config));
+  return length + cardChromePx(config) + 2 * stageRoomAlong(config);
 }
 
 /** Variables for the configured `text:` options only; unset options keep the CSS default. */
@@ -291,27 +312,35 @@ function segmentVars(segments) {
   return vars;
 }
 
+/**
+ * `--slabton-length`: the px length or the default (100 % horizontal, a fixed length vertical). A percent length does not set it: the
+ * stage narrows to that share of the card (`--slabton-length-pct`) and the bar stays 100 % of it, so ticks and labels beside the bar follow.
+ */
+function barLengthCss(config, vertical) {
+  if (config.length > 0) return `${config.length}px`;
+  return vertical ? `${DEFAULT_VERTICAL_LENGTH}px` : "100%";
+}
+
 /** CSS custom properties derived from the config (name -> value). */
 export function buildVars(config) {
   const { cross, along } = handleDimensions(config);
   const vertical = config.orientation === "vertical";
   const square = config.handle_shape === "square";
   const barRadius = config.border_radius ?? (square ? Math.round(config.thickness * SQUARE_BAR_RADIUS_RATIO) : Math.round(config.thickness / 2));
-  // Overhang: the handle centre travels from edge to edge of the bar, so the handle sticks out half its length at the end it stands at;
-  // the bar is longer at the other end (`barGrow`, split by the handle position).
-  const overhang = config.handle_overhang === true;
-  const pad = overhang ? -along / 2 : (config.thickness - cross) / 2 - config.border_width;
+  // The handle stays inside the bar: flush with its ends at the minimum and the maximum (a thicker handle sticks out by `pad` < 0).
+  const pad = (config.thickness - cross) / 2 - config.border_width;
   const extra = handleExtra(config);
 
   const vars = {
-    "--slabton-length": config.length > 0 ? `${config.length}px` : (vertical ? `${DEFAULT_VERTICAL_LENGTH}px` : "100%"),
+    "--slabton-length": barLengthCss(config, vertical),
+    "--slabton-label-room": `${labelRoomAlong(config)}px`,
+    "--slabton-length-pct": String(!vertical && config.length_percent > 0 ? config.length_percent : 100),
     "--slabton-thickness": `${config.thickness}px`,
     "--slabton-hc": `${cross}px`,
     "--slabton-hl": `${along}px`,
     "--slabton-pad": `${pad}px`,
-    "--slabton-grow": `${barGrow(config)}px`,
-    // Room the stage keeps free for the handle: along the bar the larger of overhang and
-    // the handle's excess over the bar, across the bar the excess only.
+    // Room the stage keeps free for the handle: along the bar its excess over the bar (or an oval stickshift point's),
+    // across the bar the excess only.
     "--slabton-overhang": `${handleOverhang(config)}px`,
     "--slabton-cross-extra": `${extra}px`,
     // Air between the handle and the card edge where it sticks out (the stage padding adds it; ticks keep using the two above).
@@ -377,10 +406,10 @@ function scaleLabelCss() {
 }
 
 /**
- * Margin along the bar of the containers outside the bar: border, handle padding and half the handle length,
- * the handle-centre track (all modes: marks and labels stand over the handle positions, like the fill edge).
+ * Margin along the bar of the containers outside the bar: the border only, so ticks, labels and the target mark
+ * run over the whole bar (padding box) like the fill edge: the first at its start, the last at its end.
  */
-const OUTSIDE_TRACK = "calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2)";
+const OUTSIDE_TRACK = "var(--slabton-border-width)";
 
 /**
  * Labels outside the bar (`scale.labels_placement: outside`). The stage becomes a grid with the labels and the
@@ -485,7 +514,7 @@ function stickshiftGateCss(d, gate, ink) {
 }
 
 /**
- * Centered `bar_text` dodges the handle: the text box (the bar's own length, without the overhang) keeps the free strip on the longer
+ * Centered `bar_text` dodges the handle: the text box (the bar's own length) keeps the free strip on the longer
  * side of the handle and the text stands in the middle of that strip. The handle centre in box coordinates is
  * `pad + hl / 2 + e * (W - 2 * pad - hl)` (the same track as the fill edge, `W` = length minus the borders); `--slabton-bt-s` is 1 while
  * the handle is in the far half (text goes to the near side), else 0. `start` / `end` placements are left alone: the handle may cover them.
@@ -765,18 +794,13 @@ export function buildCss() {
       font-size: calc(1em * var(--slabton-unit-size, ${DEFAULT_UNIT_SIZE}));
       opacity: var(--slabton-unit-opacity, ${DEFAULT_UNIT_OPACITY});
     }
-    /* handle_overhang: the bar reaches past the handle-centre track by --slabton-bar-a (left / top) and --slabton-bar-b (right / bottom);
-       the start side of the value range (fill, origin) is the left (rtl: right), vertical the bottom (rtl: top). */
-    .root { --slabton-bar-a: calc(var(--slabton-grow, 0px) * var(--slabton-e, 0)); --slabton-bar-b: calc(var(--slabton-grow, 0px) * (1 - var(--slabton-e, 0))); }
-    .o-h:not(.rev), .o-v.rev { --slabton-bar-s: var(--slabton-bar-a, 0px); --slabton-bar-t: var(--slabton-bar-b, 0px); }
-    .o-h.rev, .o-v:not(.rev) { --slabton-bar-s: var(--slabton-bar-b, 0px); --slabton-bar-t: var(--slabton-bar-a, 0px); }
     .root {
       display: flex; flex-direction: column; gap: 8px; align-items: stretch;
       color: var(--slabton-text-color, var(--primary-text-color, #212121));
-      /* Fill edge: on the handle-centre track (pad + hl/2 + p * travel), so the fill ends under the handle centre
-         and a tick of that value; with handle_overhang the track is the whole bar. 100% is the bar's padding box,
-         like for .rail and .scale. */
-      --slabton-ext: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-s, 0px) + var(--slabton-p, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-s, 0px) - var(--slabton-bar-t, 0px)));
+      /* Fill edge: p of the whole bar, so the bar is empty at the minimum and full at the maximum (the handle stays inside it).
+         It lies near, but not exactly under, the handle centre (at most pad + hl/2 off at the ends). 100% is the bar's padding box,
+         like for .rail and .scale. The start side of the value range (fill, origin) is the left (rtl: right), vertical the bottom (rtl: top). */
+      --slabton-ext: calc(var(--slabton-p, 0) * 100%);
     }
     .header { display: flex; align-items: center; gap: 8px; font-size: var(--slabton-header-size, 14px); font-weight: var(--slabton-header-weight, 500); opacity: var(--slabton-header-opacity, 1); }
     .header ha-icon { --mdc-icon-size: var(--slabton-header-icon-size, 20px); flex: none; color: var(--slabton-header-icon-color, inherit); }
@@ -788,8 +812,9 @@ export function buildCss() {
     .header.icon-right.align-end { justify-content: flex-start; }
     .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--slabton-header-color, inherit); }
     .stage { display: flex; justify-content: center; }
-    .o-h .stage { padding: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)) calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)); }
-    .o-v .stage { padding: calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)) calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)); }
+    /* Along the bar the stage keeps the larger of the handle overhang (plus its gap), the room of the end labels and, for a length in percent, the share of the card left free. */
+    .o-h .stage { padding: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)) max(calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)), var(--slabton-label-room, 0px), calc((100% - var(--slabton-length-pct, 100) * 1%) / 2)); }
+    .o-v .stage { padding: max(calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)), var(--slabton-label-room, 0px)) calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)); }
     /* The carrier is shifted by its own size times e, so its empty box reaches past the bar and widens the page on
        narrow screens. Clip along the main axis only: the stage padding keeps the handle overhang, the cross axis stays visible.
        The clip margin leaves room for the expired glow (14 px blur + 4 px spread, animations.js) at the bar ends. */
@@ -811,10 +836,8 @@ export function buildCss() {
     /* Stickshift: the bar itself is gone (no background, border or fill); the points, the gate and the handle stay on its track. */
     .root.sx-on .bar { background: none; border-color: transparent; }
     .root.sx-on .fill-clip { display: none; }
-    /* handle_overhang: the bar is longer than its length by the room of the handle (half its length) in total, split by the handle position:
-       more on the side the handle has moved away from. The negative margins keep its layout box (and the stage) as it was. */
-    .o-h .bar { width: calc(var(--slabton-length) + var(--slabton-bar-a, 0px) + var(--slabton-bar-b, 0px)); height: var(--slabton-thickness); margin-inline: calc(var(--slabton-bar-a, 0px) * -1) calc(var(--slabton-bar-b, 0px) * -1); }
-    .o-v .bar { height: calc(var(--slabton-length) + var(--slabton-bar-a, 0px) + var(--slabton-bar-b, 0px)); width: var(--slabton-thickness); margin-block: calc(var(--slabton-bar-a, 0px) * -1) calc(var(--slabton-bar-b, 0px) * -1); }
+    .o-h .bar { width: var(--slabton-length); height: var(--slabton-thickness); }
+    .o-v .bar { height: var(--slabton-length); width: var(--slabton-thickness); }
     .fill-clip { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--slabton-bar-radius) - var(--slabton-border-width)); pointer-events: none; }
     .fill {
       position: absolute; inset: 0;
@@ -830,7 +853,7 @@ export function buildCss() {
        (0.5) lies between the origin and the value, else 0. A bar_state_color bar is filled everywhere (1), the info at the bar
        start sits on the track (0) unless the whole bar is colored. */
     .root.org {
-      --slabton-ext0: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-s, 0px) + var(--slabton-o, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-s, 0px) - var(--slabton-bar-t, 0px)));
+      --slabton-ext0: calc(var(--slabton-o, 0) * 100%);
       --slabton-lo: min(var(--slabton-ext), var(--slabton-ext0));
       --slabton-hi: max(var(--slabton-ext), var(--slabton-ext0));
       --slabton-over-bar: clamp(0, calc(min(${TEXT_AT} - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - ${TEXT_AT}) * 1000), 1);
@@ -860,21 +883,29 @@ export function buildCss() {
     }
     .bar-text[hidden], .info[hidden] { display: none; }
     ${barTextCss()}
-    .o-h .bar-text { inset: 0 var(--slabton-bar-b, 0px) 0 var(--slabton-bar-a, 0px); padding: 0 calc(var(--slabton-hl) + 12px); }
-    .o-v .bar-text { inset: var(--slabton-bar-a, 0px) 0 var(--slabton-bar-b, 0px) 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }
+    .o-h .bar-text { inset: 0; padding: 0 calc(var(--slabton-hl) + 12px); }
+    .o-v .bar-text { inset: 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }
     ${textPlacementCss()}
     ${textDodgeCss()}
-    .o-h .info { top: 0; bottom: 0; left: var(--slabton-bar-a, 0px); max-width: 40%; padding: 0 12px; }
-    .o-h .info.info-right { left: auto; right: var(--slabton-bar-b, 0px); }
+    .o-h .info { top: 0; bottom: 0; left: 0; max-width: 40%; padding: 0 12px; }
+    .o-h .info.info-right { left: auto; right: 0; }
     .o-v .stage.has-info { flex-direction: column; align-items: center; gap: 6px; }
     .o-v .info { position: static; max-width: 100%; }
 
     .rail, .switches, .scale, .sx, .tgt { position: absolute; pointer-events: none; }
-    .o-h .rail { left: calc(var(--slabton-pad) + var(--slabton-bar-a, 0px)); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
-    .o-v .rail { top: calc(var(--slabton-pad) + var(--slabton-bar-a, 0px)); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
-    /* Switches, stickshift points (and ticks in state and lock) sit on the handle-centre track, so a mark is exactly under the handle at its value. */
-    .o-h .switches, .o-h .scale, .o-h .sx, .o-h .tgt { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-a, 0px)); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
-    .o-v .switches, .o-v .scale, .o-v .sx, .o-v .tgt { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-a, 0px)); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-a, 0px) - var(--slabton-bar-b, 0px)); }
+    .o-h .rail { left: var(--slabton-pad); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-v .rail { top: var(--slabton-pad); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    /* Switches and stickshift points sit on the handle-centre track, so a point is exactly under the handle at its state. */
+    .o-h .switches, .o-h .sx { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-v .switches, .o-v .sx { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    /* Scale and target mark run over the whole bar (padding box), like the fill edge: the first tick at the start, the last at the end. */
+    .o-h .scale, .o-h .tgt { left: 0; top: 0; height: 100%; width: 100%; }
+    .o-v .scale, .o-v .tgt { top: 0; left: 0; width: 100%; height: 100%; }
+    /* With a stickshift the points sit on the handle-centre track, so scale, labels and target mark take that track too: a label stands over its point. */
+    .o-h.sx-on .scale, .o-h.sx-on .tgt { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-v.sx-on .scale, .o-v.sx-on .tgt { top: calc(var(--slabton-pad) + var(--slabton-hl) / 2); height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }
+    .o-h.sx-on .scale-labels, .o-h.sx-on .scale-ticks, .o-h.sx-on .tgt-out { margin-inline: calc(${OUTSIDE_TRACK} + var(--slabton-pad) + var(--slabton-hl) / 2); }
+    .o-v.sx-on .scale-labels, .o-v.sx-on .scale-ticks, .o-v.sx-on .tgt-out { margin-block: calc(${OUTSIDE_TRACK} + var(--slabton-pad) + var(--slabton-hl) / 2); }
 
     /* Scale ticks (scale:): across the bar at the start, centre or end edge. */
     .tick { position: absolute; background: var(--slabton-scale-color, color-mix(in srgb, var(--slabton-text-color, var(--primary-text-color, #212121)) 45%, transparent)); }

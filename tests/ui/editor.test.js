@@ -1057,11 +1057,16 @@ describe("SlabtonCardEditor", () => {
 describe("bar_state_color switch", () => {
   const layoutSection = () => buildSchema({ entity: "input_select.a" }).find((item) => item.title === "Layout");
 
-  it("is a boolean field in the layout section, right after handle_overhang", () => {
+  it("is a boolean field in the layout section, right after handle_position", () => {
     const fields = layoutSection().schema.map((item) => item.name);
-    expect(fields.indexOf("bar_state_color")).toBe(fields.indexOf("handle_overhang") + 1);
+    expect(fields.indexOf("bar_state_color")).toBe(fields.indexOf("handle_position") + 1);
     const field = layoutSection().schema.find((item) => item.name === "bar_state_color");
     expect(field.selector).toEqual({ boolean: {} });
+  });
+
+  it("no longer offers the removed handle_overhang switch, nor a label for it", () => {
+    expect(layoutSection().schema.map((item) => item.name)).not.toContain("handle_overhang");
+    for (const lang of ["en", "de"]) expect(t(lang, "editor.handle_overhang")).toBe("editor.handle_overhang");
   });
 
   it("has a label in English and German", () => {
@@ -1069,7 +1074,7 @@ describe("bar_state_color switch", () => {
     expect(t("de", "editor.bar_state_color")).toBe("Ganze Bar in der Zustandsfarbe");
   });
 
-  it("stores the switch as given, on and off (like handle_overhang)", () => {
+  it("stores the switch as given, on and off", () => {
     const el = document.createElement("slabton-card-editor");
     el.setConfig({ entity: "input_select.a" });
     el._form = {};

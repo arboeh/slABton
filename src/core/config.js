@@ -68,6 +68,7 @@ export const DEFAULTS = {
   orientation: "horizontal",
   direction: "ltr",
   length: 0,
+  length_percent: 0,
   thickness: 48,
   handle_size: 40,
   handle_shape: "round",
@@ -359,23 +360,51 @@ function resolveHandleNone(layout, { stickshift }) {
   return { ...layout, handle_shape: DEFAULTS.handle_shape };
 }
 
+const LENGTH_PERCENT_RE = /^\s*(\d+(?:\.\d+)?)\s*%\s*$/;
+const MIN_LENGTH_PERCENT = 1;
+const MAX_LENGTH_PERCENT = 100;
+const ANY_PERCENT_RE = /%\s*$/;
+
+/**
+ * `length`: a number of px (0 = automatic), or a percent text such as "80%" of the card width of a horizontal bar.
+ * Vertical, the card height follows `length`, so a percent has nothing to refer to: it warns and falls back to automatic.
+ * @returns {{length: number, length_percent: number}} px and percent (0 = not set)
+ */
+function normalizeLength(value, orientation) {
+  const match = typeof value === "string" ? LENGTH_PERCENT_RE.exec(value) : null;
+  if (!match && typeof value === "string" && ANY_PERCENT_RE.test(value)) {
+    warn(`length "${value.trim()}" is not a percent between ${MIN_LENGTH_PERCENT} and ${MAX_LENGTH_PERCENT} and was ignored`);
+    return { length: DEFAULTS.length, length_percent: DEFAULTS.length_percent };
+  }
+  if (!match) return { length: toNumber(value, DEFAULTS.length, 0, 2000), length_percent: DEFAULTS.length_percent };
+  if (orientation === "vertical") {
+    warn("length in percent needs a horizontal bar (the card height follows length) and was ignored");
+    return { length: DEFAULTS.length, length_percent: DEFAULTS.length_percent };
+  }
+  const percent = Number(match[1]);
+  if (percent < MIN_LENGTH_PERCENT || percent > MAX_LENGTH_PERCENT) {
+    warn(`length "${value.trim()}" is outside ${MIN_LENGTH_PERCENT}% to ${MAX_LENGTH_PERCENT}% and was limited`);
+  }
+  return { length: DEFAULTS.length, length_percent: clamp(percent, MIN_LENGTH_PERCENT, MAX_LENGTH_PERCENT) };
+}
+
 /** Bar and handle geometry options. */
 function normalizeLayout(raw, mode) {
+  const orientation = pickEnum(raw.orientation, ORIENTATIONS, DEFAULTS.orientation, "orientation");
   return {
     header_position: pickEnum(raw.header_position, HEADER_POSITIONS, DEFAULTS.header_position, "header_position"),
     header_icon_position: pickEnum(
       raw.header_icon_position, HEADER_ICON_POSITIONS, DEFAULTS.header_icon_position, "header_icon_position",
     ),
     header_align: pickEnum(raw.header_align, HEADER_ALIGNS, DEFAULTS.header_align, "header_align"),
-    orientation: pickEnum(raw.orientation, ORIENTATIONS, DEFAULTS.orientation, "orientation"),
+    orientation,
     direction: pickEnum(raw.direction, DIRECTIONS, DEFAULTS.direction, "direction"),
-    length: toNumber(raw.length, DEFAULTS.length, 0, 2000),
+    ...normalizeLength(raw.length, orientation),
     thickness: toNumber(raw.thickness, DEFAULTS.thickness, MIN_THICKNESS, MAX_THICKNESS),
     handle_size: toNumber(raw.handle_size, DEFAULTS.handle_size, 8, 200),
     handle_shape: pickEnum(raw.handle_shape, HANDLE_SHAPES, DEFAULTS.handle_shape, "handle_shape"),
     handle_position: pickEnum(raw.handle_position, HANDLE_POSITIONS, DEFAULTS.handle_position, "handle_position"),
     fixed_position: toNumber(raw.fixed_position, DEFAULTS.fixed_position, 0, 100),
-    handle_overhang: raw.handle_overhang === true,
     handle_content: pickEnum(
       raw.handle_content, HANDLE_CONTENTS, defaultHandleContent(mode), "handle_content",
     ),

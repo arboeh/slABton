@@ -40,7 +40,6 @@
   "editor.handle_shape": "Handle shape",
   "editor.handle_position": "Handle position",
   "editor.fixed_position": "Fixed position in %",
-  "editor.handle_overhang": "Handle sticks out at both ends",
   "editor.bar_state_color": "Whole bar in the state color",
   "editor.no_frame": "No card frame (no border, shadow or background)",
   "editor.handle_content": "Handle content",

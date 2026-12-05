@@ -10,8 +10,8 @@ former look are in [Appearance](appearance.md#material-3-look).
 ![state mode](assets/shots/state-light.png#only-light)
 ![state mode](assets/shots/state-dark.png#only-dark)
 
-![state mode with handle overhang](assets/shots/state-overhang-light.png#only-light)
-![state mode with handle overhang](assets/shots/state-overhang-dark.png#only-dark)
+![state mode with oval handle](assets/shots/state-overhang-light.png#only-light)
+![state mode with oval handle](assets/shots/state-overhang-dark.png#only-dark)
 
 Click cycles through the states. Hold opens more-info (with `hold_reverse: true` it steps back instead). Dragging snaps to the nearest state.
 States come from `states:`, else from the entity (`options`, `hvac_modes`), else `off` / `on`.
@@ -28,12 +28,12 @@ states:
 hold_reverse: true
 ```
 
-Handle sticking out at both ends (fill is empty at the first state, full at the last):
+Oval handle; the handle stays inside the bar:
 
 ```yaml
 type: custom:slabton-card
 entity: input_select.heating_mode
-handle_overhang: true
+handle_shape: oval
 ```
 
 Color the whole bar in the color of the current state with `bar_state_color: true`, see [State color](appearance.md#state-color).

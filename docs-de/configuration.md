@@ -65,13 +65,12 @@ Optionen ein:
 | `header_align` | `start` | `start`, `center`, `end`: Lage von Icon und Name in der Header-Zeile |
 | `orientation` | `horizontal` | `horizontal`, `vertical` |
 | `direction` | `ltr` | `ltr`, `rtl` |
-| `length` | 0 | Bar-Länge in px (0 = volle Breite; vertikal Standard 160) |
+| `length` | 0 | Bar-Länge in px (0 = volle Breite; vertikal Standard 160), oder ein Prozenttext wie `"80%"` der Kartenbreite (nur waagerecht, 1 bis 100). Haben Skalen-Beschriftungen an den Enden, hält die Bar Platz dafür, siehe [Skala](appearance.md#skala) |
 | `thickness` | 48 | Bar-Dicke in px (12 bis 200) |
 | `handle_size` | 40 | Griffgröße in px |
 | `handle_shape` | `round` | `round`, `oval`, `square`, `none` (nur Text oder Icon, keine Bedienung, siehe [Griff ohne Form](appearance.md#griff-ohne-form)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % bei `fixed` |
-| `handle_overhang` | `false` | Handle-Mitte läuft von Rand zu Rand und ragt an beiden Enden heraus; Füllung ist bei 0 leer und bei 100 voll; am Ende, von dem der Griff weggewandert ist, sind Hintergrund und Rand der Bar um die halbe Griffbreite länger |
 | `handle_content` | `icon` (`text` bei `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
 | `handle_text_position` | `inside` | `inside` (im Griff), `outside` (neben der Bar, folgt dem Griff), `outside-fixed` (neben der Bar an fester Stelle). Braucht `handle_content` `text` oder `position` und keine analoge Uhr, sonst ignoriert mit Warnung, siehe [Textplatzierung](appearance.md#textplatzierung) |
 | `handle_text_align` | `end` | `start`, `center`, `end`: Platz des Textes bei `outside-fixed` (Bildschirmseiten wie `bar_text_align`) |

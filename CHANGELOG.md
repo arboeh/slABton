@@ -5,8 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-05
+
 ### Added
 
+- `length: "80%"` (horizontal bar) sets the bar to that share of the card width; a number stays px. Only 1 to 100 %; a vertical bar warns and uses the automatic length. Scale labels at the bar ends keep their room: without `length` the bar is shortened by it, with a fixed `length` the card grows. Docs: *General options*.
 - `card_frame: false` draws the card without border, shadow and background (clean look); the padding stays. Default `true`: nothing changes. Without a frame the card is 2 px lower, the grid sizing follows. Visual editor switch in the layout section. Docs: *Card frame*.
 - Quick start in the visual editor: a card that is not set up yet (only `type`, `entity`, `name`) offers tiles with a live preview for Clock, Timer, Lock and Thermometer, plus "None". A tile asks at most one question (the entity, filtered by domain) and expands into a normal config; `grid_options`, `layout_options`, `view_layout` and `visibility` are kept. The existing `preset:` option is unchanged. Docs: *Quick start in the visual editor*.
 - Quick start, more tiles: Thermostat (`climate.*`, `bar.attribute: current_temperature`), Shutter (`cover.*`, vertical segmented bar) and Battery (`sensor.*` with `device_class: battery`, `preset: soc`). The picker buttons "Back" and "Apply" got the Material 3 state layer (8 % hover, 10 % focus and press).
@@ -51,8 +54,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Internal: `flowBand` of the charge flow takes default arguments instead of an `undefined` placeholder; the picker button color has no hard-coded fallback. No change in look.
 - **Visible change for existing cards:** hold opens more-info where the card had no hold action of its own: state (without `hold_reverse`) and counter. Timer: more-info on double tap, hold still cancels the timer. A `hold_action` / `double_tap_action` of your own wins; `none` switches it off. Lock unchanged.
 - Timer tap waits 300 ms, so a double tap can be told apart from a single tap; start or pause runs after that delay.
-- **Visible change for cards with `handle_overhang`:** the handle sticks out at the end it stands at, and the bar (background and border) is drawn longer by half the handle length at the opposite end (shared between both ends by the handle position, so the total length stays the same). Fill, scale, ticks, labels and the value range stay on the handle track. Without `handle_overhang` nothing changes.
-- **Visible change for cards with a centered `bar_text`:** the text no longer stands under the handle. It moves to the longer free part of the bar, on the side away from the handle, with or without `handle_overhang`; a text longer than that part is cut with an ellipsis. `bar_text_align` / `bar_text_valign` `start` and `end` are unchanged (the handle may still cover them there). A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text. Docs: *Text placement*.
+- **Visible change for all cards:** the bar is empty at its minimum and full at its maximum, in every mode, with `bar.segments` and `bar.origin`. The handle stays inside the bar: at the minimum on the start edge, at the maximum on the end edge. Before, the fill ended at the handle centre, so a piece of bar stayed filled or empty beside the handle at the ends. The scale, the target marker and the fill edge run over the whole bar; the handle centre stays inset by half a handle. Scale ticks and labels move with it.
+- **Visible change for cards with a centered `bar_text`:** the text no longer stands under the handle. It moves to the longer free part of the bar, on the side away from the handle; a text longer than that part is cut with an ellipsis. `bar_text_align` / `bar_text_valign` `start` and `end` are unchanged (the handle may still cover them there). A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text. Docs: *Text placement*.
+
+### Removed
+
+- `handle_overhang` (never released): the option is gone and an old key in YAML is ignored without a warning. A handle larger than the bar still sticks out at its ends.
 
 ## [1.3.0] - 2026-11-24
 

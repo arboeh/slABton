@@ -67,7 +67,7 @@ states:
 ## Features
 
 - Modes: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital and analog)
-- Handle shapes, positions and overhang; horizontal and vertical, `ltr` and `rtl`
+- Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar
 - Covers (`cover.*`): drag sets the position, tap opens or closes, hold stops, travel is shown live

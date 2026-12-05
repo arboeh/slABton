@@ -197,7 +197,6 @@ function layoutFields(config, mode) {
     { name: "handle_shape", selector: select(HANDLE_SHAPES) },
     { name: "handle_position", selector: select(HANDLE_POSITIONS) },
     ...(config.handle_position === "fixed" ? [{ name: "fixed_position", selector: number(0, 100) }] : []),
-    { name: "handle_overhang", selector: bool() },
     { name: "bar_state_color", selector: bool() },
     { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },

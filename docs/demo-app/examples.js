@@ -30,12 +30,11 @@ states:
 `,
   },
   {
-    id: "overhang",
-    label: "State, handle overhang",
+    id: "oval",
+    label: "State, oval handle",
     yaml: `type: custom:slabton-card
 entity: input_select.heating_mode
-name: Overhang
-handle_overhang: true
+name: Oval handle
 handle_shape: oval
 `,
   },
@@ -312,7 +311,7 @@ switches:
 // Translated example names (fallback: the English `label` above).
 window.SLABTON_EXAMPLE_LABELS = {
   de: {
-    state: "Zustand (Select)", overhang: "Zustand, Griff-Überstand", vertical: "Zustand, vertikal",
+    state: "Zustand (Select)", oval: "Zustand, ovaler Griff", vertical: "Zustand, vertikal",
     lock: "Sperre (Swipe)", value: "Wert (Sensor)", "labels-outside": "Wert, Beschriftung außen", "ticks-outside": "Wert, Striche und Beschriftung außen", draggable: "Wert (ziehbare Zahl)", cover: "Jalousie (Position)", "cover-simple": "Jalousie (ohne Position)", "cover-auto": "Jalousie mit Auto-Modus", counter: "Zähler",
     stickshift: "Zustand, Stickshift", "state-color": "Zustand, ganze Bar in Zustandsfarbe", "timer-actions": "Timer, Start- und Endaktion",
     timer: "Timer", clock: "Uhr (digital)", analog: "Uhr (analog)", "bar-attribute": "Wert aus Attribut", styled: "Farben und Text",

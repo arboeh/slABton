@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
 import {
-  applyVars, barGrow, buildCss, buildVars, cardChromePx, cardHeightPx, cardSideChromePx, gridColumns, handleDimensions, handleExtra,
-  handleOverhang,
+  applyVars, buildCss, buildVars, cardChromePx, cardHeightPx, cardSideChromePx, gridColumns, handleDimensions, handleExtra,
+  handleOverhang, labelRoomAlong,
 } from "../../src/ui/styles.js";
 
 const cfg = (extra = {}) => normalizeConfig({ entity: "input_select.x", ...extra });
@@ -229,8 +229,13 @@ describe("cardHeightPx", () => {
     const vertical = { orientation: "vertical" };
     expect(cardHeightPx(cfg({ ...vertical, thickness: 48, handle_size: 40 }))).toBe(186);
     expect(cardHeightPx(cfg({ ...vertical, thickness: 32, handle_size: 40 }))).toBe(202);
-    expect(cardHeightPx(cfg({ ...vertical, thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(234);
     expect(cardHeightPx(cfg({ ...vertical, length: 200 }))).toBe(226);
+  });
+
+  it("ignores the removed handle_overhang option: the card is as high as without it", () => {
+    const vertical = { orientation: "vertical", thickness: 48, handle_size: 40 };
+    expect(cardHeightPx(cfg({ ...vertical, handle_overhang: true }))).toBe(cardHeightPx(cfg(vertical)));
+    expect(cardHeightPx(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(74);
   });
 });
 
@@ -241,16 +246,12 @@ describe("edge gap of a handle that sticks out of the stage", () => {
     expect(cardHeightPx(cfg({ thickness: 48, handle_size: 40 }))).toBe(74);
     expect(cardHeightPx(cfg({ thickness: 18, handle_size: 70 }))).toBe(104);
     expect(cardHeightPx(cfg({ ...vertical, thickness: 32, handle_size: 40 }))).toBe(202);
-    expect(cardHeightPx(cfg({ ...vertical, thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(234);
   });
 
   it("sets the gap variables across and along the bar", () => {
     const sticks = buildVars(cfg({ thickness: 18, handle_size: 70 }));
     expect(sticks["--slabton-gap-cross"]).toBe("4px");
     expect(sticks["--slabton-gap-along"]).toBe("4px");
-    const overhangOnly = buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }));
-    expect(overhangOnly["--slabton-gap-cross"]).toBe("0px");
-    expect(overhangOnly["--slabton-gap-along"]).toBe("4px");
   });
 
   it("sets no gap for a handle inside the bar", () => {
@@ -302,11 +303,13 @@ describe("cardHeightPx with scale labels outside", () => {
     expect(cardHeightPx(outside({ text: { scale: { font_size: 14 } } }))).toBe(91);
   });
 
-  it("adds nothing for labels inside, without labels or in a vertical bar", () => {
+  it("adds nothing for labels inside or without labels, and the room of the end labels to a vertical bar", () => {
     const inside = cfg({ entity: "sensor.x", mode: "value", min: 0, max: 100, scale: { labels: true } });
     expect(cardHeightPx(inside)).toBe(74);
     expect(cardHeightPx(cfg({ entity: "sensor.x", mode: "value", scale: { ticks: 4 } }))).toBe(74);
-    expect(cardHeightPx(outside({ orientation: "vertical" }))).toBe(186);
+    const vertical = outside({ orientation: "vertical" });
+    expect(labelRoomAlong(vertical)).toBeGreaterThan(0);
+    expect(cardHeightPx(vertical)).toBe(186 + 2 * labelRoomAlong(vertical));
   });
 });
 
@@ -352,10 +355,11 @@ describe("cardHeightPx with a styles: override of the scale sizes", () => {
     expect(cardHeightPx(both)).toBe(26 + 48 + 12 + 14 + 3);
   });
 
-  it("ignores the overrides for labels and ticks inside and for a vertical bar", () => {
+  it("ignores the overrides for labels and ticks inside, and counts only the label room for a vertical bar", () => {
     const styles = { "scale-label-size": "14px", "scale-size": "12px" };
     expect(cardHeightPx(cfg({ entity: "sensor.x", mode: "value", scale: { ticks: 4, labels: true }, styles }))).toBe(74);
-    expect(cardHeightPx(scaleOut({ orientation: "vertical", styles }, { ticks_placement: "outside" }))).toBe(186);
+    const vertical = scaleOut({ orientation: "vertical", styles }, { ticks_placement: "outside" });
+    expect(cardHeightPx(vertical)).toBe(186 + 2 * labelRoomAlong(vertical));
   });
 });
 
@@ -366,9 +370,9 @@ describe("scale labels outside (css)", () => {
     expect(css).toContain("calc(var(--slabton-cross-extra, 0px) + 3px)");
   });
 
-  it("takes the handle-centre track as the margin of the label container in every mode", () => {
-    expect(css).toContain(".o-h .scale-labels { margin-inline: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2); }");
-    expect(css).toContain(".o-v .scale-labels { margin-block: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2); }");
+  it("takes the border as the margin of the label container in every mode (labels run over the whole bar)", () => {
+    expect(css).toContain(".o-h .scale-labels { margin-inline: var(--slabton-border-width); }");
+    expect(css).toContain(".o-v .scale-labels { margin-block: var(--slabton-border-width); }");
     expect(css).not.toContain("scale-full");
   });
 
@@ -430,9 +434,9 @@ describe("scale ticks outside (css)", () => {
     expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end, .o-v .stage.tg-end { padding-right: 0; }");
   });
 
-  it("takes the handle-centre track as the margin of the tick container and the tick length as its size", () => {
-    expect(css).toContain(".o-h .scale-ticks { margin-inline: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2);");
-    expect(css).toContain(".o-v .scale-ticks { margin-block: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2);");
+  it("takes the border as the margin of the tick container and the tick length as its size", () => {
+    expect(css).toContain(".o-h .scale-ticks { margin-inline: var(--slabton-border-width);");
+    expect(css).toContain(".o-v .scale-ticks { margin-block: var(--slabton-border-width);");
     expect(css).not.toContain("scale-full");
     expect(css).toContain("height: var(--slabton-scale-size, 8px)");
     expect(css).toContain("width: var(--slabton-scale-size, 8px)");
@@ -462,70 +466,58 @@ describe("vertical info above scale outside the bar (css)", () => {
 });
 
 describe("handleOverhang", () => {
-  it("is the larger of half the handle length (with handle_overhang) and its excess over the bar", () => {
+  it("is the excess of the handle over the bar: a handle inside the bar needs no room along it", () => {
     expect(handleOverhang(cfg({ thickness: 48, handle_size: 40 }))).toBe(0);
     expect(handleOverhang(cfg({ thickness: 18, handle_size: 70 }))).toBe(26);
-    expect(handleOverhang(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(20);
-    expect(handleOverhang(cfg({ thickness: 18, handle_size: 70, handle_overhang: true }))).toBe(35);
   });
 
-  it("uses the longer side of an oval handle for the overhang", () => {
+  it("ignores the removed handle_overhang option", () => {
+    expect(handleOverhang(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(0);
+    expect(handleOverhang(cfg({ thickness: 18, handle_size: 70, handle_overhang: true }))).toBe(26);
     const oval = cfg({ thickness: 48, handle_size: 40, handle_shape: "oval", handle_overhang: true });
-    expect(handleOverhang(oval)).toBe(handleDimensions(oval).along / 2);
-    expect(handleOverhang(oval)).toBeGreaterThan(20);
+    expect(handleOverhang(oval)).toBe(0);
+    expect(handleDimensions(oval).along).toBe(64);
   });
 });
 
-describe("barGrow (handle_overhang: the bar is longer at the end the handle has left)", () => {
+describe("fill edge and bar length (handle inside the bar)", () => {
   const css = buildCss();
 
-  it("is half the handle length with handle_overhang and zero without", () => {
-    expect(barGrow(cfg({ handle_size: 40 }))).toBe(0);
-    expect(barGrow(cfg({ handle_size: 40, handle_overhang: true }))).toBe(20);
-    expect(barGrow(cfg({ handle_size: 40, handle_shape: "oval", handle_overhang: true }))).toBe(32);
-    expect(barGrow(cfg({ thickness: 18, handle_size: 70 }))).toBe(0);
+  it("keeps the handle inside the bar: pad is the gap between handle and bar edge, never minus half the handle", () => {
+    expect(buildVars(cfg({ thickness: 48, handle_size: 40 }))["--slabton-pad"]).toBe("4px");
+    expect(buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))["--slabton-pad"]).toBe("4px");
   });
 
-  it("sets --slabton-grow and lets the handle centre travel edge to edge: pad is minus half the handle length", () => {
+  it("sets no growth variable any more", () => {
     const v = buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }));
-    expect(v["--slabton-grow"]).toBe("20px");
-    expect(v["--slabton-pad"]).toBe("-20px");
-    expect(v["--slabton-overhang"]).toBe("20px");
+    expect(v).not.toHaveProperty("--slabton-grow");
+    expect(css).not.toContain("--slabton-grow");
+    expect(css).not.toMatch(/--slabton-bar-a(?![\w-])/);
+    expect(css).not.toMatch(/--slabton-bar-b(?![\w-])/);
+    expect(css).not.toMatch(/--slabton-bar-s(?![\w-])/);
+    expect(css).not.toMatch(/--slabton-bar-t(?![\w-])/);
   });
 
-  it("grows nothing without handle_overhang", () => {
-    const v = buildVars(cfg({ thickness: 48, handle_size: 40 }));
-    expect(v["--slabton-grow"]).toBe("0px");
-    expect(v["--slabton-pad"]).toBe("4px");
+  it("puts the fill edge at p of the whole bar: empty at the minimum, full at the maximum", () => {
+    expect(css).toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%);");
+    expect(css).toContain("--slabton-ext0: calc(var(--slabton-o, 0) * 100%);");
   });
 
-  it("splits the growth by the handle's screen position: more on the side it has moved away from", () => {
-    expect(css).toContain(".root { --slabton-bar-a: calc(var(--slabton-grow, 0px) * var(--slabton-e, 0)); --slabton-bar-b: calc(var(--slabton-grow, 0px) * (1 - var(--slabton-e, 0))); }");
+  it("draws the bar exactly as long as its length", () => {
+    expect(css).toContain(".o-h .bar { width: var(--slabton-length); height: var(--slabton-thickness); }");
+    expect(css).toContain(".o-v .bar { height: var(--slabton-length); width: var(--slabton-thickness); }");
   });
 
-  it("maps the start and the end of the value range to the screen sides (rtl and vertical swap them)", () => {
-    expect(css).toContain(".o-h:not(.rev), .o-v.rev { --slabton-bar-s: var(--slabton-bar-a, 0px); --slabton-bar-t: var(--slabton-bar-b, 0px); }");
-    expect(css).toContain(".o-h.rev, .o-v:not(.rev) { --slabton-bar-s: var(--slabton-bar-b, 0px); --slabton-bar-t: var(--slabton-bar-a, 0px); }");
-  });
-
-  it("keeps the card size: the room of the overhang is the same, the bar only fills it", () => {
-    const horizontal = { thickness: 48, handle_size: 40 };
-    expect(cardHeightPx(cfg({ ...horizontal, handle_overhang: true }))).toBe(cardHeightPx(cfg(horizontal)));
-    expect(cardHeightPx(cfg({ ...horizontal, orientation: "vertical", handle_overhang: true }))).toBe(234);
-  });
-
-  it("draws the bar longer than its length by both growths, its layout box unchanged (negative margins)", () => {
-    expect(css).toContain(".o-h .bar { width: calc(var(--slabton-length) + var(--slabton-bar-a, 0px) + var(--slabton-bar-b, 0px)); height: var(--slabton-thickness); margin-inline: calc(var(--slabton-bar-a, 0px) * -1) calc(var(--slabton-bar-b, 0px) * -1); }");
-    expect(css).toContain(".o-v .bar { height: calc(var(--slabton-length) + var(--slabton-bar-a, 0px) + var(--slabton-bar-b, 0px)); width: var(--slabton-thickness); margin-block: calc(var(--slabton-bar-a, 0px) * -1) calc(var(--slabton-bar-b, 0px) * -1); }");
-  });
-
-  it("keeps the bar text and the info on the track, the rail and the marks on the handle-centre track", () => {
-    expect(css).toContain(".o-h .bar-text { inset: 0 var(--slabton-bar-b, 0px) 0 var(--slabton-bar-a, 0px);");
-    expect(css).toContain(".o-v .bar-text { inset: var(--slabton-bar-a, 0px) 0 var(--slabton-bar-b, 0px) 0;");
-    expect(css).toContain(".o-h .info { top: 0; bottom: 0; left: var(--slabton-bar-a, 0px);");
-    expect(css).toContain(".o-h .info.info-right { left: auto; right: var(--slabton-bar-b, 0px); }");
-    expect(css).toContain(".o-h .rail { left: calc(var(--slabton-pad) + var(--slabton-bar-a, 0px));");
-    expect(css).toContain(".o-v .rail { top: calc(var(--slabton-pad) + var(--slabton-bar-a, 0px));");
+  it("keeps the bar text and the info on the whole bar, the rail, the switches and the stickshift on the handle-centre track, the scale on the whole bar", () => {
+    expect(css).toContain(".o-h .bar-text { inset: 0; padding: 0 calc(var(--slabton-hl) + 12px); }");
+    expect(css).toContain(".o-v .bar-text { inset: 0; padding: calc(var(--slabton-hl) + 12px) 0;");
+    expect(css).toContain(".o-h .info { top: 0; bottom: 0; left: 0;");
+    expect(css).toContain(".o-h .info.info-right { left: auto; right: 0; }");
+    expect(css).toContain(".o-h .rail { left: var(--slabton-pad); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }");
+    expect(css).toContain(".o-v .rail { top: var(--slabton-pad); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }");
+    expect(css).toContain(".o-h .switches, .o-h .sx { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }");
+    expect(css).toContain(".o-h .scale, .o-h .tgt { left: 0; top: 0; height: 100%; width: 100%; }");
+    expect(css).toContain(".o-v .scale, .o-v .tgt { top: 0; left: 0; width: 100%; height: 100%; }");
   });
 });
 
@@ -627,16 +619,16 @@ describe("buildVars", () => {
     expect(v["--slabton-overhang"]).toBe("0px");
   });
 
-  it("keeps the overhang reserve when it is larger than the excess", () => {
-    expect(buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))["--slabton-overhang"]).toBe("20px");
+  it("reserves the excess only, whatever the removed handle_overhang says", () => {
+    expect(buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))["--slabton-overhang"]).toBe("0px");
     const big = buildVars(cfg({ thickness: 20, handle_size: 100, handle_overhang: true }));
-    expect(big["--slabton-overhang"]).toBe("50px");
+    expect(big["--slabton-overhang"]).toBe("40px");
     expect(big["--slabton-cross-extra"]).toBe("40px");
   });
 
-  it("uses the oval length for the overhang but the width for the excess", () => {
-    const v = buildVars(cfg({ thickness: 48, handle_size: 40, handle_shape: "oval", handle_overhang: true }));
-    expect(v["--slabton-overhang"]).toBe("32px");
+  it("reserves nothing for an oval handle inside the bar (its length stays in the bar)", () => {
+    const v = buildVars(cfg({ thickness: 48, handle_size: 40, handle_shape: "oval" }));
+    expect(v["--slabton-overhang"]).toBe("0px");
     expect(v["--slabton-cross-extra"]).toBe("0px");
   });
 
@@ -861,8 +853,8 @@ describe("handleExtra", () => {
 describe("buildCss", () => {
   it("pads the stage across and along the bar for both orientations", () => {
     const css = buildCss();
-    expect(css).toContain(".o-h .stage { padding: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)) calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)); }");
-    expect(css).toContain(".o-v .stage { padding: calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)) calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)); }");
+    expect(css).toContain(".o-h .stage { padding: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)) max(calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)), var(--slabton-label-room, 0px), calc((100% - var(--slabton-length-pct, 100) * 1%) / 2)); }");
+    expect(css).toContain(".o-v .stage { padding: max(calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)), var(--slabton-label-room, 0px)) calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)); }");
   });
 
   it("clips the stage along the main axis only, so the shifted carrier box cannot widen the page", () => {
@@ -913,7 +905,7 @@ describe("buildCss", () => {
     const css = buildCss();
     expect(css).toMatch(/\.bar-text, \.info \{[^}]*overflow: hidden[^}]*text-overflow: ellipsis/);
     expect(css).toMatch(/\.bar-text, \.info \{[^}]*font-weight: 500/);
-    expect(css).toContain(".o-v .bar-text { inset: var(--slabton-bar-a, 0px) 0 var(--slabton-bar-b, 0px) 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }");
+    expect(css).toContain(".o-v .bar-text { inset: 0; padding: calc(var(--slabton-hl) + 12px) 0; writing-mode: vertical-rl; }");
     expect(css).toContain(".o-v .info { position: static; max-width: 100%; }");
   });
 
@@ -984,15 +976,16 @@ describe("buildCss", () => {
   it("draws the scale behind the handle without capturing the pointer", () => {
     const css = buildCss();
     expect(css).toMatch(/\.rail, \.switches, \.scale, \.sx, \.tgt \{[^}]*pointer-events: none/);
-    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx, \.o-h \.tgt \{[^}]*left: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2 \+ var\(--slabton-bar-a, 0px\)\)/);
-    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx, \.o-v \.tgt \{[^}]*top: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2 \+ var\(--slabton-bar-a, 0px\)\)/);
+    expect(css).toMatch(/\.o-h \.switches, \.o-h \.sx \{[^}]*left: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
+    expect(css).toMatch(/\.o-v \.switches, \.o-v \.sx \{[^}]*top: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
   });
 
-  it("keeps the scale and the switches on the handle-centre track in every mode (no full-bar scale)", () => {
+  it("runs the scale over the whole bar in every mode, the switches and the stickshift stay on the handle-centre track", () => {
     const css = buildCss();
     expect(css).not.toContain("scale-full");
-    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx, \.o-h \.tgt \{[^}]*width: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\) - var\(--slabton-bar-a, 0px\) - var\(--slabton-bar-b, 0px\)\)/);
-    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx, \.o-v \.tgt \{[^}]*height: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\) - var\(--slabton-bar-a, 0px\) - var\(--slabton-bar-b, 0px\)\)/);
+    expect(css).toMatch(/\.o-h \.scale, \.o-h \.tgt \{[^}]*left: 0;[^}]*width: 100%/);
+    expect(css).toMatch(/\.o-v \.scale, \.o-v \.tgt \{[^}]*top: 0;[^}]*height: 100%/);
+    expect(css).toMatch(/\.o-h \.switches, \.o-h \.sx \{[^}]*width: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
   });
 
   it("centres every label on its tick, the first and the last one too (no edge alignment)", () => {
@@ -1002,11 +995,10 @@ describe("buildCss", () => {
     expect(css).toContain(".o-v .tick-label { top: calc(var(--slabton-tick-e, 0) * 100%); transform: translateY(-50%); }");
   });
 
-  it("ends the fill under the handle centre: pad + hl/2 + p * handle travel", () => {
+  it("ends the fill at p of the whole bar, not at the handle-centre track (empty at the minimum, full at the maximum)", () => {
     const css = buildCss();
-    const ext = "--slabton-ext: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-bar-s, 0px) + var(--slabton-p, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl) - var(--slabton-bar-s, 0px) - var(--slabton-bar-t, 0px)));";
-    expect(css).toContain(ext);
-    expect(css).not.toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%)");
+    expect(css).toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%);");
+    expect(css).not.toContain("--slabton-ext: calc(var(--slabton-pad)");
   });
 
   it("places the ticks per orientation and position from the tick fraction", () => {
@@ -1289,9 +1281,9 @@ describe("target marker at the edge (css)", () => {
     expect(css).toContain(".o-v .tgt-mark.a-hi { right: 0; }");
   });
 
-  it("gives the track beside the bar the margin of the handle-centre track and the mark length as its size", () => {
+  it("gives the track beside the bar the margin of the border and the mark length as its size", () => {
     const css = buildCss();
-    expect(css).toMatch(/\.o-h \.tgt-out \{ margin-inline: calc\(var\(--slabton-border-width\) \+ var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\); height: calc\(var\(--slabton-target-size, calc\(var\(--slabton-scale-size, 8px\) \* 1\.5\)\) \+ 4px\)/);
+    expect(css).toMatch(/\.o-h \.tgt-out \{ margin-inline: var\(--slabton-border-width\); height: calc\(var\(--slabton-target-size, calc\(var\(--slabton-scale-size, 8px\) \* 1\.5\)\) \+ 4px\)/);
     expect(css).toContain(".stage.lbl-out, .stage.tk-out, .stage.tg-out { display: grid; justify-content: center; }");
   });
 
@@ -1307,5 +1299,89 @@ describe("target marker at the edge (css)", () => {
   it("leaves a vertical card as high as before", () => {
     const vertical = { orientation: "vertical", length: 200 };
     expect(cardHeightPx(cfg({ ...goal, placement: "outside" }, vertical))).toBe(cardHeightPx(cfg(goal, vertical)));
+  });
+});
+
+describe("room of the scale end labels", () => {
+  const scaled = (extra = {}, scale = {}) => normalizeConfig({
+    entity: "sensor.x", mode: "value", min: 0, max: 100, scale: { ticks: 4, labels: true, ...scale }, ...extra,
+  });
+
+  it("is zero without labels", () => {
+    expect(labelRoomAlong(normalizeConfig({ entity: "sensor.x", mode: "value", scale: { ticks: 4 } }))).toBe(0);
+    expect(buildVars(normalizeConfig({ entity: "sensor.x", mode: "value" }))["--slabton-label-room"]).toBe("0px");
+  });
+
+  it("is half the estimated width of the widest end label (the text with its unit, 5 characters at 10 px: 15 px)", () => {
+    expect(labelRoomAlong(scaled())).toBe(15);
+    expect(buildVars(scaled())["--slabton-label-room"]).toBe("15px");
+  });
+
+  it("grows with the label font size", () => {
+    expect(labelRoomAlong(scaled({ text: { scale: { font_size: 20 } } }))).toBe(2 * labelRoomAlong(scaled()));
+  });
+
+  it("is half the font height in a vertical bar, whatever the text (10 px: 5 px)", () => {
+    expect(labelRoomAlong(scaled({ orientation: "vertical" }))).toBe(5);
+    expect(labelRoomAlong(scaled({ orientation: "vertical", text: { scale: { font_size: 20 } } }))).toBe(10);
+  });
+
+  it("counts for labels inside as well as outside", () => {
+    expect(labelRoomAlong(scaled({}, { labels_placement: "outside" }))).toBe(labelRoomAlong(scaled()));
+  });
+});
+
+describe("length in percent", () => {
+  it("sets the bar length of a horizontal bar to the percent of the free width", () => {
+    const config = normalizeConfig({ entity: "sensor.x", mode: "value", length: "80%" });
+    expect(config.length).toBe(0);
+    expect(config.length_percent).toBe(80);
+    expect(buildVars(config)["--slabton-length"]).toBe("100%");
+    expect(buildVars(config)["--slabton-length-pct"]).toBe("80");
+  });
+
+  it("keeps a number as px and no percent set", () => {
+    const config = normalizeConfig({ entity: "sensor.x", mode: "value", length: 200 });
+    expect(config.length).toBe(200);
+    expect(config.length_percent).toBe(0);
+    expect(buildVars(config)["--slabton-length"]).toBe("200px");
+    expect(buildVars(config)["--slabton-length-pct"]).toBe("100");
+  });
+
+  it("clamps the percent to 1..100 and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(normalizeConfig({ entity: "sensor.x", length: "250%" }).length_percent).toBe(100);
+    expect(normalizeConfig({ entity: "sensor.x", length: "0%" }).length_percent).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it("does not warn for a percent inside the range", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(normalizeConfig({ entity: "sensor.x", length: " 50.5 % " }).length_percent).toBe(50.5);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("ignores a negative or malformed percent and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const bad of ["-5%", "abc%"]) {
+      const config = normalizeConfig({ entity: "sensor.x", length: bad });
+      expect(config.length).toBe(0);
+      expect(config.length_percent).toBe(0);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it("ignores a percent in a vertical bar and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = normalizeConfig({ entity: "sensor.x", mode: "value", orientation: "vertical", length: "80%" });
+    expect(config.length).toBe(0);
+    expect(config.length_percent).toBe(0);
+    expect(buildVars(config)["--slabton-length"]).toBe("160px");
+    expect(buildVars(config)["--slabton-length-pct"]).toBe("100");
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
