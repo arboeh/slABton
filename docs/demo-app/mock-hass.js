@@ -50,6 +50,15 @@
     "cover.living_room": entity("cover.living_room", "open", { current_position: 70, supported_features: 15, device_class: "shutter" }),
     "sensor.cover_living_room_mode": entity("sensor.cover_living_room_mode", "auto"),
     "cover.garage_door": entity("cover.garage_door", "closed", { supported_features: 3, device_class: "garage" }),
+    // Gallery entities (generic names, no real devices): battery target, home power, charger mode, balance, light, player.
+    "sensor.battery_charge_limit": entity("sensor.battery_charge_limit", "80"),
+    "sensor.home_power": entity("sensor.home_power", "3200", { unit_of_measurement: "W" }),
+    "select.charger_mode": entity("select.charger_mode", "Solar", { options: ["Off", "Solar", "Min+Solar", "Fast"] }),
+    "input_number.balance": entity("input_number.balance", "30", { min: -100, max: 100, step: 1, unit_of_measurement: "%" }),
+    // brightness 153 of 255 = 60 %.
+    "light.ceiling": entity("light.ceiling", "on", { brightness: 153, supported_color_modes: ["brightness"] }),
+    // supported_features 20533: volume set (4), pause (1), previous (16), next (32), stop (4096), play (16384).
+    "media_player.speaker": entity("media_player.speaker", "playing", { volume_level: 0.6, supported_features: 20533 }),
     "input_datetime.festival": entity(
       "input_datetime.festival",
       new Date(Date.now() + 3 * 86400000 + 3600000).toISOString().slice(0, 19).replace("T", " "),

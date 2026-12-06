@@ -4,11 +4,16 @@ Usage (after `npm run build`; set CHROMIUM_PATH to reuse an installed Chromium):
     pip install -r requirements-screenshots.txt
     python scripts/docs-screenshots.py
 
-Writes docs/assets/shots/<name>-light.png and <name>-dark.png.
+    python scripts/docs-screenshots.py --gallery          # only the README gallery shots
+    python scripts/docs-screenshots.py balance volume     # only the named shots
+
+Writes docs/assets/shots/<name>-light.png and <name>-dark.png. Without arguments the folder is cleared
+and every shot is rendered; with shot names or --gallery only those files are rewritten.
 The clock is frozen so the output is reproducible. The demo page supplies the
 mock Home Assistant entities and real MDI icons.
 """
 
+import argparse
 import functools
 import http.server
 import os
@@ -154,6 +159,53 @@ SHOTS: dict[str, dict[str, Any]] = {
     },
 }
 
+# README gallery: the same cards as the gallery examples in docs/demo-app/examples.js (generic entity names).
+GALLERY_SHOTS: dict[str, dict[str, Any]] = {
+    "soc-bar": {
+        "entity": "sensor.battery_soc", "mode": "value", "name": "Battery", "header_align": "center",
+        "header_icon_position": "none", "thickness": 42, "handle_shape": "none", "handle_content": "none",
+        "bar_text": "{value}", "bar_text_align": "center", "bar_text_valign": "center",
+        "fill_color": "#4caf50", "border_radius": 12, "decimals": 0, "unit": "%",
+        "bar": {"charging_entity": "input_select.battery_state"},
+        "target": {"entity": "sensor.battery_charge_limit", "placement": "center"},
+    },
+    "power-bar": {
+        "entity": "sensor.home_power", "mode": "value", "header_position": "none", "card_frame": False,
+        "thickness": 32, "handle_shape": "none", "handle_content": "none", "min": 0, "max": 12000, "decimals": 0,
+        "border_radius": 10, "fill_color": "#ff9800",
+        "bar_text": "{value}", "bar_text_align": "end", "bar_text_valign": "center",
+    },
+    "cover-segments": {
+        "entity": "cover.living_room", "name": "Living room shutter", "handle_shape": "square",
+        "bar": {"segments": {"count": 25, "gap": 2, "on_color": "#2196f3", "off_color": "#757575"}},
+    },
+    "charge-mode": {
+        "entity": "select.charger_mode", "name": "Charge mode", "icon": "mdi:ev-station", "stickshift": True,
+        "thickness": 56, "handle_size": 76,
+        "states": [
+            {"value": "Off", "icon": "mdi:power", "color": "grey"},
+            {"value": "Solar", "icon": "mdi:weather-sunny", "color": "green"},
+            {"value": "Min+Solar", "icon": "mdi:solar-power-variant", "color": "orange"},
+            {"value": "Fast", "icon": "mdi:flash", "color": "red"},
+        ],
+        "scale": {"ticks": 3, "labels": True, "labels_placement": "outside"},
+    },
+    "balance": {
+        "entity": "input_number.balance", "mode": "value", "name": "Balance", "icon": "mdi:scale-balance",
+        "bar": {"origin": "center"},
+    },
+    "volume": {
+        "entity": "media_player.speaker", "mode": "value", "name": "Volume", "icon": "mdi:volume-high",
+        "bar": {"attribute": "volume_level", "unit": "%"},
+    },
+    "light": {
+        "entity": "light.ceiling", "mode": "value", "name": "Ceiling light",
+        "bar": {"attribute": "brightness", "unit": "%"},
+    },
+    "media-keys": {"entity": "media_player.speaker", "name": "Speaker", "stickshift": True},
+}
+ALL_SHOTS: dict[str, dict[str, Any]] = {**SHOTS, **GALLERY_SHOTS}
+
 STAGE_CSS = (
     f"#stage {{ width: {STAGE_WIDTH_PX}px; border: 0 !important; min-height: 0 !important; }}"
     " body { background: transparent !important; }"
@@ -184,19 +236,36 @@ def serve_demo() -> tuple[http.server.ThreadingHTTPServer, str]:
     return server, f"http://127.0.0.1:{server.server_address[1]}/index.html"
 
 
-def capture(page: Page, theme: str) -> None:
-    for name, config in SHOTS.items():
+def select_shots(argv: list[str]) -> tuple[dict[str, dict[str, Any]], bool]:
+    """Return the shots to render and whether they are all of them (then the output folder is cleared first)."""
+    parser = argparse.ArgumentParser(description="Render the docs card screenshots.")
+    parser.add_argument("names", nargs="*", help="shot names to render (default: all)")
+    parser.add_argument("--gallery", action="store_true", help="render only the README gallery shots")
+    args = parser.parse_args(argv)
+    names = [*args.names, *(GALLERY_SHOTS if args.gallery else [])]
+    if not names:
+        return ALL_SHOTS, True
+    unknown = [name for name in names if name not in ALL_SHOTS]
+    if unknown:
+        sys.exit(f"unknown shot(s): {', '.join(unknown)}")
+    return {name: ALL_SHOTS[name] for name in names}, False
+
+
+def capture(page: Page, theme: str, shots: dict[str, dict[str, Any]]) -> None:
+    for name, config in shots.items():
         page.evaluate(RENDER_JS, config)
         page.wait_for_timeout(250)
         page.locator("#stage").screenshot(path=str(OUT / f"{name}-{theme}.png"))
 
 
 def main() -> None:
+    shots, clear_output = select_shots(sys.argv[1:])
     built = ROOT / "dist" / "slabton.js"
     if not built.exists():
         sys.exit("dist/slabton.js missing, run `npm run build` first")
     shutil.copyfile(built, DEMO / "slabton.js")
-    shutil.rmtree(OUT, ignore_errors=True)
+    if clear_output:
+        shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True, exist_ok=True)
     server, url = serve_demo()
     try:
@@ -216,14 +285,14 @@ def main() -> None:
             page.goto(url)
             page.add_style_tag(content=STAGE_CSS)
             page.wait_for_selector("slabton-card")
-            capture(page, "light")
+            capture(page, "light", shots)
             page.click("#theme")
             page.wait_for_timeout(200)
-            capture(page, "dark")
+            capture(page, "dark", shots)
             browser.close()
     finally:
         server.shutdown()
-    print(f"wrote {len(SHOTS) * 2} images to {OUT}")
+    print(f"wrote {len(shots) * 2} images to {OUT}")
 
 
 if __name__ == "__main__":

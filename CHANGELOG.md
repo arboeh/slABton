@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- Docs: the README gallery (EN and DE) shows eight more cards: battery bar (no handle, charge flow, target mark), power bar without card frame, cover with segments, charge mode as stickshift with scale, balance, volume, light brightness and media keys. The demo page has them as presets; `scripts/docs-screenshots.py --gallery` renders only these images.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

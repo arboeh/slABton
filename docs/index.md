@@ -60,4 +60,11 @@ states:
 - Header and header icon
 - Animations: `none`, `slide`, `fade`, `pulse`, `shimmer` (respects reduced motion)
 - Theme aware, colors and CSS variables overridable
+- Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
+- Segmented bar (`bar.segments`): slats or level-meter segments, whole segments active or inactive
+- Volume and light: set media player volume and light brightness from the bar (`bar.attribute`)
+- Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
+- Charge flow (`bar.charging_entity`): a light band runs over the fill while the battery charges or discharges
+- Target marker (`target:`): a second value as a read-only mark on the bar
+- Actions on the handle text (`handle_text_tap_action` and co.) when the text stands outside the bar
 - Visual editor

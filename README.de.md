@@ -64,6 +64,63 @@ states:
   <img alt="Griff-Zonen-Icon" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/handle-zones-light.png" width="480">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/soc-bar-dark.png">
+  <img alt="Batterie-Balken ohne Griff, mit Ladefluss und Zielmarke" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/soc-bar-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/power-bar-dark.png">
+  <img alt="Leistungsbalken ohne Kartenrahmen" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/power-bar-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/cover-segments-dark.png">
+  <img alt="Jalousie mit segmentierter Bar" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/cover-segments-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/charge-mode-dark.png">
+  <img alt="Lademodus als Stickshift mit Skala" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/charge-mode-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/balance-dark.png">
+  <img alt="Balance, Füllung ab Mitte" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/balance-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/volume-dark.png">
+  <img alt="Lautstärke eines Media Players" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/volume-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/light-dark.png">
+  <img alt="Licht-Helligkeit" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/light-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-dark.png">
+  <img alt="Medientasten eines Players" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-light.png" width="480">
+</picture>
+
+Die neuen Galerie-Karten sind Presets in der [Live-Demo](https://slabton.de/demo/). Der Batterie-Balken:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.car_battery
+mode: value
+name: Batterie
+header_align: center
+header_icon_position: none
+thickness: 42
+handle_shape: none
+handle_content: none
+bar_text: "{value}"
+fill_color: "#4caf50"
+border_radius: 12
+decimals: 0
+unit: "%"
+bar:
+  charging_entity: sensor.car_charging_state
+target:
+  entity: sensor.car_charge_limit
+  placement: center
+```
+
 ## Funktionen
 
 - Modi: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital und analog)
@@ -80,6 +137,11 @@ states:
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
 - Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Batterie), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
+- Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
+- Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
+- Ladefluss (`bar.charging_entity`): ein Lichtband läuft über die Füllung, solange der Akku lädt oder entlädt
+- Target-Marke (`target:`): ein zweiter Wert als nur lesbare Marke auf der Bar
+- Aktionen auf dem Griff-Text (`handle_text_tap_action` u. a.), wenn der Text außerhalb der Bar steht
 - Texte auf Deutsch und Englisch, visueller Editor
 
 ## Installation

@@ -64,6 +64,63 @@ states:
   <img alt="Handle zone icon" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/handle-zones-light.png" width="480">
 </picture>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/soc-bar-dark.png">
+  <img alt="Battery bar without handle, with charge flow and target mark" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/soc-bar-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/power-bar-dark.png">
+  <img alt="Power bar without card frame" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/power-bar-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/cover-segments-dark.png">
+  <img alt="Cover with a segmented bar" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/cover-segments-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/charge-mode-dark.png">
+  <img alt="Charge mode as stickshift with scale" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/charge-mode-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/balance-dark.png">
+  <img alt="Balance, fill from the center" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/balance-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/volume-dark.png">
+  <img alt="Volume of a media player" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/volume-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/light-dark.png">
+  <img alt="Light brightness" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/light-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-dark.png">
+  <img alt="Media keys of a player" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-light.png" width="480">
+</picture>
+
+The new gallery cards are presets in the [live demo](https://slabton.de/demo/). The battery bar:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.car_battery
+mode: value
+name: Battery
+header_align: center
+header_icon_position: none
+thickness: 42
+handle_shape: none
+handle_content: none
+bar_text: "{value}"
+fill_color: "#4caf50"
+border_radius: 12
+decimals: 0
+unit: "%"
+bar:
+  charging_entity: sensor.car_charging_state
+target:
+  entity: sensor.car_charge_limit
+  placement: center
+```
+
 ## Features
 
 - Modes: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital and analog)
@@ -80,6 +137,11 @@ states:
 - Set light brightness and media player volume from the bar (`mode: value` with `bar.attribute: brightness` or `volume_level`): drag the handle, tap toggles
 - Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, battery), answer one question, done; the result is a normal config
 - Segmented bar (`bar.segments`): the bar as slats or level-meter segments, whole segments active or inactive
+- Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
+- Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
+- Charge flow (`bar.charging_entity`): a light band runs over the fill while the battery charges or discharges
+- Target marker (`target:`): a second value as a read-only mark on the bar
+- Actions on the handle text (`handle_text_tap_action` and co.) when the text stands outside the bar
 - English and German texts, visual editor
 
 ## Installation
