@@ -5,7 +5,7 @@ export default [
   {
     // Generated or vendored: site/ (Zensical output), the demo copy of the bundle and its libraries.
     ignores: [
-      "node_modules/", "coverage/", "dist/", ".kilocode/", "site/",
+      "node_modules/", "coverage/", "dist/", ".kilocode/", "site/", ".venv/",
       "docs/demo-app/slabton.js", "docs/demo-app/vendor/",
     ],
   },

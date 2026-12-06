@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { MIN_CALL_INTERVAL_MS, PENDING_TIMEOUT_MS, SlabtonCard } from "../../src/ui/slabton-card.js";
+import { DOUBLE_TAP_MS, LONG_PRESS_MS } from "../../src/ui/interaction.js";
 import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
 
 const SELECT = "input_select.mode";
@@ -32,6 +33,65 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("unit next to a value (whole card)", () => {
+  const SENSOR = "sensor.temp";
+  const GOAL = "sensor.goal";
+  const states = () => ({
+    [SENSOR]: makeState(SENSOR, "21.46", { unit_of_measurement: "°C" }),
+    [GOAL]: makeState(GOAL, "25", { unit_of_measurement: "°C" }),
+  });
+  const make = (extra = {}) => create({ entity: SENSOR, mode: "value", decimals: 1, ...extra }, states());
+
+  it("draws the unit of the handle text and the bar text in a .unit span; the text as a whole stays the same", () => {
+    const { el } = make({ bar_text: "Now {value}" });
+    expect(q(el, ".h-text").textContent).toBe("21.5°C");
+    expect(q(el, ".h-text .unit").textContent).toBe("°C");
+    expect(q(el, ".bar-text").textContent).toBe("Now 21.5°C");
+    expect(q(el, ".bar-text .unit").textContent).toBe("°C");
+  });
+
+  it("gives the screen reader the value without marks or markup", () => {
+    const { el } = make();
+    expect(q(el, ".handle").getAttribute("aria-valuetext")).toBe("21.5°C");
+    expect(el.shadowRoot.innerHTML).not.toMatch(/[]/);
+  });
+
+  it("keeps the marks out of the target text for the screen reader", () => {
+    const { el } = make({ target: { entity: GOAL } });
+    const spoken = q(el, ".handle").getAttribute("aria-valuetext");
+    expect(spoken).toContain("25.0°C");
+    expect(spoken).not.toMatch(/[]/);
+  });
+
+  it("does not let a user text fence a unit", () => {
+    const { el } = make({ bar_text: "fake {name}" });
+    expect(q(el, ".bar-text .unit")).toBeNull();
+    expect(q(el, ".bar-text").textContent).not.toContain("");
+  });
+
+  it("does not rebuild the unit while an update brings the same text", () => {
+    const { el, hass } = make();
+    const unit = q(el, ".h-text .unit");
+    el.hass = withState(hass, SENSOR, "21.46", { unit_of_measurement: "°C", friendly_name: "x" });
+    expect(q(el, ".h-text .unit")).toBe(unit);
+  });
+});
+
+describe("card frame (whole card)", () => {
+  it("draws ha-card without a frame only with card_frame: false", () => {
+    expect(q(create({}).el, "ha-card").classList.contains("no-frame")).toBe(false);
+    document.body.innerHTML = "";
+    expect(q(create({ card_frame: false }).el, "ha-card").classList.contains("no-frame")).toBe(true);
+  });
+
+  it("asks the grid for one column less where the missing border makes a vertical card fit", () => {
+    const wide = { orientation: "vertical", thickness: 93 };
+    expect(create(wide).el.getGridOptions().columns).toBe(4);
+    document.body.innerHTML = "";
+    expect(create({ ...wide, card_frame: false }).el.getGridOptions().columns).toBe(3);
+  });
 });
 
 describe("pending value of a settable attribute with a tolerance", () => {
@@ -80,6 +140,7 @@ describe("timer start and end actions", () => {
     { [TIMER]: state },
   );
   const calls = (hass) => hass.callService.mock.calls.map(([domain, service]) => `${domain}.${service}`);
+  const DOUBLE_TAP_WAIT_MS = 300;
   const swipe = (el, from, to) => {
     mockRect(q(el, ".rail"), { left: 0, width: 200 });
     const handle = q(el, ".handle");
@@ -91,6 +152,7 @@ describe("timer start and end actions", () => {
   it("runs the start action before timer.start on a tap", () => {
     const { el, hass } = setup(idleState());
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS); // the tap waits for a possible double tap (more-info)
     expect(calls(hass)).toEqual(["climate.turn_on", "timer.start"]);
     expect(hass.callService).toHaveBeenNthCalledWith(1, "climate", "turn_on", {}, { entity_id: CLIMATE });
   });
@@ -98,12 +160,14 @@ describe("timer start and end actions", () => {
   it("does not run the start action again when a paused timer resumes", () => {
     const { el, hass } = setup(pausedState());
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.start"]);
   });
 
   it("runs only timer.start without a start action", () => {
     const { el, hass } = setup(idleState(), { start_action: undefined });
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.start"]);
   });
 
@@ -116,6 +180,7 @@ describe("timer start and end actions", () => {
   it("pauses without the end action", () => {
     const { el, hass } = setup(activeState());
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.pause"]);
   });
 
@@ -304,6 +369,7 @@ describe("timer start and end actions", () => {
     const loop = { action: "perform-action", perform_action: "timer.start", target: { entity_id: TIMER } };
     const { el, hass } = setup(idleState(), { start_action: loop });
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(DOUBLE_TAP_WAIT_MS);
     expect(calls(hass)).toEqual(["timer.start"]);
   });
 
@@ -423,7 +489,7 @@ describe("setConfig", () => {
       expect(create({ orientation: "vertical", ...config }).el.getGridOptions()).toEqual(vertical);
     }
     expect(create({ thickness: 18, handle_size: 120 }).el.getGridOptions()).toEqual(horizontal);
-    expect(create({ orientation: "vertical", length: 400, handle_overhang: true }).el.getGridOptions()).toEqual(vertical);
+    expect(create({ orientation: "vertical", length: 400 }).el.getGridOptions()).toEqual(vertical);
   });
 
   it("widens a vertical card whose handle is wider than the default columns, and keeps it from shrinking below that", () => {
@@ -489,8 +555,8 @@ describe("setConfig", () => {
   it("ignores a handle smaller than the bar and uses the longer side of an oval handle", () => {
     const size = (config) => create({ orientation: "vertical", ...config }).el.getCardSize();
     expect(size({ thickness: 80, handle_size: 40 })).toBe(4); // no excess, need 186
-    expect(size({ thickness: 48, handle_size: 60, handle_overhang: true })).toBe(6); // round: 160 + 26 + 2 x (30 + 4) = 254
-    expect(size({ thickness: 48, handle_size: 60, handle_shape: "oval", handle_overhang: true })).toBe(6); // 290
+    expect(size({ thickness: 48, handle_size: 60 })).toBe(5); // round: 160 + 26 + 2 x (6 + 4) = 206
+    expect(size({ thickness: 48, handle_size: 60, handle_shape: "oval" })).toBe(5); // the oval length stays in the bar: 206
   });
 
   it("follows a config change with the masonry size", () => {
@@ -506,16 +572,21 @@ describe("setConfig", () => {
     expect(el.getGridOptions()).toEqual({ columns: 6, rows: "auto", min_columns: 3 });
   });
 
-  it("counts the overhang along the bar for the vertical masonry size", () => {
+  it("ignores the removed handle_overhang option for the vertical masonry size", () => {
     const base = { orientation: "vertical", thickness: 80, handle_size: 70 };
     expect(create(base).el.getCardSize()).toBe(4);
-    expect(create({ ...base, handle_overhang: true }).el.getCardSize()).toBe(6); // 160 + 26 + 2 x 35 = 256: 54 over 202
+    expect(create({ ...base, handle_overhang: true }).el.getCardSize()).toBe(4); // no room for a handle that stays in the bar
   });
 
-  it("does not let the overhang change a horizontal card", () => {
+  it("ignores the removed handle_overhang option for a horizontal card", () => {
     const { el } = create({ thickness: 48, handle_size: 40, handle_overhang: true });
     expect(el.getCardSize()).toBe(2);
     expect(el.getGridOptions().rows).toBe("auto");
+  });
+
+  it("fills the bar over its whole length: the fill edge is p of the bar, empty at the minimum and full at the maximum", () => {
+    const css = q(create({ entity: "sensor.t", mode: "value", min: 0, max: 100 }, { "sensor.t": makeState("sensor.t", "0") }).el, "style").textContent;
+    expect(css).toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%);");
   });
 
   it("returns a new grid object each time, so a caller cannot change the shared defaults", () => {
@@ -795,6 +866,17 @@ describe("state mode", () => {
     pointer(q(el, ".handle"), "pointerdown");
     vi.advanceTimersByTime(600);
     expect(hass.callService).toHaveBeenLastCalledWith("input_select", "select_option", { option: "off" }, { entity_id: SELECT });
+  });
+
+  it("opens more-info on hold by default, without a service call", () => {
+    const { el, hass } = create({});
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    pointer(q(el, ".handle"), "pointerdown");
+    vi.advanceTimersByTime(600);
+    pointer(q(el, ".handle"), "pointerup");
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
   });
 
   it("runs the double tap action instead of the tap action", () => {
@@ -1377,6 +1459,7 @@ describe("timer mode", () => {
     const root = q(el, ".root");
     expect(root.classList.contains("expired")).toBe(true);
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(300); // a tap waits for a possible double tap (more-info)
     expect(root.classList.contains("expired")).toBe(false);
     expect(hass.callService).not.toHaveBeenCalled();
     vi.advanceTimersByTime(60000);
@@ -1400,14 +1483,28 @@ describe("timer mode", () => {
   it("starts, pauses and cancels the Home Assistant timer", () => {
     const { el, hass } = create({ entity: TIMER }, { [TIMER]: idleTimer() });
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(300); // a tap waits for a possible double tap (more-info)
     expect(hass.callService).toHaveBeenLastCalledWith("timer", "start", {}, { entity_id: TIMER });
     el.hass = withState(hass, TIMER, "active", running(300000).attributes);
     vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
     tap(q(el, ".handle"));
+    vi.advanceTimersByTime(300);
     expect(hass.callService).toHaveBeenLastCalledWith("timer", "pause", {}, { entity_id: TIMER });
     pointer(q(el, ".handle"), "pointerdown");
     vi.advanceTimersByTime(600);
     expect(hass.callService).toHaveBeenLastCalledWith("timer", "cancel", {}, { entity_id: TIMER });
+  });
+
+  it("opens more-info on a double tap, without a timer service call", () => {
+    const { el, hass } = create({ entity: TIMER }, { [TIMER]: idleTimer() });
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".handle"));
+    vi.advanceTimersByTime(100);
+    tap(q(el, ".handle"));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
   });
 
   it("renders bar_text and info with translated placeholders", () => {
@@ -1952,5 +2049,322 @@ describe("settable attribute (light brightness, player volume)", () => {
     const { el } = create({ entity: LAMP, bar: { attribute: "brightness", min: 0, max: 255 } }, lampStates());
     expect(el._config.settable_attribute).toBeNull();
     expect(el._config.mode).toBe("state");
+  });
+});
+
+describe("target marker on the card", () => {
+  const BAR = "sensor.level";
+  const GOAL = "input_number.goal";
+  const states = (goal = "75", goalAttributes = {}) => ({
+    [BAR]: makeState(BAR, "40", {}),
+    [GOAL]: makeState(GOAL, goal, goalAttributes),
+  });
+  const setup = (extra = {}, goal = "75", goalAttributes = {}) => create(
+    { entity: BAR, mode: "value", min: 0, max: 100, target: { entity: GOAL }, ...extra },
+    states(goal, goalAttributes),
+  );
+  const mark = (el) => q(el, ".tgt-mark");
+  const edge = (el) => mark(el).style.getPropertyValue("--slabton-tgt-e");
+
+  it("places the marker at the value of the target entity", () => {
+    const { el } = setup();
+    expect(mark(el).hidden).toBe(false);
+    expect(edge(el)).toBe("0.75");
+  });
+
+  it("follows the entity when it changes", () => {
+    const { el, hass } = setup();
+    el.hass = withState(hass, GOAL, "20");
+    expect(edge(el)).toBe("0.2");
+  });
+
+  it("reads an attribute of the target entity", () => {
+    const { el } = setup({ target: { entity: GOAL, attribute: "temperature" } }, "heat", { temperature: 30 });
+    expect(edge(el)).toBe("0.3");
+  });
+
+  it("clamps a target outside the range to the edge", () => {
+    expect(edge(setup({}, "250").el)).toBe("1");
+    expect(edge(setup({}, "-40").el)).toBe("0");
+  });
+
+  it("hides the marker while the target is unavailable, unknown or not a number", () => {
+    for (const goal of ["unavailable", "unknown", "abc"]) {
+      expect(mark(setup({}, goal).el).hidden, goal).toBe(true);
+    }
+  });
+
+  it("hides the marker when the target entity does not exist", () => {
+    const { el } = create(
+      { entity: BAR, mode: "value", min: 0, max: 100, target: { entity: GOAL } },
+      { [BAR]: makeState(BAR, "40", {}) },
+    );
+    expect(mark(el).hidden).toBe(true);
+  });
+
+  it("does not move the handle or the fill", () => {
+    const { el } = setup();
+    expect(q(el, ".root").style.getPropertyValue("--slabton-p")).toBe("0.4");
+  });
+
+  it("measures the target on the range of the bar entity", () => {
+    const { el } = setup({ bar: { entity: "sensor.other", min: 0, max: 200 }, min: undefined, max: undefined }, "100");
+    expect(edge(el)).toBe("0.5");
+  });
+
+  it("adds the target value to the screen reader text of the handle", () => {
+    const { el } = setup();
+    expect(q(el, ".handle").getAttribute("aria-valuetext")).toMatch(/40.*target 75/);
+  });
+
+  it("leaves the screen reader text alone while the target is unreadable", () => {
+    const { el } = setup({}, "unavailable");
+    expect(q(el, ".handle").getAttribute("aria-valuetext")).not.toContain("target");
+  });
+
+  it("reads the target in the label of a handle_shape none bar", () => {
+    const { el } = setup({ handle_shape: "none" });
+    expect(q(el, ".handle").getAttribute("aria-label")).toMatch(/40.*target 75/);
+  });
+
+  it("redraws when only the target entity changed", () => {
+    const { el, hass } = setup();
+    const before = edge(el);
+    el.hass = { ...hass, states: { ...hass.states, [GOAL]: makeState(GOAL, "10", {}) } };
+    expect(edge(el)).not.toBe(before);
+  });
+});
+
+describe("handle_shape none on the card", () => {
+  const BAR = "sensor.level";
+  const setup = () => create(
+    { entity: BAR, mode: "value", min: 0, max: 100, handle_shape: "none", handle_content: "text" },
+    { [BAR]: makeState(BAR, "40", {}) },
+  );
+
+  it("shows the text at the handle position", () => {
+    const { el } = setup();
+    expect(q(el, ".h-text").textContent).toContain("40");
+    expect(q(el, ".root").style.getPropertyValue("--slabton-e")).toBe("0.4");
+  });
+
+  it("sets no value on a tap on the handle and ignores the keyboard (it is no control)", () => {
+    const { el, hass } = setup();
+    tap(q(el, ".handle"));
+    q(el, ".handle").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(1000);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("opens more-info on a tap on the bar (the bar takes the taps)", () => {
+    const { el, hass } = setup();
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".bar"));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).toHaveBeenCalledTimes(1);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("leaves the taps on a switch to the switch (they do not reach the bar)", () => {
+    const { el } = create(
+      { entity: BAR, mode: "value", min: 0, max: 100, handle_shape: "none", handle_content: "text", switches: { end: { icon: "mdi:power", name: "Sw" } } },
+      { [BAR]: makeState(BAR, "40", {}) },
+    );
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".sw"));
+    q(el, ".sw").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).not.toHaveBeenCalled();
+  });
+
+  it("does not drag from the bar", () => {
+    const { el, hass } = setup();
+    pointer(q(el, ".bar"), "pointerdown", { clientX: 10 });
+    pointer(q(el, ".bar"), "pointermove", { clientX: 80 });
+    pointer(q(el, ".bar"), "pointerup", { clientX: 80 });
+    vi.advanceTimersByTime(1000);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("keeps the bar of a card with a handle shape as before (no taps on the bar)", () => {
+    const { el } = create(
+      { entity: BAR, mode: "value", min: 0, max: 100 },
+      { [BAR]: makeState(BAR, "40", {}) },
+    );
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(q(el, ".bar"));
+    vi.advanceTimersByTime(1000);
+    expect(moreInfo).not.toHaveBeenCalled();
+  });
+});
+
+describe("actions on the handle text outside the bar (whole card)", () => {
+  const SENSOR = "sensor.temp";
+  const states = (state = "21.5") => ({ [SENSOR]: makeState(SENSOR, state, { unit_of_measurement: "°C" }) });
+  const perform = (service) => ({ action: "perform-action", perform_action: service, target: { entity_id: "light.lamp" } });
+  const TAP = perform("light.turn_on");
+  const DOUBLE = perform("light.toggle");
+  const HOLD = perform("light.turn_off");
+  const calls = (hass) => hass.callService.mock.calls.map(([domain, service]) => `${domain}.${service}`);
+  const make = (extra = {}, stateMap = states()) => create({
+    entity: SENSOR, mode: "value", handle_content: "text", handle_text_position: "outside", handle_text_tap_action: TAP, ...extra,
+  }, stateMap);
+  const hitOf = (el) => q(el, ".h-hit");
+
+  it("runs the tap action on a tap on the text", () => {
+    const { el, hass } = make();
+    tap(hitOf(el));
+    expect(hass.callService).toHaveBeenCalledWith("light", "turn_on", {}, { entity_id: "light.lamp" });
+  });
+
+  it("runs the tap action of outside-fixed, too", () => {
+    const { el, hass } = make({ handle_text_position: "outside-fixed" });
+    tap(hitOf(el));
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+  });
+
+  it("waits for a second tap while a double tap action is set, then runs the tap or the double tap action", () => {
+    const { el, hass } = make({ handle_text_double_tap_action: DOUBLE });
+    tap(hitOf(el));
+    expect(hass.callService).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+    hass.callService.mockClear();
+    vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
+    tap(hitOf(el));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS / 2);
+    tap(hitOf(el));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(calls(hass)).toEqual(["light.toggle"]);
+  });
+
+  it("runs the hold action after a long press and no tap action on release", () => {
+    const { el, hass } = make({ handle_text_hold_action: HOLD });
+    pointer(hitOf(el), "pointerdown");
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    pointer(hitOf(el), "pointerup");
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(calls(hass)).toEqual(["light.turn_off"]);
+  });
+
+  it("takes a long press without a hold action for a tap, like the handle", () => {
+    const { el, hass } = make();
+    pointer(hitOf(el), "pointerdown");
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    expect(hass.callService).not.toHaveBeenCalled();
+    pointer(hitOf(el), "pointerup");
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+  });
+
+  it("does nothing on a gesture whose action is not set (only a hold action is set, a tap does nothing)", () => {
+    const { el, hass } = make({ handle_text_tap_action: undefined, handle_text_hold_action: HOLD });
+    tap(hitOf(el));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("does not take the handle's gestures: a tap on the handle runs its own action only", () => {
+    const { el, hass } = make({ tap_action: { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: "light.other" } } });
+    tap(q(el, ".handle"));
+    expect(calls(hass)).toEqual(["light.turn_off"]);
+  });
+
+  it("opens no more-info and does not drag when the text is used", () => {
+    const { el } = make();
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(hitOf(el));
+    expect(moreInfo).not.toHaveBeenCalled();
+  });
+
+  it("takes the keyboard: Enter and Space run the tap action, the arrow keys stay with the page", () => {
+    const { el, hass } = make();
+    const key = (name) => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      hitOf(el).dispatchEvent(event);
+      return event;
+    };
+    expect(key("Enter").defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
+    key(" ");
+    expect(hass.callService).toHaveBeenCalledTimes(2);
+    expect(key("ArrowRight").defaultPrevented).toBe(false);
+    expect(key("ArrowUp").defaultPrevented).toBe(false);
+    expect(hass.callService).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not a control of the bar: with handle_shape none a tap on the text runs only the text action", () => {
+    const bar = { action: "perform-action", perform_action: "light.toggle", target: { entity_id: "light.bar" } };
+    for (const position of ["outside", "outside-fixed"]) {
+      document.body.innerHTML = "";
+      const { el, hass } = make({ handle_shape: "none", handle_text_position: position, tap_action: bar });
+      tap(hitOf(el));
+      expect(calls(hass), position).toEqual(["light.turn_on"]);
+      hass.callService.mockClear();
+      vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
+      tap(q(el, ".bar"));
+      expect(calls(hass), position).toEqual(["light.toggle"]);
+    }
+  });
+
+  it("keeps a hold on the text away from the bar's hold action (handle_shape none)", () => {
+    const { el, hass } = make({
+      handle_shape: "none", handle_text_hold_action: HOLD, hold_action: perform("light.toggle"),
+    });
+    pointer(hitOf(el), "pointerdown");
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    pointer(hitOf(el), "pointerup");
+    expect(calls(hass)).toEqual(["light.turn_off"]);
+  });
+
+  it("does not run an action of the text while the entity is unavailable", () => {
+    const { el, hass } = make({}, states("unavailable"));
+    tap(hitOf(el));
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("runs it for an unavailable entity with allow_unavailable_actions (state mode), like the handle", () => {
+    const { el, hass } = create(
+      {
+        entity: SELECT, handle_content: "text", handle_text_position: "outside", handle_text_tap_action: TAP,
+        allow_unavailable_actions: true,
+      },
+      { [SELECT]: makeState(SELECT, "unavailable", { options: ["off", "on"] }) },
+    );
+    tap(hitOf(el));
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+  });
+
+  it("runs the action of a toggle on its own entity (an action may name any entity)", () => {
+    const { el, hass } = make({ handle_text_tap_action: { action: "toggle", entity: "light.lamp" } });
+    tap(hitOf(el));
+    expect(hass.callService).toHaveBeenCalledWith("homeassistant", "toggle", { entity_id: "light.lamp" }, undefined);
+  });
+
+  it("takes the actions along with a new config and drops the old target", () => {
+    const { el, hass } = make();
+    const old = hitOf(el);
+    el.setConfig({ type: "custom:slabton-card", entity: SENSOR, mode: "value", handle_content: "text", handle_text_position: "outside" });
+    expect(hitOf(el)).toBeNull();
+    tap(old);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("fills the target with the text of the handle on every update", () => {
+    const { el, hass } = make();
+    expect(hitOf(el).textContent).toBe("21.5°C");
+    el.hass = withState(hass, SENSOR, "22.5", { unit_of_measurement: "°C" });
+    expect(hitOf(el).textContent).toBe("22.5°C");
+    expect(hitOf(el).getAttribute("aria-label")).toBe("22.5°C");
+  });
+
+  it("builds nothing for a card without the keys", () => {
+    const { el, hass } = make({ handle_text_tap_action: undefined });
+    expect(hitOf(el)).toBeNull();
+    tap(q(el, ".h-text"));
+    expect(calls(hass)).not.toContain("light.turn_on");
   });
 });

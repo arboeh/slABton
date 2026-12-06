@@ -1,10 +1,47 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
+import { TEXT_HIT_MIN_PX } from "../../src/core/constants.js";
 import {
-  applyVars, buildCss, buildVars, cardHeightPx, gridColumns, handleDimensions, handleExtra, handleOverhang,
+  applyVars, buildCss, buildVars, cardChromePx, cardHeightPx, cardSideChromePx, gridColumns, handleDimensions, handleExtra,
+  handleOverhang, labelRoomAlong,
 } from "../../src/ui/styles.js";
 
 const cfg = (extra = {}) => normalizeConfig({ entity: "input_select.x", ...extra });
+
+describe("card frame sizes (card_frame)", () => {
+  it("counts the border of ha-card only with a frame: padding 2 x 12 plus border 2 x 1", () => {
+    expect(cardChromePx(cfg())).toBe(26);
+    expect(cardChromePx(cfg({ card_frame: true }))).toBe(26);
+    expect(cardChromePx(cfg({ card_frame: false }))).toBe(24);
+    expect(cardSideChromePx(cfg())).toBe(13);
+    expect(cardSideChromePx(cfg({ card_frame: false }))).toBe(12);
+  });
+
+  it("keeps the frame for a config without the option (a partial config)", () => {
+    expect(cardChromePx({})).toBe(26);
+    expect(cardChromePx(undefined)).toBe(26);
+  });
+
+  it("makes a horizontal card 2 px lower without a frame", () => {
+    expect(cardHeightPx(cfg())).toBe(26 + 48);
+    expect(cardHeightPx(cfg({ card_frame: false }))).toBe(24 + 48);
+  });
+
+  it("makes a vertical card 2 px lower without a frame", () => {
+    const vertical = { orientation: "vertical", length: 200 };
+    expect(cardHeightPx(cfg(vertical)) - cardHeightPx(cfg({ ...vertical, card_frame: false }))).toBe(2);
+  });
+
+  it("needs a column less where the missing border makes a vertical card fit", () => {
+    const wide = { orientation: "vertical", thickness: 93 };
+    expect(gridColumns(cfg(wide))).toBe(4);
+    expect(gridColumns(cfg({ ...wide, card_frame: false }))).toBe(3);
+  });
+
+  it("leaves the padding alone", () => {
+    expect(buildCss()).toContain("ha-card { padding: var(--slabton-card-padding, 12px)");
+  });
+});
 
 describe("segmented bar css (bar.segments)", () => {
   const css = buildCss();
@@ -30,6 +67,156 @@ describe("segmented bar css (bar.segments)", () => {
   });
 });
 
+describe("bar text placement css", () => {
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+
+  it("maps left / right to justify-content and top / bottom to align-items in a horizontal bar", () => {
+    expect(ruleOf(".o-h.bt-a-start .bar-text")).toContain("justify-content: flex-start");
+    expect(ruleOf(".o-h.bt-a-end .bar-text")).toContain("justify-content: flex-end");
+    expect(ruleOf(".o-h.bt-v-start .bar-text")).toContain("align-items: flex-start");
+    expect(ruleOf(".o-h.bt-v-end .bar-text")).toContain("align-items: flex-end");
+  });
+
+  it("maps top / bottom to justify-content and left / right to align-items in a vertical bar (vertical-rl: the cross axis runs right to left)", () => {
+    expect(ruleOf(".o-v.bt-v-start .bar-text")).toContain("justify-content: flex-start");
+    expect(ruleOf(".o-v.bt-v-end .bar-text")).toContain("justify-content: flex-end");
+    expect(ruleOf(".o-v.bt-a-start .bar-text")).toContain("align-items: flex-end");
+    expect(ruleOf(".o-v.bt-a-end .bar-text")).toContain("align-items: flex-start");
+  });
+
+  it("keeps air across the bar with padding-block in the vertical box, so the room for the handle along the bar stays", () => {
+    // vertical-rl: padding-inline would be top / bottom and replace the handle room of `.o-v .bar-text`.
+    expect(ruleOf(".o-v.bt-a-start .bar-text, .o-v.bt-a-end .bar-text")).toContain("padding-block: 4px");
+    expect(css).not.toContain("padding-inline");
+  });
+
+  it("pushes the text to the very end of the bar: only the end it is pushed to loses the room kept for the handle", () => {
+    // Horizontal: left / right; vertical: top / bottom. The centered default keeps the room on both sides (`.o-h .bar-text` / `.o-v .bar-text`).
+    expect(ruleOf(".o-h.bt-a-start .bar-text")).toContain("padding-left: 12px");
+    expect(ruleOf(".o-h.bt-a-end .bar-text")).toContain("padding-right: 12px");
+    expect(ruleOf(".o-v.bt-v-start .bar-text")).toContain("padding-top: 12px");
+    expect(ruleOf(".o-v.bt-v-end .bar-text")).toContain("padding-bottom: 12px");
+  });
+
+  it("keeps the centered default untouched: no rule for a centered text", () => {
+    expect(css).not.toContain("bt-a-center");
+    expect(css).not.toContain("bt-v-center");
+  });
+
+  it("takes the text centre from --slabton-bt-at, the middle without a placement", () => {
+    expect(css).toContain("(var(--slabton-p, 0) - var(--slabton-bt-at, 0.5)) * 1000");
+    expect(css).not.toContain("(var(--slabton-p, 0) - 0.5) * 1000");
+    // Origin bars (bar.origin) use it as well.
+    expect(css).toContain("min(var(--slabton-bt-at, 0.5) - min(var(--slabton-p, 0), var(--slabton-o, 0))");
+  });
+
+  it("puts the text centre near the low-value end for the left side of a normal horizontal bar and near the high-value end for the right side", () => {
+    expect(ruleOf(".o-h:not(.rev).bt-a-start, .o-h.rev.bt-a-end, .o-v.rev.bt-v-start, .o-v:not(.rev).bt-v-end")).toContain("--slabton-bt-at: 0.1");
+    expect(ruleOf(".o-h:not(.rev).bt-a-end, .o-h.rev.bt-a-start, .o-v:not(.rev).bt-v-start, .o-v.rev.bt-v-end")).toContain("--slabton-bt-at: 0.9");
+  });
+});
+
+describe("bar text dodges the handle (centered placement)", () => {
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+  const horizontal = ".o-h:not(.bt-a-start):not(.bt-a-end):not(.no-handle) .bar-text";
+  const vertical = ".o-v:not(.bt-v-start):not(.bt-v-end):not(.no-handle) .bar-text";
+
+  it("switches the side from the handle position: 1 in the far half, 0 in the near half", () => {
+    expect(css).toContain("--slabton-bt-s: clamp(0, calc((var(--slabton-e, 0) - 0.5) * 1000), 1)");
+  });
+
+  it("computes the handle centre on the fill track, with the width of the box (length minus the borders)", () => {
+    expect(css).toContain("--slabton-bt-c: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-e, 0) * (calc(var(--slabton-length) - 2 * var(--slabton-border-width)) - 2 * var(--slabton-pad) - var(--slabton-hl)))");
+  });
+
+  it("keeps the strip beside the handle in a horizontal bar: padding left while the handle is left, right while it is right", () => {
+    const rule = ruleOf(horizontal);
+    expect(rule).toContain("padding-left: calc(12px + (1 - var(--slabton-bt-s)) * (var(--slabton-bt-c) + var(--slabton-hl) / 2))");
+    expect(rule).toContain("padding-right: calc(12px + var(--slabton-bt-s) * (");
+  });
+
+  it("does the same top / bottom in a vertical bar", () => {
+    const rule = ruleOf(vertical);
+    expect(rule).toContain("padding-top: calc(12px + (1 - var(--slabton-bt-s)) * (var(--slabton-bt-c) + var(--slabton-hl) / 2))");
+    expect(rule).toContain("padding-bottom: calc(12px + var(--slabton-bt-s) * (");
+  });
+
+  it("leaves a text pushed to a side (start / end) to the old fixed room: the handle may cover it there", () => {
+    expect(css).not.toContain(".bt-a-start .bar-text { justify-content: flex-start; padding-left: calc(");
+    expect(ruleOf(".o-h .bar-text")).toContain("padding: 0 calc(var(--slabton-hl) + 12px)");
+    expect(ruleOf(".o-v .bar-text")).toContain("padding: calc(var(--slabton-hl) + 12px) 0");
+  });
+});
+
+describe("handle text outside css", () => {
+  it("sizes and colors the outside label by its own variables, falling back to the bar text size", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.h-out \{[^}]*font-size: var\(--slabton-handle-label-size, var\(--slabton-bar-text-size, 13px\)\)/);
+    expect(css).toMatch(/\.h-out \{[^}]*color: var\(--slabton-handle-label-color, var\(--slabton-text-color/);
+  });
+
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+
+  it("stands on the carrier beside the bar, with the card text color and without pointer events", () => {
+    const rule = ruleOf(".h-out");
+    expect(rule).toContain("position: absolute");
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("var(--slabton-bar-text-size, 13px)");
+    expect(rule).toContain("var(--slabton-text-color, var(--primary-text-color, #212121))");
+  });
+
+  it("sits above or below a horizontal bar and left or right of a vertical one", () => {
+    expect(ruleOf(".o-h .ht-start .h-out")).toContain("bottom: 100%");
+    expect(ruleOf(".o-h .ht-end .h-out")).toContain("top: 100%");
+    expect(ruleOf(".o-v .ht-end .h-out")).toContain("left: 100%");
+    expect(ruleOf(".o-v .ht-start .h-out")).toContain("right: 100%");
+  });
+
+  it("reserves its room as stage padding on its side", () => {
+    expect(ruleOf(".o-h .stage.ht-start")).toContain("padding-top");
+    expect(ruleOf(".o-h .stage.ht-end")).toContain("padding-bottom");
+    expect(ruleOf(".o-v .stage.ht-start")).toContain("padding-left");
+    expect(ruleOf(".o-v .stage.ht-end")).toContain("padding-right");
+  });
+
+  it("keeps a fixed text at its end of the bar: the full bar width horizontally, top / bottom vertically", () => {
+    expect(ruleOf(".o-h .h-out.h-fixed")).toContain("left: 0");
+    expect(ruleOf(".o-h .h-out.h-fixed")).toContain("right: 0");
+    expect(ruleOf(".o-h .h-out.h-fixed")).toContain("padding: 0 12px");
+    expect(ruleOf(".o-h .h-fixed.h-a-center")).toContain("text-align: center");
+    expect(ruleOf(".o-h .h-fixed.h-a-end")).toContain("text-align: right");
+    expect(ruleOf(".o-v .h-fixed.h-a-start")).toContain("top: 12px");
+    expect(ruleOf(".o-v .h-fixed.h-a-center")).toContain("translateY(-50%)");
+    expect(ruleOf(".o-v .h-fixed.h-a-end")).toContain("bottom: 12px");
+  });
+
+  it("makes the card as high for outside-fixed as for outside", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside-fixed" }))).toBe(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" })));
+  });
+
+  it("cuts a long text beside a vertical bar (the room holds a few characters)", () => {
+    expect(ruleOf(".o-v .h-out")).toContain("max-width");
+    expect(ruleOf(".o-v .h-out")).toContain("text-overflow: ellipsis");
+  });
+
+  it("makes a horizontal card one line of text plus the gap higher", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" }))).toBe(cardHeightPx(cfg(inside)) + 13 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { bar: { font_size: 20 } } }))).toBe(cardHeightPx(cfg(inside)) + 20 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { bar: { font_size: 20 }, handle_label: { font_size: 16 } } }))).toBe(cardHeightPx(cfg(inside)) + 16 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", styles: { "handle-label-size": "18px" } }))).toBe(cardHeightPx(cfg(inside)) + 18 + 3);
+  });
+
+  it("leaves the height of a vertical card alone (the text widens it)", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text", orientation: "vertical" };
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" }))).toBe(cardHeightPx(cfg(inside)));
+  });
+});
+
 describe("cardHeightPx", () => {
   it("is the chrome plus the larger of bar and handle (horizontal)", () => {
     // Seen in the Home Assistant default theme (screenshot): 74, 68 and 96 px high. A theme with a different
@@ -43,8 +230,13 @@ describe("cardHeightPx", () => {
     const vertical = { orientation: "vertical" };
     expect(cardHeightPx(cfg({ ...vertical, thickness: 48, handle_size: 40 }))).toBe(186);
     expect(cardHeightPx(cfg({ ...vertical, thickness: 32, handle_size: 40 }))).toBe(202);
-    expect(cardHeightPx(cfg({ ...vertical, thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(234);
     expect(cardHeightPx(cfg({ ...vertical, length: 200 }))).toBe(226);
+  });
+
+  it("ignores the removed handle_overhang option: the card is as high as without it", () => {
+    const vertical = { orientation: "vertical", thickness: 48, handle_size: 40 };
+    expect(cardHeightPx(cfg({ ...vertical, handle_overhang: true }))).toBe(cardHeightPx(cfg(vertical)));
+    expect(cardHeightPx(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(74);
   });
 });
 
@@ -55,16 +247,12 @@ describe("edge gap of a handle that sticks out of the stage", () => {
     expect(cardHeightPx(cfg({ thickness: 48, handle_size: 40 }))).toBe(74);
     expect(cardHeightPx(cfg({ thickness: 18, handle_size: 70 }))).toBe(104);
     expect(cardHeightPx(cfg({ ...vertical, thickness: 32, handle_size: 40 }))).toBe(202);
-    expect(cardHeightPx(cfg({ ...vertical, thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(234);
   });
 
   it("sets the gap variables across and along the bar", () => {
     const sticks = buildVars(cfg({ thickness: 18, handle_size: 70 }));
     expect(sticks["--slabton-gap-cross"]).toBe("4px");
     expect(sticks["--slabton-gap-along"]).toBe("4px");
-    const overhangOnly = buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }));
-    expect(overhangOnly["--slabton-gap-cross"]).toBe("0px");
-    expect(overhangOnly["--slabton-gap-along"]).toBe("4px");
   });
 
   it("sets no gap for a handle inside the bar", () => {
@@ -116,11 +304,13 @@ describe("cardHeightPx with scale labels outside", () => {
     expect(cardHeightPx(outside({ text: { scale: { font_size: 14 } } }))).toBe(91);
   });
 
-  it("adds nothing for labels inside, without labels or in a vertical bar", () => {
+  it("adds nothing for labels inside or without labels, and the room of the end labels to a vertical bar", () => {
     const inside = cfg({ entity: "sensor.x", mode: "value", min: 0, max: 100, scale: { labels: true } });
     expect(cardHeightPx(inside)).toBe(74);
     expect(cardHeightPx(cfg({ entity: "sensor.x", mode: "value", scale: { ticks: 4 } }))).toBe(74);
-    expect(cardHeightPx(outside({ orientation: "vertical" }))).toBe(186);
+    const vertical = outside({ orientation: "vertical" });
+    expect(labelRoomAlong(vertical)).toBeGreaterThan(0);
+    expect(cardHeightPx(vertical)).toBe(186 + 2 * labelRoomAlong(vertical));
   });
 });
 
@@ -166,10 +356,11 @@ describe("cardHeightPx with a styles: override of the scale sizes", () => {
     expect(cardHeightPx(both)).toBe(26 + 48 + 12 + 14 + 3);
   });
 
-  it("ignores the overrides for labels and ticks inside and for a vertical bar", () => {
+  it("ignores the overrides for labels and ticks inside, and counts only the label room for a vertical bar", () => {
     const styles = { "scale-label-size": "14px", "scale-size": "12px" };
     expect(cardHeightPx(cfg({ entity: "sensor.x", mode: "value", scale: { ticks: 4, labels: true }, styles }))).toBe(74);
-    expect(cardHeightPx(scaleOut({ orientation: "vertical", styles }, { ticks_placement: "outside" }))).toBe(186);
+    const vertical = scaleOut({ orientation: "vertical", styles }, { ticks_placement: "outside" });
+    expect(cardHeightPx(vertical)).toBe(186 + 2 * labelRoomAlong(vertical));
   });
 });
 
@@ -180,17 +371,17 @@ describe("scale labels outside (css)", () => {
     expect(css).toContain("calc(var(--slabton-cross-extra, 0px) + 3px)");
   });
 
-  it("takes the handle-centre track as the margin of the label container in every mode", () => {
-    expect(css).toContain(".o-h .scale-labels { margin-inline: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2); }");
-    expect(css).toContain(".o-v .scale-labels { margin-block: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2); }");
+  it("takes the border as the margin of the label container in every mode (labels run over the whole bar)", () => {
+    expect(css).toContain(".o-h .scale-labels { margin-inline: var(--slabton-border-width); }");
+    expect(css).toContain(".o-v .scale-labels { margin-block: var(--slabton-border-width); }");
     expect(css).not.toContain("scale-full");
   });
 
   it("frees the stage padding on the label side", () => {
-    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start { padding-top: 0; }");
-    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end { padding-bottom: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start { padding-left: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end { padding-right: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start, .o-h .stage.tg-start { padding-top: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end, .o-h .stage.tg-end { padding-bottom: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start, .o-v .stage.tg-start { padding-left: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end, .o-v .stage.tg-end { padding-right: 0; }");
   });
 });
 
@@ -238,15 +429,15 @@ describe("scale ticks outside (css)", () => {
   });
 
   it("frees the stage padding on the tick side", () => {
-    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start { padding-top: 0; }");
-    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end { padding-bottom: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start { padding-left: 0; }");
-    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end { padding-right: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-start, .o-h .stage.tk-start, .o-h .stage.tg-start { padding-top: 0; }");
+    expect(css).toContain(".o-h .stage.lbl-end, .o-h .stage.tk-end, .o-h .stage.tg-end { padding-bottom: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-start, .o-v .stage.tk-start, .o-v .stage.tg-start { padding-left: 0; }");
+    expect(css).toContain(".o-v .stage.lbl-end, .o-v .stage.tk-end, .o-v .stage.tg-end { padding-right: 0; }");
   });
 
-  it("takes the handle-centre track as the margin of the tick container and the tick length as its size", () => {
-    expect(css).toContain(".o-h .scale-ticks { margin-inline: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2);");
-    expect(css).toContain(".o-v .scale-ticks { margin-block: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2);");
+  it("takes the border as the margin of the tick container and the tick length as its size", () => {
+    expect(css).toContain(".o-h .scale-ticks { margin-inline: var(--slabton-border-width);");
+    expect(css).toContain(".o-v .scale-ticks { margin-block: var(--slabton-border-width);");
     expect(css).not.toContain("scale-full");
     expect(css).toContain("height: var(--slabton-scale-size, 8px)");
     expect(css).toContain("width: var(--slabton-scale-size, 8px)");
@@ -276,17 +467,87 @@ describe("vertical info above scale outside the bar (css)", () => {
 });
 
 describe("handleOverhang", () => {
-  it("is the larger of half the handle length (with handle_overhang) and its excess over the bar", () => {
+  it("is the excess of the handle over the bar: a handle inside the bar needs no room along it", () => {
     expect(handleOverhang(cfg({ thickness: 48, handle_size: 40 }))).toBe(0);
     expect(handleOverhang(cfg({ thickness: 18, handle_size: 70 }))).toBe(26);
-    expect(handleOverhang(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(20);
-    expect(handleOverhang(cfg({ thickness: 18, handle_size: 70, handle_overhang: true }))).toBe(35);
   });
 
-  it("uses the longer side of an oval handle for the overhang", () => {
+  it("ignores the removed handle_overhang option", () => {
+    expect(handleOverhang(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))).toBe(0);
+    expect(handleOverhang(cfg({ thickness: 18, handle_size: 70, handle_overhang: true }))).toBe(26);
     const oval = cfg({ thickness: 48, handle_size: 40, handle_shape: "oval", handle_overhang: true });
-    expect(handleOverhang(oval)).toBe(handleDimensions(oval).along / 2);
-    expect(handleOverhang(oval)).toBeGreaterThan(20);
+    expect(handleOverhang(oval)).toBe(0);
+    expect(handleDimensions(oval).along).toBe(64);
+  });
+});
+
+describe("fill edge and bar length (handle inside the bar)", () => {
+  const css = buildCss();
+
+  it("keeps the handle inside the bar: pad is the gap between handle and bar edge, never minus half the handle", () => {
+    expect(buildVars(cfg({ thickness: 48, handle_size: 40 }))["--slabton-pad"]).toBe("4px");
+    expect(buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))["--slabton-pad"]).toBe("4px");
+  });
+
+  it("sets no growth variable any more", () => {
+    const v = buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }));
+    expect(v).not.toHaveProperty("--slabton-grow");
+    expect(css).not.toContain("--slabton-grow");
+    expect(css).not.toMatch(/--slabton-bar-a(?![\w-])/);
+    expect(css).not.toMatch(/--slabton-bar-b(?![\w-])/);
+    expect(css).not.toMatch(/--slabton-bar-s(?![\w-])/);
+    expect(css).not.toMatch(/--slabton-bar-t(?![\w-])/);
+  });
+
+  it("puts the fill edge at p of the whole bar: empty at the minimum, full at the maximum", () => {
+    expect(css).toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%);");
+    expect(css).toContain("--slabton-ext0: calc(var(--slabton-o, 0) * 100%);");
+  });
+
+  it("draws the bar exactly as long as its length", () => {
+    expect(css).toContain(".o-h .bar { width: var(--slabton-length); height: var(--slabton-thickness); }");
+    expect(css).toContain(".o-v .bar { height: var(--slabton-length); width: var(--slabton-thickness); }");
+  });
+
+  it("keeps the bar text and the info on the whole bar, the rail, the switches and the stickshift on the handle-centre track, the scale on the whole bar", () => {
+    expect(css).toContain(".o-h .bar-text { inset: 0; padding: 0 calc(var(--slabton-hl) + 12px); }");
+    expect(css).toContain(".o-v .bar-text { inset: 0; padding: calc(var(--slabton-hl) + 12px) 0;");
+    expect(css).toContain(".o-h .info { top: 0; bottom: 0; left: 0;");
+    expect(css).toContain(".o-h .info.info-right { left: auto; right: 0; }");
+    expect(css).toContain(".o-h .rail { left: var(--slabton-pad); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }");
+    expect(css).toContain(".o-v .rail { top: var(--slabton-pad); left: 0; width: 100%; height: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }");
+    expect(css).toContain(".o-h .switches, .o-h .sx { left: calc(var(--slabton-pad) + var(--slabton-hl) / 2); top: 0; height: 100%; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }");
+    expect(css).toContain(".o-h .scale, .o-h .tgt { left: 0; top: 0; height: 100%; width: 100%; }");
+    expect(css).toContain(".o-v .scale, .o-v .tgt { top: 0; left: 0; width: 100%; height: 100%; }");
+  });
+});
+
+describe("target mark centered (css)", () => {
+  const css = buildCss();
+  const ruleOf = (selector) => new RegExp(`${selector.replace(/[.\\[\]():]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+
+  it("spans the bar across it: the mark runs from edge to edge, the ring stands in the middle", () => {
+    expect(ruleOf(".o-h .tgt-mark.a-mid")).toContain("top: 0");
+    expect(ruleOf(".o-h .tgt-mark.a-mid")).toContain("height: 100%");
+    expect(ruleOf(".o-v .tgt-mark.a-mid")).toContain("left: 0");
+    expect(ruleOf(".o-v .tgt-mark.a-mid")).toContain("width: 100%");
+    expect(ruleOf(".o-h .tgt-mark.a-mid::after")).toContain("top: 50%");
+    expect(ruleOf(".o-v .tgt-mark.a-mid::after")).toContain("left: 50%");
+  });
+
+  it("draws the crosshair of the edge mark: the line across the bar reaches both edges, the line along it stays the mark length, both through the ring", () => {
+    expect(ruleOf(".o-h .tgt-mark.a-mid::before")).toContain("top: 0; height: 100%");
+    expect(ruleOf(".o-v .tgt-mark.a-mid::before")).toContain("left: 0; width: 100%");
+    // The two crossing lines of the edge mark stay (2px each) and nothing cuts the ring open.
+    expect(ruleOf(".tgt-mark::before")).toContain("center / 2px 100% no-repeat");
+    expect(ruleOf(".tgt-mark::before")).toContain("center / 100% 2px no-repeat");
+    expect(css).not.toMatch(/\n\s*\.tgt-mark\.a-mid::before \{/);
+    expect(css).not.toContain("radial-gradient(circle at 50% 50%");
+  });
+
+  it("leaves the edge marks (a-lo, a-hi) as they were", () => {
+    expect(ruleOf(".o-h .tgt-mark.a-lo")).toBe(" top: 0; ");
+    expect(ruleOf(".o-h .tgt-mark.a-hi")).toBe(" bottom: 0; ");
   });
 });
 
@@ -359,16 +620,16 @@ describe("buildVars", () => {
     expect(v["--slabton-overhang"]).toBe("0px");
   });
 
-  it("keeps the overhang reserve when it is larger than the excess", () => {
-    expect(buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))["--slabton-overhang"]).toBe("20px");
+  it("reserves the excess only, whatever the removed handle_overhang says", () => {
+    expect(buildVars(cfg({ thickness: 48, handle_size: 40, handle_overhang: true }))["--slabton-overhang"]).toBe("0px");
     const big = buildVars(cfg({ thickness: 20, handle_size: 100, handle_overhang: true }));
-    expect(big["--slabton-overhang"]).toBe("50px");
+    expect(big["--slabton-overhang"]).toBe("40px");
     expect(big["--slabton-cross-extra"]).toBe("40px");
   });
 
-  it("uses the oval length for the overhang but the width for the excess", () => {
-    const v = buildVars(cfg({ thickness: 48, handle_size: 40, handle_shape: "oval", handle_overhang: true }));
-    expect(v["--slabton-overhang"]).toBe("32px");
+  it("reserves nothing for an oval handle inside the bar (its length stays in the bar)", () => {
+    const v = buildVars(cfg({ thickness: 48, handle_size: 40, handle_shape: "oval" }));
+    expect(v["--slabton-overhang"]).toBe("0px");
     expect(v["--slabton-cross-extra"]).toBe("0px");
   });
 
@@ -401,6 +662,7 @@ const TEXT_VAR_NAMES = [
   "--slabton-info-size", "--slabton-info-color",
   "--slabton-button-size", "--slabton-button-color",
   "--slabton-scale-label-size", "--slabton-scale-label-color",
+  "--slabton-handle-label-size", "--slabton-handle-label-color",
 ];
 
 describe("header css", () => {
@@ -592,8 +854,8 @@ describe("handleExtra", () => {
 describe("buildCss", () => {
   it("pads the stage across and along the bar for both orientations", () => {
     const css = buildCss();
-    expect(css).toContain(".o-h .stage { padding: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)) calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)); }");
-    expect(css).toContain(".o-v .stage { padding: calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)) calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)); }");
+    expect(css).toContain(".o-h .stage { padding: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)) max(calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)), var(--slabton-label-room, 0px), calc((100% - var(--slabton-length-pct, 100) * 1%) / 2)); }");
+    expect(css).toContain(".o-v .stage { padding: max(calc(var(--slabton-overhang, 0px) + var(--slabton-gap-along, 0px)), var(--slabton-label-room, 0px)) calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)); }");
   });
 
   it("clips the stage along the main axis only, so the shifted carrier box cannot widen the page", () => {
@@ -696,7 +958,7 @@ describe("buildCss", () => {
   it("colors bar_text and info with the on-color of the fill where they sit on it, the theme's text color otherwise", () => {
     const css = buildCss();
     expect(css).toContain("--slabton-fill-surface: var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)));");
-    expect(css).toMatch(/--slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - 0\.5\) \* 1000\), 1\);/);
+    expect(css).toMatch(/--slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - var\(--slabton-bt-at, 0\.5\)\) \* 1000\), 1\);/);
     expect(css).toMatch(/\.bar-state \{ --slabton-over-bar: 1; --slabton-over-far: 1; \}/);
     expect(css).toMatch(/\.root\.sx-on \{ --slabton-over-bar: 0; --slabton-over-far: 0; \}/);
     expect(css).toMatch(/@supports \(color: oklch\(from red l c h\)\) \{\s*\.bar-text \{ color: var\(--slabton-bar-text-color, var\(--slabton-text-color, color-mix\(in srgb, oklch\(from var\(--slabton-fill-surface\) /);
@@ -714,16 +976,17 @@ describe("buildCss", () => {
 
   it("draws the scale behind the handle without capturing the pointer", () => {
     const css = buildCss();
-    expect(css).toMatch(/\.rail, \.switches, \.scale, \.sx \{[^}]*pointer-events: none/);
-    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx \{[^}]*left: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
-    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx \{[^}]*top: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
+    expect(css).toMatch(/\.rail, \.switches, \.scale, \.sx, \.tgt \{[^}]*pointer-events: none/);
+    expect(css).toMatch(/\.o-h \.switches, \.o-h \.sx \{[^}]*left: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
+    expect(css).toMatch(/\.o-v \.switches, \.o-v \.sx \{[^}]*top: calc\(var\(--slabton-pad\) \+ var\(--slabton-hl\) \/ 2\)/);
   });
 
-  it("keeps the scale and the switches on the handle-centre track in every mode (no full-bar scale)", () => {
+  it("runs the scale over the whole bar in every mode, the switches and the stickshift stay on the handle-centre track", () => {
     const css = buildCss();
     expect(css).not.toContain("scale-full");
-    expect(css).toMatch(/\.o-h \.switches, \.o-h \.scale, \.o-h \.sx \{[^}]*width: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
-    expect(css).toMatch(/\.o-v \.switches, \.o-v \.scale, \.o-v \.sx \{[^}]*height: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
+    expect(css).toMatch(/\.o-h \.scale, \.o-h \.tgt \{[^}]*left: 0;[^}]*width: 100%/);
+    expect(css).toMatch(/\.o-v \.scale, \.o-v \.tgt \{[^}]*top: 0;[^}]*height: 100%/);
+    expect(css).toMatch(/\.o-h \.switches, \.o-h \.sx \{[^}]*width: calc\(100% - 2 \* var\(--slabton-pad\) - var\(--slabton-hl\)\)/);
   });
 
   it("centres every label on its tick, the first and the last one too (no edge alignment)", () => {
@@ -733,11 +996,10 @@ describe("buildCss", () => {
     expect(css).toContain(".o-v .tick-label { top: calc(var(--slabton-tick-e, 0) * 100%); transform: translateY(-50%); }");
   });
 
-  it("ends the fill under the handle centre: pad + hl/2 + p * handle travel", () => {
+  it("ends the fill at p of the whole bar, not at the handle-centre track (empty at the minimum, full at the maximum)", () => {
     const css = buildCss();
-    const ext = "--slabton-ext: calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-p, 0) * (100% - 2 * var(--slabton-pad) - var(--slabton-hl)));";
-    expect(css).toContain(ext);
-    expect(css).not.toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%)");
+    expect(css).toContain("--slabton-ext: calc(var(--slabton-p, 0) * 100%);");
+    expect(css).not.toContain("--slabton-ext: calc(var(--slabton-pad)");
   });
 
   it("places the ticks per orientation and position from the tick fraction", () => {
@@ -878,7 +1140,7 @@ describe("segmented bar", () => {
 
   it("puts bar text on the fill only when its centre lies between the origin and the value", () => {
     const css = buildCss();
-    const between = "clamp(0, calc(min(0.5 - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - 0.5) * 1000), 1)";
+    const between = "clamp(0, calc(min(var(--slabton-bt-at, 0.5) - min(var(--slabton-p, 0), var(--slabton-o, 0)), max(var(--slabton-p, 0), var(--slabton-o, 0)) - var(--slabton-bt-at, 0.5)) * 1000), 1)";
     expect(css).toContain(`.root.org {`);
     expect(css).toMatch(new RegExp("\\.root\\.org \\{[^}]*--slabton-over-bar: " + between.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     // A bar_state_color bar is filled everywhere; with segments the progress rule has to know the origin as well.
@@ -906,7 +1168,7 @@ describe("segmented bar", () => {
 
   it("keeps the bar text on the progress rule with bar_state_color, since the off segments stay grey", () => {
     const css = buildCss();
-    expect(css).toMatch(/\.root\.seg-on\.bar-state \{ --slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - 0\.5\) \* 1000\), 1\); --slabton-over-far: 0; \}/);
+    expect(css).toMatch(/\.root\.seg-on\.bar-state \{ --slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - var\(--slabton-bt-at, 0\.5\)\) \* 1000\), 1\); --slabton-over-far: 0; \}/);
     // Later and more specific than the plain bar-state rule, so it wins.
     expect(css.indexOf(".root.seg-on.bar-state")).toBeGreaterThan(css.indexOf(".bar-state { --slabton-over-bar: 1;"));
   });
@@ -945,3 +1207,236 @@ describe("segmented bar", () => {
 function escapeRe(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+describe("handle_shape none (display only)", () => {
+  const cfg = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", handle_shape: "none", ...extra });
+
+  it("sizes the invisible handle like a round one", () => {
+    expect(handleDimensions(cfg({ handle_size: 30 }))).toEqual({ cross: 30, along: 30 });
+  });
+
+  it("draws no surface and takes no pointer", () => {
+    const css = buildCss();
+    const rule = css.match(/\.shape-none \.handle\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("background: transparent");
+    expect(rule).toContain("box-shadow: none");
+  });
+
+  it("keeps the round bar radius", () => {
+    expect(buildVars(cfg({ thickness: 20 }))["--slabton-bar-radius"]).toBe("10px");
+  });
+});
+
+describe("target marker styles", () => {
+  const cfg = (target) => normalizeConfig({ entity: "sensor.x", mode: "value", target });
+
+  it("positions the marker on the track like the switches and ticks", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.o-h \.tgt[\s,]/);
+    expect(css).toContain("--slabton-tgt-e");
+    expect(css).toContain(".tgt-mark");
+  });
+
+  it("draws the target as a crosshair: two crossing lines and a thin ring, no frame, no fill", () => {
+    const css = buildCss();
+    const lines = css.match(/\.tgt-mark::before \{[^}]*\}/)?.[0] ?? "";
+    expect(lines.match(/linear-gradient/g)).toHaveLength(2);
+    expect(lines).toContain("center / 2px 100%");
+    expect(lines).toContain("center / 100% 2px");
+    const ring = css.match(/\n\s*\.tgt-mark::after \{[^}]*\}/)?.[0] ?? "";
+    expect(ring).toContain("border: 2px solid currentColor");
+    expect(ring).not.toMatch(/background|box-shadow|radial-gradient/);
+    expect(css.match(/\.tgt-mark[^{]*\{[^}]*box-shadow/)).toBeNull();
+  });
+
+  it("takes color and size from the ticks unless the target sets its own", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.tgt-mark \{[^}]*color: var\(--slabton-target-color, var\(--slabton-scale-color, color-mix\(/);
+    expect(css).toContain("var(--slabton-target-size, calc(var(--slabton-scale-size, 8px) * 1.5))");
+  });
+
+  it("sets size and color only when configured", () => {
+    expect(buildVars(cfg({ entity: "input_number.goal" }))["--slabton-target-size"]).toBeUndefined();
+    expect(buildVars(cfg({ entity: "input_number.goal" }))["--slabton-target-color"]).toBeUndefined();
+    const vars = buildVars(cfg({ entity: "input_number.goal", size: 20, color: "tomato" }));
+    expect(vars["--slabton-target-size"]).toBe("20px");
+    expect(vars["--slabton-target-color"]).toBe("tomato");
+  });
+
+  it("keeps the marker out of the way of the pointer and of the handle", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.rail,[^{]*\.tgt[^{]*\{\s*position: absolute; pointer-events: none/);
+  });
+});
+
+describe("target marker at the edge (css)", () => {
+  const cfg = (target, extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", target, ...extra });
+  const goal = { entity: "input_number.goal" };
+
+  it("hangs the mark from the low or the high edge of its track", () => {
+    const css = buildCss();
+    expect(css).toContain(".o-h .tgt-mark.a-lo { top: 0; }");
+    expect(css).toContain(".o-h .tgt-mark.a-hi { bottom: 0; }");
+    expect(css).toContain(".o-v .tgt-mark.a-lo { left: 0; }");
+    expect(css).toContain(".o-v .tgt-mark.a-hi { right: 0; }");
+  });
+
+  it("gives the track beside the bar the margin of the border and the mark length as its size", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.o-h \.tgt-out \{ margin-inline: var\(--slabton-border-width\); height: calc\(var\(--slabton-target-size, calc\(var\(--slabton-scale-size, 8px\) \* 1\.5\)\) \+ 4px\)/);
+    expect(css).toContain(".stage.lbl-out, .stage.tk-out, .stage.tg-out { display: grid; justify-content: center; }");
+  });
+
+  it("adds the mark length (ring plus an arm at each end) to a horizontal card only when the mark stands outside", () => {
+    const inside = cardHeightPx(cfg(goal));
+    expect(cardHeightPx(cfg({ ...goal, placement: "outside" }))).toBe(inside + 16);
+    expect(cardHeightPx(cfg({ ...goal, placement: "outside", size: 20 }))).toBe(inside + 24);
+    // Without an own size the ring is 1.5 x the tick: scale.size 12 gives a ring of 18 and a mark of 22.
+    const scaled = cfg({ ...goal, placement: "outside" }, { scale: { size: 12 } });
+    expect(cardHeightPx(scaled)).toBe(cardHeightPx(cfg(goal, { scale: { size: 12 } })) + 22);
+  });
+
+  it("leaves a vertical card as high as before", () => {
+    const vertical = { orientation: "vertical", length: 200 };
+    expect(cardHeightPx(cfg({ ...goal, placement: "outside" }, vertical))).toBe(cardHeightPx(cfg(goal, vertical)));
+  });
+});
+
+describe("room of the scale end labels", () => {
+  const scaled = (extra = {}, scale = {}) => normalizeConfig({
+    entity: "sensor.x", mode: "value", min: 0, max: 100, scale: { ticks: 4, labels: true, ...scale }, ...extra,
+  });
+
+  it("is zero without labels", () => {
+    expect(labelRoomAlong(normalizeConfig({ entity: "sensor.x", mode: "value", scale: { ticks: 4 } }))).toBe(0);
+    expect(buildVars(normalizeConfig({ entity: "sensor.x", mode: "value" }))["--slabton-label-room"]).toBe("0px");
+  });
+
+  it("is half the estimated width of the widest end label (the text with its unit, 5 characters at 10 px: 15 px)", () => {
+    expect(labelRoomAlong(scaled())).toBe(15);
+    expect(buildVars(scaled())["--slabton-label-room"]).toBe("15px");
+  });
+
+  it("grows with the label font size", () => {
+    expect(labelRoomAlong(scaled({ text: { scale: { font_size: 20 } } }))).toBe(2 * labelRoomAlong(scaled()));
+  });
+
+  it("is half the font height in a vertical bar, whatever the text (10 px: 5 px)", () => {
+    expect(labelRoomAlong(scaled({ orientation: "vertical" }))).toBe(5);
+    expect(labelRoomAlong(scaled({ orientation: "vertical", text: { scale: { font_size: 20 } } }))).toBe(10);
+  });
+
+  it("counts for labels inside as well as outside", () => {
+    expect(labelRoomAlong(scaled({}, { labels_placement: "outside" }))).toBe(labelRoomAlong(scaled()));
+  });
+});
+
+describe("length in percent", () => {
+  it("sets the bar length of a horizontal bar to the percent of the free width", () => {
+    const config = normalizeConfig({ entity: "sensor.x", mode: "value", length: "80%" });
+    expect(config.length).toBe(0);
+    expect(config.length_percent).toBe(80);
+    expect(buildVars(config)["--slabton-length"]).toBe("100%");
+    expect(buildVars(config)["--slabton-length-pct"]).toBe("80");
+  });
+
+  it("keeps a number as px and no percent set", () => {
+    const config = normalizeConfig({ entity: "sensor.x", mode: "value", length: 200 });
+    expect(config.length).toBe(200);
+    expect(config.length_percent).toBe(0);
+    expect(buildVars(config)["--slabton-length"]).toBe("200px");
+    expect(buildVars(config)["--slabton-length-pct"]).toBe("100");
+  });
+
+  it("clamps the percent to 1..100 and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(normalizeConfig({ entity: "sensor.x", length: "250%" }).length_percent).toBe(100);
+    expect(normalizeConfig({ entity: "sensor.x", length: "0%" }).length_percent).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it("does not warn for a percent inside the range", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(normalizeConfig({ entity: "sensor.x", length: " 50.5 % " }).length_percent).toBe(50.5);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("ignores a negative or malformed percent and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const bad of ["-5%", "abc%"]) {
+      const config = normalizeConfig({ entity: "sensor.x", length: bad });
+      expect(config.length).toBe(0);
+      expect(config.length_percent).toBe(0);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
+  it("ignores a percent in a vertical bar and warns", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = normalizeConfig({ entity: "sensor.x", mode: "value", orientation: "vertical", length: "80%" });
+    expect(config.length).toBe(0);
+    expect(config.length_percent).toBe(0);
+    expect(buildVars(config)["--slabton-length"]).toBe("160px");
+    expect(buildVars(config)["--slabton-length-pct"]).toBe("100");
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("touch target of the handle text outside the bar (.h-hit)", () => {
+  const css = buildCss();
+  const rule = (selector) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start, `rule ${selector}`).toBeGreaterThanOrEqual(0);
+    return css.slice(start, css.indexOf("}", start));
+  };
+
+  it("is at least 44 x 44 px, the size comes from the constant", () => {
+    expect(TEXT_HIT_MIN_PX).toBe(44);
+    const hit = rule(".h-hit");
+    expect(hit).toContain(`min-width: ${TEXT_HIT_MIN_PX}px`);
+    expect(hit).toContain(`min-height: ${TEXT_HIT_MIN_PX}px`);
+  });
+
+  it("takes the pointer events the text itself gives up, and shows nothing", () => {
+    expect(rule(".h-out")).toContain("pointer-events: none");
+    const hit = rule(".h-hit");
+    expect(hit).toContain("pointer-events: auto");
+    expect(hit).toContain("color: transparent");
+    expect(hit).toContain("cursor: pointer");
+    expect(hit).toContain("user-select: none");
+    expect(css).toMatch(/\.h-hit \*[^{]*\{[^}]*color: transparent/);
+  });
+
+  it("leaves touch scrolling alone (no touch-action on the target)", () => {
+    expect(rule(".h-hit")).not.toContain("touch-action");
+  });
+
+  it("goes away with the hidden attribute and has a focus ring like the handle", () => {
+    expect(css).toMatch(/\.h-hit\[hidden\] \{[^}]*display: none/);
+    expect(rule(".h-hit:focus-visible")).toContain("outline: 2px solid var(--primary-color");
+  });
+
+  it("is placed after the base rule of the text, so the same specificity wins by order", () => {
+    expect(css.indexOf(".h-hit {")).toBeGreaterThan(css.indexOf(".h-out {"));
+  });
+
+  it("is only as wide as its text at outside-fixed, horizontal: not the whole bar", () => {
+    const fixed = rule(".o-h .h-out.h-fixed.h-hit");
+    expect(fixed).toContain("width: fit-content");
+    expect(fixed).toContain("left: auto");
+    expect(fixed).toContain("right: auto");
+    expect(rule(".o-h .h-fixed.h-hit.h-a-start")).toContain("left:");
+    expect(rule(".o-h .h-fixed.h-hit.h-a-center")).toContain("translateX(-50%)");
+    expect(rule(".o-h .h-fixed.h-hit.h-a-end")).toContain("right:");
+  });
+
+  it("does not change the rules of the text and the stage padding", () => {
+    expect(rule(".o-h .h-out.h-fixed")).toContain("left: 0; right: 0");
+    expect(css).toContain(".o-h .stage.ht-start { padding-top:");
+  });
+});

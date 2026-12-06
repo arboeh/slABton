@@ -37,6 +37,9 @@ export const MODES = Object.freeze(Object.values(MODE));
  */
 export const READ_ONLY_MODES = Object.freeze([MODE.COUNTER, MODE.TIMER, MODE.CLOCK]);
 
+/** `handle_content` a mode starts with: read-only modes and value show their text, the others an icon. */
+export const defaultHandleContent = (mode) => (READ_ONLY_MODES.includes(mode) || mode === MODE.VALUE ? "text" : "icon");
+
 /** Domains whose number the value mode can set by dragging (`<domain>.set_value`). */
 export const VALUE_SETTABLE_DOMAINS = Object.freeze(["input_number", "number"]);
 
@@ -218,6 +221,13 @@ export const CARD_SIZE = Object.freeze({ horizontal: 2, vertical: 4 });
 export const CARD_UNIT_PX = 50;
 /** Card height besides the bar (and the handle's excess over it): ha-card padding (2 x 12) plus its border, in px. */
 export const CARD_CHROME_PX = 26;
+/** Border of `ha-card` on one side, in px: it goes with `card_frame: false` (the padding stays). */
+export const CARD_BORDER_PX = 1;
+/** `card_frame` default: the card keeps its border, shadow and background. */
+export const DEFAULT_CARD_FRAME = true;
+/** The unit of a value (`%`, `°C`) next to the number: its size as a share of the text size and its opacity (`styles:` overrides both). */
+export const DEFAULT_UNIT_SIZE = 0.667;
+export const DEFAULT_UNIT_OPACITY = 0.7;
 /** Air between a handle that sticks out of the stage and the card edge, on top of the card padding, in px. */
 export const HANDLE_EDGE_GAP_PX = 4;
 /** Card padding plus border on one side, in px (half of `CARD_CHROME_PX`). */
@@ -258,10 +268,47 @@ export const TEXT_OPTIONS = Object.freeze({
     font_size: Object.freeze({ css: "--slabton-scale-label-size", unit: "px" }),
     color: Object.freeze({ css: "--slabton-scale-label-color" }),
   }),
+  // Handle text outside the bar (`handle_text_position: outside | outside-fixed`); unset: the bar text size, the card text color.
+  handle_label: Object.freeze({
+    font_size: Object.freeze({ css: "--slabton-handle-label-size", unit: "px" }),
+    color: Object.freeze({ css: "--slabton-handle-label-color" }),
+  }),
 });
 export const TEXT_AREAS = Object.freeze(Object.keys(TEXT_OPTIONS));
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 48;
+
+/**
+ * Placement of `bar_text` in the bar (`bar_text_align`, `bar_text_valign`): the screen sides, `start` is left (align) or top
+ * (valign), `end` right or bottom, in both orientations and whatever `direction` says. Default: centered.
+ */
+export const TEXT_PLACEMENTS = Object.freeze(["start", "center", "end"]);
+export const DEFAULT_TEXT_PLACEMENT = "center";
+/**
+ * Where the handle's text (`handle_content` text or position) stands: in the handle, beside the bar next to the handle (it follows the
+ * handle), or beside the bar at a fixed place along it (`outside-fixed`, set by `handle_text_align`).
+ */
+export const HANDLE_TEXT_POSITIONS = Object.freeze(["inside", "outside", "outside-fixed"]);
+export const DEFAULT_HANDLE_TEXT_POSITION = "inside";
+/** Place of a handle text at `outside-fixed` along the bar (screen sides like `bar_text_align`): left / top, middle, right / bottom. */
+export const DEFAULT_HANDLE_TEXT_ALIGN = "end";
+/** Default font size (px) of the bar text and of the handle text outside the bar (`text.bar.font_size` overrides). */
+export const DEFAULT_BAR_TEXT_SIZE = 13;
+/** Gap between a handle text outside the bar and the bar (plus the handle's reach), in px. */
+export const OUTSIDE_TEXT_GAP_PX = 3;
+/** Characters of a handle text outside a vertical bar that the room beside it holds (estimate; a longer text is cut). */
+export const OUTSIDE_TEXT_CHARS = 6;
+/**
+ * Actions of the handle text outside the bar: the gesture and the config key of its action (like `tap_action`, none by default).
+ * They need `handle_text_position` "outside" or "outside-fixed".
+ */
+export const HANDLE_TEXT_ACTION_KEYS = Object.freeze({
+  tap: "handle_text_tap_action",
+  double_tap: "handle_text_double_tap_action",
+  hold: "handle_text_hold_action",
+});
+/** Smallest side of the touch target around a handle text outside the bar (it has an action), in px. */
+export const TEXT_HIT_MIN_PX = 44;
 
 /**
  * The `scale:` block (tick marks in the bar). Positions are across the bar:
@@ -301,6 +348,23 @@ export const CLOCK_SCALE_TICKS_12 = 12;
 /** Tick length in px: default and lower limit (the upper limit is the bar thickness). */
 export const DEFAULT_SCALE_SIZE = 8;
 export const MIN_SCALE_SIZE = 2;
+
+/** `target:` marker: block options and the limits of its size in px (the default is the tick size, `DEFAULT_SCALE_SIZE`). */
+export const TARGET_OPTIONS = Object.freeze(["entity", "attribute", "placement", "position", "color", "size"]);
+/**
+ * Where the mark stands: in the bar at its edge, outside it beside the bar (like the scale ticks), or in the middle of the bar
+ * across it, with two arms at a right angle to the bar that reach to its edges (`position` has no meaning there).
+ */
+export const TARGET_PLACEMENTS = Object.freeze(["inside", "outside", "center"]);
+export const TARGET_CENTER = "center";
+/**
+ * How far the arms of the crosshair reach beyond the ring, in px, and the default size (the ring diameter) as a multiple of the
+ * tick size. Whole numbers of pixels at the default tick size (8 px: ring 12, mark 16): half pixels would blur the lines.
+ */
+export const TARGET_ARM_PX = 2;
+export const TARGET_SIZE_FACTOR = 1.5;
+export const MIN_TARGET_SIZE = 6;
+export const MAX_TARGET_SIZE = 60;
 
 /**
  * Analog clock face (`clock.face`). Numbers: none, the quarters (12, 3, 6, 9) or all hours.
@@ -392,6 +456,14 @@ export const ANIMATIONS = ["none", "slide", "fade", "pulse", "shimmer"];
 export const DEFAULT_ANIMATION = "slide";
 /** Animation a travelling cover opts into. */
 export const ANIMATION_PULSE = "pulse";
+/**
+ * Charge flow (`bar.charging_entity`): a light band runs over the fill while the charging entity reports charging
+ * (forward, in the direction of rising values) or discharging (backwards). `on` is a binary sensor (device class
+ * battery_charging), `charging` / `discharging` the states of a battery state sensor. Every other state is calm.
+ */
+export const CHARGE_FLOW = Object.freeze({ CHARGING: "charging", DISCHARGING: "discharging" });
+export const CHARGING_STATES = Object.freeze(["on", "charging"]);
+export const DISCHARGING_STATES = Object.freeze(["discharging"]);
 /** `handle_position` value: the handle follows the value freely (the only one that can be dragged). */
 export const HANDLE_FLEX = "flex";
 

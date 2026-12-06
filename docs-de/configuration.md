@@ -26,24 +26,26 @@ Optionen ein:
 | Uhr | keine | `mode: clock` |
 | Timer | eine `timer.*`-Entity | `entity`, `mode: timer` |
 | Schloss | eine `lock.*`- oder `alarm_control_panel.*`-Entity | `entity`, `mode: lock` |
-| Thermometer | ein Temperatur-`sensor.*` | `entity`, `mode: value`, `preset: thermometer` |
+| Thermometer | ein Temperatur-`sensor.*` | `entity`, `mode: value`, `min: -10`, `max: 40`, `unit: "°C"`, `decimals: 1`, `icon: mdi:thermometer` |
 | Thermostat | eine `climate.*`-Entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; der Modus bleibt `state` |
 | Jalousie | eine `cover.*`-Entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 Lamellen, grau geschlossen, blau offen; die Farben sind `var(--slabton-shutter-closed-color, #757575)` und `var(--slabton-shutter-open-color, #2196f3)`) |
-| Balance | eine `input_number.*`- oder `number.*`-Entity | `entity`, `mode: value`, `bar.origin: center` (der Bereich kommt aus `min` und `max` der Entity) |
+| Balance / Positiv-Negativ | eine `input_number.*`- oder `number.*`-Entity | `entity`, `mode: value`, `bar.origin: center` (der Bereich kommt aus `min` und `max` der Entity) |
 | Lautstärke | eine `media_player.*`-Entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
 | Player | eine `media_player.*`-Entity | `entity`, `mode: state`, `stickshift: true` (Medientasten, siehe [Medientasten](modes.md#medientasten)) |
 | Licht | eine `light.*`-Entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
-| Batterie | ein Batterie-`sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
+| Batterie | ein Batterie-`sensor.*` (`device_class: battery`), optional: eine Lade-Entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, mit Lade-Entity `bar.charging_entity` |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Formular und im Code-Editor änderbar, nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
-- Den Schnellstart gibt es nur im visuellen Editor, nicht in YAML. Er ist nicht dasselbe wie `preset:`, das nur Bereichs-Vorgaben für den Modus `value` setzt (im visuellen Editor als "Wertprofil" beschriftet).
+- Den Schnellstart gibt es nur im visuellen Editor, nicht in YAML. Die Kacheln Thermometer und Batterie schreiben Bereich, Einheit, Nachkommastellen und Icon aus und nutzen kein `preset:` mehr; `preset:` setzt nur Bereichs-Vorgaben für den Modus `value` und wirkt in YAML weiter. Der visuelle Editor zeigt das Feld "Wertprofil" nur, wenn die Config `preset` schon setzt.
+- `min` und `max` einer Kachel sind ausdrückliche Werte. Wechselst du danach die Entity auf eine `input_number` / `number` oder setzt `bar.attribute`, passe `min` und `max` an oder lösche sie, sonst gewinnen sie gegen den Bereich der Entity.
+- Im visuellen Editor steht die Option `mode` in der eingeklappten Sektion **Erweitert**, direkt unter der Entity.
 - Sobald die Karte eine weitere Option hat, erscheint der Schnellstart nicht mehr.
 - **Thermostat** liest nur die gemessene Temperatur (Bar nur lesend, der Griff behält seine normalen Aktionen). Der Bereich kommt aus `min_temp` / `max_temp` der Entity.
 - **Jalousie** listet jede `cover.*`, nicht nur Jalousien: ein Garagentor oder Tor erscheint auch, und ein Tipp schaltet es ohne Rückfrage um. Wähle die Entity mit Bedacht. Die Lamellenfarben folgen den Variablen `--slabton-shutter-open-color` und `--slabton-shutter-closed-color` (Theme, ein Elternelement der Karte oder card-mod auf `:host`); ohne sie bleibt die Karte blau und grau, siehe [Segmentierte Bar](appearance.md#segmentierte-bar).
 - **Balance** füllt von der Mitte des Bereichs aus, bei -100 bis 100 ist 0 also der neutrale Punkt; der Griff setzt die Entity. Bei einem nicht symmetrischen Bereich (etwa -50 bis 100) setze `bar.origin: 0` selbst, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung).
 - **Lautstärke** und **Licht** listen jede `media_player.*` und `light.*` (die Auswahl filtert nur nach Domain). Ein Player ohne Lautstärke-Funktion und ein Licht, das sich nicht dimmen lässt (nur Farbmodus `onoff`), lassen sich nicht ziehen; der Tipp funktioniert weiter. Siehe [Ein Attribut setzen](#ein-attribut-setzen).
-- **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `preset: soc` selbst. Die Kachel zeigt nur den Ladestand, eine Lade-Animation gibt es noch nicht.
+- **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `min: 0`, `max: 100`, `unit: "%"` selbst (oder `preset: soc`). Die Kachel fragt optional nach einer Lade-Entity, siehe [Ladefluss](appearance.md#ladefluss).
 - **Player** listet jede `media_player.*`. Ihre Tasten folgen den Funktionen des Players: vorheriger und nächster Titel sind Aktionspunkte, Stopp, Pause und Abspielen folgen dem Zustand des Players, siehe [Medientasten](modes.md#medientasten).
 
 ## Allgemeine Optionen
@@ -54,6 +56,8 @@ Optionen ein:
 | `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar) |
 | `bar_text` | keiner | Text in der Bar mit [Platzhaltern](appearance.md#platzhalter) |
+| `bar_text_align` | `center` | `start`, `center`, `end`: links, Mitte oder rechts in der Bar, siehe [Textplatzierung](appearance.md#textplatzierung). Alias `bar_text_halign` (gewinnt `bar_text_align`, wenn beide gesetzt sind) |
+| `bar_text_valign` | `center` | `start`, `center`, `end`: oben, Mitte oder unten, siehe [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |
 | `icon` | nach Modus | Header- und Griff-Icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -61,16 +65,19 @@ Optionen ein:
 | `header_align` | `start` | `start`, `center`, `end`: Lage von Icon und Name in der Header-Zeile |
 | `orientation` | `horizontal` | `horizontal`, `vertical` |
 | `direction` | `ltr` | `ltr`, `rtl` |
-| `length` | 0 | Bar-Länge in px (0 = volle Breite; vertikal Standard 160) |
+| `length` | 0 | Bar-Länge in px (0 = volle Breite; vertikal Standard 160), oder ein Prozenttext wie `"80%"` der Kartenbreite (nur waagerecht, 1 bis 100). Haben Skalen-Beschriftungen an den Enden, hält die Bar Platz dafür, siehe [Skala](appearance.md#skala) |
 | `thickness` | 48 | Bar-Dicke in px (12 bis 200) |
 | `handle_size` | 40 | Griffgröße in px |
-| `handle_shape` | `round` | `round`, `oval`, `square` |
+| `handle_shape` | `round` | `round`, `oval`, `square`, `none` (nur Text oder Icon, keine Bedienung, siehe [Griff ohne Form](appearance.md#griff-ohne-form)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % bei `fixed` |
-| `handle_overhang` | `false` | Handle-Mitte läuft von Rand zu Rand und ragt an beiden Enden heraus; Füllung ist bei 0 leer und bei 100 voll |
 | `handle_content` | `icon` (`text` bei `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
+| `handle_text_position` | `inside` | `inside` (im Griff), `outside` (neben der Bar, folgt dem Griff), `outside-fixed` (neben der Bar an fester Stelle). Braucht `handle_content` `text` oder `position` und keine analoge Uhr, sonst ignoriert mit Warnung, siehe [Textplatzierung](appearance.md#textplatzierung) |
+| `handle_text_align` | `end` | `start`, `center`, `end`: Platz des Textes bei `outside-fixed` (Bildschirmseiten wie `bar_text_align`) |
+| `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | keine | HA-Aktionen wie `tap_action` für den Griff-Text; nicht gesetzt heißt keine Aktion. Nur mit `handle_text_position` `outside` oder `outside-fixed`, sonst mit Warnung ignoriert. Tippfläche mindestens 44 x 44 px, siehe [Aktionen auf dem Griff-Text](appearance.md#aktionen-auf-dem-griff-text) |
 | `border_width` | 0 | Rand der Bar in px |
 | `border_radius` | automatisch | Eckenradius der Bar in px |
+| `card_frame` | `true` | `false`: Karte ohne Rand, Schatten und Hintergrund (Padding bleibt), siehe [Kartenrahmen](appearance.md#kartenrahmen) |
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | Theme | CSS-Farben |
 | `bar_state_color` | `false` | `true` färbt die ganze Bar in der Farbe des aktuellen Zustands (`states[].color`), siehe [Zustandsfarbe](appearance.md#zustandsfarbe) |
@@ -80,6 +87,7 @@ Optionen ein:
 | `handle_zones` | keine | `start`, `mid`, `end`, je mit eigenen Aktionen, `entity`, `icon`, `states` für den Griff |
 | `text` | Standardwerte | Schriftgröße und Farbe je Textbereich, siehe [Textdarstellung](appearance.md#textdarstellung) |
 | `scale` | keine | Striche und Beschriftung, je innen oder außerhalb der Bar, siehe [Skala](appearance.md#skala) |
+| `target` | keine | Zweiter, nur lesender Wert als Marke an der Bar (nur Modus `value`), siehe [Zielmarke](appearance.md#zielmarke) |
 
 Ein `cover`-Entity läuft ohne weitere Optionen im Modus `value`: Ziehen setzt die Position, Tippen schaltet um, Halten stoppt, siehe [Covers](modes.md#covers).
 

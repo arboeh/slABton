@@ -4,10 +4,10 @@
  * handle element (and its pointer capture) survives every state update.
  */
 
-import { animationClass, playsOnChange, restartAnimation } from "./animations.js";
-import { SWITCH_SLOTS } from "../core/config.js";
-import { MODE, READ_ONLY_MODES, UNAVAILABLE_ICON } from "../core/constants.js";
-import { axisFraction, escapeHtml } from "../core/util.js";
+import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
+import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
+import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
+import { axisFraction, escapeHtml, splitUnit, stripUnitMarks } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
 const ON_STATES = ["on", "open", "unlocked", "home"];
@@ -90,6 +90,34 @@ function scaleHtml(config) {
   return `<div class="scale ${position}" aria-hidden="true">${tickSpansHtml(config)}</div>`;
 }
 
+const targetOutside = (config) => config.target?.placement === "outside";
+
+/**
+ * The mark hangs from the edge that faces the bar: inside the bar the start side is the low edge (top / left) of the
+ * track and the mark grows inwards, outside the bar it is the other way round (the track lies beside the bar). The centered
+ * mark (`a-mid`) hangs from no edge: it stands in the middle across the bar and reaches both edges.
+ */
+function targetMarkHtml(config) {
+  if (config.target.placement === TARGET_CENTER) return '<span class="tgt-mark a-mid" hidden></span>';
+  const low = (config.target.position === "start") !== targetOutside(config);
+  return `<span class="tgt-mark ${low ? "a-lo" : "a-hi"}" hidden></span>`;
+}
+
+/**
+ * The `target:` mark inside the bar: a track like the scale's with one mark that `updateTarget` places and shows. Under
+ * the handle (before the rail), hidden until the target has a value.
+ */
+function targetHtml(config) {
+  if (!config.target || targetOutside(config)) return "";
+  return `<div class="tgt" aria-hidden="true">${targetMarkHtml(config)}</div>`;
+}
+
+/** The `target:` mark outside the bar: a track beside it, nearest to the bar (before the ticks and labels outside). */
+function outsideTargetHtml(config) {
+  if (!targetOutside(config)) return "";
+  return `<div class="tgt-out tg-${config.target.position}" aria-hidden="true">${targetMarkHtml(config)}</div>`;
+}
+
 /** Container of the ticks outside the bar (beside it, between bar and labels). */
 function outsideTicksHtml(config) {
   if (!ticksOutside(config)) return "";
@@ -151,6 +179,8 @@ const DIAL_NUMBERS_RADIUS = Object.freeze({ withTicks: 30, withoutTicks: 37 });
 const DIAL_PRECISION = 100;
 
 const isAnalog = (config) => config.clock.display === "analog";
+/** `handle_shape: none`: the handle only shows its text or icon, it is no control. */
+const isDisplayOnly = (config) => config.handle_shape === HANDLE_NONE;
 const roundDial = (n) => Math.round(n * DIAL_PRECISION) / DIAL_PRECISION;
 
 function dialTicksSvg() {
@@ -197,6 +227,37 @@ function updateDial(dial, angles) {
   rotateHand(dial.second, angles.second);
 }
 
+/** True when the handle's text stands beside the bar instead of in the handle (`handle_text_position: outside` or `outside-fixed`). */
+export const handleTextOutside = (config) => config.handle_text_position !== "inside";
+
+/** True when that text keeps a place along the bar (`outside-fixed`, set by `handle_text_align`) instead of following the handle. */
+export const handleTextFixed = (config) => config.handle_text_position === "outside-fixed";
+
+/** True when that text has an action of its own (`handle_text_*_action`): it gets a touch target (`.h-hit`) next to it. */
+export const handleTextHasHit = (config) => handleTextOutside(config) && Boolean(config.handle_text_actions);
+
+/**
+ * Side of the bar (`start` = above / left, `end` = below / right) the handle text outside stands on: the horizontal bar's top, the
+ * vertical bar's right side, unless scale ticks, scale labels or the target mark outside already use it, then the other side.
+ */
+export function handleTextSide(config) {
+  const preferred = config.orientation === "horizontal" ? "start" : "end";
+  const taken = new Set();
+  if (ticksOutside(config) || labelsOutside(config)) taken.add(outsideSide(config));
+  if (targetOutside(config)) taken.add(config.target.position);
+  if (!taken.has(preferred)) return preferred;
+  return preferred === "start" ? "end" : "start";
+}
+
+/** Root classes of the bar text placement: only a side other than the centered default gets one (`bt-a-*`, `bt-v-*`). */
+function barTextClasses(config) {
+  if (!config.bar_text) return [];
+  const classes = [];
+  if (config.bar_text_align && config.bar_text_align !== DEFAULT_TEXT_PLACEMENT) classes.push(`bt-a-${config.bar_text_align}`);
+  if (config.bar_text_valign && config.bar_text_valign !== DEFAULT_TEXT_PLACEMENT) classes.push(`bt-v-${config.bar_text_valign}`);
+  return classes;
+}
+
 export function rootClasses(config) {
   const horizontal = config.orientation === "horizontal";
   const classes = [
@@ -212,15 +273,47 @@ export function rootClasses(config) {
   if (config.allow_unavailable_actions) classes.push("allow-actions");
   if (config.bar_state_color) classes.push("bar-state");
   if (config.stickshift) classes.push("sx-on");
+  // Nothing of the handle shows (no shape, no text or icon): the centered bar text has nothing to dodge.
+  if (config.handle_shape === HANDLE_NONE && config.handle_content === "none") classes.push("no-handle");
   if (config.bar_segments) classes.push("seg-on");
+  classes.push(...barTextClasses(config));
   return classes.join(" ");
 }
 
-/** Text elements are filled with textContent only, never with markup. */
+/** Text elements are filled with textContent only, never with markup. Unit marks never show (only `setUnitText` draws a unit). */
 function setText(el, text) {
-  const value = text ?? "";
+  const value = stripUnitMarks(text);
   el.hidden = value === "";
   el.textContent = value;
+}
+
+/** Text last written by `setUnitText` per element: an unchanged text leaves the DOM alone (no flicker, no lost selection). */
+const unitTexts = new WeakMap();
+
+/**
+ * Fill `el` with a text whose unit is fenced by unit marks: text nodes and a `.unit` span per fenced part, built with the DOM
+ * API (never markup). `wrap` puts the parts into one span first, for a flex container whose children would otherwise become
+ * separate flex items (the space of a unit would be lost). `textContent` of `el` is the text without marks.
+ */
+function setUnitText(el, text, wrap = false) {
+  const value = text ?? "";
+  if (unitTexts.get(el) === value) return;
+  unitTexts.set(el, value);
+  const doc = el.ownerDocument;
+  const nodes = splitUnit(value).map((part) => {
+    if (!part.unit) return doc.createTextNode(part.text);
+    const unit = doc.createElement("span");
+    unit.className = "unit";
+    unit.textContent = part.text;
+    return unit;
+  });
+  if (!wrap) {
+    el.replaceChildren(...nodes);
+    return;
+  }
+  const run = doc.createElement("span");
+  run.append(...nodes);
+  el.replaceChildren(run);
 }
 
 /** Build the card DOM inside `shadow` and return element references. */
@@ -238,12 +331,29 @@ export function renderCard(shadow, config, css) {
   const side = outsideLabels || outsideTicks ? outsideSide(config) : "";
   const labelClass = outsideLabels ? ` lbl-out lbl-${side}` : "";
   const tickClass = outsideTicks ? ` tk-out tk-${side}` : "";
-  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}`;
-  const outsideBefore = side === "start" ? outsideLabels + outsideTicks : "";
-  const outsideAfter = side === "end" ? outsideTicks + outsideLabels : "";
+  const targetOut = outsideTargetHtml(config);
+  const targetClass = targetOut ? ` tg-out tg-${config.target.position}` : "";
+  const textOut = handleTextOutside(config);
+  const textClass = textOut ? ` ht-out ht-${handleTextSide(config)}` : "";
+  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}${targetClass}${textClass}`;
+  // Handle text outside: a label beside the bar, not a child of the handle. It sits on the carrier and follows the handle, or
+  // (outside-fixed) on the bar at its place along it.
+  const fixedText = handleTextFixed(config);
+  const insideText = textOut ? "" : '<span class="h-text" hidden></span>';
+  const followText = textOut && !fixedText ? '<span class="h-text h-out" hidden></span>' : "";
+  const placedText = fixedText ? `<span class="h-text h-out h-fixed h-a-${config.handle_text_align}" hidden></span>` : "";
+  // Touch target of that text when it has an action: an invisible copy of the text (so it is as wide) that grows to the minimum size
+  // away from the bar. It sits before the handle (and, fixed, before the bar's other layers), so the handle and the bar rank above it.
+  const hasHit = handleTextHasHit(config);
+  const hitAttrs = 'role="button" tabindex="0" hidden';
+  const followHit = hasHit && !fixedText ? `<span class="h-out h-hit" ${hitAttrs}></span>` : "";
+  const placedHit = hasHit && fixedText ? `<span class="h-out h-fixed h-a-${config.handle_text_align} h-hit" ${hitAttrs}></span>` : "";
+  // Away from the bar: labels, ticks, target (the target stands nearest to it).
+  const outsideBefore = (side === "start" ? outsideLabels + outsideTicks : "") + (config.target?.position === "start" ? targetOut : "");
+  const outsideAfter = (config.target?.position === "end" ? targetOut : "") + (side === "end" ? outsideTicks + outsideLabels : "");
   shadow.innerHTML = `
     <style>${css}</style>
-    <ha-card>
+    <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
       <div class="${rootClasses(config)}">
         ${top}
         <div class="${stageClass}">
@@ -253,14 +363,17 @@ export function renderCard(shadow, config, css) {
             <div class="fill-clip"><div class="fill"></div></div>
             ${segmentsHtml(config)}
             ${scaleHtml(config)}
+            ${targetHtml(config)}
             ${barText}
+            ${placedText}${placedHit}
             ${horizontal ? info : ""}
             ${switchesHtml(config)}
             ${stickshiftHtml(config)}
-            <div class="rail"><div class="carrier">
-              <div class="handle" tabindex="0">
-                <div class="content"><ha-icon class="h-icon"></ha-icon><span class="h-text" hidden></span>${isAnalog(config) ? dialHtml(config) : ""}</div>
+            <div class="rail"><div class="carrier">${followHit}
+              <div class="handle"${isDisplayOnly(config) ? "" : ' tabindex="0"'}>
+                <div class="content"><ha-icon class="h-icon"></ha-icon>${insideText}${isAnalog(config) ? dialHtml(config) : ""}</div>
               </div>
+              ${followText}
             </div></div>
           </div>
           ${outsideAfter}
@@ -285,16 +398,22 @@ export function renderCard(shadow, config, css) {
   }
   const headerIcon = q(".header-icon");
   if (headerIcon && config.icon) headerIcon.setAttribute("icon", config.icon);
+  const textHit = q(".h-hit");
+  // The target is the one to read (a button named after the text): the visible copy stays out of the reading order.
+  if (textHit) q(".h-text").setAttribute("aria-hidden", "true");
 
   return {
     root: q(".root"),
     rail: q(".rail"),
     handle: q(".handle"),
+    bar: q(".bar"),
     content: q(".content"),
     icon: q(".h-icon"),
     text: q(".h-text"),
+    textHit,
     dial: dialRefs(q, config),
     barText: q(".bar-text"),
+    target: q(".tgt-mark"),
     info: q(".info"),
     boundLabels,
     switches,
@@ -396,7 +515,23 @@ export function updatePoints(refs, activeIndex, blocked = false) {
   });
 }
 
+/** Display-only handle (`handle_shape: none`): an image with the value as its label, no slider and no tab stop. */
+function setDisplayRole(handle, config, view) {
+  for (const name of [
+    "aria-valuemin", "aria-valuemax", "aria-valuenow", "aria-valuetext", "aria-orientation", "aria-checked",
+    "aria-disabled", "aria-description", "tabindex",
+  ]) handle.removeAttribute(name);
+  handle.setAttribute("role", "img");
+  const name = config.name ?? config.entity ?? "slABton";
+  const shown = view.unavailable && view.unavailableText ? view.unavailableText : view.ariaText;
+  handle.setAttribute("aria-label", shown == null ? name : `${name}: ${shown}`);
+}
+
 function setRole(handle, config, view) {
+  if (isDisplayOnly(config)) {
+    setDisplayRole(handle, config, view);
+    return;
+  }
   if (config.mode === MODE.LOCK) {
     handle.setAttribute("role", "switch");
     handle.setAttribute("aria-checked", String(!view.locked));
@@ -424,6 +559,14 @@ function setUnavailableTitle(root, view) {
   else root.removeAttribute("title");
 }
 
+/** Touch target of the handle text outside the bar: the same text (so the same width), its name without unit marks; hidden with the text. */
+function setTextHit(hit, label, hidden) {
+  if (!hit) return;
+  hit.hidden = hidden;
+  setUnitText(hit, label);
+  hit.setAttribute("aria-label", stripUnitMarks(label ?? ""));
+}
+
 function setContent(refs, config, view) {
   const { icon, text, handle } = refs;
   const kind = config.handle_content;
@@ -444,9 +587,21 @@ function setContent(refs, config, view) {
   if (filled && !warning && fillColor) handle.style.setProperty("--slabton-handle-fill", fillColor);
   else handle.style.removeProperty("--slabton-handle-fill");
   text.hidden = label === "" || label == null;
-  text.textContent = label ?? "";
-  // Length of the text in characters: the CSS shrinks the handle font size until it fits.
-  handle.style.setProperty("--slabton-chars", String(Math.max(1, [...(label ?? "")].length)));
+  setUnitText(text, label);
+  setTextHit(refs.textHit, label, text.hidden);
+  // Length of the text in characters (without unit marks): the CSS shrinks the handle font size until it fits.
+  handle.style.setProperty("--slabton-chars", String(Math.max(1, [...stripUnitMarks(label)].length)));
+}
+
+/** Place the target marker (position 0..1 along the bar, mirrored like the handle) or hide it without a position. */
+function updateTarget(refs, config, view) {
+  const mark = refs.target;
+  if (!mark) return;
+  const shown = Number.isFinite(view.targetPos);
+  mark.hidden = !shown;
+  if (!shown) return;
+  const edge = axisFraction(view.targetPos, config.orientation === "horizontal", config.direction === "rtl");
+  mark.style.setProperty("--slabton-tgt-e", String(Math.round(edge * TICK_PRECISION) / TICK_PRECISION));
 }
 
 /** Scale labels that show the range of the bar entity: text only, written when it changed. */
@@ -456,6 +611,24 @@ function updateBoundLabels(refs, view) {
     const text = view.scaleLabels[bound];
     if (text != null && el.textContent !== text) el.textContent = text;
   }
+}
+
+/** True when the bar shows a fill between its origin and `fillPos` (with `bar.segments`: at least one whole segment). */
+function hasVisibleFill(config, fillPos, originPos) {
+  if (!Number.isFinite(fillPos)) return false;
+  if (!config.bar_segments) return fillPos !== originPos;
+  const { from, to } = segmentsRange(config.bar_segments.count, originPos, fillPos);
+  return to > from;
+}
+
+/**
+ * Charge flow (`bar.charging_entity`): the root class `chg` (charging) or `dchg` (discharging) lets the CSS run the band over
+ * the fill. Only for a readable value and a fill that shows something: an empty bar or an unreadable value stays calm, and
+ * a card without the option never gets a class (`view.chargeFlow` is missing then).
+ */
+function updateChargeFlow(root, config, view, fillPos, originPos) {
+  const running = !view.unavailable && hasVisibleFill(config, fillPos, originPos) ? view.chargeFlow : null;
+  for (const flow of Object.values(CHARGE_FLOW)) root.classList.toggle(chargeClass(flow), running === flow);
 }
 
 /**
@@ -492,15 +665,20 @@ export function updateView(refs, config, view, options = {}) {
   // `blocked` (gestures locked) can differ from `unavailable` (hint only): a bar attribute that cannot be read.
   root.classList.toggle("blocked", Boolean(view.blocked ?? view.unavailable));
   root.classList.toggle("expired", Boolean(view.expired));
+  updateChargeFlow(root, config, view, fillPos, originPos);
   setUnavailableTitle(root, view);
 
-  if (refs.barText) setText(refs.barText, view.barText);
+  if (refs.barText) {
+    refs.barText.hidden = stripUnitMarks(view.barText) === "";
+    setUnitText(refs.barText, view.barText, true);
+  }
   if (refs.info) {
     setText(refs.info, view.info);
     refs.info.classList.toggle("info-right", edge < 0.5);
   }
 
   updateBoundLabels(refs, view);
+  updateTarget(refs, config, view);
   setRole(handle, config, view);
 
   // Timer and clock text changes every second; only the icon (state) change replays an animation.

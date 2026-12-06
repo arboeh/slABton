@@ -20,7 +20,7 @@ bar:
 bar_text: "{value}"
 ```
 
-`bar` kennt `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`. Die flachen Optionen (`min`, `max`, `unit`,
+`bar` kennt `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `charging_entity`. Die flachen Optionen (`min`, `max`, `unit`,
 `decimals`, `preset` auf oberster Ebene) bleiben Alias für `bar.*`; sind beide gesetzt, gewinnt `bar:` und
 es gibt eine Warnung. Ohne `bar.entity` folgt die Bar wie bisher `entity`. `{value}` ist dann der Bar-Wert.
 
@@ -44,8 +44,8 @@ bar_text: "{value}"
   (siehe [Ein Attribut setzen](configuration.md#ein-attribut-setzen)). `drag` hat keine Wirkung, der Griff behält seine normalen Aktionen. Im
   Standardmodus `state` sitzt der Griff auf dem gemessenen Wert und lässt sich nicht ziehen. Tippen und Tasten
   funktionieren weiter.
-- Skala und Füllkante laufen wie in jedem Modus auf der Griffspur: der Strich eines Wertes steht bei diesem Wert
-  unter der Griffmitte, und die Füllung endet dort.
+- Skala, Zielmarke und Füllkante laufen über die ganze Bar: der Strich eines Wertes steht bei diesem Wert auf der Bar,
+  und die Füllung endet dort. Die Griffmitte bleibt an jedem Ende um eine halbe Griffbreite eingerückt (siehe [Skala](#skala)).
 - Einheit: zuerst `bar.unit`, sonst die `unit_of_measurement` des Entities. Climate und Cover haben keine,
   setze `bar.unit` (zum Beispiel `"°C"` oder `"%"`).
 - Bereich: zuerst `bar.min` / `bar.max`, sonst die Attribute `min_temp` / `max_temp`, sonst `min` / `max` des
@@ -121,6 +121,35 @@ Die Kachel "Jalousie" schreibt die beiden Farben als CSS-Variablen mit dem Blau 
 - Nicht mit `stickshift` kombinierbar, das keine Bar hat: die Option wird mit Warnung ignoriert. Ungültige Werte werden mit einer Konsolenwarnung ignoriert und der Standard gilt; unbekannte Schlüssel werden gemeldet.
 - Visueller Editor: dafür gibt es noch keine Felder, der Code-Editor zeigt den Block.
 
+## Ladefluss
+
+Ein helles Band läuft über die Füllung, solange ein Akku lädt oder entlädt. Die Karte liest nur eine zweite Entity mit dem Ladezustand; sie setzt nichts. Die Schnellstart-Kachel „Batterie“ fragt danach.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.akku_soc
+mode: value
+preset: soc
+bar:
+  charging_entity: binary_sensor.akku_laedt
+```
+
+| Zustand von `charging_entity` | Fluss |
+| --- | --- |
+| `on`, `charging` | Laden: das Band läuft in die Richtung, in der die Füllung wächst |
+| `discharging` | Entladen: das Band läuft zurück |
+| alles andere (`off`, `idle`, `unavailable`, `unknown`, ...) | Ruhe: kein Band |
+
+- Option `bar.charging_entity`: Entity-ID `domain.object_id`. Eine ungültige ID wird mit Konsolenwarnung ignoriert.
+- Nur mit `mode: value` oder eigener `bar.entity`. In anderen Modi und mit `stickshift` wird sie mit Konsolenwarnung ignoriert.
+- Das Band läuft nur über den gefüllten Teil: Eine leere Bar oder ein unlesbarer Wert zeigt kein Band. Mit `bar.origin` läuft es zwischen Ursprung und Wert, mit `bar.segments` über die leuchtenden Segmente. Die Kante kann um höchstens einen halben Abstand abweichen.
+- Die Richtung folgt der Füllung: links nach rechts, mit `direction: rtl` gespiegelt; senkrecht von unten nach oben.
+- Ein Durchlauf dauert 1,8 s. Das Band ist weiß mit 40 % über der Füllung; `--slabton-flow-color` in `styles:` ändert es.
+- Unabhängig von `animation`: `animation: none` stoppt den Fluss nicht, die Option allein schaltet ihn ein. Bei `prefers-reduced-motion` ist das Band aus.
+- Das Band läuft nur, solange die Entity lädt oder entlädt; ein ruhender Akku hat keine Animation.
+- Die Schnellstart-Kachel bietet dafür nur `sensor` und `binary_sensor` an; in YAML und im Editor-Feld geht jede Entity, solange ihr Zustand einer der genannten ist (zum Beispiel ein `input_select` mit der Option `charging`).
+- Visueller Editor: Feld „Lade-Entität“ im Abschnitt „Bar“. Demo: „Batterie, Ladefluss“.
+
 ## Platzhalter
 
 `bar_text` und `timer.info` nehmen Text mit Platzhaltern in einfachen geschweiften Klammern. Das ist **keine**
@@ -140,6 +169,46 @@ den der Modus nicht anbietet, bleibt stehen und erzeugt eine Warnung; ein angebo
 | `{time}` | clock | Uhrzeit |
 
 Texte sind auf 200 Zeichen begrenzt.
+
+## Einheit neben dem Wert
+
+Ein Wert mit Einheit (`%`, `°C`) zeigt die Einheit kleiner und etwas schwächer als die Zahl. Das gilt überall, wo so ein Wert steht: beim Griff-Text, bei `bar_text` mit `{value}` und bei Zählern. Uhr, Timer und Schloss haben keine Einheit. Eine Einheit, die im Vorlagentext von `bar_text` als reiner Text steht, bleibt wie geschrieben.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.wohnzimmer_temperatur
+mode: value
+bar:
+  unit: "°C"
+bar_text: "{value}"
+```
+
+Standardmäßig ist die Einheit 2/3 der Textgröße mit einer Deckkraft von 0,7. Beides setzt du in `styles:`:
+
+```yaml
+styles:
+  unit-size: 0.5
+  unit-opacity: 1
+```
+
+- `unit-size` (`--slabton-unit-size`, Standard `0.667`) ist ein Faktor der Textgröße; die Einheit schrumpft daher mit einem Griff-Text, der sich einpasst.
+- `unit-opacity` (`--slabton-unit-opacity`, Standard `0.7`).
+- Die Einheit bleibt auf der Grundlinie des Wertes. Bedienhilfen lesen die Einheit wie bisher.
+
+## Kartenrahmen
+
+`card_frame: false` zeichnet die Karte ohne Rand, Schatten und Hintergrund, der Inhalt liegt dann direkt auf dem Dashboard.
+
+```yaml
+type: custom:slabton-card
+entity: input_select.heizung_modus
+card_frame: false
+```
+
+- Standard `true`: die Karte sieht aus wie bisher, mit Rand, Schatten und Hintergrund des Themes.
+- Nur der Rahmen entfällt; das Padding bleibt. Ohne Rahmen ist die Karte 2 px niedriger, die Grid-Berechnung berücksichtigt das.
+- Ein Theme, das Rand oder Schatten stärker setzt als die Karte, kann Spuren hinterlassen. Das Ergebnis im eigenen Theme prüfen.
+- Visueller Editor: Schalter im Abschnitt Layout. Er speichert nur `card_frame: false`.
 
 ## Textdarstellung
 
@@ -176,6 +245,8 @@ text:
 | `button` | `color` | Textfarbe | Gesamter Griffinhalt, auch das Griff-Icon |
 | `scale` | `font_size` | 10 px | Beschriftung an den Skala-Strichen (`scale.labels`) |
 | `scale` | `color` | Textfarbe | Beschriftung an den Skala-Strichen (`scale.labels`) |
+| `handle_label` | `font_size` | Bar-Textgröße (`bar.font_size`) | Griff-Text neben der Bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
+| `handle_label` | `color` | Kartentextfarbe | Griff-Text neben der Bar; CSS `--slabton-handle-label-color`, nicht die Gegenfarbe des Griffs |
 
 - `font_size`: Zahl von 8 bis 48 (px) oder Dezimaltext wie `"12"`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
@@ -184,6 +255,72 @@ text:
 - Rangfolge: `text:` schlägt `styles:`, `styles:` schlägt den Standardwert. Ungültige Werte stoppen die Karte nicht; die übrigen Werte gelten weiter.
 - `button.font_size` setzt nur den Griff-Text; das Griff-Icon folgt `handle_size`. `button.color` färbt auch das Icon.
 - Große Schrift wird abgeschnitten: Bar-Text, Timer-Info und Griff-Text haben `overflow: hidden`. Das Ergebnis im Dashboard prüfen.
+
+## Textplatzierung
+
+`bar_text` und der Griff-Text können an einem eigenen Platz stehen.
+
+```yaml
+type: custom:slabton-card
+entity: input_number.speaker_balance
+mode: value
+bar_text: "{value}"
+bar_text_align: end
+bar_text_valign: start
+handle_content: text
+handle_text_position: outside-fixed
+handle_text_align: start
+```
+
+**Bar-Text** (`bar_text_align`, `bar_text_valign`; Werte `start`, `center`, `end`; Standard `center` für beide):
+
+- `bar_text_align` ist die Bildschirmseite: `start` links, `end` rechts. `bar_text_valign` ist ebenfalls die Bildschirmseite: `start` oben, `end` unten. Beides wirkt in horizontalen und vertikalen Bars und wird durch `direction: rtl` nie gespiegelt.
+- `bar_text_halign` ist Alias von `bar_text_align` (für das Paar mit `bar_text_valign`). Sind beide gesetzt, gewinnt `bar_text_align`. Nicht im visuellen Editor.
+- Der Text steht am Ende seines Platzes, der Griff kann ihn daher verdecken, wenn der Wert nahe an diesem Ende liegt. Die Textfarbe folgt dem Platz: Text am unteren Ende wechselt früher zur Füllung, am oberen später. Eine explizite `text.bar.color` gewinnt weiter.
+- Die Timer-Info (`.info`) teilt sich den Rand der Bar mit dem Bar-Text: sie hat Vorrang, der Bar-Text weicht nicht aus (wie bisher).
+- **Mittiger Text weicht dem Griff aus:** Mit `center` (Standard) steht der Text nicht unter dem Griff. Er rückt auf den längeren freien Teil der Bar, die Seite, die vom Griff abgewandt ist, Die Seite wechselt in der Mitte: Liegt der Griff in einer Hälfte, steht der Text in der anderen; genau in der Mitte rechts bzw. unten. Ist der Text länger als der freie Teil, wird er mit Auslassungszeichen gekürzt. Senkrechte Bars genauso, oben und unten. Eine Karte ohne sichtbaren Griff (`handle_shape: none` mit `handle_content: none`) verschiebt den Text nicht.
+
+**Griff-Text** (`handle_text_position`, `handle_text_align`):
+
+| Wert von `handle_text_position` | Wo der Griff-Text steht |
+| --- | --- |
+| `inside` (Standard) | Im Griff, wie bisher |
+| `outside` | Neben der Bar, oben (horizontal) bzw. rechts (vertikal), folgt dem Griff. Vertikal: Platz für etwa 6 Zeichen, ein längerer Text wird mit Auslassungszeichen gekürzt |
+| `outside-fixed` | Neben der Bar, auf derselben Seite, an fester Stelle entlang der Bar; er wandert nicht mit dem Griff. Platz über `handle_text_align` (`start`, `center`, `end`, Standard `end`; Bildschirmseiten wie `bar_text_align`) |
+
+- `outside` und `outside-fixed` brauchen `handle_content: text` oder `position` und keine analoge Uhr (das Zifferblatt ersetzt den Text). Sonst wird die Option mit Konsolenwarnung ignoriert, und der Text bleibt im Griff.
+- Die Seite wechselt auf die andere, wenn Skalen-Striche, Skalen-Beschriftungen oder die Ziel-Markierung die erste Seite belegen. Sind beide Seiten belegt, überlappen die Beschriftungen; das ist noch nicht gelöst.
+- Das Griff-Icon ist leer, wenn der Text außen steht; der Griff ist dann nur die Bedienfläche.
+- Schrift und Farbe: `text.handle_label` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
+- Ungültige Werte der drei Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
+- Visueller Editor: Die Felder erscheinen mit `bar_text` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`handle_text_position`; `handle_text_align` nur bei `outside-fixed`).
+
+### Aktionen auf dem Griff-Text
+
+Der Griff-Text neben der Bar kann eigene Aktionen ausführen. Die Schlüssel nehmen dieselbe Aktions-Syntax wie `tap_action`:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.akku_soc
+preset: soc
+handle_content: text
+handle_text_position: outside
+handle_text_tap_action:
+  action: more-info
+handle_text_hold_action:
+  action: navigate
+  navigation_path: /lovelace/klima
+```
+
+- Schlüssel: `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action`. Nicht gesetzt heißt keine Aktion; anders als bei `tap_action` gibt es keinen Standard je Modus. Die Aktion `none` gilt als nicht gesetzt.
+- Nur mit `handle_text_position: outside` oder `outside-fixed`. Bei `inside` (auch wenn die Position auf `inside` zurückfällt) werden die Schlüssel mit Konsolenwarnung ignoriert, und es entsteht keine Tippfläche.
+- Tippfläche: ein unsichtbares Element an Platz, Seite und Ausrichtung des Textes, mindestens 44 x 44 px, ohne Layoutverschiebung. Es existiert nur, wenn mindestens eine der Aktionen gesetzt ist. Leerer Text blendet sie aus, es gibt also kein Ziel ohne sichtbaren Text.
+- Vorrang: Griff und Bar gewinnen dort, wo sie überlappen. Mit `handle_shape: none` führt ein Tipp auf den Text nur die Text-Aktion aus, nicht die Bar-Aktion.
+- Mit gesetzter Doppeltipp-Aktion wartet ein Tipp 300 ms, wie beim Griff.
+- Tastatur und Bedienhilfen: Die Fläche ist eine Schaltfläche mit dem Text als Name, erreichbar mit Tab. Enter und Leertaste führen die Tipp-Aktion aus; der sichtbare Text ist für Bedienhilfen verborgen. Der Fokusrahmen entspricht dem des Griffs.
+- Scrollen über der Fläche bleibt frei.
+- Nur YAML: Der visuelle Editor hat kein Feld für diese Schlüssel und behält sie.
+- `more-info` und `toggle` ohne eigene `entity` wirken auf die `entity` der Karte. Eine Karte ohne `entity` (Uhr) braucht `entity` in der Aktion.
 
 ## Skala
 
@@ -214,7 +351,7 @@ scale:
 | `labels_placement` | `inside` | `inside`: Beschriftung in der Bar neben den Strichen. `outside`: Beschriftung neben der Bar, auf der Seite, auf die `position` zeigt (oben bzw. links bei `start` und `center`, unten bzw. rechts bei `end`); ohne Mindestdicke. Braucht `labels: true`, sonst wird es mit Warnung ignoriert |
 
 - `scale: true` übernimmt alle Standardwerte. `scale: false` oder fehlender Block: aus.
-- Alle Modi: die Striche liegen auf dem Laufweg des Griffs (von der Griffmitte am Anfang bis zur Griffmitte am Ende). Der Strich für Wert i/ticks steht genau unter der Griffmitte bei diesem Wert, und die Füllung endet dort. Bei Zustand und Schloss steht jeder Strich genau unter dem Griff bei seinem Zustand. `direction: rtl` spiegelt sie. Ohne `handle_overhang` ist der Laufweg an jedem Ende um eine halbe Griffbreite eingerückt; mit ihm deckt der Laufweg die ganze Bar.
+- Alle Modi: die Striche laufen über die ganze Bar, von ihrem Anfang bis zu ihrem Ende. Der Strich für Wert i/ticks steht bei diesem Wert auf der Bar, und die Füllung endet dort ebenso. Die Griffmitte läuft an jedem Ende um eine halbe Griffbreite eingerückt, daher steht der Griff nahe den Enden bis zu einer halben Griffbreite neben seinem Strich; bei Zustand und Schloss ruht der Griff auf der Position seines Zustands auf der Griffspur. `direction: rtl` spiegelt sie.
 - Uhr: ein Strich je Stunde (24). Mit `clock.hour_format: "12"` gibt es 12 Striche, je zwei Stunden. `auto` ergibt 24 Striche, auch bei 12-Stunden-Sprache. Ein ausdrückliches `ticks` gewinnt.
 - Ungültige Werte werden mit Konsolenwarnung ignoriert, es gilt der Standard. Unbekannte Schlüssel werden gewarnt und ignoriert.
 - Der Schlüssel `enabled` existiert nur als Schalter im Editor. In YAML wird er gewarnt und ignoriert.
@@ -223,13 +360,70 @@ scale:
 - Reihenfolge von der Bar nach außen: Bar, Striche, Beschriftung. Sind Striche außen und die Beschriftung innen, steht die Beschriftung in der Bar auf der Seite der Striche, ohne Striche in der Bar.
 - `position: center` setzt außen liegende Striche und Beschriftung auf die Startseite (oben bzw. links), da die Mitte der Bar keine Außenseite hat.
 - Der Abstand zwischen Bar und außen liegender Beschriftung folgt dem Griff-Überstand, plus 3 px. Waagerechte Karten reservieren dafür Höhe (Schriftgröße der Beschriftung plus 3 px, bei außen liegenden Strichen zusätzlich `size`). Senkrechte Karten reservieren keine Breite: die Dashboard-Spalte bestimmt sie. Mit Strichen und Beschriftung außen braucht eine senkrechte Bar mit der Standard-Dicke `thickness` etwa 105 bis 110 px plus die Breite der längsten Beschriftung (Schätzung). Die Standardbreite von 3 Spalten in einer Sections-Ansicht (Desktop) zeigte in einer Prüfung keine Abschneidung; schmalere Sections (2 Spalten, Handy-Breite) und lange `states`-Namen wurden nicht gemessen. Wird die Karte dort abgeschnitten, ihr im Layout mehr Spalten geben (`grid_options.columns`) oder eine dünnere Bar nehmen.
-- Ein Griff, der über die Bar hinausragt (`handle_size` größer als `thickness`, oder `handle_overhang`), hält 4 px Luft zum Kartenrand, zusätzlich zum Karten-Padding und auf den Achsen, in denen er übersteht; die Kartenhöhe zählt das mit (solche Karten sind 8 px höher). Eine senkrechte Karte, deren Griff samt Padding breiter ist als 3 Spalten, verlangt von der Sections-Ansicht mehr Spalten (`columns` und `min_columns`; `handle_size: 120` bekommt 4). Die Spaltenbreite ist von einer Desktop-Section geschätzt (34 px plus 8 px Abstand); schmale Sections wie auf dem Handy wurden nicht gemessen, und `border_width` zählt nicht mit. Ragt der Griff trotzdem aus der Karte, `grid_options.columns` selbst setzen: Ihre `grid_options` gewinnen.
+- Ein Griff, der über die Bar hinausragt (`handle_size` größer als `thickness`), hält 4 px Luft zum Kartenrand, zusätzlich zum Karten-Padding und auf den Achsen, in denen er übersteht; die Kartenhöhe zählt das mit (solche Karten sind 8 px höher). Eine senkrechte Karte, deren Griff samt Padding breiter ist als 3 Spalten, verlangt von der Sections-Ansicht mehr Spalten (`columns` und `min_columns`; `handle_size: 120` bekommt 4). Die Spaltenbreite ist von einer Desktop-Section geschätzt (34 px plus 8 px Abstand); schmale Sections wie auf dem Handy wurden nicht gemessen, und `border_width` zählt nicht mit. Ragt der Griff trotzdem aus der Karte, `grid_options.columns` selbst setzen: Ihre `grid_options` gewinnen.
 - Alle Modi: Beschriftungen sind auf ihren Strich zentriert, die erste und die letzte auch. Die äußeren Beschriftungen können über die Enden der Bar in den Kartenabstand ragen. Die Karte schneidet sie 18 px hinter den Bar-Enden (plus Griff-Überstand) ab; eine Beschriftung, die weiter reicht, wird abgeschnitten. Die Beschriftungsgröße zählt in die Kartenhöhe aus `text.scale.font_size`, sonst aus einer `styles:`-Überschreibung (`--slabton-scale-label-size`), sonst 10 px; die Strichlänge aus einer `styles:`-Überschreibung (`--slabton-scale-size`), sonst `size`, sonst 8 px. Nur Werte in `px` ("14px") und `0` zählen, da CSS eine bloße Zahl ungleich 0 nicht als Größe akzeptiert: "14", `em`, `rem`, `%`, `var()` und `calc()` zählen nicht, für die Höhe gilt dann der Standard. `text.scale.font_size` gewinnt bei der Beschriftungsgröße gegen `styles:`. Die Beschriftung selbst erscheint weiter in der eingestellten Größe.
+- Platz für Endbeschriftungen: Mit `scale.labels` hält die Bar an jeder Seite die halbe geschätzte Breite der breiteren Endbeschriftung frei (waagerecht) bzw. die halbe Schriftgröße (senkrecht). Eine Bar ohne `length` wird um diesen Platz kürzer; eine feste `length` bleibt, und die Karte wird größer.
 - Bekannte Grenzen von `scale.labels`: Zustandsnamen brauchen `states` in der Konfiguration (Optionen des Entities werden nicht genutzt). Innen in der Bar können lange Namen oder ein großes `scale.size` auf dünnen Bars überlappen; außen liegende Beschriftung vermeidet das.
 - Visueller Editor: Felder `ticks_placement` und `labels_placement` zeigen bei eingeschalteter Skala `inside`, `inside` wird aber nicht gespeichert.
 - Visueller Editor: Standardwerte werden nicht gespeichert (bei der Analoguhr bleibt `clock.face.ticks: true` draußen; `ticks: false` bleibt erhalten). Unter dem Formular nennen Hinweiszeilen Werte, die die Karte ignoriert oder begrenzt: abgelehnte Farben, ein `step` unter `1e-9`, ein `scale.size` über der Bar-Dicke oder unter 2. Ein `scale.size` über der Bar wird auf die neue Dicke gesetzt, wenn `thickness` verkleinert wird.
 - Visueller Editor: Abschnitt „Skala“ mit Schalter „Skala anzeigen“. Ausschalten entfernt alle Skala-Optionen; Einschalten startet mit den Standardwerten.
 
+
+## Zielmarke
+
+Ein zweiter, nur lesender Wert als Marke an der Bar, zum Beispiel ein Sollwert neben der gemessenen Temperatur. Die Marke ist ein kurzes Fadenkreuz mit kleinem Ring am Rand der Bar, auf der Bar bei ihrem Wert (dieselbe Spur wie die Skala), und folgt ihrer Entity.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.wohnzimmer_temperatur
+mode: value
+bar:
+  min: 15
+  max: 30
+  unit: "°C"
+target:
+  entity: input_number.wohnzimmer_sollwert
+  placement: outside
+  position: end
+```
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `entity` | Pflicht | Entity, deren Wert markiert wird. Ohne gültige Entity-ID gibt es keine Marke, mit Warnung |
+| `attribute` | Zustand | Attribut von `entity` statt des Zustands, zum Beispiel `temperature` |
+| `placement` | `inside` | `inside`: die Marke steht in der Bar am Rand. `outside`: neben der Bar, zwischen Bar und den Strichen und der Beschriftung außen. `center`: quer in der Mitte der Bar, siehe unten |
+| `position` | gegenüber von `scale.position`; ohne `scale:` `start` | `start` oder `end`: die Seite der Bar. Die Seitennamen der Bar gehen auch (`top` / `bottom` waagerecht, `left` / `right` senkrecht). Ohne Wirkung bei `placement: center` (Warnung, wenn gesetzt) |
+| `color` | Skalenfarbe, sonst Textfarbe mit 45 % | Jede CSS-Farbe, die `styles:` akzeptiert; unsichere Werte werden mit Konsolenwarnung ignoriert |
+| `size` | 1,5-fache Strichlänge (12 px bei 8 px) | Ringdurchmesser in px, 6 bis 60 |
+
+- Der Wert wird auf dem Bereich der Bar gelesen: `bar.min` und `bar.max`, sonst der Bereich der Bar-Entity. Ein Wert außerhalb des Bereichs steht am nächsten Rand.
+- Fehlende Entity, `unavailable`, `unknown` oder ein Wert, der keine Zahl ist, blendet die Marke aus. Der Rest der Karte bleibt unverändert.
+- Mit und ohne `scale:` möglich. Die Standardfarbe ist die Skalenfarbe; mit Skala unterscheidet sich die Marke daher durch Größe und Fadenkreuz. Für eine andere Farbe `color` setzen.
+- Die Marke hat keine eigene Skala: ihre Beschriftung ist die der Bar, ein Wert außerhalb des Bereichs wird an den Rand gesetzt.
+- Nur `mode: value`. In anderen Modi wird der Block mit Warnung ignoriert; mit `stickshift` gibt es keine Bar und keine Marke.
+- `center`: die Marke steht quer in der Mitte der Bar auf ihrem Wert, als Fadenkreuz mit Ring: der Strich quer zur Bar reicht bis an beide Ränder (waagerecht: oben und unten; senkrecht: links und rechts), der zweite Strich läuft längs der Bar. Größe und Farbe wie sonst.
+- Visueller Editor: Abschnitt „Zielmarke“ (nur im Modus `value`) mit Feldern für Entity, Attribut, Lage und Seite.
+- Browser-Hinweis: Außen liegende Striche auf derselben Seite wie eine äußere Marke stehen hinter der Marke. Das nutzt den CSS-Selektor `:has()`; Firefox vor Version 121 ignoriert ihn, dann ist der Abstand zwischen Strichen und Bar doppelt.
+- Datenschutz: Der Wert ist Teil des Namens des Griffs für Bedienhilfen und damit für jeden lesbar, der die Karte sieht. Auf geteilten Dashboards keine Entity mit sensiblem Wert als `target.entity` nehmen.
+
+## Griff ohne Form
+
+`handle_shape: none` lässt nur Text oder Icon des Griffs an seiner Position stehen. Es gibt keine Fläche, keinen Ring, keinen Schatten und keine Ziehbedienung.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.akku_soc
+preset: soc
+handle_shape: none
+handle_content: text
+```
+
+- Der Griff dient nur der Anzeige: Er lässt sich nicht ziehen, hat keine Pfeiltasten-Aktion und keinen Tab-Stopp.
+- Dafür nimmt die Bar die Zeigeraktionen an: Tippen, Doppeltippen und Halten führen die Aktionen der Karte aus (Standard: more-info), und die Bar zeigt einen Zeiger als Cursor. Die ganze Bar ist die Tippfläche, nicht nur der Griff; eine Aktion wie `call-service` lässt sich daher leicht versehentlich auslösen. Nur Maus und Touch: die Bar ist kein Tab-Stopp, Tastaturnutzer erreichen diese Aktionen nicht. Schalter (`switches:`) in der Bar behalten ihre eigenen Tipps und Tasten.
+- Bedienhilfen erhalten den Kartennamen und den Wert als Bezeichnung eines Bildes, zum Beispiel „Akku: 80 %“. Mit `target:` steht der Zielwert in der Bezeichnung mit.
+- Text und Icon nehmen `button_color`, sonst `text_color`, sonst die Textfarbe des Themes.
+- Nicht kombinierbar mit `stickshift` (dessen Punkte sind die Griffpositionen) oder mit `handle_position: switch`. Beides gibt eine Warnung aus und setzt die Form auf `round` zurück.
+- Visueller Editor: `none` steht in der Liste der Griffform; die Punktform der Stickshift hat es nicht, weil ein Punkt sichtbar bleiben muss.
 
 ## Zustandsfarbe
 
@@ -293,6 +487,8 @@ Der Block [`text:`](appearance.md#textdarstellung) setzt diese Variablen. `style
 `--slabton-button-size`, `--slabton-button-color`. Standardgrößen: Header 14 px, Bar 13 px, Info 13 px, Griff 14 px.
 
 Nur Header, nur als `styles:`-Variablen (keine `text:`-Option): `--slabton-header-opacity` (Standard 1) und `--slabton-header-icon-size` (Standard 20px).
+
+Einheit neben dem Wert: `--slabton-unit-size` (Standard `0.667`, Faktor der Textgröße) und `--slabton-unit-opacity` (Standard `0.7`), siehe [Einheit neben dem Wert](#einheit-neben-dem-wert).
 
 Skala: `--slabton-scale-size` und `--slabton-scale-color` setzen `scale.size` und `scale.color`; `styles:` kann sie überschreiben.
 Skala-Beschriftung: `--slabton-scale-label-size` und `--slabton-scale-label-color` (gesetzt durch `text.scale`).

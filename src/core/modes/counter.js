@@ -2,12 +2,12 @@
  * Mode `counter`: shows a Home Assistant `counter.*` entity. The bar fills
  * with the value between min and max. Range priority: `counter.min/max`,
  * then `bar.min/max` (or flat `min/max`), then the entity attributes
- * `minimum` / `maximum`, then 0 / 100. Tap increments, double tap decrements;
+ * `minimum` / `maximum`, then 0 / 100. Tap increments, double tap decrements, hold opens more-info;
  * a reset is never a default action (configure `hold_action` for it).
  */
 
 import { ACTION, MODE, NOTICE } from "../constants.js";
-import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition } from "../util.js";
+import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition, stripUnitMarks } from "../util.js";
 
 /** A counter holds whole numbers. */
 const COUNTER_DECIMALS = 0;
@@ -40,7 +40,7 @@ export function view(config, stateObj) {
     color: null,
     unavailable: !valid,
     ariaNow: Math.round(frac * 100),
-    ariaText: text,
+    ariaText: stripUnitMarks(text),
     values: { state: stateObj?.state ?? "", value: text },
     notice: rangeOk ? null : NOTICE.INVALID_RANGE,
   };
@@ -51,7 +51,7 @@ export function defaultActions(config) {
   return {
     tap_action: { action: ACTION.PERFORM, perform_action: "counter.increment", target },
     double_tap_action: { action: ACTION.PERFORM, perform_action: "counter.decrement", target },
-    hold_action: { action: ACTION.NONE },
+    hold_action: { action: ACTION.MORE_INFO },
   };
 }
 

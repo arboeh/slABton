@@ -59,3 +59,52 @@ describe("locale files", () => {
     }
   });
 });
+
+describe("editor cleanup texts", () => {
+  it("name the Advanced section and the balance tile in both languages", () => {
+    expect(en["editor.section.advanced"]).toBe("Advanced");
+    expect(de["editor.section.advanced"]).toBe("Erweitert");
+    expect(en["editor.template.balance"]).toBe("Balance / positive-negative");
+    expect(de["editor.template.balance"]).toBe("Balance / Positiv-Negativ");
+  });
+});
+
+describe("charging entity texts", () => {
+  it("are in both languages, without placeholders", () => {
+    for (const key of ["editor.bar_charging_entity", "editor.template.charging_entity"]) {
+      expect(typeof en[key], key).toBe("string");
+      expect(typeof de[key], key).toBe("string");
+      expect(tokens(en[key]), key).toEqual([]);
+      expect(tokens(de[key]), key).toEqual([]);
+    }
+  });
+});
+
+describe("text placement editor texts", () => {
+  it("are in both languages, without placeholders", () => {
+    for (const key of ["editor.bar_text_align", "editor.bar_text_valign", "editor.handle_text_position", "editor.handle_text_align"]) {
+      expect(typeof en[key], key).toBe("string");
+      expect(typeof de[key], key).toBe("string");
+      expect(tokens(en[key]), key).toEqual([]);
+      expect(tokens(de[key]), key).toEqual([]);
+    }
+  });
+});
+
+describe("card frame editor text", () => {
+  it("is in both languages, without placeholders", () => {
+    expect(typeof en["editor.no_frame"]).toBe("string");
+    expect(typeof de["editor.no_frame"]).toBe("string");
+    expect(tokens(en["editor.no_frame"])).toEqual([]);
+    expect(tokens(de["editor.no_frame"])).toEqual([]);
+  });
+});
+
+describe("target editor texts", () => {
+  it("are in both languages", () => {
+    for (const key of ["editor.section.target", "editor.target_entity", "editor.target_attribute"]) {
+      expect(typeof en[key], key).toBe("string");
+      expect(typeof de[key], key).toBe("string");
+    }
+  });
+});

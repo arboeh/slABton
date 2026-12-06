@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeConfig } from "../../../src/core/config.js";
 import { defaultActions, isDraggable, range, view } from "../../../src/core/modes/counter.js";
+import { UNIT_CLOSE, UNIT_OPEN } from "../../../src/core/util.js";
 import { makeState } from "../../helpers/mock-hass.js";
 
 const ENTITY = "counter.visitors";
@@ -58,7 +59,9 @@ describe("view", () => {
 
   it("appends the unit and uses the entity icon", () => {
     const v = view(cfg({ unit: "x" }), counter("4", { icon: "mdi:account" }));
-    expect(v.text).toBe("4 x");
+    expect(v.text).toBe(`4${UNIT_OPEN} x${UNIT_CLOSE}`);
+    expect(v.ariaText).toBe("4 x");
+    expect(v.values.value).toBe(v.text);
     expect(v.icon).toBe("mdi:account");
     expect(view(cfg({ icon: "mdi:star" }), counter("4")).icon).toBe("mdi:star");
     expect(view(cfg(), counter("4")).icon).toBe("mdi:counter");
@@ -82,13 +85,13 @@ describe("view", () => {
 });
 
 describe("behaviour", () => {
-  it("increments on tap, decrements on double tap and never resets by default", () => {
+  it("increments on tap, decrements on double tap, opens more-info on hold and never resets by default", () => {
     const actions = defaultActions(cfg());
     expect(actions.tap_action).toEqual({
       action: "perform-action", perform_action: "counter.increment", target: { entity_id: ENTITY },
     });
     expect(actions.double_tap_action.perform_action).toBe("counter.decrement");
-    expect(actions.hold_action).toEqual({ action: "none" });
+    expect(actions.hold_action).toEqual({ action: "more-info" });
   });
 
   it("is read-only", () => {

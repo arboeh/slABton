@@ -60,4 +60,11 @@ states:
 - Header und Header-Icon
 - Animationen: `none`, `slide`, `fade`, `pulse`, `shimmer` (beachtet reduzierte Bewegung)
 - Theme-fähig, Farben und CSS-Variablen überschreibbar
+- Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
+- Segmentierte Bar (`bar.segments`): Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
+- Lautstärke und Licht: Player-Lautstärke und Licht-Helligkeit aus der Bar setzen (`bar.attribute`)
+- Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
+- Ladefluss (`bar.charging_entity`): ein Lichtband läuft über die Füllung, solange der Akku lädt oder entlädt
+- Target-Marke (`target:`): ein zweiter Wert als nur lesbare Marke auf der Bar
+- Aktionen auf dem Griff-Text (`handle_text_tap_action` u. a.), wenn der Text außerhalb der Bar steht
 - Visueller Editor

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_VALUE, PLACEHOLDERS, renderTemplate, unknownPlaceholders } from "../../src/core/placeholders.js";
+import { UNIT_CLOSE, UNIT_OPEN } from "../../src/core/util.js";
 
 describe("renderTemplate", () => {
   it("replaces allowed placeholders", () => {
@@ -42,6 +43,17 @@ describe("renderTemplate", () => {
     expect(renderTemplate("{name}", { name: payload }, "timer")).toBe(payload);
     expect(renderTemplate("{name}", { name: "$& $1 $$" }, "timer")).toBe("$& $1 $$");
     expect(renderTemplate('<img onerror="x">{name}', { name: "a" }, "timer")).toBe('<img onerror="x">a');
+  });
+
+  it("keeps the unit marks of {value} only", () => {
+    const fenced = `21.5${UNIT_OPEN}°C${UNIT_CLOSE}`;
+    expect(renderTemplate("Temp {value}", { value: fenced }, "value")).toBe(`Temp ${fenced}`);
+    expect(renderTemplate("{name}", { name: fenced }, "value")).toBe("21.5°C");
+    expect(renderTemplate("{state}", { state: fenced }, "value")).toBe("21.5°C");
+  });
+
+  it("removes unit marks from the template text", () => {
+    expect(renderTemplate(`a${UNIT_OPEN}b${UNIT_CLOSE} {name}`, { name: "x" }, "value")).toBe("ab x");
   });
 
   it("handles empty and invalid input", () => {

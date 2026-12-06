@@ -8,25 +8,30 @@
 import {
   ACTION, ACTION_TYPES, ANIMATIONS, CLOCK_FACE_NUMBERS, CLOCK_FACE_OPTIONS, CLOCK_LABEL_STEP,
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
+  DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_ACTION_KEYS,
+  HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
   MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
-  MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, READ_ONLY_MODES, SCALE_ALIASES,
+  MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_CENTER, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
-  VALUE_SETTABLE_DOMAINS, settableAttribute,
+  VALUE_SETTABLE_DOMAINS, hasAction, settableAttribute,
 } from "./constants.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
-import { clamp, isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
+import { clamp, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
 
-export { ACTION_TYPES, IGNORED_HA_ACTIONS, MODES };
+export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
 export const DIRECTIONS = ["ltr", "rtl"];
-export const HANDLE_SHAPES = ["round", "oval", "square"];
+/** Shapes of a stickshift point; the handle also knows "none" (no visible handle, only its text or icon). */
+export const POINT_SHAPES = ["round", "oval", "square"];
+export const HANDLE_NONE = "none";
+export const HANDLE_SHAPES = [...POINT_SHAPES, HANDLE_NONE];
 export const HANDLE_POSITIONS = ["flex", "fixed", "switch", "start", "mid", "end"];
 export const HANDLE_CONTENTS = ["icon", "position", "text", "none"];
 export const HEADER_POSITIONS = ["top", "bottom", "none"];
@@ -64,6 +69,7 @@ export const DEFAULTS = {
   orientation: "horizontal",
   direction: "ltr",
   length: 0,
+  length_percent: 0,
   thickness: 48,
   handle_size: 40,
   handle_shape: "round",
@@ -322,7 +328,7 @@ function normalizeStickshift(raw, mode, context) {
     if (!STICKSHIFT_OPTIONS.includes(key)) warn(`stickshift.${key} is not a known option and was ignored`);
   }
   const handleSize = context.layout.handle_size;
-  const shape = pickEnum(source.shape, HANDLE_SHAPES, DEFAULTS.handle_shape, "stickshift.shape");
+  const shape = pickEnum(source.shape, POINT_SHAPES, DEFAULTS.handle_shape, "stickshift.shape");
   const fallbackSize = Math.max(STICKSHIFT_MIN_POINT_SIZE, Math.round(handleSize * STICKSHIFT_POINT_RATIO));
   const size = toNumber(source.point_size, fallbackSize, STICKSHIFT_MIN_POINT_SIZE, handleSize);
   warnCrowdedPoints(shape, size, { length: context.layout.length, states: context.states });
@@ -342,27 +348,106 @@ function stickshiftLayout(layout) {
   return { ...layout, handle_position: HANDLE_FLEX };
 }
 
+/**
+ * `handle_shape: none` shows only the handle's text or icon and does nothing. A stickshift (its points are the clickable
+ * handle positions) or `handle_position: switch` (the handle is the switch) cannot work without a handle: the shape
+ * falls back to the default then, with a warning.
+ */
+function resolveHandleNone(layout, { stickshift }) {
+  if (layout.handle_shape !== HANDLE_NONE) return layout;
+  const blocker = stickshift ? "a stickshift" : (layout.handle_position === "switch" ? 'handle_position "switch"' : null);
+  if (!blocker) return layout;
+  warn(`handle_shape "none" cannot be combined with ${blocker} and was ignored`);
+  return { ...layout, handle_shape: DEFAULTS.handle_shape };
+}
+
+const LENGTH_PERCENT_RE = /^\s*(\d+(?:\.\d+)?)\s*%\s*$/;
+const MIN_LENGTH_PERCENT = 1;
+const MAX_LENGTH_PERCENT = 100;
+const ANY_PERCENT_RE = /%\s*$/;
+
+/**
+ * `length`: a number of px (0 = automatic), or a percent text such as "80%" of the card width of a horizontal bar.
+ * Vertical, the card height follows `length`, so a percent has nothing to refer to: it warns and falls back to automatic.
+ * @returns {{length: number, length_percent: number}} px and percent (0 = not set)
+ */
+function normalizeLength(value, orientation) {
+  const match = typeof value === "string" ? LENGTH_PERCENT_RE.exec(value) : null;
+  if (!match && typeof value === "string" && ANY_PERCENT_RE.test(value)) {
+    warn(`length "${value.trim()}" is not a percent between ${MIN_LENGTH_PERCENT} and ${MAX_LENGTH_PERCENT} and was ignored`);
+    return { length: DEFAULTS.length, length_percent: DEFAULTS.length_percent };
+  }
+  if (!match) return { length: toNumber(value, DEFAULTS.length, 0, 2000), length_percent: DEFAULTS.length_percent };
+  if (orientation === "vertical") {
+    warn("length in percent needs a horizontal bar (the card height follows length) and was ignored");
+    return { length: DEFAULTS.length, length_percent: DEFAULTS.length_percent };
+  }
+  const percent = Number(match[1]);
+  if (percent < MIN_LENGTH_PERCENT || percent > MAX_LENGTH_PERCENT) {
+    warn(`length "${value.trim()}" is outside ${MIN_LENGTH_PERCENT}% to ${MAX_LENGTH_PERCENT}% and was limited`);
+  }
+  return { length: DEFAULTS.length, length_percent: clamp(percent, MIN_LENGTH_PERCENT, MAX_LENGTH_PERCENT) };
+}
+
 /** Bar and handle geometry options. */
 function normalizeLayout(raw, mode) {
+  const orientation = pickEnum(raw.orientation, ORIENTATIONS, DEFAULTS.orientation, "orientation");
   return {
     header_position: pickEnum(raw.header_position, HEADER_POSITIONS, DEFAULTS.header_position, "header_position"),
     header_icon_position: pickEnum(
       raw.header_icon_position, HEADER_ICON_POSITIONS, DEFAULTS.header_icon_position, "header_icon_position",
     ),
     header_align: pickEnum(raw.header_align, HEADER_ALIGNS, DEFAULTS.header_align, "header_align"),
-    orientation: pickEnum(raw.orientation, ORIENTATIONS, DEFAULTS.orientation, "orientation"),
+    orientation,
     direction: pickEnum(raw.direction, DIRECTIONS, DEFAULTS.direction, "direction"),
-    length: toNumber(raw.length, DEFAULTS.length, 0, 2000),
+    ...normalizeLength(raw.length, orientation),
     thickness: toNumber(raw.thickness, DEFAULTS.thickness, MIN_THICKNESS, MAX_THICKNESS),
     handle_size: toNumber(raw.handle_size, DEFAULTS.handle_size, 8, 200),
     handle_shape: pickEnum(raw.handle_shape, HANDLE_SHAPES, DEFAULTS.handle_shape, "handle_shape"),
     handle_position: pickEnum(raw.handle_position, HANDLE_POSITIONS, DEFAULTS.handle_position, "handle_position"),
     fixed_position: toNumber(raw.fixed_position, DEFAULTS.fixed_position, 0, 100),
-    handle_overhang: raw.handle_overhang === true,
     handle_content: pickEnum(
-      raw.handle_content, HANDLE_CONTENTS, READ_ONLY_MODES.includes(mode) || mode === MODE.VALUE ? "text" : "icon", "handle_content",
+      raw.handle_content, HANDLE_CONTENTS, defaultHandleContent(mode), "handle_content",
     ),
+    handle_text_position: pickEnum(
+      raw.handle_text_position, HANDLE_TEXT_POSITIONS, DEFAULT_HANDLE_TEXT_POSITION, "handle_text_position",
+    ),
+    handle_text_align: pickEnum(raw.handle_text_align, TEXT_PLACEMENTS, DEFAULT_HANDLE_TEXT_ALIGN, "handle_text_align"),
   };
+}
+
+/**
+ * `handle_text_position: outside` and `outside-fixed` need a text to move: `handle_content` "text" or "position", and no analog dial
+ * (it replaces the text). Anything else warns and keeps the text inside, where the handle shows what it shows today.
+ */
+function resolveHandleTextPosition(layout, clock) {
+  const position = layout.handle_text_position;
+  if (position === DEFAULT_HANDLE_TEXT_POSITION) return position;
+  const hasText = layout.handle_content === "text" || layout.handle_content === "position";
+  if (hasText && clock.display !== "analog") return position;
+  warn(`handle_text_position "${position}" needs handle_content "text" or "position" and no analog clock and was ignored`);
+  return DEFAULT_HANDLE_TEXT_POSITION;
+}
+
+/**
+ * `handle_text_tap_action`, `handle_text_double_tap_action` and `handle_text_hold_action`: the actions of the handle text outside the
+ * bar. Gives `{ tap, double_tap, hold }` with the ones that are set (the action none counts as not set), or null when none is. Without
+ * `handle_text_position` "outside" or "outside-fixed" (`position` is the resolved one) there is no text to act on: warns and gives null.
+ */
+function normalizeHandleTextActions(raw, position) {
+  const found = {};
+  const keys = [];
+  for (const [kind, key] of Object.entries(HANDLE_TEXT_ACTION_KEYS)) {
+    const action = normalizeAction(raw[key], key);
+    if (!hasAction(action)) continue;
+    found[kind] = action;
+    keys.push(key);
+  }
+  if (!keys.length) return null;
+  if (position !== DEFAULT_HANDLE_TEXT_POSITION) return found;
+  const verbs = keys.length === 1 ? "only works" : "only work";
+  warn(`${keys.join(", ")} ${verbs} with handle_text_position "outside" or "outside-fixed" and ${keys.length === 1 ? "was" : "were"} ignored`);
+  return null;
 }
 
 /** Colors, border, animation and CSS overrides. */
@@ -372,6 +457,7 @@ function normalizeLook(raw) {
     border_radius: toNumber(raw.border_radius, null, 0, 999),
     animation: pickEnum(raw.animation, ANIMATIONS, DEFAULTS.animation, "animation"),
     bar_state_color: raw.bar_state_color === true,
+    card_frame: normalizeCardFrame(raw.card_frame),
     styles: normalizeStyles(raw.styles),
   };
   for (const key of COLOR_KEYS) look[key] = safeCss(raw[key], null);
@@ -541,6 +627,28 @@ function normalizeBarOrigin(raw, { mode, barEntity, stickshift }) {
   return origin;
 }
 
+/**
+ * `bar.charging_entity`: the entity (`domain.object_id`) that tells whether the battery charges, for the flow on the fill.
+ * Like `bar.origin` only a value bar has it (value mode or a separate bar entity); a stickshift has no fill. Anything
+ * unusable warns and gives null (no flow).
+ */
+function normalizeChargingEntity(raw, { mode, barEntity, stickshift }) {
+  if (isBlank(raw)) return null;
+  if (typeof raw !== "string" || !DOT_ID_RE.test(raw)) {
+    warn('bar.charging_entity must look like "domain.object_id" and was ignored');
+    return null;
+  }
+  if (stickshift) {
+    warn("bar.charging_entity cannot be combined with stickshift and was ignored");
+    return null;
+  }
+  if (mode !== MODE.VALUE && !barEntity) {
+    warn("bar.charging_entity needs the value mode or bar.entity and was ignored");
+    return null;
+  }
+  return raw;
+}
+
 /** Segments of the bar; a stickshift has no bar, so they warn and are dropped there. */
 function normalizeBarSegments(raw, stickshift) {
   const segments = normalizeSegments(raw);
@@ -572,9 +680,9 @@ function blockOf(raw, key) {
   return raw[key];
 }
 
-/** Text with placeholders, trimmed and capped; warns about names the mode does not know. */
+/** Text with placeholders, trimmed and capped (without unit marks); warns about names the mode does not know. */
 function normalizeText(value, key, mode) {
-  let text = str(value);
+  let text = str(typeof value === "string" ? stripUnitMarks(value) : value);
   if (text == null) return null;
   if (text.length > MAX_TEXT_LENGTH) {
     warn(`${key} was shortened to ${MAX_TEXT_LENGTH} characters`);
@@ -873,6 +981,62 @@ function normalizeScale(raw, mode, context) {
   };
 }
 
+/**
+ * Side of the bar the target mark stands on: `start` / `end` (or the aliases of the orientation, like `scale.position`).
+ * Without a value the side opposite the scale, so ticks and mark keep apart; without a scale the start side.
+ */
+function targetPosition(value, orientation, scale) {
+  const opposite = scale?.position === "start" ? "end" : "start";
+  if (isBlank(value)) return opposite;
+  if (value === "start" || value === "end") return value;
+  const aliases = SCALE_ALIASES[orientation];
+  if (typeof value === "string" && Object.hasOwn(aliases, value)) return aliases[value];
+  const allowed = [...Object.keys(aliases), "start", "end"].join(", ");
+  warn(`target.position "${String(value)}" is not valid for a ${orientation} bar (allowed: ${allowed}) and was ignored`);
+  return opposite;
+}
+
+/**
+ * `target.position` that takes effect. The centered mark stands in the middle of the bar across it, so it has no side: a
+ * `position` that is set warns and is dropped (the side stays "start", only the edge marks use it).
+ */
+function targetSide(value, placement, context) {
+  if (placement !== TARGET_CENTER) return targetPosition(value, context.orientation, context.scale);
+  if (!isBlank(value)) warn(`target.position has no effect with target.placement "${TARGET_CENTER}" and was ignored`);
+  return "start";
+}
+
+/**
+ * The `target:` block (value mode): a second, read-only value shown as a mark at the edge of the bar, like a scale tick.
+ * `entity` is required, `attribute` reads that attribute instead of the state; `placement` puts the mark inside the bar,
+ * outside beside it or in the middle of the bar (`center`), `position` on its start or end side (not with `center`). Null when missing; a mode or block it cannot work with warns
+ * and gives null. `context`: the resolved scale and the orientation.
+ */
+function normalizeTarget(raw, mode, context) {
+  if (isBlank(raw) || raw === false) return null;
+  if (!isPlainObject(raw)) throw new Error("slabton-card: target must be a map");
+  if (mode !== MODE.VALUE) {
+    warn(`target is only available in mode "value" (is "${mode}") and was ignored`);
+    return null;
+  }
+  for (const key of Object.keys(raw)) {
+    if (!TARGET_OPTIONS.includes(key)) warn(`target.${key} is not a known option and was ignored`);
+  }
+  if (isBlank(raw.entity)) {
+    warn("target needs an entity and was ignored");
+    return null;
+  }
+  const placement = pickEnum(raw.placement, TARGET_PLACEMENTS, "inside", "target.placement");
+  return {
+    entity: checkEntity(raw.entity, "target.entity"),
+    attribute: str(raw.attribute),
+    placement,
+    position: targetSide(raw.position, placement, context),
+    color: textColor(raw.color, "target.color"),
+    size: toNumber(raw.size, null, MIN_TARGET_SIZE, MAX_TARGET_SIZE),
+  };
+}
+
 function normalizeTimeZone(value, key) {
   if (value == null || value === "") return null;
   if (!isValidTimeZone(value)) throw new Error(`slabton-card: ${key} "${String(value)}" is not a known time zone`);
@@ -1004,6 +1168,14 @@ function normalizeAllowUnavailable(value, mode) {
   return value;
 }
 
+/** `card_frame`: true (default) keeps border, shadow and background of the card; false removes them. Anything but a boolean warns and gives true. */
+function normalizeCardFrame(value) {
+  if (value == null || value === "") return DEFAULT_CARD_FRAME;
+  if (typeof value === "boolean") return value;
+  warn("card_frame must be true or false and was ignored");
+  return DEFAULT_CARD_FRAME;
+}
+
 /** Warn about reserved keys and about mode blocks that the active mode ignores. */
 function warnUnusedKeys(raw, mode) {
   for (const key of RESERVED_KEYS) {
@@ -1067,10 +1239,12 @@ export function normalizeConfig(raw) {
   if (mode === MODE.STATE) warnUnreachableStates(states, domain);
   warnUnusedKeys(raw, mode);
   const barOwnAttribute = Boolean(barAttribute && resolvedBarEntity === entity);
-  const plainLayout = normalizeLayout(raw, mode);
-  const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: plainLayout });
+  const rawLayout = normalizeLayout(raw, mode);
+  const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: rawLayout });
+  const plainLayout = resolveHandleNone(rawLayout, { stickshift: stickshift != null });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
   const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
+  const barChargingEntity = normalizeChargingEntity(raw.bar?.charging_entity, { mode, barEntity, stickshift: stickshift != null });
   const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
     barSegments, domain, raw, mode, barEntity, barAttribute,
   });
@@ -1078,6 +1252,8 @@ export function normalizeConfig(raw) {
   const counter = mode === MODE.COUNTER ? normalizeCounter(raw) : { ...COUNTER_DEFAULTS };
   const range = normalizeRange(settable ? limitSettableRange(source) : source, presetDefaults);
 
+  const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
+  const handleTextPosition = resolveHandleTextPosition(layout, clock);
   // `thresholds`, `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
@@ -1089,22 +1265,31 @@ export function normalizeConfig(raw) {
     bar_attribute: barAttribute,
     bar_segments: barSegments,
     bar_origin: barOrigin,
+    // Entity whose state runs the charge / discharge flow on the fill (null = no flow).
+    bar_charging_entity: barChargingEntity,
     // The bar measures an attribute of the main entity itself (no separate `bar.entity`).
     bar_own_attribute: barOwnAttribute,
     // Name of the settable attribute the bar shows and sets (light `brightness`, player `volume_level`), else null.
     settable_attribute: settable ? barAttribute : null,
     bar_text: normalizeText(raw.bar_text, "bar_text", mode),
+    // `bar_text_halign` is an alias of `bar_text_align` (pairs with `bar_text_valign`); `bar_text_align` wins if both are set.
+    bar_text_align: pickEnum(raw.bar_text_align ?? raw.bar_text_halign, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, "bar_text_align"),
+    bar_text_valign: pickEnum(raw.bar_text_valign, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, "bar_text_valign"),
     counter,
     timer: mode === MODE.TIMER ? normalizeTimer(raw, domain) : { ...TIMER_DEFAULTS },
     clock,
     ...layout,
-    scale: normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout }),
+    handle_text_position: handleTextPosition,
+    // Own tap, double tap and hold action of the handle text outside the bar (null = none set, the text is a plain label).
+    handle_text_actions: normalizeHandleTextActions(raw, handleTextPosition),
+    scale,
+    target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
     ...normalizeLook(raw),
     ...normalizeTriggers(raw),
     states,
     hold_reverse: raw.hold_reverse === true,
     allow_unavailable_actions: normalizeAllowUnavailable(raw.allow_unavailable_actions, mode),
-    drag: raw.drag !== false && isDragCapable(mode, domain, settable),
+    drag: raw.drag !== false && layout.handle_shape !== HANDLE_NONE && isDragCapable(mode, domain, settable),
     ...normalizeLock(raw),
     preset,
     ...range,

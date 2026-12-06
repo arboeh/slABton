@@ -86,6 +86,18 @@
     <div class="copy"><div class="kicker">Covers and switches</div><div class="caption">Drag the position.<br><em>Zones and states</em> on the handle.</div></div>
     <div class="stage" id="stage-cover"></div>
   </div>
+  <div id="s-bars" class="layer scene row">
+    <div class="copy"><div class="kicker">Balance and battery</div><div class="caption">Fill from <em>the middle.</em><br>Charge flow, <em>target.</em></div></div>
+    <div class="stage wide" id="stage-bars"></div>
+  </div>
+  <div id="s-segments" class="layer scene row">
+    <div class="copy"><div class="kicker">Segments</div><div class="caption">A level meter<br>for <em>any value.</em></div></div>
+    <div class="stage wide" id="stage-segments"></div>
+  </div>
+  <div id="s-media" class="layer scene row">
+    <div class="copy"><div class="kicker">Volume, light, media keys</div><div class="caption">Set attributes<br>right <em>on the bar.</em></div></div>
+    <div class="stage wide" id="stage-media"></div>
+  </div>
   <div id="s-more" class="layer scene row">
     <div class="copy"><div class="kicker">And more</div><div class="caption">Counter. Timer.<br><em>Analog clock.</em></div></div>
     <div class="stage wide" id="stage-more"></div>
@@ -131,6 +143,26 @@
             { value: "off", icon: "mdi:power", color: "#9198a1" },
           ] } },
         },
+      ],
+      bars: [
+        { entity: "input_number.balance", mode: "value", name: "Balance", icon: "mdi:scale-balance", thickness: 56, handle_size: 64, bar: { origin: "center" } },
+        {
+          entity: "sensor.battery_soc", mode: "value", name: "Battery", header_position: "none", thickness: 44, handle_shape: "none",
+          handle_content: "none", bar_text: "{value}", bar_text_align: "center", fill_color: "#4caf50", border_radius: 12, decimals: 0, unit: "%",
+          bar: { charging_entity: "input_select.battery_state" }, target: { entity: "sensor.battery_charge_limit", placement: "center" },
+        },
+      ],
+      segments: [
+        { entity: "cover.living_room", name: "Living room shutter", handle_shape: "square", thickness: 56, handle_size: 64,
+          bar: { segments: { count: 25, gap: 2, on_color: "#2196f3", off_color: "#757575" } } },
+        { entity: "sensor.home_power", mode: "value", header_position: "none", card_frame: false, thickness: 36, handle_shape: "none",
+          handle_content: "none", min: 0, max: 12000, decimals: 0, border_radius: 10, fill_color: "#ff9800",
+          bar_text: "{value}", bar_text_align: "end", bar_text_valign: "center" },
+      ],
+      media: [
+        { entity: "media_player.speaker", mode: "value", name: "Volume", icon: "mdi:volume-high", thickness: 56, handle_size: 64, bar: { attribute: "volume_level", unit: "%" } },
+        { entity: "light.ceiling", mode: "value", name: "Ceiling light", thickness: 56, handle_size: 64, bar: { attribute: "brightness", unit: "%" } },
+        { entity: "media_player.speaker", name: "Speaker", stickshift: true, thickness: 56, handle_size: 76 },
       ],
       more: [
         { entity: "counter.guests", name: "Guests", bar_text: "{value} of 10", counter: { max: 10 } },

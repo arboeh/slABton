@@ -20,7 +20,7 @@ bar:
 bar_text: "{value}"
 ```
 
-`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin` and `segments`. The flat options (`min`, `max`, `unit`,
+`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin`, `segments` and `charging_entity`. The flat options (`min`, `max`, `unit`,
 `decimals`, `preset` at the top level) stay as an alias of `bar.*`; if both are set, `bar:` wins and a
 warning is logged. Without `bar.entity` the bar follows `entity` as before. `{value}` is then the bar value.
 
@@ -43,8 +43,8 @@ bar_text: "{value}"
 - The bar is read-only with an attribute, except light `brightness` and media player `volume_level` with `mode: value`
   (see [Setting an attribute](configuration.md#setting-an-attribute)). `drag` has no effect, the handle keeps its normal actions. In the default
   `state` mode the handle sits on the measured value and cannot be dragged. Tap and keys still work.
-- The scale and the fill edge follow the handle track like in every mode: the tick of a value stands under the handle
-  centre at that value, and the fill ends there.
+- The scale, the target marker and the fill edge run over the whole bar: the tick of a value stands at that value on
+  the bar, and the fill ends there. The handle centre stays inset by half a handle at each end (see [Scale](#scale)).
 - Unit: `bar.unit` first, else the `unit_of_measurement` of the entity. Climate and cover entities have none, so
   set `bar.unit` (for example `"°C"` or `"%"`).
 - Range: `bar.min` / `bar.max` first, else the attributes `min_temp` / `max_temp`, else `min` / `max` of the
@@ -120,6 +120,35 @@ The "Shutter" tile writes the two colors as CSS variables with the blue and grey
 - Not combinable with `stickshift`, which has no bar: the option is ignored with a warning. Invalid values are ignored with a console warning and the default applies; unknown keys are warned about.
 - Visual editor: no fields for it yet, the code editor shows the block.
 
+## Charge flow
+
+A light band runs over the fill while a battery charges or discharges. The card only reads a second entity that reports the charging state; it sets nothing. The quick start tile "Battery" asks for it.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+preset: soc
+bar:
+  charging_entity: binary_sensor.battery_charging
+```
+
+| State of `charging_entity` | Flow |
+| --- | --- |
+| `on`, `charging` | Charging: the band runs in the direction the fill grows |
+| `discharging` | Discharging: the band runs back |
+| anything else (`off`, `idle`, `unavailable`, `unknown`, ...) | Calm: no band |
+
+- Option `bar.charging_entity`: an entity id `domain.object_id`. An invalid id is ignored with a console warning.
+- Only with `mode: value` or a separate `bar.entity`. In other modes, and with `stickshift`, it is ignored with a console warning.
+- The band runs over the filled part only: an empty bar or an unreadable value shows no band. With `bar.origin` it runs between origin and value, with `bar.segments` over the lit segments. Its edge can be off by up to half a gap.
+- Direction follows the fill: left to right, mirrored with `direction: rtl`; bottom to top when vertical.
+- One pass takes 1.8 s. The band is white at 40 % over the fill; set `--slabton-flow-color` in `styles:` to change it.
+- Independent of `animation`: `animation: none` does not stop the flow, the option alone enables it. With `prefers-reduced-motion` the band is off.
+- The band runs only while the entity charges or discharges, so an idle battery costs no animation.
+- The quick start tile offers only `sensor` and `binary_sensor` entities for it; in YAML and in the editor field any entity works, as long as its state is one of the listed ones (for example an `input_select` with the option `charging`).
+- Visual editor: field "Charging entity" in section *Bar*. Demo: "Battery, charge flow".
+
 ## Placeholders
 
 `bar_text` and `timer.info` take text with placeholders in single curly braces. This is **not** a template
@@ -139,6 +168,46 @@ not offer stays as written and logs a warning; an offered name without a value s
 | `{time}` | clock | Time of day |
 
 Texts are limited to 200 characters.
+
+## Unit next to the value
+
+A value with a unit (`%`, `°C`) shows the unit smaller and a little weaker than the number. This holds wherever such a value stands: the handle text, `bar_text` with `{value}`, and counters. Clock, timer and lock have no unit. A unit written as plain text in a `bar_text` template stays as written.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.room_temperature
+mode: value
+bar:
+  unit: "°C"
+bar_text: "{value}"
+```
+
+By default the unit is 2/3 of the text size with an opacity of 0.7. Set both in `styles:`:
+
+```yaml
+styles:
+  unit-size: 0.5
+  unit-opacity: 1
+```
+
+- `unit-size` (`--slabton-unit-size`, default `0.667`) is a factor of the text size, so the unit follows a handle text that shrinks to fit.
+- `unit-opacity` (`--slabton-unit-opacity`, default `0.7`).
+- The unit stays on the baseline of the value. Screen readers read the unit as before.
+
+## Card frame
+
+`card_frame: false` draws the card without its border, shadow and background, so the content sits directly on the dashboard.
+
+```yaml
+type: custom:slabton-card
+entity: input_select.heating_mode
+card_frame: false
+```
+
+- Default `true`: the card looks as before, with the theme's border, shadow and background.
+- Only the frame goes; the padding stays. Without a frame the card is 2 px lower, and the grid sizing takes that into account.
+- A theme that sets border or shadow with more weight than the card can leave a trace. Check the result in your theme.
+- Visual editor: switch in the layout section. It stores `card_frame: false` and nothing else.
 
 ## Text appearance
 
@@ -175,6 +244,8 @@ text:
 | `button` | `color` | text color | Whole handle content, including the handle icon |
 | `scale` | `font_size` | 10 px | Labels at the scale ticks (`scale.labels`) |
 | `scale` | `color` | text color | Labels at the scale ticks (`scale.labels`) |
+| `handle_label` | `font_size` | bar text size (`bar.font_size`) | Handle text beside the bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
+| `handle_label` | `color` | card text color | Handle text beside the bar; CSS `--slabton-handle-label-color`, not the on-color of the handle |
 
 - `font_size`: number from 8 to 48 (px), or decimal text such as `"12"`. Other values are ignored with a console warning.
 - `color`: any CSS color accepted by `styles:`. Unsafe values are ignored with a console warning.
@@ -183,6 +254,72 @@ text:
 - Priority: `text:` beats `styles:`, `styles:` beats the default. Invalid values do not stop the card; the other values still apply.
 - `button.font_size` sets only the handle text; the handle icon follows `handle_size`. `button.color` also colors the icon.
 - Large sizes are cut off: bar text, timer info and handle text have `overflow: hidden`. Check the result on the dashboard.
+
+## Text placement
+
+`bar_text` and the handle text can stand at a place of their own.
+
+```yaml
+type: custom:slabton-card
+entity: input_number.speaker_balance
+mode: value
+bar_text: "{value}"
+bar_text_align: end
+bar_text_valign: start
+handle_content: text
+handle_text_position: outside-fixed
+handle_text_align: start
+```
+
+**Bar text** (`bar_text_align`, `bar_text_valign`; values `start`, `center`, `end`; default `center` for both):
+
+- `bar_text_align` is the screen side: `start` left, `end` right. `bar_text_valign` is the screen side too: `start` top, `end` bottom. Both work in horizontal and vertical bars and are never mirrored by `direction: rtl`.
+- `bar_text_halign` is an alias of `bar_text_align` (for the pair with `bar_text_valign`). If both are set, `bar_text_align` wins. Not in the visual editor.
+- The text is placed at its end, so the handle may cover it where the value is near that end. The text color follows the place: text at the low end turns to the fill earlier, at the high end later. An explicit `text.bar.color` still wins.
+- The timer info (`.info`) shares the edge of the bar with bar text: it has priority and the bar text does not step aside (as before).
+- **Centered text steps aside from the handle:** with `center` (the default) the text does not stand under the handle. It moves to the longer free part of the bar, on the side away from the handle. The side switches at the middle: a handle in one half puts the text in the other half; exactly centred, the text goes right or bottom. A text longer than the free part is cut with an ellipsis. Vertical bars work the same, top and bottom. A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text.
+
+**Handle text** (`handle_text_position`, `handle_text_align`):
+
+| Value of `handle_text_position` | Where the handle text stands |
+| --- | --- |
+| `inside` (default) | In the handle, as before |
+| `outside` | Beside the bar, on the top (horizontal) or right side (vertical), follows the handle. Vertical: about 6 characters of room, a longer text is cut with an ellipsis |
+| `outside-fixed` | Beside the bar, on the same side, at a fixed place along the bar; it does not move with the handle. Place set by `handle_text_align` (`start`, `center`, `end`, default `end`; screen sides like `bar_text_align`) |
+
+- `outside` and `outside-fixed` need `handle_content: text` or `position` and no analog clock (the dial replaces the text). Otherwise the option is ignored with a console warning and the text stays inside.
+- The side is switched to the other one when scale ticks, scale labels or the target marker use the first side. If both sides are taken, the labels overlap; this is not solved yet.
+- The handle icon is empty when the text stands outside; the handle is then only the control.
+- Font size and color: `text.handle_label` (see the table above), else the bar text size and the card text color.
+- Invalid values of the three options are a configuration error, like other choice options.
+- Visual editor: the fields appear with `bar_text` (bar text placement) and with a handle text (`handle_text_position`; `handle_text_align` only for `outside-fixed`).
+
+### Actions on the handle text
+
+The handle text outside the bar can run actions of its own. The keys take the same action syntax as `tap_action`:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.battery_soc
+preset: soc
+handle_content: text
+handle_text_position: outside
+handle_text_tap_action:
+  action: more-info
+handle_text_hold_action:
+  action: navigate
+  navigation_path: /lovelace/klima
+```
+
+- Keys: `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action`. Unset means no action; there is no mode default as with `tap_action`. The action `none` counts as unset.
+- Only with `handle_text_position: outside` or `outside-fixed`. With `inside` (also when the position fell back to `inside`) the keys are ignored with a console warning, and no touch area is made.
+- Touch area: an invisible element on the text's place, side and alignment, at least 44 x 44 px, without layout shift. It exists only when at least one of the actions is set. Empty text hides it, so there is no target without visible text.
+- Priority: the handle and the bar win where they overlap. With `handle_shape: none` a tap on the text runs only the text action, not the bar action.
+- With a double tap action set, a tap waits 300 ms, as on the handle.
+- Keyboard and screen readers: the area is a button named after the text, reached with Tab. Enter and Space run the tap action; the visible text is hidden from screen readers. The focus ring is the same as on the handle.
+- Scrolling over the area stays free.
+- YAML only: the visual editor has no field for these keys and keeps them.
+- `more-info` and `toggle` without their own `entity` act on the card's `entity`. A card without `entity` (clock) needs `entity` in the action.
 
 ## Scale
 
@@ -213,7 +350,7 @@ scale:
 | `labels_placement` | `inside` | `inside`: labels in the bar next to the ticks. `outside`: labels next to the bar, on the side `position` points to (top or left for `start` and `center`, bottom or right for `end`); no minimum thickness. Needs `labels: true`, otherwise ignored with a warning |
 
 - `scale: true` takes all defaults. `scale: false` or a missing block means off.
-- All modes: the ticks sit on the handle's travel (from the handle centre at the start to the handle centre at the end). The tick for value i/ticks stands exactly under the handle centre at that value, and the fill ends there. In state and lock each tick is exactly under the handle at its state. `direction: rtl` mirrors them. Without `handle_overhang` the travel is inset by half the handle at each end; with it, the travel covers the whole bar.
+- All modes: the ticks run over the whole bar, from its start edge to its end edge. The tick for value i/ticks stands at that value on the bar, and the fill ends there too. The handle centre travels inset by half a handle at each end, so near the ends the handle sits up to half a handle away from its tick; in state and lock the handle rests on its state's position on the handle track. `direction: rtl` mirrors them.
 - Clock: one tick per hour (24). With `clock.hour_format: "12"` there are 12 ticks, two hours apart. `auto` gives 24 ticks even in a 12-hour locale. An explicit `ticks` wins over both.
 - Invalid values are ignored with a console warning and the default applies. Unknown keys are warned about and ignored.
 - The key `enabled` exists only as the editor switch. In YAML it is warned about and ignored.
@@ -222,13 +359,70 @@ scale:
 - Order from the bar outwards: bar, ticks, labels. With ticks outside and labels inside, the labels sit in the bar on the side of the ticks, without tick marks in the bar.
 - `position: center` puts outside ticks and labels on the start side (top or left), because the middle of the bar has no outside.
 - The gap between the bar and outside labels follows the handle overhang, plus 3 px. Horizontal cards reserve height for the label font size (plus 3 px) and, for outside ticks, `size`. Vertical cards reserve no width: the dashboard column decides it. With ticks and labels outside, a vertical bar with the default `thickness` needs about 105 to 110 px plus the width of the longest label (an estimate). The default of 3 columns in a sections view (desktop) showed no cut-off in a check; narrower sections (2 columns, phone width) and long `states` names were not measured. If the card is cut off there, give it more columns in the layout (`grid_options.columns`) or use a thinner bar.
-- A handle that sticks out of the bar (`handle_size` larger than `thickness`, or `handle_overhang`) keeps 4 px of air to the card edge on top of the card padding, on the axes where it sticks out, and the card height counts it (such cards are 8 px higher). A vertical card whose handle plus padding is wider than 3 columns asks the sections view for more columns (`columns` and `min_columns`; `handle_size: 120` gets 4). The column width is estimated from a desktop section (34 px plus an 8 px gap); narrow sections such as a phone were not measured, and `border_width` is not counted. If the handle still pokes out of the card, set `grid_options.columns` yourself: your `grid_options` win.
+- A handle that sticks out of the bar (`handle_size` larger than `thickness`) keeps 4 px of air to the card edge on top of the card padding, on the axes where it sticks out, and the card height counts it (such cards are 8 px higher). A vertical card whose handle plus padding is wider than 3 columns asks the sections view for more columns (`columns` and `min_columns`; `handle_size: 120` gets 4). The column width is estimated from a desktop section (34 px plus an 8 px gap); narrow sections such as a phone were not measured, and `border_width` is not counted. If the handle still pokes out of the card, set `grid_options.columns` yourself: your `grid_options` win.
 - All modes: labels are centred on their tick, the first and the last one too. The outer labels can run past the ends of the bar into the card padding. The card clips them 18 px beyond the bar ends (plus the handle overhang); a label that reaches further is cut off. The label size is counted in the card height from `text.scale.font_size`, else from a `styles:` override (`--slabton-scale-label-size`), else 10 px; the tick length from a `styles:` override (`--slabton-scale-size`), else `size`, else 8 px. Only values in `px` ("14px") and `0` count, as CSS does not accept a bare number other than 0 as a size: "14", `em`, `rem`, `%`, `var()` and `calc()` are not counted, the default applies to the height. `text.scale.font_size` wins over `styles:` for the label size. The label itself still shows in the size you set.
+- Room for end labels: with `scale.labels` the bar keeps free on each side half the estimated width of the wider end label (horizontal) or half the font size (vertical). A bar without `length` is shortened by that room; a fixed `length` stays and the card grows instead.
 - Known limits of `scale.labels`: State names need `states` in the config (options of the entity are not used). With labels inside, long names or a large `scale.size` can overlap on thin bars; labels outside avoid that.
 - Visual editor: fields `ticks_placement` and `labels_placement` show `inside` while the scale is on, but `inside` is not stored.
 - Visual editor: default values are not stored (for the analog clock, `clock.face.ticks: true` stays out; `ticks: false` is kept). Under the form, hint lines name values the card ignores or clamps: colors it rejects, a `step` below `1e-9`, a `scale.size` above the bar thickness or below 2. A `scale.size` above the bar is set to the new thickness when `thickness` is lowered.
 - Visual editor: section "Scale" with a "Show scale" switch. Switching it off removes all scale options; switching it on again starts with the defaults.
 
+
+## Target marker
+
+A second, read-only value as a mark on the bar, for example a setpoint next to the measured temperature. The mark is a short crosshair with a small ring at the edge of the bar, at its value on the bar (the same track as the scale), and follows its entity.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.room_temperature
+mode: value
+bar:
+  min: 15
+  max: 30
+  unit: "°C"
+target:
+  entity: input_number.room_setpoint
+  placement: outside
+  position: end
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `entity` | required | Entity whose value is marked. Without a valid entity id there is no mark, with a warning |
+| `attribute` | state | Attribute of `entity` instead of its state, for example `temperature` |
+| `placement` | `inside` | `inside`: the mark stands in the bar at its edge. `outside`: beside the bar, between the bar and the ticks and labels outside. `center`: across the middle of the bar, see below |
+| `position` | opposite of `scale.position`; without `scale:` `start` | `start` or `end`: the side of the bar. The side names of the bar work too (`top` / `bottom` horizontal, `left` / `right` vertical). Ignored with `placement: center` (console warning when set) |
+| `color` | scale color, else text color at 45 % | Any CSS color that `styles:` accepts; unsafe values are ignored with a console warning |
+| `size` | 1.5 x the tick size (12 px at the default 8 px) | Ring diameter in px, 6 to 60 |
+
+- The value is read on the range of the bar: `bar.min` and `bar.max`, else the range of the bar entity. A value outside the range sits on the nearest edge.
+- A missing entity, `unavailable`, `unknown` or a value that is not a number hides the mark. The rest of the card is not affected.
+- Works with and without `scale:`. The default color is the scale color, so with a scale the mark is told apart by its size and its crosshair; set `color` for a different one.
+- The target has no scale of its own: its labels are the labels of the bar, and a target outside that range is clamped to the edge.
+- Only `mode: value`. In other modes the block is ignored with a warning; with `stickshift` there is no bar and no mark.
+- `center`: the mark stands across the middle of the bar on its value, at a right angle to the bar. As a crosshair with a ring: the line across the bar reaches both edges (horizontal bar: above and below; vertical bar: left and right), the second line runs along the bar. Size and color as before.
+- Visual editor: section "Target marker" (only in mode `value`), with fields for the entity, the attribute, the placement and the side.
+- Browser note: outside ticks on the same side as an outside mark sit behind the mark. This uses the CSS `:has()` selector; Firefox before version 121 ignores it, and then the gap between ticks and bar is doubled.
+- Privacy: the value is part of the accessible name of the handle, so anyone who sees the card can read it. Do not use an entity with a sensitive value as `target.entity` on shared dashboards.
+
+## Handle without shape
+
+`handle_shape: none` keeps only the text or icon of the handle, at its position. There is no surface, ring or shadow, and no drag control.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.battery_soc
+preset: soc
+handle_shape: none
+handle_content: text
+```
+
+- The handle is display only: it cannot be dragged, has no arrow key action, and no tab stop.
+- The bar takes the taps instead: tap, double tap and hold run the card's actions (default: more-info), and the bar shows a pointer cursor. The whole bar is the tap area, not only the handle, so an action such as `call-service` can be triggered by mistake. Pointer and touch only: the bar is no tab stop, keyboard users do not reach these actions. Switches in the bar (`switches:`) keep their own taps and keys.
+- Screen readers get the card name and the value as the label of an image, for example "Battery: 80 %". With a `target:` the target value is in the label too.
+- The text and the icon take `button_color`, else `text_color`, else the theme text color.
+- Not combinable with a `stickshift` (its points are the handle positions) or with `handle_position: switch`. Either one logs a warning and sets the shape back to `round`.
+- Visual editor: `none` is an entry of the handle shape list; the stickshift point shape does not have it, since a point must stay visible.
 
 ## State color
 
@@ -292,6 +486,8 @@ The [`text:` block](appearance.md#text-appearance) sets these variables. `styles
 `--slabton-button-size`, `--slabton-button-color`. Size defaults: header 14 px, bar 13 px, info 13 px, button 14 px.
 
 Header only as `styles:` variables (no `text:` option): `--slabton-header-opacity` (default 1) and `--slabton-header-icon-size` (default 20px).
+
+Unit next to the value: `--slabton-unit-size` (default `0.667`, factor of the text size) and `--slabton-unit-opacity` (default `0.7`), see [Unit next to the value](#unit-next-to-the-value).
 
 Scale: `--slabton-scale-size` and `--slabton-scale-color` are set by `scale.size` and `scale.color`; `styles:` can override them.
 Scale labels: `--slabton-scale-label-size` and `--slabton-scale-label-color` (set by `text.scale`).

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { SlabtonCardEditor, buildSchema, validationHints } from "../../src/ui/editor.js";
-import { buildCss, buildVars, handleOverhang } from "../../src/ui/styles.js";
+import { buildCss, buildVars, handleOverhang, labelRoomAlong } from "../../src/ui/styles.js";
 import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
 
 if (!customElements.get("slabton-card-editor")) customElements.define("slabton-card-editor", SlabtonCardEditor);
@@ -861,5 +861,26 @@ describe("stickshift editor", () => {
     expect(hints).toHaveLength(2);
     expect(hints.join(" ")).toContain("stickshift.active_color");
     expect(validationHints({ entity: SELECT, stickshift: true }, "en")).toEqual([]);
+  });
+});
+
+describe("stickshift scale track", () => {
+  it("puts scale, labels, ticks and target mark on the handle-centre track like the points", () => {
+    const css = buildCss();
+    const track = "calc(var(--slabton-pad) + var(--slabton-hl) / 2)";
+    expect(css).toContain(`.o-h.sx-on .scale, .o-h.sx-on .tgt { left: ${track}; width: calc(100% - 2 * var(--slabton-pad) - var(--slabton-hl)); }`);
+    expect(css).toContain(`.o-v.sx-on .scale, .o-v.sx-on .tgt { top: ${track};`);
+    expect(css).toContain(`.o-h.sx-on .scale-labels, .o-h.sx-on .scale-ticks, .o-h.sx-on .tgt-out { margin-inline: calc(var(--slabton-border-width) + var(--slabton-pad) + var(--slabton-hl) / 2); }`);
+    expect(css).toContain(".o-v.sx-on .scale-labels, .o-v.sx-on .scale-ticks, .o-v.sx-on .tgt-out { margin-block:");
+  });
+
+  it("asks the stage for less end-label room, as the labels stand over points half a handle inside the bar", () => {
+    const base = { entity: SELECT, handle_content: "icon", scale: { labels: true, labels_placement: "outside" }, states: [
+      { value: "off", label: "Aus" }, { value: "auto", label: "PV" }, { value: "on", label: "Schnell and a very long label" }] };
+    const plain = labelRoomAlong(normalizeConfig(base));
+    const sx = labelRoomAlong(normalizeConfig({ ...base, stickshift: true }));
+    expect(plain).toBeGreaterThan(0);
+    expect(sx).toBeLessThan(plain);
+    expect(labelRoomAlong(normalizeConfig({ ...base, states: [{ value: "off", label: "Aus" }, { value: "on", label: "An" }], stickshift: true }))).toBe(0);
   });
 });

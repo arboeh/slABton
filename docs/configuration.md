@@ -25,24 +25,26 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Clock | none | `mode: clock` |
 | Timer | a `timer.*` entity | `entity`, `mode: timer` |
 | Lock | a `lock.*` or `alarm_control_panel.*` entity | `entity`, `mode: lock` |
-| Thermometer | a temperature `sensor.*` | `entity`, `mode: value`, `preset: thermometer` |
+| Thermometer | a temperature `sensor.*` | `entity`, `mode: value`, `min: -10`, `max: 40`, `unit: "°C"`, `decimals: 1`, `icon: mdi:thermometer` |
 | Thermostat | a `climate.*` entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; the mode stays `state` |
 | Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open; the colors are `var(--slabton-shutter-closed-color, #757575)` and `var(--slabton-shutter-open-color, #2196f3)`) |
-| Balance | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
+| Balance / positive-negative | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
 | Volume | a `media_player.*` entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
 | Player | a `media_player.*` entity | `entity`, `mode: state`, `stickshift: true` (media keys, see [Media keys](modes.md#media-keys)) |
 | Light | a `light.*` entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
-| Battery | a battery `sensor.*` (`device_class: battery`) | `entity`, `mode: value`, `preset: soc` |
+| Battery | a battery `sensor.*` (`device_class: battery`), optional: a charging entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, with a charging entity `bar.charging_entity` |
 
 - The result is a normal config: every option stays editable in the form and in the code editor, nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
-- The quick start is only in the visual editor, not in YAML. It is not the same as `preset:`, which only sets range defaults for the `value` mode (shown as "Value profile" in the visual editor).
+- The quick start is only in the visual editor, not in YAML. The tiles Thermometer and Battery write range, unit, decimals and icon out; they no longer use `preset:`, which only sets range defaults for the `value` mode and keeps working in YAML. The visual editor shows the field "Value profile" only when the config already sets `preset`.
+- `min` and `max` of a tile are explicit values. If you change the entity afterwards to an `input_number` / `number` or set `bar.attribute`, adjust or delete `min` and `max`, otherwise they win over the range of the entity.
+- In the visual editor the option `mode` sits in the collapsed section **Advanced**, directly below the entity.
 - Once the card has any other option, the quick start no longer shows.
 - **Thermostat** only reads the measured temperature (read-only bar, the handle keeps its normal actions). The range comes from `min_temp` / `max_temp` of the entity.
 - **Shutter** lists every `cover.*`, not only shutters: a garage door or gate shows up too, and a tap switches it without asking. Choose the entity with care. The slat colors follow the variables `--slabton-shutter-open-color` and `--slabton-shutter-closed-color` (theme, a parent of the card or card-mod on `:host`); without them the card stays blue and grey, see [Segmented bar](appearance.md#segmented-bar).
 - **Balance** fills from the middle of the range, so a range of -100 to 100 makes 0 the neutral point; the handle sets the entity. For a range that is not symmetric (for example -50 to 100) set `bar.origin: 0` yourself, see [Fill from an origin](appearance.md#fill-from-an-origin).
 - **Volume** and **Light** list every `media_player.*` and `light.*` (the picker only filters by domain). A player without the volume feature and a light that cannot be dimmed (only the `onoff` color mode) cannot be dragged; the tap still works. See [Setting an attribute](#setting-an-attribute).
-- **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `preset: soc` yourself. The tile shows the level only; there is no charging animation yet.
+- **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `min: 0`, `max: 100`, `unit: "%"` yourself (or `preset: soc`). The tile asks for a charging entity as an optional second question, see [Charge flow](appearance.md#charge-flow).
 - **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
 
 ## General options
@@ -53,6 +55,8 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar) |
 | `bar_text` | none | Text in the bar with [placeholders](appearance.md#placeholders) |
+| `bar_text_align` | `center` | `start`, `center`, `end`: left, middle or right of the bar, see [Text placement](appearance.md#text-placement). Alias `bar_text_halign` (`bar_text_align` wins if both are set) |
+| `bar_text_valign` | `center` | `start`, `center`, `end`: top, middle or bottom, see [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |
 | `icon` | by mode | Header and handle icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -60,16 +64,19 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `header_align` | `start` | `start`, `center`, `end`: where icon and name sit in the header line |
 | `orientation` | `horizontal` | `horizontal`, `vertical` |
 | `direction` | `ltr` | `ltr`, `rtl` |
-| `length` | 0 | Bar length in px (0 = full width; vertical default 160) |
+| `length` | 0 | Bar length in px (0 = full width; vertical default 160), or a percent text such as `"80%"` of the card width (horizontal only, 1 to 100). Scale labels at the bar ends keep room, see [Scale](appearance.md#scale) |
 | `thickness` | 48 | Bar thickness in px (12 to 200) |
 | `handle_size` | 40 | Handle size in px |
-| `handle_shape` | `round` | `round`, `oval`, `square` |
+| `handle_shape` | `round` | `round`, `oval`, `square`, `none` (only the text or icon, no control, see [Handle without shape](appearance.md#handle-without-shape)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % for `fixed` |
-| `handle_overhang` | `false` | Handle centre travels edge to edge and sticks out at both ends; fill is empty at 0 and full at 100 |
 | `handle_content` | `icon` (`text` in `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
+| `handle_text_position` | `inside` | `inside` (in the handle), `outside` (beside the bar, follows the handle), `outside-fixed` (beside the bar at a fixed place). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning, see [Text placement](appearance.md#text-placement) |
+| `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |
+| `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | none | HA actions like `tap_action` for the handle text; unset means no action. Only with `handle_text_position` `outside` or `outside-fixed`, else ignored with a warning. Touch area at least 44 x 44 px, see [Actions on the handle text](appearance.md#actions-on-the-handle-text) |
 | `border_width` | 0 | Bar border in px |
 | `border_radius` | auto | Bar corner radius in px |
+| `card_frame` | `true` | `false`: card without border, shadow and background (padding stays), see [Card frame](appearance.md#card-frame) |
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | theme | CSS colors |
 | `bar_state_color` | `false` | `true` colors the whole bar in the color of the current state (`states[].color`), see [State color](appearance.md#state-color) |
@@ -79,6 +86,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `handle_zones` | none | `start`, `mid`, `end`, each with own actions, `entity`, `icon`, `states` for the handle |
 | `text` | defaults | Font size and color per text area, see [Text appearance](appearance.md#text-appearance) |
 | `scale` | none | Tick marks and labels, each inside or outside the bar, see [Scale](appearance.md#scale) |
+| `target` | none | Second, read-only value as a mark on the bar (mode `value` only), see [Target marker](appearance.md#target-marker) |
 
 A `cover` entity runs in the `value` mode without further options: drag sets the position, tap toggles, hold stops, see [Covers](modes.md#covers).
 

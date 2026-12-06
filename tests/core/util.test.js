@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  axisFraction, clamp, escapeHtml, formatValue, isPlainObject, isUnavailable, pickEnum,
-  pointerToFraction, resolveHandlePosition, safeCss, safeUrl, str, toNumber,
+  UNIT_CLOSE, UNIT_OPEN, axisFraction, clamp, escapeHtml, formatValue, isPlainObject, isUnavailable, pickEnum,
+  pointerToFraction, resolveHandlePosition, safeCss, safeUrl, splitUnit, str, stripUnitMarks, toNumber,
 } from "../../src/core/util.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -122,10 +122,49 @@ describe("small helpers", () => {
   });
 
   it("formatValue places the unit", () => {
-    expect(formatValue(21.456, 1, "°C")).toBe("21.5°C");
-    expect(formatValue(55, 0, "%")).toBe("55%");
-    expect(formatValue(120, 0, "W")).toBe("120 W");
+    expect(formatValue(21.456, 1, "°C")).toBe(`21.5${UNIT_OPEN}°C${UNIT_CLOSE}`);
+    expect(formatValue(55, 0, "%")).toBe(`55${UNIT_OPEN}%${UNIT_CLOSE}`);
+    expect(formatValue(120, 0, "W")).toBe(`120${UNIT_OPEN} W${UNIT_CLOSE}`);
     expect(formatValue(3, 2, null)).toBe("3.00");
+    expect(formatValue(3, 0, "")).toBe("3");
+  });
+
+  it("formatValue drops unit marks that come from the unit itself", () => {
+    expect(formatValue(3, 0, `${UNIT_OPEN}x${UNIT_CLOSE}`)).toBe(`3${UNIT_OPEN} x${UNIT_CLOSE}`);
+    expect(formatValue(3, 0, `${UNIT_OPEN}${UNIT_CLOSE}`)).toBe("3");
+  });
+});
+
+describe("unit marks", () => {
+  it("stripUnitMarks gives the plain text", () => {
+    expect(stripUnitMarks(formatValue(21.5, 1, "°C"))).toBe("21.5°C");
+    expect(stripUnitMarks(formatValue(120, 0, "W"))).toBe("120 W");
+    expect(stripUnitMarks(`a${UNIT_OPEN}b`)).toBe("ab");
+    expect(stripUnitMarks(null)).toBe("");
+    expect(stripUnitMarks(undefined)).toBe("");
+  });
+
+  it("splitUnit separates the fenced unit from the number", () => {
+    expect(splitUnit(formatValue(21.5, 1, "°C"))).toEqual([{ text: "21.5", unit: false }, { text: "°C", unit: true }]);
+    expect(splitUnit(formatValue(120, 0, "W"))).toEqual([{ text: "120", unit: false }, { text: " W", unit: true }]);
+  });
+
+  it("splitUnit keeps text around and between units, and joins back to the plain text", () => {
+    const text = `a ${UNIT_OPEN}x${UNIT_CLOSE} b ${UNIT_OPEN}y${UNIT_CLOSE}!`;
+    const parts = splitUnit(text);
+    expect(parts.map((part) => part.unit)).toEqual([false, true, false, true, false]);
+    expect(parts.map((part) => part.text).join("")).toBe(stripUnitMarks(text));
+  });
+
+  it("splitUnit gives one plain part for text without a unit, nothing for empty text", () => {
+    expect(splitUnit("42")).toEqual([{ text: "42", unit: false }]);
+    expect(splitUnit("")).toEqual([]);
+    expect(splitUnit(undefined)).toEqual([]);
+  });
+
+  it("splitUnit drops a stray mark without a partner", () => {
+    expect(splitUnit(`5${UNIT_OPEN}x`)).toEqual([{ text: "5x", unit: false }]);
+    expect(splitUnit(`5${UNIT_CLOSE}`)).toEqual([{ text: "5", unit: false }]);
   });
 });
 

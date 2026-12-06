@@ -7,13 +7,13 @@
  */
 
 import {
-  ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES,
+  ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES, POINT_SHAPES, TARGET_PLACEMENTS,
   HEADER_ALIGNS, HEADER_ICON_POSITIONS, HEADER_POSITIONS, HOUR_FORMATS, ORIENTATIONS, PRESET_NAMES, fontWeightCss, inferMode,
-  isLegacyCoverConfig,
+  isLegacyCoverConfig, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
 } from "../core/config.js";
 import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
-  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
+  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, TARGET_CENTER, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
   SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
@@ -28,6 +28,9 @@ const select = (options) => ({
 const number = (min, max, step) => ({ number: { min, max, mode: "box", ...(step === undefined ? {} : { step }) } });
 const text = () => ({ text: {} });
 const bool = () => ({ boolean: {} });
+
+/** True for an option the config sets (not undefined, null or an empty string). */
+const isSet = (value) => value !== undefined && value !== null && value !== "";
 
 /** Named expandable section: ha-form passes `data[name]` to its fields. */
 const section = (name, title, schema) => ({ type: "expandable", name, title, schema });
@@ -55,17 +58,36 @@ const isSettableAttributeConfig = (config, domain, bar) => (
   config.mode === MODE.VALUE && (!bar.entity || bar.entity === config.entity) && Boolean(settableAttribute(domain, bar.attribute))
 );
 
+/** Domain of the card's entity ("" without one) and its `bar` map (empty when it is not a map). */
+const domainOf = (config) => (typeof config.entity === "string" ? config.entity.split(".")[0] : "");
+const barOf = (config) => (isPlainObject(config.bar) ? config.bar : {});
+
+/** True when the bar is a settable attribute of the card's own entity (light brightness, player volume). */
+const hasSettableAttribute = (config) => isSettableAttributeConfig(config, domainOf(config), barOf(config));
+
 /**
  * The value mode can be dragged only for a settable entity (input_number, number, cover) that is its own bar:
  * with a sensor or a separate bar entity the `drag` switch would do nothing.
  */
 function canDrag(config) {
-  const domain = typeof config.entity === "string" ? config.entity.split(".")[0] : "";
-  const bar = isPlainObject(config.bar) ? config.bar : {};
-  if (isSettableAttributeConfig(config, domain, bar)) return true;
+  if (hasSettableAttribute(config)) return true;
+  const domain = domainOf(config);
+  const bar = barOf(config);
   const ownBar = !(bar.entity || bar.attribute);
   return (VALUE_SETTABLE_DOMAINS.includes(domain) || domain === COVER_DOMAIN) && ownBar;
 }
+
+/** Limit of the `min` / `max` boxes; a settable attribute is a percentage, which the card clamps to 0..100. */
+const RANGE_LIMIT = 1e9;
+const rangeSelector = (config) => (hasSettableAttribute(config) ? number(0, 100) : number(-RANGE_LIMIT, RANGE_LIMIT));
+
+/**
+ * The value profile (`preset`) is legacy: the quick start writes the range out. The field appears only where the
+ * config still sets it (flat in the value mode, or in `bar`), so it can be changed or cleared; the YAML key works as before.
+ */
+const presetField = () => ({ name: "preset", selector: select(PRESET_NAMES) });
+const showsFlatPreset = (config) => isSet(config.preset);
+const showsBarPreset = (config) => isSet(barOf(config).preset);
 
 /** True for a Home Assistant `timer.*` entity: only there the start and end actions have a run to hook onto. */
 const isTimerEntity = (config) => typeof config.entity === "string" && config.entity.startsWith("timer.");
@@ -85,7 +107,7 @@ function stickshiftFields(config, lang) {
   if (!stickshiftOn(config.stickshift)) return [];
   return [{
     ...section("stickshift", t(lang, "editor.section.stickshift"), [
-      { name: "shape", labelKey: "editor.sx_shape", selector: select(HANDLE_SHAPES) },
+      { name: "shape", labelKey: "editor.sx_shape", selector: select(POINT_SHAPES) },
       { name: "point_size", labelKey: "editor.sx_point_size", selector: number(STICKSHIFT_MIN_POINT_SIZE, 200) },
       { name: "point_opacity", labelKey: "editor.sx_point_opacity", selector: number(0, 1, 0.05) },
       { name: "active_color", labelKey: "editor.sx_active_color", selector: text() },
@@ -115,10 +137,10 @@ function modeFields(mode, lang, config) {
     ],
     [MODE.VALUE]: [
       ...(canDrag(config) ? [{ name: "drag", selector: bool() }] : []),
-      { name: "preset", selector: select(PRESET_NAMES) },
+      ...(showsFlatPreset(config) ? [presetField()] : []),
       { type: "grid", name: "", schema: [
-        { name: "min", selector: number(-1e9, 1e9) },
-        { name: "max", selector: number(-1e9, 1e9) },
+        { name: "min", selector: rangeSelector(config) },
+        { name: "max", selector: rangeSelector(config) },
         { name: "step", selector: number(MIN_STEP, 1e9, "any") },
         { name: "unit", selector: text() },
         { name: "decimals", selector: number(0, 6) },
@@ -155,8 +177,17 @@ function modeFields(mode, lang, config) {
   }[mode];
 }
 
+/** Handle content the config resolves to: the mode's default (as in `normalizeLayout`) without `handle_content`. */
+function handleContentOf(config, mode) {
+  if (isSet(config.handle_content)) return config.handle_content;
+  return defaultHandleContent(mode);
+}
+
+/** True when the handle shows a text (`text` or `position`, no analog dial): only then the text can stand outside the bar. */
+const showsHandleText = (config, mode) => ["text", "position"].includes(handleContentOf(config, mode)) && !isAnalog(config);
+
 /** Bar and handle geometry fields. */
-function layoutFields(config) {
+function layoutFields(config, mode) {
   return [
     { name: "orientation", selector: select(ORIENTATIONS) },
     { name: "direction", selector: select(DIRECTIONS) },
@@ -166,26 +197,44 @@ function layoutFields(config) {
     { name: "handle_shape", selector: select(HANDLE_SHAPES) },
     { name: "handle_position", selector: select(HANDLE_POSITIONS) },
     ...(config.handle_position === "fixed" ? [{ name: "fixed_position", selector: number(0, 100) }] : []),
-    { name: "handle_overhang", selector: bool() },
     { name: "bar_state_color", selector: bool() },
+    { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
+    ...(showsHandleText(config, mode) ? [{ name: "handle_text_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),
+    ...(showsHandleText(config, mode) && config.handle_text_position === "outside-fixed"
+      ? [{ name: "handle_text_align", selector: select(TEXT_PLACEMENTS) }] : []),
     { name: "animation", selector: select(ANIMATIONS) },
   ];
 }
 
+/**
+ * Fields of the `target:` block (value mode): the entity (and attribute) whose value is marked on the bar. The side of the bar
+ * (`position`) is left out for the centered mark, which stands in the middle and has none.
+ */
+function targetFields(config) {
+  const centered = isPlainObject(config.target) && config.target.placement === TARGET_CENTER;
+  return [
+    { name: "entity", labelKey: "editor.target_entity", selector: { entity: {} } },
+    { name: "attribute", labelKey: "editor.target_attribute", selector: text() },
+    { name: "placement", labelKey: "editor.target_placement", selector: select(TARGET_PLACEMENTS) },
+    ...(centered ? [] : [{ name: "position", labelKey: "editor.target_position", selector: select(["start", "end"]) }]),
+  ];
+}
+
 /** Bar value options: a separate entity and the range/unit it is measured with. */
-function barFields() {
+function barFields(config) {
   return [
     { name: "entity", labelKey: "editor.entity_bar", selector: { entity: {} } },
     { name: "attribute", labelKey: "editor.bar_attribute", selector: text() },
     { name: "origin", labelKey: "editor.bar_origin", selector: text() },
+    { name: "charging_entity", labelKey: "editor.bar_charging_entity", selector: { entity: {} } },
     { type: "grid", name: "", schema: [
-      { name: "min", selector: number(-1e9, 1e9) },
-      { name: "max", selector: number(-1e9, 1e9) },
+      { name: "min", selector: rangeSelector(config) },
+      { name: "max", selector: rangeSelector(config) },
       { name: "unit", selector: text() },
       { name: "decimals", selector: number(0, 6) },
     ] },
-    { name: "preset", selector: select(PRESET_NAMES) },
+    ...(showsBarPreset(config) ? [presetField()] : []),
   ];
 }
 
@@ -234,7 +283,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
 
   return [
     { name: "entity", required: mode !== MODE.CLOCK, selector: { entity: {} } },
-    { name: "mode", selector: select(MODES) },
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
     { name: "name", selector: text() },
     { name: "icon", selector: { icon: {} } },
     { name: "header_position", selector: select(HEADER_POSITIONS) },
@@ -242,8 +291,13 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
     { name: "header_align", selector: select(HEADER_ALIGNS) },
     ...modeFields(mode, lang, config),
     { name: "bar_text", selector: text() },
-    section("bar", t(lang, "editor.section.bar"), barFields()),
-    section("", t(lang, "editor.section.layout"), layoutFields(config)),
+    ...(isSet(config.bar_text) ? [
+      { name: "bar_text_align", selector: select(TEXT_PLACEMENTS) },
+      { name: "bar_text_valign", selector: select(TEXT_PLACEMENTS) },
+    ] : []),
+    section("bar", t(lang, "editor.section.bar"), barFields(config)),
+    ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields(config))] : []),
+    section("", t(lang, "editor.section.layout"), layoutFields(config, mode)),
     section("", t(lang, "editor.section.colors"), [
       { name: "bar_color", selector: text() },
       { name: "fill_color", selector: text() },
@@ -264,7 +318,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
 }
 
 /** Top-level blocks whose cleared fields are dropped at every depth (so no `header: {}` stays behind). */
-const NESTED_CLEAN_KEYS = ["text", "scale", "clock", "bar", "timer"];
+const NESTED_CLEAN_KEYS = ["text", "scale", "clock", "bar", "timer", "target"];
 
 const isCleared = (value) => value === undefined || value === null || value === "";
 
@@ -300,7 +354,7 @@ export function cleanConfig(data) {
  */
 function formData(config) {
   const { scale, ...base } = config;
-  const rest = withStickshiftForm(withFaceDefaults(base));
+  const rest = withStickshiftForm(withFaceDefaults(withFrameForm(base)));
   if (scale === true) return { ...rest, scale: { ...DEFAULT_PLACEMENTS, enabled: true } };
   return isPlainObject(scale) ? { ...rest, scale: { ...DEFAULT_PLACEMENTS, ...scale, enabled: true } } : rest;
 }
@@ -347,6 +401,25 @@ const DEFAULT_PLACEMENTS = Object.freeze({
 });
 
 const isAnalog = (config) => isPlainObject(config.clock) && config.clock.display === "analog";
+
+/**
+ * Form data of the card frame: `no_frame` is form-only, a switch that is off (unset) for the default and on for
+ * `card_frame: false`. The form never has to show a default, and the stored config stays as written (an explicit `card_frame: true` stays).
+ */
+function withFrameForm(config) {
+  if (config.card_frame !== false) return config;
+  return { ...omit(config, "card_frame"), no_frame: true };
+}
+
+/**
+ * Config after a form change: `no_frame` on stores `card_frame: false`, off stores nothing. A form without the field (`noFrame`
+ * undefined) leaves a stored `card_frame: false` alone.
+ */
+function resolveFrame(config, noFrame, previous) {
+  if (noFrame === true) return { ...config, card_frame: false };
+  if (noFrame === undefined && previous === false) return { ...config, card_frame: false };
+  return config;
+}
 
 /** An analog clock draws its tick marks unless told otherwise: show the switch on, not unset. */
 function withFaceDefaults(config) {
@@ -424,8 +497,6 @@ function scaleForThickness(scale, from, to) {
 
 /** Top-level color options (same list as `COLOR_KEYS` in config.js). */
 const COLOR_FIELDS = ["bar_color", "fill_color", "handle_color", "text_color", "border_color"];
-
-const isSet = (value) => value !== undefined && value !== null && value !== "";
 
 /** `[name, value]` of the color options of a `stickshift` map (active point, gate). */
 function stickshiftColors(sx) {
@@ -610,8 +681,10 @@ export class SlabtonCardEditor extends HTMLElement {
 
   _onChanged(event) {
     event.stopPropagation();
-    const { scale: formScale, style, stickshift: formStickshift, ...rest } = event.detail.value ?? {};
-    const cleaned = withoutUnusedFace(withoutDefaultFace(cleanConfig(rest)));
+    const { scale: formScale, style, stickshift: formStickshift, no_frame: noFrame, ...rest } = event.detail.value ?? {};
+    const cleaned = resolveFrame(
+      withoutUnusedFace(withoutDefaultFace(cleanConfig(rest))), noFrame, this._config.card_frame,
+    );
     const stickshift = resolveStickshift(style, formStickshift, this._config.stickshift);
     const resolved = scaleForOrientation(
       resolveScale(formScale, this._config.scale), orientationOf(this._config), orientationOf(cleaned),

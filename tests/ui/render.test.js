@@ -6,7 +6,9 @@ import { buildCss } from "../../src/ui/styles.js";
 import * as stateMode from "../../src/core/modes/state.js";
 import * as lockMode from "../../src/core/modes/lock.js";
 import * as valueMode from "../../src/core/modes/value.js";
-import { createHass, makeState } from "../helpers/mock-hass.js";
+import { CHARGE_FLOW } from "../../src/core/constants.js";
+import { UNIT_CLOSE, UNIT_OPEN } from "../../src/core/util.js";
+import { createHass, makeState, withState } from "../helpers/mock-hass.js";
 
 function setup(extra = {}) {
   const config = normalizeConfig({ entity: "input_select.mode", ...extra });
@@ -22,6 +24,223 @@ const modeState = makeState("input_select.mode", "on", { options: ["off", "auto"
 const mapAll = (shadow, selector, read) => [...shadow.querySelectorAll(selector)].map(read);
 const textOf = (el) => el.textContent;
 const edgeOf = (el) => el.style.getPropertyValue("--slabton-tick-e");
+
+describe("unit next to a value", () => {
+  const value = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", bar_text: "{value}" };
+  const fenced = `21.5${UNIT_OPEN}°C${UNIT_CLOSE}`;
+  const view = { pos: 0.5, fillPos: 0.5, text: fenced, barText: fenced, positionText: "50", icon: null, color: null, ariaNow: 50, ariaText: "21.5°C" };
+
+  it("draws the handle text with the unit in its own span, the whole text unchanged", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("21.5°C");
+    const units = refs.text.querySelectorAll("span.unit");
+    expect(units).toHaveLength(1);
+    expect(units[0].textContent).toBe("°C");
+    expect(refs.text.hidden).toBe(false);
+  });
+
+  it("keeps the separating space inside the unit span", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, text: `120${UNIT_OPEN} W${UNIT_CLOSE}` });
+    expect(refs.text.textContent).toBe("120 W");
+    expect(refs.text.querySelector(".unit").textContent).toBe(" W");
+  });
+
+  it("never lets a unit mark reach the DOM", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(shadow.innerHTML).not.toMatch(/[]/);
+  });
+
+  it("counts the characters without marks for the handle font size", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(refs.handle.style.getPropertyValue("--slabton-chars")).toBe("6");
+  });
+
+  it("leaves the DOM alone while the text does not change, and rebuilds it when it does", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    const unit = refs.text.querySelector(".unit");
+    const barUnit = refs.barText.querySelector(".unit");
+    updateView(refs, config, { ...view });
+    expect(refs.text.querySelector(".unit")).toBe(unit);
+    expect(refs.barText.querySelector(".unit")).toBe(barUnit);
+    updateView(refs, config, { ...view, text: `22.0${UNIT_OPEN}°C${UNIT_CLOSE}` });
+    expect(refs.text.textContent).toBe("22.0°C");
+    expect(refs.text.querySelector(".unit")).not.toBe(unit);
+  });
+
+  it("draws the bar text with the unit inside one wrapper, so a flex bar text keeps the space", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, barText: `Now ${fenced}` });
+    expect(refs.barText.children).toHaveLength(1);
+    expect(refs.barText.firstElementChild.querySelector(".unit").textContent).toBe("°C");
+    expect(refs.barText.textContent).toBe("Now 21.5°C");
+    expect(refs.barText.hidden).toBe(false);
+  });
+
+  it("hides the bar text when nothing is left of it", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, barText: "" });
+    expect(refs.barText.hidden).toBe(true);
+    updateView(refs, config, { ...view, barText: `${UNIT_OPEN}${UNIT_CLOSE}` });
+    expect(refs.barText.hidden).toBe(true);
+  });
+
+  it("draws markup in a text as text, not as elements", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, { ...view, text: "<b>x</b>", barText: "<img src=x>" });
+    expect(refs.text.querySelector("b")).toBeNull();
+    expect(refs.barText.querySelector("img")).toBeNull();
+    expect(refs.text.textContent).toBe("<b>x</b>");
+  });
+
+  it("shows plain text of an element that has no unit (the timer info) without marks", () => {
+    const { config, refs } = setup({ entity: "timer.t", mode: "timer", timer: { info: "{value}" } });
+    updateView(refs, config, { ...view, info: fenced });
+    expect(refs.info.textContent).toBe("21.5°C");
+    expect(refs.info.querySelector(".unit")).toBeNull();
+  });
+
+  it("styles the unit smaller and weaker, overridable by variables", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.unit\s*{[^}]*font-size:\s*calc\(1em \* var\(--slabton-unit-size, 0\.667\)\)/);
+    expect(css).toMatch(/\.unit\s*{[^}]*opacity:\s*var\(--slabton-unit-opacity, 0\.7\)/);
+  });
+});
+
+describe("card frame", () => {
+  it("adds the no-frame class to ha-card only with card_frame: false", () => {
+    expect(setup().shadow.querySelector("ha-card").classList.contains("no-frame")).toBe(false);
+    expect(setup({ card_frame: true }).shadow.querySelector("ha-card").classList.contains("no-frame")).toBe(false);
+    expect(setup({ card_frame: false }).shadow.querySelector("ha-card").classList.contains("no-frame")).toBe(true);
+  });
+
+  it("takes border, shadow and background off ha-card in the css", () => {
+    const css = buildCss();
+    const rule = /ha-card\.no-frame\s*{([^}]*)}/.exec(css)?.[1] ?? "";
+    expect(rule).toMatch(/border-width:\s*0/);
+    expect(rule).toMatch(/box-shadow:\s*none/);
+    expect(rule).toMatch(/background:\s*none/);
+  });
+});
+
+describe("bar text placement classes", () => {
+  const text = { entity: "input_select.mode", bar_text: "Hello" };
+
+  it("adds no placement class for the centered default (existing configs stay as they are)", () => {
+    expect(rootClasses(normalizeConfig(text))).not.toMatch(/\bbt-/);
+    expect(rootClasses(normalizeConfig({ ...text, bar_text_align: "center", bar_text_valign: "center" }))).not.toMatch(/\bbt-/);
+  });
+
+  it("marks a card whose handle shows nothing (shape none, content none), so the centered text does not dodge it", () => {
+    expect(rootClasses(normalizeConfig({ ...text, handle_shape: "none", handle_content: "none" }))).toMatch(/\bno-handle\b/);
+    expect(rootClasses(normalizeConfig({ ...text, handle_shape: "none", handle_content: "icon" }))).not.toMatch(/\bno-handle\b/);
+    expect(rootClasses(normalizeConfig({ ...text, handle_content: "none" }))).not.toMatch(/\bno-handle\b/);
+  });
+
+  it("adds one class per axis that is not centered", () => {
+    const classes = rootClasses(normalizeConfig({ ...text, bar_text_align: "start", bar_text_valign: "end" })).split(" ");
+    expect(classes).toContain("bt-a-start");
+    expect(classes).toContain("bt-v-end");
+    expect(rootClasses(normalizeConfig({ ...text, bar_text_align: "end" })).split(" ")).toContain("bt-a-end");
+  });
+
+  it("adds none without a bar_text", () => {
+    expect(rootClasses(normalizeConfig({ entity: "input_select.mode", bar_text_align: "start" }))).not.toMatch(/\bbt-/);
+  });
+});
+
+describe("handle text outside the bar", () => {
+  const value = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text" };
+  const outside = { ...value, handle_text_position: "outside" };
+  const view = { pos: 0.5, fillPos: 0.5, text: "21 °C", positionText: "50 %", icon: null, color: null, ariaNow: 50, ariaText: "21 °C" };
+
+  it("keeps the text in the handle by default and builds no outside label", () => {
+    const { shadow } = setup(value);
+    expect(shadow.querySelector(".handle .h-text")).not.toBeNull();
+    expect(shadow.querySelector(".h-out")).toBeNull();
+    expect(shadow.querySelector(".stage").className).not.toContain("ht-");
+  });
+
+  it("puts the text on the carrier beside the handle, not into it", () => {
+    const { shadow, refs } = setup(outside);
+    const label = shadow.querySelector(".carrier > .h-text.h-out");
+    expect(label).not.toBeNull();
+    expect(shadow.querySelector(".handle .h-text")).toBeNull();
+    expect(refs.text).toBe(label);
+  });
+
+  it("fills the label with the handle text and hides it when empty", () => {
+    const { config, refs } = setup(outside);
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("21 °C");
+    expect(refs.text.hidden).toBe(false);
+    updateView(refs, config, { ...view, text: "" });
+    expect(refs.text.hidden).toBe(true);
+  });
+
+  it("keeps the slider label on the handle (the outside label is no extra control)", () => {
+    const { config, refs } = setup(outside);
+    updateView(refs, config, view);
+    expect(refs.handle.getAttribute("role")).toBe("slider");
+    expect(refs.handle.getAttribute("aria-valuetext")).toBe("21 °C");
+  });
+
+  it("stands above a horizontal bar and right of a vertical one", () => {
+    expect(setup(outside).shadow.querySelector(".stage").className).toContain("ht-out ht-start");
+    expect(setup({ ...outside, orientation: "vertical" }).shadow.querySelector(".stage").className).toContain("ht-out ht-end");
+  });
+
+  it("moves to the other side when ticks outside use its side", () => {
+    const ticks = { ticks_placement: "outside", position: "start" };
+    expect(setup({ ...outside, scale: ticks }).shadow.querySelector(".stage").className).toContain("ht-end");
+    // The default scale side is the end: a vertical bar's preferred right side is taken.
+    expect(setup({ ...outside, orientation: "vertical", scale: { ticks_placement: "outside" } }).shadow.querySelector(".stage").className)
+      .toContain("ht-start");
+  });
+
+  it("moves to the other side when the target mark outside uses its side", () => {
+    const target = { entity: "sensor.t", placement: "outside", position: "start" };
+    expect(setup({ ...outside, target }).shadow.querySelector(".stage").className).toContain("ht-end");
+  });
+});
+
+describe("handle text outside at a fixed place (outside-fixed)", () => {
+  const fixed = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", handle_text_position: "outside-fixed" };
+  const view = { pos: 0.5, fillPos: 0.5, text: "21 °C", positionText: "50 %", icon: null, color: null, ariaNow: 50, ariaText: "21 °C" };
+
+  it("puts the label on the bar, not on the carrier, so it does not follow the handle", () => {
+    const { shadow, refs } = setup(fixed);
+    const label = shadow.querySelector(".bar > .h-text.h-out.h-fixed");
+    expect(label).not.toBeNull();
+    expect(shadow.querySelector(".carrier .h-out")).toBeNull();
+    expect(shadow.querySelector(".handle .h-text")).toBeNull();
+    expect(refs.text).toBe(label);
+  });
+
+  it("has the room and side classes of outside, and the place class from handle_text_align", () => {
+    expect(setup(fixed).shadow.querySelector(".stage").className).toContain("ht-out ht-start");
+    expect(setup(fixed).shadow.querySelector(".h-fixed").className).toContain("h-a-end");
+    for (const align of ["start", "center"]) {
+      expect(setup({ ...fixed, handle_text_align: align }).shadow.querySelector(".h-fixed").className).toContain(`h-a-${align}`);
+    }
+  });
+
+  it("fills the label with the handle text", () => {
+    const { config, refs } = setup(fixed);
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("21 °C");
+    expect(refs.text.hidden).toBe(false);
+  });
+
+  it("builds no fixed label for outside or inside", () => {
+    expect(setup({ ...fixed, handle_text_position: "outside" }).shadow.querySelector(".h-fixed")).toBeNull();
+    expect(setup({ ...fixed, handle_text_position: "inside" }).shadow.querySelector(".h-fixed")).toBeNull();
+  });
+});
 
 describe("renderCard", () => {
   it("builds the core structure", () => {
@@ -1032,5 +1251,421 @@ describe("segmented bar", () => {
     expect(vertical).toContain("o-v");
     expect(vertical).toContain("rev");
     expect(vertical).toContain("seg-on");
+  });
+});
+
+describe("handle_shape none", () => {
+  const view = { pos: 0.5, fillPos: 0.5, text: "50%", icon: "mdi:gauge", ariaNow: 50, ariaText: "50 %" };
+
+  it("marks the root and makes the handle a display: no slider, no tab stop", () => {
+    const { config, refs } = setup({ mode: "value", entity: "sensor.x", handle_shape: "none" });
+    updateView(refs, config, view);
+    expect(refs.root.className).toContain("shape-none");
+    expect(refs.handle.getAttribute("role")).toBe("img");
+    expect(refs.handle.hasAttribute("tabindex")).toBe(false);
+    expect(refs.handle.hasAttribute("aria-valuenow")).toBe(false);
+    expect(refs.handle.getAttribute("aria-label")).toContain("50 %");
+  });
+
+  it("keeps the text of the handle", () => {
+    const { config, refs } = setup({ mode: "value", entity: "sensor.x", handle_shape: "none", handle_content: "text" });
+    updateView(refs, config, view);
+    expect(refs.text.textContent).toBe("50%");
+  });
+
+  it("leaves a round handle a focusable slider", () => {
+    const { config, refs } = setup({ mode: "value", entity: "sensor.x" });
+    updateView(refs, config, view);
+    expect(refs.handle.getAttribute("role")).toBe("slider");
+    expect(refs.handle.getAttribute("tabindex")).toBe("0");
+  });
+});
+
+describe("target marker", () => {
+  const withTarget = (extra = {}) => setup({ mode: "value", entity: "sensor.x", target: { entity: "input_number.goal" }, ...extra });
+  const view = { pos: 0.5, fillPos: 0.5, text: "50%", icon: "mdi:gauge", ariaNow: 50, ariaText: "50 %" };
+
+  it("renders no marker without the option", () => {
+    const { shadow, refs } = setup({ mode: "value", entity: "sensor.x" });
+    expect(shadow.querySelector(".tgt")).toBeNull();
+    expect(refs.target).toBeNull();
+  });
+
+  it("renders a hidden marker on the handle-centre track, under the handle", () => {
+    const { shadow, refs } = withTarget();
+    const mark = shadow.querySelector(".bar > .tgt > .tgt-mark");
+    expect(mark).not.toBeNull();
+    expect(mark.hidden).toBe(true);
+    expect(refs.target).toBe(mark);
+    expect(shadow.querySelector(".tgt").getAttribute("aria-hidden")).toBe("true");
+    const bar = shadow.querySelector(".bar");
+    expect([...bar.children].indexOf(shadow.querySelector(".tgt"))).toBeLessThan([...bar.children].indexOf(shadow.querySelector(".rail")));
+  });
+
+  it("shows the marker at its position, mirrored like the handle", () => {
+    const { config, refs } = withTarget();
+    updateView(refs, config, { ...view, targetPos: 0.75 });
+    expect(refs.target.hidden).toBe(false);
+    expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.75");
+
+    const rtl = withTarget({ direction: "rtl" });
+    updateView(rtl.refs, rtl.config, { ...view, targetPos: 0.75 });
+    expect(rtl.refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+
+    const vertical = withTarget({ orientation: "vertical" });
+    updateView(vertical.refs, vertical.config, { ...view, targetPos: 0.75 });
+    expect(vertical.refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+  });
+
+  it("hides the marker without a position", () => {
+    const { config, refs } = withTarget();
+    updateView(refs, config, { ...view, targetPos: 0.5 });
+    updateView(refs, config, { ...view, targetPos: null });
+    expect(refs.target.hidden).toBe(true);
+    updateView(refs, config, { ...view });
+    expect(refs.target.hidden).toBe(true);
+  });
+
+  it("shows the marker with and without a scale", () => {
+    const { shadow } = withTarget({ scale: { ticks: 4 } });
+    expect(shadow.querySelector(".scale .tick")).not.toBeNull();
+    expect(shadow.querySelector(".tgt-mark")).not.toBeNull();
+  });
+});
+
+describe("targetFraction", () => {
+  const config = normalizeConfig({ entity: "sensor.x", mode: "value", min: 0, max: 200 });
+  const bar = makeState("sensor.x", "50", {});
+  const goal = (state, attributes = {}) => makeState("input_number.goal", state, attributes);
+
+  it("maps the target value on the range of the bar", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("100"), null)).toBe(0.5);
+  });
+
+  it("reads an attribute when asked to", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("heat", { temperature: 50 }), "temperature")).toBe(0.25);
+  });
+
+  it("clamps a value outside the range to the edge", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("500"), null)).toBe(1);
+    expect(valueMode.targetFraction(config, bar, undefined, goal("-5"), null)).toBe(0);
+  });
+
+  it("gives null for a value that is not a number, a missing or an unavailable entity", () => {
+    expect(valueMode.targetFraction(config, bar, undefined, goal("abc"), null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, goal("unavailable"), null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, goal("unknown"), null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, undefined, null)).toBeNull();
+    expect(valueMode.targetFraction(config, bar, undefined, goal("5", {}), "temperature")).toBeNull();
+  });
+
+  it("gives null for a range that is not valid", () => {
+    const flat = { ...config, min: 10, max: 10 };
+    expect(valueMode.targetFraction(flat, bar, undefined, goal("10"), null)).toBeNull();
+  });
+});
+
+describe("target marker at the edge of the bar", () => {
+  const goal = { entity: "input_number.goal" };
+  const withTarget = (target, extra = {}) => setup({ mode: "value", entity: "sensor.x", target: { ...goal, ...target }, ...extra });
+  const markOf = (shadow) => shadow.querySelector(".tgt-mark");
+
+  it("hangs inside the bar from the start edge (low) and from the end edge (high)", () => {
+    expect(markOf(withTarget({ position: "start" }).shadow).className).toContain("a-lo");
+    expect(markOf(withTarget({ position: "end" }).shadow).className).toContain("a-hi");
+    expect(withTarget({}).shadow.querySelector(".bar > .tgt > .tgt-mark")).not.toBeNull();
+  });
+
+  it("stands beside the bar when placed outside: before the bar on the start side, after it on the end side", () => {
+    const start = withTarget({ placement: "outside", position: "start" }).shadow;
+    const stage = start.querySelector(".stage");
+    expect(stage.className).toContain("tg-out");
+    expect(stage.className).toContain("tg-start");
+    expect(start.querySelector(".bar .tgt")).toBeNull();
+    expect(stage.firstElementChild.className).toContain("tgt-out");
+    expect(markOf(start).className).toContain("a-hi");
+
+    const end = withTarget({ placement: "outside", position: "end" }).shadow;
+    expect(end.querySelector(".stage").lastElementChild.className).toContain("tgt-out");
+    expect(markOf(end).className).toContain("a-lo");
+  });
+
+  it("keeps the order away from the bar: labels, ticks, target", () => {
+    const { shadow } = withTarget(
+      { placement: "outside", position: "start" },
+      { scale: { ticks: 4, labels: true, ticks_placement: "outside", labels_placement: "outside", position: "start" } },
+    );
+    const order = [...shadow.querySelector(".stage").children].map((el) => el.className.split(" ")[0]);
+    expect(order.slice(0, 3)).toEqual(["scale-labels", "scale-ticks", "tgt-out"]);
+  });
+
+  it("stands in the middle across the bar when centered: inside the bar, hanging from no edge, whatever the position says", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const position of [undefined, "start", "end"]) {
+      const { shadow } = withTarget({ placement: "center", position });
+      expect(shadow.querySelector(".bar > .tgt > .tgt-mark.a-mid"), String(position)).not.toBeNull();
+      expect(markOf(shadow).className).not.toMatch(/a-lo|a-hi/);
+      expect(shadow.querySelector(".tgt-out")).toBeNull();
+      expect(shadow.querySelector(".stage").className).not.toContain("tg-out");
+    }
+    const vertical = withTarget({ placement: "center" }, { orientation: "vertical" }).shadow;
+    expect(markOf(vertical).className).toContain("a-mid");
+    warn.mockRestore();
+  });
+
+  it("places the centered mark along the bar like the edge marks, mirrored for rtl", () => {
+    const { config, refs } = withTarget({ placement: "center" });
+    updateView(refs, config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
+    expect(refs.target.hidden).toBe(false);
+    expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+    const rtl = withTarget({ placement: "center" }, { direction: "rtl" });
+    updateView(rtl.refs, rtl.config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
+    expect(rtl.refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.75");
+  });
+
+  it("places the outside mark like the inside one", () => {
+    const { config, refs } = withTarget({ placement: "outside" });
+    updateView(refs, config, { pos: 0.5, fillPos: 0.5, text: "50", icon: "mdi:gauge", ariaNow: 50, ariaText: "50", targetPos: 0.25 });
+    expect(refs.target.hidden).toBe(false);
+    expect(refs.target.style.getPropertyValue("--slabton-tgt-e")).toBe("0.25");
+  });
+});
+
+describe("charge flow (bar.charging_entity)", () => {
+  const raw = { entity: "sensor.soc", mode: "value", min: 0, max: 100, bar: { charging_entity: "binary_sensor.charging" } };
+  const view = (extra = {}) => ({
+    pos: 0.6, fillPos: 0.6, originPos: 0, icon: "mdi:x", text: "60", positionText: "60", ariaNow: 60, ariaText: "60", ...extra,
+  });
+  const running = (refs) => ["chg", "dchg"].filter((name) => refs.root.classList.contains(name));
+
+  it("sets chg while charging and dchg while discharging, and clears the class when the flow ends", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual(["chg"]);
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.DISCHARGING }));
+    expect(running(refs)).toEqual(["dchg"]);
+    updateView(refs, config, view({ chargeFlow: null }));
+    expect(running(refs)).toEqual([]);
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.CHARGING }));
+    updateView(refs, config, view());
+    expect(running(refs)).toEqual([]);
+  });
+
+  it("never sets a class for a card without the option", () => {
+    const { config, refs } = setup({ entity: "sensor.soc", mode: "value", min: 0, max: 100 });
+    updateView(refs, config, view());
+    expect(running(refs)).toEqual([]);
+    expect(refs.root.className).not.toMatch(/\bd?chg\b/);
+  });
+
+  it("stays calm for an empty fill and for a fill that cannot be read", () => {
+    const { config, refs } = setup(raw);
+    for (const fillPos of [0, Number.NaN, undefined]) {
+      updateView(refs, config, view({ pos: 0, fillPos, chargeFlow: CHARGE_FLOW.CHARGING }));
+      expect(running(refs), String(fillPos)).toEqual([]);
+    }
+  });
+
+  it("stays calm while the value is unavailable", () => {
+    const { config, refs } = setup(raw);
+    updateView(refs, config, view({ unavailable: true, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual([]);
+  });
+
+  it("runs on the fill between the origin and the value, above or below the origin, and rests on the origin", () => {
+    const { config, refs } = setup({ ...raw, min: -100, max: 100, bar: { ...raw.bar, origin: "center" } });
+    updateView(refs, config, view({ fillPos: 0.8, originPos: 0.5, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual(["chg"]);
+    updateView(refs, config, view({ fillPos: 0.2, originPos: 0.5, chargeFlow: CHARGE_FLOW.DISCHARGING }));
+    expect(running(refs)).toEqual(["dchg"]);
+    updateView(refs, config, view({ fillPos: 0.5, originPos: 0.5, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual([]);
+  });
+
+  it("runs with bar.segments only while at least one whole segment is on", () => {
+    const { config, refs } = setup({ ...raw, bar: { ...raw.bar, segments: 10 } });
+    updateView(refs, config, view({ fillPos: 0.04, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual([]);
+    updateView(refs, config, view({ fillPos: 0.06, chargeFlow: CHARGE_FLOW.CHARGING }));
+    expect(running(refs)).toEqual(["chg"]);
+  });
+
+  it("keeps the class on the same root element (no rebuild)", () => {
+    const { config, shadow, refs } = setup(raw);
+    const rootEl = shadow.querySelector(".root");
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.CHARGING }));
+    updateView(refs, config, view({ chargeFlow: CHARGE_FLOW.DISCHARGING }));
+    expect(shadow.querySelector(".root")).toBe(rootEl);
+    expect(shadow.querySelectorAll(".fill")).toHaveLength(1);
+  });
+
+  describe("in the card", () => {
+    const card = (extra = {}) => {
+      const el = document.createElement("slabton-card");
+      el.setConfig({ type: "custom:slabton-card", ...raw, ...extra });
+      return el;
+    };
+    const hassOf = (soc, charging) => createHass({
+      "sensor.soc": makeState("sensor.soc", soc),
+      ...(charging === undefined ? {} : { "binary_sensor.charging": makeState("binary_sensor.charging", charging) }),
+    });
+    const flow = (el) => ["chg", "dchg"].filter((name) => el.shadowRoot.querySelector(".root").classList.contains(name));
+
+    it("follows the state of the charging entity: on, off, charging, discharging", () => {
+      const el = card();
+      el.hass = hassOf("60", "on");
+      expect(flow(el)).toEqual(["chg"]);
+      el.hass = withState(el.hass, "binary_sensor.charging", "off");
+      expect(flow(el)).toEqual([]);
+      el.hass = withState(el.hass, "binary_sensor.charging", "discharging");
+      expect(flow(el)).toEqual(["dchg"]);
+      el.hass = withState(el.hass, "binary_sensor.charging", "Charging");
+      expect(flow(el)).toEqual(["chg"]);
+    });
+
+    it("stays calm for a missing, unavailable or unknown charging entity", () => {
+      const el = card();
+      el.hass = hassOf("60", undefined);
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("60", "unavailable");
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("60", "unknown");
+      expect(flow(el)).toEqual([]);
+    });
+
+    it("stays calm while the measured entity is unavailable and when the bar is empty", () => {
+      const el = card();
+      el.hass = hassOf("unavailable", "on");
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("0", "on");
+      expect(flow(el)).toEqual([]);
+      el.hass = hassOf("40", "on");
+      expect(flow(el)).toEqual(["chg"]);
+    });
+
+    it("redraws when only the charging entity changes", () => {
+      const el = card();
+      const first = hassOf("60", "off");
+      el.hass = first;
+      expect(flow(el)).toEqual([]);
+      el.hass = { ...first, states: { ...first.states, "binary_sensor.charging": makeState("binary_sensor.charging", "on") } };
+      expect(flow(el)).toEqual(["chg"]);
+    });
+
+    it("never runs without bar.charging_entity, whatever other entities say", () => {
+      const el = card({ bar: undefined });
+      el.hass = hassOf("60", "on");
+      expect(flow(el)).toEqual([]);
+    });
+
+    it("never runs for a charging entity that the config ignored (state mode)", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const state = document.createElement("slabton-card");
+      state.setConfig({
+        type: "custom:slabton-card", entity: "input_select.mode", bar: { charging_entity: "binary_sensor.charging" },
+      });
+      state.hass = createHass({ "input_select.mode": modeState, "binary_sensor.charging": makeState("binary_sensor.charging", "on") });
+      expect(flow(state)).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity needs the value mode/));
+      warn.mockRestore();
+    });
+  });
+});
+
+describe("touch target of the handle text outside the bar (handle_text_*_action)", () => {
+  const value = {
+    entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", handle_text_position: "outside",
+    handle_text_tap_action: { action: "more-info" },
+  };
+  const view = { pos: 0.5, fillPos: 0.5, text: "21.5", barText: null, positionText: "50", icon: null, color: null, ariaNow: 50, ariaText: "21.5" };
+  const hit = (shadow) => shadow.querySelector(".h-hit");
+
+  it("adds no touch target and leaves the text alone without an action key", () => {
+    for (const extra of [{ handle_text_position: "outside", handle_text_tap_action: undefined }, { handle_text_position: "outside-fixed", handle_text_tap_action: undefined }]) {
+      const { config, shadow, refs } = setup({ ...value, ...extra });
+      updateView(refs, config, view);
+      expect(hit(shadow)).toBeNull();
+      expect(refs.textHit).toBeNull();
+      expect(refs.text.hasAttribute("aria-hidden")).toBe(false);
+    }
+  });
+
+  it("adds none while the text stays inside the handle, even with an action key", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { config, shadow, refs } = setup({ ...value, handle_text_position: "inside" });
+    updateView(refs, config, view);
+    expect(hit(shadow)).toBeNull();
+    expect(refs.text.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("builds the DOM of a card without the keys exactly as before", () => {
+    const plain = { ...value, handle_text_tap_action: undefined };
+    const first = setup(plain);
+    const second = setup({ ...plain, handle_text_hold_action: { action: "none" } });
+    expect(second.shadow.innerHTML).toBe(first.shadow.innerHTML);
+  });
+
+  it("puts the target next to the text on the carrier, below the handle, with the classes of the text", () => {
+    const { shadow, refs } = setup(value);
+    const target = hit(shadow);
+    expect(refs.textHit).toBe(target);
+    expect(target.parentElement.classList.contains("carrier")).toBe(true);
+    expect(target.classList.contains("h-out")).toBe(true);
+    expect(target.classList.contains("h-text")).toBe(false);
+    const order = [...target.parentElement.children];
+    expect(order.indexOf(target)).toBeLessThan(order.indexOf(shadow.querySelector(".handle")));
+  });
+
+  it("puts the target of outside-fixed into the bar with the place of the text", () => {
+    const { shadow } = setup({ ...value, handle_text_position: "outside-fixed", handle_text_align: "center" });
+    const target = hit(shadow);
+    expect(target.parentElement.classList.contains("bar")).toBe(true);
+    expect(["h-out", "h-fixed", "h-a-center"].every((name) => target.classList.contains(name))).toBe(true);
+    expect(shadow.querySelectorAll(".h-hit")).toHaveLength(1);
+  });
+
+  it("is a button with the text as its name; the visible text is left to the target (no double reading)", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, view);
+    const target = hit(shadow);
+    expect(target.getAttribute("role")).toBe("button");
+    expect(target.getAttribute("tabindex")).toBe("0");
+    expect(target.getAttribute("aria-label")).toBe("21.5");
+    expect(refs.text.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("copies the text with its unit span, the name without unit marks", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, { ...view, text: `21.5${UNIT_OPEN}°C${UNIT_CLOSE}` });
+    const target = hit(shadow);
+    expect(target.textContent).toBe("21.5°C");
+    expect(target.querySelector(".unit").textContent).toBe("°C");
+    expect(target.getAttribute("aria-label")).toBe("21.5°C");
+    expect(shadow.innerHTML).not.toContain(UNIT_OPEN);
+    expect(shadow.innerHTML).not.toContain(UNIT_CLOSE);
+  });
+
+  it("hides the target together with an empty text and shows it again with the next text", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, { ...view, text: "" });
+    expect(refs.text.hidden).toBe(true);
+    expect(hit(shadow).hidden).toBe(true);
+    updateView(refs, config, view);
+    expect(hit(shadow).hidden).toBe(false);
+    expect(hit(shadow).textContent).toBe("21.5");
+  });
+
+  it("follows the text of the handle position and of a warning icon (hidden then)", () => {
+    const { config, shadow, refs } = setup({ ...value, handle_content: "position" });
+    updateView(refs, config, view);
+    expect(hit(shadow).textContent).toBe("50");
+    updateView(refs, config, { ...view, unavailable: true });
+    expect(hit(shadow).hidden).toBe(true);
+  });
+
+  it("is not a tab stop of the handle: the handle keeps its own role", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(refs.handle.getAttribute("role")).toBe("slider");
   });
 });

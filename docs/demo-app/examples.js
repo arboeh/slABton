@@ -30,12 +30,11 @@ states:
 `,
   },
   {
-    id: "overhang",
-    label: "State, handle overhang",
+    id: "oval",
+    label: "State, oval handle",
     yaml: `type: custom:slabton-card
 entity: input_select.heating_mode
-name: Overhang
-handle_overhang: true
+name: Oval handle
 handle_shape: oval
 `,
   },
@@ -282,14 +281,176 @@ text:
   header: { font_size: 16, color: "#4caf50" }
 `,
   },
+  {
+    id: "battery-flow",
+    label: "Battery, charge flow",
+    // The switch cycles the mock charging state (charging, discharging, idle) so the flow can be tried in the demo.
+    yaml: `type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+preset: soc
+name: Battery
+bar:
+  charging_entity: input_select.battery_state
+switches:
+  end:
+    entity: input_select.battery_state
+    name: Charging state (tap to switch)
+    tap_action:
+      action: perform-action
+      perform_action: input_select.select_next
+      target: { entity_id: input_select.battery_state }
+    states:
+      - { value: charging, icon: mdi:battery-charging, color: green }
+      - { value: discharging, icon: mdi:battery-minus, color: orange }
+      - { value: idle, icon: mdi:battery, color: grey }
+`,
+  },
 ];
+
+// Gallery examples: the cards of the README gallery (docs/assets/shots), written with generic entity names.
+window.SLABTON_EXAMPLES.push(
+  {
+    id: "soc-bar",
+    label: "Battery bar (no handle, charge flow, target)",
+    yaml: `type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+name: Battery
+header_align: center
+header_icon_position: none
+thickness: 42
+handle_shape: none
+handle_content: none
+bar_text: "{value}"
+bar_text_align: center
+bar_text_valign: center
+fill_color: "#4caf50"
+border_radius: 12
+decimals: 0
+unit: "%"
+bar:
+  charging_entity: input_select.battery_state
+target:
+  entity: sensor.battery_charge_limit
+  placement: center
+`,
+  },
+  {
+    id: "power-bar",
+    label: "Power bar (no frame, value at the end)",
+    yaml: `type: custom:slabton-card
+entity: sensor.home_power
+mode: value
+header_position: none
+card_frame: false
+thickness: 32
+handle_shape: none
+handle_content: none
+min: 0
+max: 12000
+decimals: 0
+border_radius: 10
+fill_color: "#ff9800"
+bar_text: "{value}"
+bar_text_align: end
+bar_text_valign: center
+`,
+  },
+  {
+    id: "cover-segments",
+    label: "Cover, segmented bar",
+    yaml: `type: custom:slabton-card
+entity: cover.living_room
+name: Living room shutter
+handle_shape: square
+bar:
+  segments:
+    count: 25
+    gap: 2
+    on_color: "#2196f3"
+    off_color: "#757575"
+`,
+  },
+  {
+    id: "charge-mode",
+    label: "Charge mode (stickshift with scale)",
+    yaml: `type: custom:slabton-card
+entity: select.charger_mode
+name: Charge mode
+icon: mdi:ev-station
+stickshift: true
+thickness: 56
+handle_size: 76
+states:
+  - { value: "Off", icon: mdi:power, color: grey }
+  - { value: "Solar", icon: mdi:weather-sunny, color: green }
+  - { value: "Min+Solar", icon: mdi:solar-power-variant, color: orange }
+  - { value: "Fast", icon: mdi:flash, color: red }
+scale:
+  ticks: 3
+  labels: true
+  labels_placement: outside
+`,
+  },
+  {
+    id: "balance",
+    label: "Balance (fill from the center)",
+    yaml: `type: custom:slabton-card
+entity: input_number.balance
+mode: value
+name: Balance
+icon: mdi:scale-balance
+bar:
+  origin: center
+`,
+  },
+  {
+    id: "volume",
+    label: "Volume (media player)",
+    yaml: `type: custom:slabton-card
+entity: media_player.speaker
+mode: value
+name: Volume
+icon: mdi:volume-high
+bar:
+  attribute: volume_level
+  unit: "%"
+`,
+  },
+  {
+    id: "light",
+    label: "Light brightness",
+    yaml: `type: custom:slabton-card
+entity: light.ceiling
+mode: value
+name: Ceiling light
+bar:
+  attribute: brightness
+  unit: "%"
+`,
+  },
+  {
+    id: "media-keys",
+    label: "Media keys (player)",
+    yaml: `type: custom:slabton-card
+entity: media_player.speaker
+name: Speaker
+stickshift: true
+`,
+  },
+);
 
 // Translated example names (fallback: the English `label` above).
 window.SLABTON_EXAMPLE_LABELS = {
   de: {
-    state: "Zustand (Select)", overhang: "Zustand, Griff-Überstand", vertical: "Zustand, vertikal",
+    state: "Zustand (Select)", oval: "Zustand, ovaler Griff", vertical: "Zustand, vertikal",
     lock: "Sperre (Swipe)", value: "Wert (Sensor)", "labels-outside": "Wert, Beschriftung außen", "ticks-outside": "Wert, Striche und Beschriftung außen", draggable: "Wert (ziehbare Zahl)", cover: "Jalousie (Position)", "cover-simple": "Jalousie (ohne Position)", "cover-auto": "Jalousie mit Auto-Modus", counter: "Zähler",
     stickshift: "Zustand, Stickshift", "state-color": "Zustand, ganze Bar in Zustandsfarbe", "timer-actions": "Timer, Start- und Endaktion",
     timer: "Timer", clock: "Uhr (digital)", analog: "Uhr (analog)", "bar-attribute": "Wert aus Attribut", styled: "Farben und Text",
+    "battery-flow": "Batterie, Ladefluss",
+    "soc-bar": "Batterie-Balken (ohne Griff, Ladefluss, Ziel)", "power-bar": "Leistungsbalken (ohne Rahmen, Wert am Ende)",
+    "cover-segments": "Jalousie, segmentierte Bar", "charge-mode": "Lademodus (Stickshift mit Skala)",
+    balance: "Balance (Füllung ab Mitte)", volume: "Lautstärke (Media Player)", light: "Licht-Helligkeit", "media-keys": "Medientasten (Player)",
   },
 };

@@ -117,9 +117,9 @@
       ["state, vertical", { entity: "input_select.mode", orientation: "vertical", handle_shape: "oval", name: "Vertical" }],
       ["state, rtl, square", { entity: "input_select.mode", direction: "rtl", handle_shape: "square", name: "RTL" }],
       ["header icon right", { entity: "input_select.mode", name: "Heating", icon: "mdi:radiator", header_icon_position: "right" }],
-      ["state, handle overhang", { entity: "input_select.mode", handle_overhang: true, name: "Overhang" }],
-      ["state, overhang, vertical", { entity: "input_select.mode", handle_overhang: true, orientation: "vertical", length: 200, name: "Overhang vertical" }],
-      ["value, overhang", { entity: "sensor.soc", preset: "soc", handle_overhang: true, name: "Battery" }],
+      ["state, oval handle", { entity: "input_select.mode", handle_shape: "oval", name: "Oval" }],
+      ["state, oval handle, vertical", { entity: "input_select.mode", handle_shape: "oval", orientation: "vertical", length: 200, name: "Oval vertical" }],
+      ["value, soc, handle larger than the bar", { entity: "sensor.soc", preset: "soc", thickness: 20, handle_size: 48, name: "Battery" }],
       ["state, switch position", { entity: "switch.pump", handle_position: "switch", name: "Pump" }],
       ["lock, swipe", { entity: "lock.door", name: "Front door" }],
       ["value, thermometer", { entity: "sensor.temp", preset: "thermometer", name: "Living room" }],
@@ -154,8 +154,8 @@
       ["scale, vertical, left", {
         entity: "sensor.soc", preset: "soc", orientation: "vertical", length: 200, scale: { ticks: 4, position: "left" },
       }],
-      ["scale, overhang and oval handle", {
-        entity: "sensor.soc", preset: "soc", handle_overhang: true, handle_shape: "oval", scale: { ticks: 10 },
+      ["scale and oval handle", {
+        entity: "sensor.soc", preset: "soc", handle_shape: "oval", scale: { ticks: 10 },
       }],
       ["scale, switches (start/mid/end)", {
         entity: "input_select.mode",
@@ -165,8 +165,8 @@
       ["scale, labels outside (top, thin bar)", {
         entity: "sensor.temp", preset: "thermometer", name: "Living room", thickness: 20, scale: { ticks: 5, position: "top", labels: true, labels_placement: "outside" },
       }],
-      ["scale, labels outside (bottom, overhang, rtl)", {
-        entity: "sensor.soc", preset: "soc", handle_overhang: true, direction: "rtl", scale: { ticks: 4, labels: true, labels_placement: "outside" },
+      ["scale, labels outside (bottom, rtl)", {
+        entity: "sensor.soc", preset: "soc", direction: "rtl", scale: { ticks: 4, labels: true, labels_placement: "outside" },
       }],
       ["scale, ticks outside (bottom), labels inside", {
         entity: "sensor.temp", preset: "thermometer", name: "Ticks outside", thickness: 28, scale: { ticks: 5, labels: true, ticks_placement: "outside" },
@@ -174,8 +174,8 @@
       ["scale, ticks and labels outside (top, thin bar)", {
         entity: "sensor.temp", preset: "thermometer", name: "Both outside", thickness: 20, scale: { ticks: 5, position: "top", labels: true, ticks_placement: "outside", labels_placement: "outside" },
       }],
-      ["scale, ticks and labels outside (bottom, overhang, rtl)", {
-        entity: "sensor.soc", preset: "soc", handle_overhang: true, direction: "rtl", scale: { ticks: 4, labels: true, ticks_placement: "outside", labels_placement: "outside" },
+      ["scale, ticks and labels outside (bottom, rtl)", {
+        entity: "sensor.soc", preset: "soc", direction: "rtl", scale: { ticks: 4, labels: true, ticks_placement: "outside", labels_placement: "outside" },
       }],
       ["scale, labels only (no ticks), inside", {
         entity: "sensor.temp", preset: "thermometer", name: "Labels only", thickness: 28, scale: { ticks: 5, labels: true, ticks_placement: "none" },

@@ -5,7 +5,11 @@ import {
   COVER_PENDING_TIMEOUT_MS, SLOW_PENDING_TIMEOUT_MS, defaultActions, isDraggable, keepsPending, keptPendingTimeoutMs, measure, onRelease,
   pendingTimeoutMs, range, resolveStep, stepRelease, valueAt, view,
 } from "../../../src/core/modes/value.js";
+import { UNIT_CLOSE, UNIT_OPEN } from "../../../src/core/util.js";
 import { makeState } from "../../helpers/mock-hass.js";
+
+/** A formatted value: the number plus its unit between the unit marks (the unit carries its own separating space). */
+const fence = (number, unit) => `${number}${UNIT_OPEN}${unit}${UNIT_CLOSE}`;
 
 const sensor = (extra = {}) => normalizeConfig({ entity: "sensor.t", ...extra });
 
@@ -57,13 +61,15 @@ describe("view", () => {
 
   it("formats with the preset unit", () => {
     const v = view(sensor({ preset: "thermometer" }), makeState("sensor.t", "21.46"));
-    expect(v.text).toBe("21.5°C");
+    expect(v.text).toBe(fence("21.5", "°C"));
+    expect(v.ariaText).toBe("21.5°C");
     expect(v.icon).toBe("mdi:thermometer");
   });
 
   it("falls back to the entity unit and icon", () => {
     const v = view(sensor({ decimals: 0 }), makeState("sensor.t", "12", { unit_of_measurement: "V", icon: "mdi:sine-wave" }));
-    expect(v.text).toBe("12 V");
+    expect(v.text).toBe(fence("12", " V"));
+    expect(v.ariaText).toBe("12 V");
     expect(v.icon).toBe("mdi:sine-wave");
   });
 
@@ -364,9 +370,9 @@ describe("bar attribute", () => {
   it("uses bar.unit before the unit of the entity", () => {
     const state = makeState("sensor.t", "0", { level: 50, unit_of_measurement: "W" });
     const m = measure(normalizeConfig({ entity: "sensor.t", bar: { attribute: "level", decimals: 0 } }), state, undefined, "level");
-    expect(m.text).toBe("50 W");
+    expect(m.text).toBe(fence("50", " W"));
     const own = measure(normalizeConfig({ entity: "sensor.t", bar: { attribute: "level", unit: "%", decimals: 0 } }), state, undefined, "level");
-    expect(own.text).toBe("50%");
+    expect(own.text).toBe(fence("50", "%"));
   });
 
   it("is never draggable", () => {
@@ -383,20 +389,21 @@ describe("settable attributes", () => {
 
   describe("light brightness", () => {
     it("shows 0..255 as whole percent", () => {
-      expect(view(light(), lamp("on", { brightness: 255 })).text).toBe("100%");
-      expect(view(light(), lamp("on", { brightness: 153 })).text).toBe("60%");
+      expect(view(light(), lamp("on", { brightness: 255 })).text).toBe(fence("100", "%"));
+      expect(view(light(), lamp("on", { brightness: 153 })).text).toBe(fence("60", "%"));
+      expect(view(light(), lamp("on", { brightness: 153 })).ariaText).toBe("60%");
       expect(view(light(), lamp("on", { brightness: 153 })).fillPos).toBeCloseTo(0.6);
       expect(view(light(), lamp("on", { brightness: 153 })).pos).toBeCloseTo(0.6);
     });
 
     it("never shows 0 % for a light that is on", () => {
-      expect(view(light(), lamp("on", { brightness: 1 })).text).toBe("1%");
+      expect(view(light(), lamp("on", { brightness: 1 })).text).toBe(fence("1", "%"));
     });
 
     it("shows an empty bar for a light that is off (brightness null or missing)", () => {
       for (const attributes of [{ brightness: null }, {}]) {
         const v = view(light(), lamp("off", attributes));
-        expect(v).toMatchObject({ text: "0%", fillPos: 0, unavailable: false });
+        expect(v).toMatchObject({ text: fence("0", "%"), fillPos: 0, unavailable: false });
       }
     });
 
@@ -522,7 +529,7 @@ describe("settable attributes", () => {
       // Home Assistant stores round(255 * pct / 100); reading that back must give the same percent.
       for (let percent = 1; percent <= 100; percent += 1) {
         const brightness = Math.round((255 * percent) / 100);
-        expect(view(light(), lamp("on", { brightness })).text, `${percent}`).toBe(`${percent}%`);
+        expect(view(light(), lamp("on", { brightness })).text, `${percent}`).toBe(fence(`${percent}`, "%"));
       }
     });
 
@@ -539,8 +546,8 @@ describe("settable attributes", () => {
     });
 
     it("shows the pending value and the value under the finger", () => {
-      expect(view(light(), lamp("on", { brightness: 153 }), 20).text).toBe("20%");
-      expect(view(light(), lamp("on", { brightness: 153 }), undefined, { dragPos: 0.42 }).text).toBe("42%");
+      expect(view(light(), lamp("on", { brightness: 153 }), 20).text).toBe(fence("20", "%"));
+      expect(view(light(), lamp("on", { brightness: 153 }), undefined, { dragPos: 0.42 }).text).toBe(fence("42", "%"));
     });
 
     it("cannot be dragged without a dimming color mode", () => {
@@ -563,13 +570,13 @@ describe("settable attributes", () => {
 
   describe("media player volume", () => {
     it("shows 0..1 as whole percent", () => {
-      expect(view(player(), tv("playing", { volume_level: 0.6 })).text).toBe("60%");
+      expect(view(player(), tv("playing", { volume_level: 0.6 })).text).toBe(fence("60", "%"));
       expect(view(player(), tv("playing", { volume_level: 0.6 })).fillPos).toBeCloseTo(0.6);
-      expect(view(player(), tv("paused", { volume_level: 0 })).text).toBe("0%");
+      expect(view(player(), tv("paused", { volume_level: 0 })).text).toBe(fence("0", "%"));
     });
 
     it("shows an empty bar for a player that is off", () => {
-      expect(view(player(), tv("off"))).toMatchObject({ text: "0%", fillPos: 0, unavailable: false });
+      expect(view(player(), tv("off"))).toMatchObject({ text: fence("0", "%"), fillPos: 0, unavailable: false });
     });
 
     it("is unusable while unavailable", () => {

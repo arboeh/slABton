@@ -16,7 +16,7 @@ import {
   ACTION, COVER_DEFAULT_ICON, COVER_DOMAIN, COVER_FEATURE, COVER_ICONS, COVER_POSITION_ATTRIBUTE, COVER_STATE,
   HANDLE_FLEX, MAX_SNAP_DECIMALS, MIN_STEP, MODE, NOTICE, STATE_OFF, VALUE_SETTABLE_DOMAINS, infoActions, settableAttribute,
 } from "../constants.js";
-import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition } from "../util.js";
+import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition, stripUnitMarks } from "../util.js";
 
 export const id = MODE.VALUE;
 
@@ -96,7 +96,7 @@ const hasPosition = (stateObj) => Number.isFinite(coverPosition(stateObj));
 
 const isMoving = (stateObj) => stateObj?.state === COVER_STATE.OPENING || stateObj?.state === COVER_STATE.CLOSING;
 
-/** View shared by all value-mode shapes: handle and fill at `frac`, aria values from `frac` and `text`. */
+/** View shared by all value-mode shapes: handle and fill at `frac`, aria values from `frac` and `text` (the aria text without unit marks). */
 function buildView(config, { frac, text, unavailable, icon, notice = null }) {
   return {
     pos: resolveHandlePosition(config, frac, frac > 0),
@@ -107,7 +107,7 @@ function buildView(config, { frac, text, unavailable, icon, notice = null }) {
     color: null,
     unavailable,
     ariaNow: Math.round(frac * 100),
-    ariaText: text,
+    ariaText: stripUnitMarks(text),
     notice,
   };
 }
@@ -283,6 +283,19 @@ export function keepsPending(config, stateObj, pending, origin) {
 export function measure(config, stateObj, pending, attribute) {
   const value = pending ?? (attribute ? parseAttribute(stateObj, attribute) : parseNumericState(stateObj));
   return measureValue(config, stateObj, value, attribute);
+}
+
+/**
+ * Position (0..1) of the `target:` value on the range of the bar, or null when there is nothing to show: the target
+ * entity is missing or unavailable, its value is no number, or the range is not valid. A value outside the range
+ * sits on the nearest edge. `rangeState` / `rangeAttribute` are the entity (and attribute) the bar is measured on.
+ */
+export function targetFraction(config, rangeState, rangeAttribute, targetState, targetAttribute) {
+  if (!targetState || isUnavailable(targetState)) return null;
+  const value = targetAttribute ? parseAttribute(targetState, targetAttribute) : parseNumericState(targetState);
+  const { min, max } = range(config, rangeState, rangeAttribute);
+  if (!Number.isFinite(value) || !(max > min)) return null;
+  return clamp((value - min) / (max - min), 0, 1);
 }
 
 /** `measure` for a value that is already read. */

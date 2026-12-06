@@ -11,6 +11,14 @@ language of the user. Other languages fall back to English. Config errors and co
 and logged with a warning. Several bars or buttons in one card (`bars:`) are not part of the schema.
 
 
+## Unit marks and card frame
+
+- `formatValue` (`src/core/util.js`) wraps the unit of a value in the private-use characters U+E000 and U+E001. The renderer sets the part between them as `span.unit`. `stripUnitMarks` removes the marks for the aria text, the title, the character count and the timer info. `renderTemplate` (`src/core/placeholders.js`) removes them from the template and from every value except `{value}`; `normalizeText` (`src/core/config.js`) removes them from configured text.
+- `card_frame` accepts booleans only. Other values are ignored with a console warning; the default `true` applies.
+- Height: `cardChromePx(config)` in `src/ui/styles.js` gives 26 px with a frame and 24 px with `card_frame: false`; the side share goes from 13 to 12 px. Only `card_frame === false` counts as no frame, so partial configs in tests keep their frame.
+- `ha-card.no-frame` sets the `--ha-card-*` variables and `border-width`, `box-shadow` and `background` (see [Card frame](appearance.md#card-frame)).
+- Visual editor: the switch is the form key `no_frame` (`src/ui/editor.js`). It stores `card_frame: false` and nothing else; an explicit `card_frame: true` in YAML stays.
+
 ## Bar attribute
 
 Details of `bar.attribute` (see [Bar value](appearance.md#bar-value-from-an-attribute)):
@@ -75,6 +83,30 @@ Details of the media keys (see [Mode state](modes.md#media-keys)):
 - Service: `media_player.<service>` with `target.entity_id` of the card entity, no `data`.
 - Default tap of the keys: `none`. Double tap and hold work on the active point only, as for other states.
 - The `momentary` marker is set at runtime only; YAML cannot set it (ignored).
+
+## Charge flow
+
+Details of [Charge flow](appearance.md#charge-flow):
+
+- Key `bar.charging_entity`: a string `domain.object_id`. Invalid values, `stickshift` and modes without a value bar warn and give no flow.
+- Flow states, compared case-insensitively after trimming: `on` and `charging` = charging (root class `chg`), `discharging` = discharging (root class `dchg`). Every other state, `unavailable` and a missing entity = no class.
+- The class is set only with a readable value and a visible fill (empty bar = no class). A card without the option never gets the classes.
+- The band is the `::before` of the fill, or of the segment layer with `bar.segments`; its CSS is generated from constants in `src/ui/animations.js`. No config value reaches the stylesheet.
+- The card observes the charging entity: a change of its state redraws the bar.
+- The fixed state lists are the only check: a manufacturer state other than those listed is calm, there is no config list for it.
+
+## Target marker and handle without shape
+
+Details of [Target marker](appearance.md#target-marker) and [Handle without shape](appearance.md#handle-without-shape):
+
+- `target` keys: `entity`, `attribute`, `placement`, `position`, `color`, `size`. Unknown keys are ignored with a warning.
+- `target.placement`: `inside` (default), `outside` or `center`. Any other value is a configuration error. With `center`, `target.position` is ignored (console warning when set).
+- `target.position`: `start` / `end` and the side names of the orientation, as for `scale.position`. An unknown value warns and takes the side opposite the scale.
+- `target.size`: number, limited to 6 to 60 px. Default: 1.5 times the tick size.
+- The target value is read like the bar value: a number, or text that reads as a number. Anything else hides the mark.
+- The card observes the target entity: a change of its state or attribute redraws the mark.
+- `handle_shape` accepts `none`; `stickshift.shape` does not and reports an error, like an invalid shape.
+- `none` with `stickshift` or `handle_position: switch`: warning, shape back to `round`. With `none` `drag` is off.
 
 ## Development
 

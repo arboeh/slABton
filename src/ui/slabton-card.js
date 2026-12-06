@@ -11,12 +11,13 @@
  */
 
 import { VERSION } from "../version.js";
-import { normalizeConfig } from "../core/config.js";
+import { HANDLE_NONE, normalizeConfig } from "../core/config.js";
 import {
   ACTION, ANIMATION_PULSE, CARD_SIZE, CARD_UNIT_PX, GRID, GRID_FIT_TOLERANCE_PX, MODE, NOTICE, TICK_MS, hasAction,
 } from "../core/constants.js";
 import { resolveLanguage, resolveLocale, t } from "../core/i18n.js";
 import { Pulse } from "../core/pulse.js";
+import { chargeFlow } from "./animations.js";
 import { createInteraction } from "./interaction.js";
 import * as clockMode from "../core/modes/clock.js";
 import * as counterMode from "../core/modes/counter.js";
@@ -30,7 +31,9 @@ import {
   matchState, renderCard, renderPoints, stickshiftSignature, updatePointContent, updatePoints, updateSwitches, updateView, zoneOf,
 } from "./render.js";
 import { applyVars, buildCss, cardHeightPx, gridColumns, handleDimensions } from "./styles.js";
-import { isUnavailable, originFraction, resolveHandlePosition, safeUrl, unavailableReason, warn } from "../core/util.js";
+import {
+  isUnavailable, originFraction, resolveHandlePosition, safeUrl, stripUnitMarks, unavailableReason, warn,
+} from "../core/util.js";
 import { SlabtonCardEditor } from "./editor.js";
 
 export const CARD_TAG = "slabton-card";
@@ -241,7 +244,11 @@ export class SlabtonCard extends HTMLElement {
     const zones = Object.values(this._config.handle_zones).map((z) => z.entity);
     // Stickshift points show the state of their own entity: a change of it redraws the card, too.
     const points = this._config.stickshift ? this._config.states.map((state) => state.entity) : [];
-    return [this._config.entity, this._config.bar_entity, ...switches, ...zones, ...points].filter(Boolean);
+    // The target marker follows its own entity.
+    const target = this._config.target?.entity;
+    // The charge flow follows the charging entity.
+    const charging = this._config.bar_charging_entity;
+    return [this._config.entity, this._config.bar_entity, target, charging, ...switches, ...zones, ...points].filter(Boolean);
   }
 
   _relevantChanged(previous, next) {
@@ -328,6 +335,24 @@ export class SlabtonCard extends HTMLElement {
     return originFraction(config.bar_origin, min, max);
   }
 
+  /** Position 0..1 of the `target:` value on the range of the bar (the bar entity, else the main entity), or null. */
+  _targetPos(stateObj, barState) {
+    const { target, bar_entity: barEntity, bar_attribute: barAttribute } = this._config;
+    if (!target) return null;
+    const targetState = this._hass?.states?.[target.entity];
+    return barEntity
+      ? valueMode.targetFraction(this._config, barState, barAttribute ?? undefined, targetState, target.attribute)
+      : valueMode.targetFraction(this._config, stateObj, undefined, targetState, target.attribute);
+  }
+
+  /** Screen reader text of the `target:` value ("target 75 %"), or null without a readable target. */
+  _targetAria(lang) {
+    const target = this._config.target;
+    if (!target) return null;
+    const reading = valueMode.measure(this._config, this._hass?.states?.[target.entity], undefined, target.attribute ?? undefined);
+    return reading.valid ? t(lang, "aria.target", { value: stripUnitMarks(reading.text) }) : null;
+  }
+
   _decorate(view, stateObj, ctx) {
     const config = this._config;
     const barState = config.bar_entity ? this._hass?.states?.[config.bar_entity] : null;
@@ -356,8 +381,10 @@ export class SlabtonCard extends HTMLElement {
     const zoneState = zone ? matchState(zone.states, zone.entity ? this._hass?.states?.[zone.entity] : null) : null;
     // Stickshift: the active point with an own entity shows that entity's state (above the zone and the main state).
     const pointState = this._pointMatch(this._activeEntry());
+    const targetAria = this._targetAria(ctx.lang);
     return {
       ...view,
+      ariaText: targetAria && view.ariaText ? `${view.ariaText}, ${targetAria}` : view.ariaText,
       icon: pointState?.icon ?? zoneState?.icon ?? zone?.icon ?? view.icon,
       iconColor: pointState?.color ?? zoneState?.color ?? this._stickshiftIconColor(view),
       pos,
@@ -366,6 +393,8 @@ export class SlabtonCard extends HTMLElement {
       unavailableText: unavailableKey ? t(ctx.lang, `unavailable.${unavailableKey}`) : null,
       fillPos: bar ? bar.frac : view.fillPos,
       originPos: valueInvalid ? 0 : this._originPos(stateObj, barState),
+      targetPos: this._targetPos(stateObj, barState),
+      chargeFlow: config.bar_charging_entity ? chargeFlow(this._hass?.states?.[config.bar_charging_entity]) : null,
       modeFillPos: view.fillPos,
       scaleLabels: this._boundScaleLabels(barState),
       // A travelling cover pulses like an expired timer, but only with `animation: pulse` (opt-in).
@@ -607,9 +636,12 @@ export class SlabtonCard extends HTMLElement {
     const horizontal = config.orientation === "horizontal";
     const common = { horizontal, reversed: config.direction === "rtl" };
 
+    // Without a handle shape the bar itself takes the taps (a handle that is no control cannot).
     this._interactions.push(createInteraction({
       ...common,
-      handle,
+      handle: config.handle_shape === HANDLE_NONE ? this._refs.bar : handle,
+      // The switches and the touch target of the handle text sit inside the bar: their taps and keys are theirs alone.
+      ignore: (event) => Boolean(event.target?.closest?.(".sw, .h-hit")),
       rail,
       handleLength: handleDimensions(config).along,
       isDraggable: () => !this._blocked && this._mode.isDraggable(config, this._stateObj()),
@@ -649,6 +681,32 @@ export class SlabtonCard extends HTMLElement {
         onHold: () => run(sw.hold_action),
       }));
     }
+
+    if (this._refs.textHit) this._interactions.push(this._bindText(this._refs.textHit, common));
+  }
+
+  /**
+   * The handle text outside the bar as a control of its own (its touch target): tap, double tap and hold run the actions of
+   * `handle_text_*_action`. No drag and no arrow keys; a card or zone action never runs from here.
+   */
+  _bindText(hit, common) {
+    const actions = this._config.handle_text_actions;
+    return createInteraction({
+      ...common,
+      handle: hit,
+      hasDoubleTap: () => !this._blocked && hasAction(actions.double_tap),
+      hasHold: () => !this._blocked && hasAction(actions.hold),
+      onTap: () => this._runTextAction("tap"),
+      onDoubleTap: () => this._runTextAction("double_tap"),
+      onHold: () => this._runTextAction("hold"),
+    });
+  }
+
+  /** Run the action of the handle text for the gesture `kind` (`tap`, `double_tap`, `hold`); locked like the handle's actions. */
+  _runTextAction(kind) {
+    const action = this._config.handle_text_actions?.[kind];
+    if (this._blocked || !hasAction(action)) return;
+    this._runAction(action);
   }
 
   /**

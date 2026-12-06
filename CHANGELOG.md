@@ -3,10 +3,12 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-06
 
 ### Added
 
+- `length: "80%"` (horizontal bar) sets the bar to that share of the card width; a number stays px. Only 1 to 100 %; a vertical bar warns and uses the automatic length. Scale labels at the bar ends keep their room: without `length` the bar is shortened by it, with a fixed `length` the card grows. Docs: *General options*.
+- `card_frame: false` draws the card without border, shadow and background (clean look); the padding stays. Default `true`: nothing changes. Without a frame the card is 2 px lower, the grid sizing follows. Visual editor switch in the layout section. Docs: *Card frame*.
 - Quick start in the visual editor: a card that is not set up yet (only `type`, `entity`, `name`) offers tiles with a live preview for Clock, Timer, Lock and Thermometer, plus "None". A tile asks at most one question (the entity, filtered by domain) and expands into a normal config; `grid_options`, `layout_options`, `view_layout` and `visibility` are kept. The existing `preset:` option is unchanged. Docs: *Quick start in the visual editor*.
 - Quick start, more tiles: Thermostat (`climate.*`, `bar.attribute: current_temperature`), Shutter (`cover.*`, vertical segmented bar) and Battery (`sensor.*` with `device_class: battery`, `preset: soc`). The picker buttons "Back" and "Apply" got the Material 3 state layer (8 % hover, 10 % focus and press).
 - `bar.segments` cuts the bar into equal segments across the bar (`count` 2 to 50, `gap` in px, `on_color`, `off_color`; short form `segments: 10`). Whole segments are active (rounded to the nearest segment), the rest inactive; value, handle, gestures, scale and texts stay as they are. A base for later level-meter looks. Without `bar.segments` nothing changes; not combinable with `stickshift`. A horizontal cover with segments runs reversed unless `direction` is set (grey from the left). Docs: *Segmented bar*.
@@ -19,14 +21,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - A media player that can be turned on but not off (`TURN_ON` without `TURN_OFF`) and is off: a tap now calls `media_player.turn_on` instead of opening more-info.
 - Quick start tile **Player** (`media_player.*`): a stickshift with media keys. Previous track and next track are action points (they call `media_previous_track` / `media_next_track`, never stay active, do not move the handle); stop, pause and play follow the player state (`playing` = play, `paused` = pause, `idle` / `standby` / `off` / `on` = stop). Keys the player does not support are not drawn. Docs: *Media keys*.
 
+- `target:` (mode `value`) shows a second, read-only value as a mark on the bar: a crosshair with a small ring, inside the bar at its edge or outside beside it (`placement`), on the side set by `position`. The value comes from `target.entity` (or one of its attributes) on the range of the bar; a value outside sits on the edge, a missing or non-numeric value hides the mark. Size and color follow the scale unless `target.size` / `target.color` are set; works without `scale:` too. Visual editor section "Target marker", docs: *Target marker*.
+- `handle_shape: none` leaves only the handle's text or icon at its position: no surface, ring or shadow, no drag and no arrow keys, no tab stop; screen readers get the card name and value. The bar itself takes the taps: tap, double tap and hold run the card's actions (default: more-info), with a pointer cursor; pointer and touch only, keyboard users do not reach them. Switches in the bar keep their own taps. Not combinable with a stickshift or `handle_position: switch` (warning, the shape falls back to `round`). Docs: *Handle without shape*.
+- Text placement: `bar_text_align` and `bar_text_valign` (`start`, `center`, `end`; default `center`) put the bar text left, middle or right and top, middle or bottom, in horizontal and vertical bars; the text color follows the place. `bar_text_halign` is an alias of `bar_text_align`. Visual editor fields under `bar_text`. Docs: *Text placement*.
+- Handle text outside the bar: `handle_text_position` (`inside` default, `outside` follows the handle, `outside-fixed` stays at a fixed place set by `handle_text_align`, `start`, `center`, `end`, default `end`). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning. The text color and size come from the new `text.handle_label` (`font_size` 8 to 48, `color`), else the bar text size and the card text color. Docs: *Text placement*, *Text appearance*.
+- Battery charge flow: `bar.charging_entity` names an entity whose state runs a light band over the fill while the battery charges (`on` / `charging`: forward) or discharges (`discharging`: backward); every other state is calm. Only with `mode: value` or `bar.entity`, not with `stickshift`. Quick start tile Battery asks for it as an optional second question. Visual editor field in section Bar, docs: *Charge flow*.
+
+- `target.placement: center` puts the target mark in the middle of the bar as a crosshair with a ring: the line across the bar reaches both edges (horizontal bar: above and below; vertical: left and right), the second line runs along the bar. `target.position` is ignored there. Docs: *Target marker*.
+- Actions on the handle text: `handle_text_tap_action`, `handle_text_double_tap_action` and `handle_text_hold_action` run actions when the handle text stands outside the bar (`handle_text_position: outside` or `outside-fixed`). The text gets an invisible touch area of at least 44 x 44 px without layout shift; for keyboard and screen readers it is a button named after the text. Without these keys nothing changes. YAML only. Docs: *Actions on the handle text*.
+
 ### Fixed
 
 - The visual editor's drag switch for a light or player bar also shows when `bar.entity` names the card's own entity (the config already allowed setting then).
 - The editor hint color uses the theme's `--error-color` without a hard-coded fallback.
 - `preset:` on a settable attribute (light brightness, player volume) no longer bypasses the 0 to 100 range; it is ignored with a console warning.
+- `src/version.js` and `package-lock.json` said 1.3.5 while `package.json` said 1.4.0; the CI step `check-version` failed. All three say 1.4.0 now.
 
 ### Changed
 
+- **Visible change for all cards:** the unit of a value (`%`, `°C`) next to the number is now 2/3 of the text size with an opacity of 0.7: in the handle text, in `bar_text` with `{value}` and in counters. A unit written as plain text in a `bar_text` template does not change. Set `unit-size` and `unit-opacity` in `styles:` to get the old look. Docs: *Unit next to the value*.
 - A card with `mode: value` and `bar.attribute: brightness` (on a `light.*`) or `bar.attribute: volume_level` (on a `media_player.*`) used to be read-only and showed the raw value (0 to 255, 0 to 1). It is now a percent bar that can be set, and `min`, `max`, `step`, `unit` and `decimals` count in percent: an old `max: 1` or `max: 255` no longer fits, remove it (or set `drag: false` to keep the bar read-only).
 - Setting an attribute (light brightness, player volume): a value that is next to the one you set and lies at or beyond it, seen from the old value, counts as reached once the entity has moved (tolerance 1 point for a light, 5 for a player, whose steps of 0.05 report e.g. 55 for 53), so the bar no longer holds your value for 10 s and then jumps. A value that stops short of the target keeps the bar pending until the 10 s timeout; the handle stays on the target. An update that leaves the entity at its old value still keeps the value (arrow key steps of 1 %).
 - Setting an attribute: dragging a light to 0 % now calls `light.turn_off` instead of `light.turn_on` with `brightness_pct: 0`, which integrations treat differently. A player is never turned off by the volume bar.
@@ -36,6 +49,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Docs: which animations work with `bar.segments` (`shimmer` has no effect, `slide` moves only the handle, `fade`, `pulse` and the timer expiry pulse work).
 - The visual editor labels the `preset` field "Value profile" (German "Wertprofil") instead of "Preset" / "Vorlage", so it is not confused with the quick start templates. The YAML key `preset` is unchanged.
 - A stickshift on a `media_player` without `states` shows the media keys the player supports instead of off / on. Existing cards with this config look different; set `states:` to keep off / on. A tap on the active key does nothing by default (set `tap_action` to change it). Docs: *Media keys*.
+- Visual editor cleanup: the field "Value profile" (`preset`) shows only when the config already sets `preset` (flat or in `bar`); the YAML key works as before. The option `mode` moved from the main list into the collapsed section **Advanced** directly below the entity. For a light or player bar (settable attribute) the `min` / `max` boxes are limited to 0 to 100.
+- Quick start: the tiles Thermometer and Battery write `min`, `max`, `unit`, `decimals` and `icon` out instead of `preset:` (same look). The values are explicit: when you change the entity to an `input_number` / `number` or set `bar.attribute` afterwards, adjust or delete `min` and `max`. The picker shows the question as the label of the entity field (no second "Entity" line, no hint line); the tile Balance is named "Balance / positive-negative" (German "Balance / Positiv-Negativ"). Docs: *Quick start in the visual editor*, *Mode `state`* (hint on setting an attribute).
+- Internal: `flowBand` of the charge flow takes default arguments instead of an `undefined` placeholder; the picker button color has no hard-coded fallback. No change in look.
+- **Visible change for existing cards:** hold opens more-info where the card had no hold action of its own: state (without `hold_reverse`) and counter. Timer: more-info on double tap, hold still cancels the timer. A `hold_action` / `double_tap_action` of your own wins; `none` switches it off. Lock unchanged.
+- Timer tap waits 300 ms, so a double tap can be told apart from a single tap; start or pause runs after that delay.
+- **Visible change for all cards:** the bar is empty at its minimum and full at its maximum, in every mode, with `bar.segments` and `bar.origin`. The handle stays inside the bar: at the minimum on the start edge, at the maximum on the end edge. Before, the fill ended at the handle centre, so a piece of bar stayed filled or empty beside the handle at the ends. The scale, the target marker and the fill edge run over the whole bar; the handle centre stays inset by half a handle. Scale ticks and labels move with it.
+- **Visible change for cards with a centered `bar_text`:** the text no longer stands under the handle. It moves to the longer free part of the bar, on the side away from the handle; a text longer than that part is cut with an ellipsis. `bar_text_align` / `bar_text_valign` `start` and `end` are unchanged (the handle may still cover them there). A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text. Docs: *Text placement*.
+
+- Arrow keys on switches (`switches:`) scroll the page again; before, the card blocked them without doing anything. Enter and Space are unchanged.
+
+- Docs: the README gallery (EN and DE) shows eight more cards: battery bar (no handle, charge flow, target mark), power bar without card frame, cover with segments, charge mode as stickshift with scale, balance, volume, light brightness and media keys. The demo page has them as presets; `scripts/docs-screenshots.py --gallery` renders only these images.
+- Docs: all docs screenshots are rendered again (unit next to the value in the new look); the promo video is new, 45 s, and shows the 1.4.0 features (balance, charge flow, target mark, segments, volume and light, media keys). The demo mock now answers `light.turn_on`, `media_player.volume_set` and the media keys.
+- Tooling: ESLint ignores `.venv/`.
+
+### Removed
+
+- `handle_overhang` (never released): the option is gone and an old key in YAML is ignored without a warning. A handle larger than the bar still sticks out at its ends.
 
 ## [1.3.0] - 2026-11-24
 

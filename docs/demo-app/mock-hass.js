@@ -40,6 +40,8 @@
     "lock.front_door": entity("lock.front_door", "locked"),
     "sensor.living_room_temperature": entity("sensor.living_room_temperature", "21.4", { humidity: 48 }),
     "sensor.battery_soc": entity("sensor.battery_soc", "64"),
+    // Charging state of the battery: the demo switches it (input_select.select_next) to try the flow on the bar.
+    "input_select.battery_state": entity("input_select.battery_state", "charging", { options: ["charging", "discharging", "idle"] }),
     "input_number.target_temperature": entity("input_number.target_temperature", "21", { min: 15, max: 25, step: 0.5 }),
     "counter.guests": entity("counter.guests", "3", { minimum: 0, maximum: 10 }),
     "timer.sauna": entity("timer.sauna", "active", { duration: "0:10:00", remaining: "0:10:00", finishes_at: minutes(5) }),
@@ -48,6 +50,15 @@
     "cover.living_room": entity("cover.living_room", "open", { current_position: 70, supported_features: 15, device_class: "shutter" }),
     "sensor.cover_living_room_mode": entity("sensor.cover_living_room_mode", "auto"),
     "cover.garage_door": entity("cover.garage_door", "closed", { supported_features: 3, device_class: "garage" }),
+    // Gallery entities (generic names, no real devices): battery target, home power, charger mode, balance, light, player.
+    "sensor.battery_charge_limit": entity("sensor.battery_charge_limit", "80"),
+    "sensor.home_power": entity("sensor.home_power", "3200", { unit_of_measurement: "W" }),
+    "select.charger_mode": entity("select.charger_mode", "Solar", { options: ["Off", "Solar", "Min+Solar", "Fast"] }),
+    "input_number.balance": entity("input_number.balance", "30", { min: -100, max: 100, step: 1, unit_of_measurement: "%" }),
+    // brightness 153 of 255 = 60 %.
+    "light.ceiling": entity("light.ceiling", "on", { brightness: 153, supported_color_modes: ["brightness"] }),
+    // supported_features 20533: volume set (4), pause (1), previous (16), next (32), stop (4096), play (16384).
+    "media_player.speaker": entity("media_player.speaker", "playing", { volume_level: 0.6, supported_features: 20533 }),
     "input_datetime.festival": entity(
       "input_datetime.festival",
       new Date(Date.now() + 3 * 86400000 + 3600000).toISOString().slice(0, 19).replace("T", " "),
@@ -173,6 +184,23 @@
     else if (service === "toggle") moveCover(id, current.state === "closed" ? 100 : 0);
   }
 
+  // Light: brightness_pct sets the brightness (0..255) and switches on; turn_off / toggle change the state.
+  function lightService(current, service, data) {
+    if (service === "turn_off") return { ...current, state: "off" };
+    if (service === "toggle") return { ...current, state: current.state === "on" ? "off" : "on" };
+    const pct = data?.brightness_pct;
+    const attributes = pct === undefined ? current.attributes : { ...current.attributes, brightness: Math.round(pct * 2.55) };
+    return { ...current, state: "on", attributes };
+  }
+
+  // Player: volume_set and the media keys (play, pause, stop; previous / next keep the state).
+  function playerService(current, service, data) {
+    const states = { media_play: "playing", media_pause: "paused", media_stop: "idle", turn_off: "off", turn_on: "idle" };
+    if (service === "volume_set") return { ...current, attributes: { ...current.attributes, volume_level: data.volume_level } };
+    if (service === "media_play_pause") return { ...current, state: current.state === "playing" ? "paused" : "playing" };
+    return states[service] ? { ...current, state: states[service] } : current;
+  }
+
   function callService(domain, service, data, target) {
     document.dispatchEvent(new CustomEvent("mock-service-call", { detail: { domain, service, data, target } }));
     const id = target?.entity_id ?? data?.entity_id;
@@ -191,8 +219,15 @@
     } else if (domain === "cover") {
       coverService(id, service, data, current);
       return Promise.resolve();
+    } else if (domain === "light") {
+      next = lightService(current, service, data);
+    } else if (domain === "media_player") {
+      next = playerService(current, service, data);
     } else if (service === "select_option") {
       next = { ...current, state: data.option };
+    } else if (service === "select_next") {
+      const options = current.attributes.options ?? [];
+      if (options.length) next = { ...current, state: options[(options.indexOf(current.state) + 1) % options.length] };
     } else if (service === "set_value") {
       next = { ...current, state: String(data.value) };
     } else if (["lock", "unlock"].includes(service)) {

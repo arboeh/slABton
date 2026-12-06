@@ -10,6 +10,165 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("target.placement center", () => {
+  const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target: { entity: "input_number.goal", ...target } }).target;
+
+  it("accepts center as a placement without a warning", () => {
+    const warn = warnSpy();
+    expect(targetOf({ placement: "center" }).placement).toBe("center");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps inside as the default and takes inside and outside as before", () => {
+    const warn = warnSpy();
+    expect(targetOf({}).placement).toBe("inside");
+    expect(targetOf({ placement: "inside" }).placement).toBe("inside");
+    expect(targetOf({ placement: "outside" }).placement).toBe("outside");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("rejects a placement that is none of the three and names all of them", () => {
+    expect(() => targetOf({ placement: "middle" })).toThrow(/target\.placement "middle" \(allowed: inside, outside, center\)/);
+  });
+
+  it("has no side: a position that is set is dropped with a warning, no position gives no warning", () => {
+    const warn = warnSpy();
+    expect(targetOf({ placement: "center" }).position).toBe("start");
+    expect(warn).not.toHaveBeenCalled();
+    expect(targetOf({ placement: "center", position: "end" }).position).toBe("start");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/target\.position has no effect with target\.placement "center"/));
+  });
+
+  it("does not warn about a position that is invalid for the bar while centered: it has no meaning there", () => {
+    const warn = warnSpy();
+    targetOf({ placement: "center", position: "left" });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/has no effect/));
+  });
+
+  it("still resolves the position of the edge placements", () => {
+    expect(targetOf({ placement: "inside", position: "end" }).position).toBe("end");
+    expect(targetOf({ placement: "outside" }).position).toBe("start");
+  });
+});
+
+describe("card frame (card_frame)", () => {
+  it("keeps the frame without the option", () => {
+    expect(normalizeConfig(base).card_frame).toBe(true);
+    expect(normalizeConfig({ ...base, card_frame: null }).card_frame).toBe(true);
+    expect(normalizeConfig({ ...base, card_frame: "" }).card_frame).toBe(true);
+  });
+
+  it("takes true and false", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, card_frame: true }).card_frame).toBe(true);
+    expect(normalizeConfig({ ...base, card_frame: false }).card_frame).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns about anything but a boolean and keeps the frame", () => {
+    const warn = warnSpy();
+    for (const value of ["no", 0, 1, {}, []]) {
+      expect(normalizeConfig({ ...base, card_frame: value }).card_frame).toBe(true);
+    }
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/card_frame must be true or false/));
+  });
+});
+
+describe("unit marks in texts", () => {
+  it("removes unit marks from bar_text and timer.info", () => {
+    const config = normalizeConfig({ ...base, bar_text: "ab {value}" });
+    expect(config.bar_text).toBe("ab {value}");
+    const timer = normalizeConfig({ type: "custom:slabton-card", entity: "timer.t", timer: { info: "xy" } });
+    expect(timer.timer.info).toBe("xy");
+  });
+
+  it("keeps a bar_text that is only marks out of the config", () => {
+    expect(normalizeConfig({ ...base, bar_text: "" }).bar_text).toBeNull();
+  });
+});
+
+describe("bar text placement (bar_text_align, bar_text_valign)", () => {
+  const textBase = { ...base, bar_text: "Hello" };
+
+  it("centers the text without options, like before", () => {
+    const config = normalizeConfig(textBase);
+    expect(config.bar_text_align).toBe("center");
+    expect(config.bar_text_valign).toBe("center");
+  });
+
+  it("takes start, center and end for both axes", () => {
+    for (const place of ["start", "center", "end"]) {
+      const config = normalizeConfig({ ...textBase, bar_text_align: place, bar_text_valign: place });
+      expect(config.bar_text_align).toBe(place);
+      expect(config.bar_text_valign).toBe(place);
+    }
+  });
+
+  it("rejects an unknown placement like every other enum", () => {
+    expect(() => normalizeConfig({ ...textBase, bar_text_align: "left" })).toThrow(/bar_text_align/);
+    expect(() => normalizeConfig({ ...textBase, bar_text_valign: "top" })).toThrow(/bar_text_valign/);
+  });
+
+  it("takes bar_text_halign as alias of bar_text_align; bar_text_align wins when both are set", () => {
+    expect(normalizeConfig({ ...textBase, bar_text_halign: "end" }).bar_text_align).toBe("end");
+    expect(normalizeConfig({ ...textBase, bar_text_halign: "end", bar_text_align: "start" }).bar_text_align).toBe("start");
+  });
+});
+
+describe("handle text position (handle_text_position)", () => {
+  const valueText = { ...valueBase, handle_content: "text" };
+
+  it("keeps the text inside the handle without the option", () => {
+    expect(normalizeConfig(valueText).handle_text_position).toBe("inside");
+    expect(normalizeConfig(base).handle_text_position).toBe("inside");
+  });
+
+  it("moves the text outside for handle_content text and position, and for the value mode default", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueText, handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueBase, handle_content: "position", handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueBase, handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("ignores outside with a warning when the handle shows no text", () => {
+    const warn = warnSpy();
+    for (const handle_content of ["icon", "none"]) {
+      expect(normalizeConfig({ ...valueBase, handle_content, handle_text_position: "outside" }).handle_text_position).toBe("inside");
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0][0]).toContain("handle_text_position");
+  });
+
+  it("ignores outside with a warning for the analog clock (the dial replaces the text)", () => {
+    const warn = warnSpy();
+    const clock = { type: "custom:slabton-card", mode: "clock", clock: { display: "analog" }, thickness: 60, handle_size: 80, handle_text_position: "outside" };
+    expect(normalizeConfig(clock).handle_text_position).toBe("inside");
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("rejects an unknown position", () => {
+    expect(() => normalizeConfig({ ...valueText, handle_text_position: "above" })).toThrow(/handle_text_position/);
+  });
+
+  it("takes outside-fixed like outside: it needs a text in the handle, else it is ignored with a warning", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueText, handle_text_position: "outside-fixed" }).handle_text_position).toBe("outside-fixed");
+    expect(warn).not.toHaveBeenCalled();
+    expect(normalizeConfig({ ...valueBase, handle_content: "icon", handle_text_position: "outside-fixed" }).handle_text_position).toBe("inside");
+    expect(warn.mock.calls[0][0]).toContain("outside-fixed");
+  });
+
+  it("places a fixed text at the end by default and accepts start, center and end", () => {
+    expect(normalizeConfig(valueText).handle_text_align).toBe("end");
+    for (const align of ["start", "center", "end"]) {
+      expect(normalizeConfig({ ...valueText, handle_text_position: "outside-fixed", handle_text_align: align }).handle_text_align).toBe(align);
+    }
+    expect(() => normalizeConfig({ ...valueText, handle_text_align: "middle" })).toThrow(/handle_text_align/);
+  });
+});
+
 describe("stickshift on a media player (media keys)", () => {
   const playerBase = { type: "custom:slabton-card", entity: "media_player.tv", mode: "state", stickshift: true };
 
@@ -1122,6 +1281,7 @@ describe("text block", () => {
     info: { font_size: null, color: null },
     button: { font_size: null, color: null },
     scale: { font_size: null, color: null },
+    handle_label: { font_size: null, color: null },
   };
 
   it("defaults every value to null without text:", () => {
@@ -1138,6 +1298,7 @@ describe("text block", () => {
         info: { font_size: 11, color: "grey" },
         button: { font_size: 18, color: "white" },
         scale: { font_size: 9, color: "#888" },
+        handle_label: { font_size: 11, color: "teal" },
       },
     });
     expect(c.text).toEqual({
@@ -1146,6 +1307,7 @@ describe("text block", () => {
       info: { font_size: 11, color: "grey" },
       button: { font_size: 18, color: "white" },
       scale: { font_size: 9, color: "#888" },
+      handle_label: { font_size: 11, color: "teal" },
     });
   });
 
@@ -1226,6 +1388,96 @@ describe("text block", () => {
       expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.header\.icon_color/));
     },
   );
+});
+
+describe("bar.charging_entity", () => {
+  const sensor = { ...base, entity: "sensor.soc", mode: "value" };
+  const chargingOf = (bar, extra = {}) => normalizeConfig({ ...sensor, ...extra, bar }).bar_charging_entity;
+
+  it("is null without the option, in every mode, and raises no warning", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig(sensor).bar_charging_entity).toBeNull();
+    expect(normalizeConfig(base).bar_charging_entity).toBeNull();
+    expect(normalizeConfig({ ...sensor, bar: { origin: "center" } }).bar_charging_entity).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps a valid entity in the value mode without a warning", () => {
+    const warn = warnSpy();
+    expect(chargingOf({ charging_entity: "binary_sensor.battery_charging" })).toBe("binary_sensor.battery_charging");
+    expect(chargingOf({ charging_entity: "sensor.phone_battery_state" })).toBe("sensor.phone_battery_state");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps it for a bar that measures a separate entity, whatever the mode of the card is", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, bar: { entity: "sensor.soc", charging_entity: "binary_sensor.charging" } });
+    expect(config.mode).toBe("state");
+    expect(config.bar_charging_entity).toBe("binary_sensor.charging");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps it for a settable attribute bar (the light brightness is a value bar in the value mode)", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      type: "custom:slabton-card", entity: "light.lamp", mode: "value", bar: { attribute: "brightness", charging_entity: "binary_sensor.c" },
+    });
+    expect(config.bar_charging_entity).toBe("binary_sensor.c");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([[undefined], [null], [""]])("treats %j as not set, without a warning", (value) => {
+    const warn = warnSpy();
+    expect(chargingOf({ charging_entity: value })).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([["charging"], ["binary_sensor."], [".charging"], ["Binary_Sensor.Charging"], ["binary sensor.charging"], ["a.b.c"], [5], [true], [false], [{}], [["a.b"]]])(
+    "ignores the unusable value %j with a warning",
+    (value) => {
+      const warn = warnSpy();
+      expect(chargingOf({ charging_entity: value })).toBeNull();
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity must look like "domain\.object_id"/));
+    },
+  );
+
+  it("warns and ignores it in a mode without a value bar", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, bar: { charging_entity: "binary_sensor.charging" } });
+    expect(config.mode).toBe("state");
+    expect(config.bar_charging_entity).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity needs the value mode or bar\.entity and was ignored/));
+    for (const mode of ["lock", "counter", "timer"]) {
+      expect(normalizeConfig({ ...base, mode, bar: { charging_entity: "binary_sensor.charging" } }).bar_charging_entity, mode).toBeNull();
+    }
+  });
+
+  it("warns and ignores it together with a stickshift", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      ...base, states: ["off", "auto"], stickshift: true, bar: { entity: "sensor.soc", charging_entity: "binary_sensor.charging" },
+    });
+    expect(config.stickshift).not.toBeNull();
+    expect(config.bar_charging_entity).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.charging_entity cannot be combined with stickshift and was ignored/));
+  });
+
+  it("leaves the other bar options as they are", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      ...sensor, bar: { charging_entity: "binary_sensor.charging", origin: "center", segments: 4 },
+    });
+    expect(config.bar_charging_entity).toBe("binary_sensor.charging");
+    expect(config.bar_origin).toBe("center");
+    expect(config.bar_segments).toMatchObject({ count: 4 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not mutate the input", () => {
+    const raw = { ...sensor, bar: { charging_entity: "binary_sensor.charging" } };
+    normalizeConfig(raw);
+    expect(raw.bar).toEqual({ charging_entity: "binary_sensor.charging" });
+  });
 });
 
 describe("bar_state_color", () => {
@@ -1592,5 +1844,211 @@ describe("settable attribute (light brightness, player volume)", () => {
     expect(normalizeConfig({ entity: "sensor.x" })).toMatchObject({ settable_attribute: null, step: null });
     expect(normalizeConfig({ entity: "number.x" }).step).toBeNull();
     expect(normalizeConfig({ entity: "cover.x" })).toMatchObject({ settable_attribute: null, step: null, unit: "%" });
+  });
+});
+
+describe("handle_shape none (bar without a visible handle)", () => {
+  const noneBase = { ...valueBase, handle_shape: "none" };
+
+  it("accepts none and turns the drag off: a display only", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig(noneBase);
+    expect(config.handle_shape).toBe("none");
+    expect(config.drag).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the drag option of a round handle", () => {
+    expect(normalizeConfig({ ...valueBase, handle_shape: "round", entity: "input_number.v" }).drag).toBe(true);
+  });
+
+  it("is ignored with a stickshift: the points need the handle", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, mode: "state", handle_shape: "none", stickshift: true, states: ["off", "on"] });
+    expect(config.handle_shape).toBe("round");
+    expect(config.stickshift).not.toBeNull();
+    expect(warn.mock.calls.some((call) => call[0].includes("handle_shape"))).toBe(true);
+  });
+
+  it("is ignored with handle_position switch: the switches sit under the handle", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...noneBase, handle_position: "switch" });
+    expect(config.handle_shape).toBe("round");
+    expect(warn.mock.calls.some((call) => call[0].includes("handle_shape"))).toBe(true);
+  });
+
+  it("stays out of the stickshift point shapes: a point must be visible", () => {
+    expect(() => normalizeConfig({ ...base, mode: "state", stickshift: { shape: "none" }, states: ["off", "on"] })).toThrow("stickshift.shape");
+  });
+});
+
+describe("target (read-only second value on the bar)", () => {
+  const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target }).target;
+
+  it("is null without the option", () => {
+    expect(normalizeConfig(valueBase).target).toBeNull();
+    expect(targetOf(false)).toBeNull();
+  });
+
+  it("takes entity, attribute, color and size", () => {
+    expect(targetOf({ entity: "input_number.goal" })).toEqual({
+      entity: "input_number.goal", attribute: null, placement: "inside", position: "start", color: null, size: null,
+    });
+    expect(targetOf({ entity: "climate.room", attribute: "temperature", color: "red", size: 18 })).toEqual({
+      entity: "climate.room", attribute: "temperature", placement: "inside", position: "start", color: "red", size: 18,
+    });
+  });
+
+  it("limits the size and drops an unsafe color with a warning", () => {
+    const warn = warnSpy();
+    expect(targetOf({ entity: "input_number.goal", size: 500 }).size).toBeLessThanOrEqual(60);
+    expect(targetOf({ entity: "input_number.goal", color: "red; background: url(x)" }).color).toBeNull();
+    expect(warn.mock.calls.some((call) => call[0].includes("target.color"))).toBe(true);
+  });
+
+  it("warns and gives null without an entity", () => {
+    const warn = warnSpy();
+    expect(targetOf({ attribute: "temperature" })).toBeNull();
+    expect(warn.mock.calls[0][0]).toContain("target");
+  });
+
+  it("rejects an entity that is no entity id", () => {
+    expect(() => targetOf({ entity: "goal" })).toThrow("target.entity");
+  });
+
+  it("rejects a value that is no map", () => {
+    expect(() => targetOf("input_number.goal")).toThrow("target");
+  });
+
+  it("warns about unknown options", () => {
+    const warn = warnSpy();
+    targetOf({ entity: "input_number.goal", shape: "x" });
+    expect(warn.mock.calls.some((call) => call[0].includes("target.shape"))).toBe(true);
+  });
+
+  it("is ignored outside the value mode", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, mode: "state", target: { entity: "input_number.goal" } });
+    expect(config.target).toBeNull();
+    expect(warn.mock.calls.some((call) => call[0].includes("target"))).toBe(true);
+  });
+});
+
+describe("target placement and position (edge tick like the scale)", () => {
+  const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target }).target;
+  const goal = { entity: "input_number.goal" };
+
+  it("defaults to inside, on the start side without a scale", () => {
+    expect(targetOf(goal)).toMatchObject({ placement: "inside", position: "start" });
+  });
+
+  it("stands opposite the scale: the default scale position is end, so the mark takes the start side", () => {
+    expect(targetOf(goal, { scale: true }).position).toBe("start");
+    expect(targetOf(goal, { scale: { position: "end" } }).position).toBe("start");
+    expect(targetOf(goal, { scale: { position: "start" } }).position).toBe("end");
+    expect(targetOf(goal, { scale: { position: "center" } }).position).toBe("start");
+  });
+
+  it("takes placement outside and an explicit side over the scale", () => {
+    expect(targetOf({ ...goal, placement: "outside", position: "end" })).toMatchObject({ placement: "outside", position: "end" });
+    expect(targetOf({ ...goal, position: "end" }, { scale: { position: "start" } }).position).toBe("end");
+  });
+
+  it("accepts top/bottom on a horizontal and left/right on a vertical bar", () => {
+    expect(targetOf({ ...goal, position: "bottom" }).position).toBe("end");
+    expect(targetOf({ ...goal, position: "right" }, { orientation: "vertical" }).position).toBe("end");
+    expect(targetOf({ ...goal, position: "left" }, { orientation: "vertical" }).position).toBe("start");
+  });
+
+  it("warns about a side that does not fit the orientation and falls back to the default", () => {
+    const warn = warnSpy();
+    expect(targetOf({ ...goal, position: "left" }).position).toBe("start");
+    expect(warn.mock.calls.some((call) => call[0].includes("target.position"))).toBe(true);
+  });
+
+  it("rejects an unknown placement", () => {
+    expect(() => targetOf({ ...goal, placement: "above" })).toThrow("target.placement");
+  });
+});
+
+describe("actions on the handle text outside the bar", () => {
+  const outside = { ...valueBase, handle_content: "text", handle_text_position: "outside" };
+  const textActionsOf = (extra) => normalizeConfig({ ...outside, ...extra }).handle_text_actions;
+  const more = { action: "more-info" };
+
+  it("is null without one of the three keys and gives no warning", () => {
+    const warn = warnSpy();
+    expect(textActionsOf({})).toBeNull();
+    expect(normalizeConfig({ ...valueBase }).handle_text_actions).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the tap, double tap and hold action of the text, only those that are set", () => {
+    const actions = textActionsOf({
+      handle_text_tap_action: more,
+      handle_text_hold_action: { action: "navigate", navigation_path: "/lovelace/klima" },
+    });
+    expect(actions).toEqual({
+      tap: { action: "more-info" },
+      hold: { action: "navigate", navigation_path: "/lovelace/klima" },
+    });
+    expect(actions.double_tap).toBeUndefined();
+  });
+
+  it("takes a double tap action alone", () => {
+    expect(textActionsOf({ handle_text_double_tap_action: { action: "toggle" } })).toEqual({ double_tap: { action: "toggle" } });
+  });
+
+  it("works with outside-fixed, too", () => {
+    expect(textActionsOf({ handle_text_position: "outside-fixed", handle_text_tap_action: more })).toEqual({ tap: more });
+  });
+
+  it("counts the action none as not set", () => {
+    const warn = warnSpy();
+    expect(textActionsOf({ handle_text_tap_action: { action: "none" } })).toBeNull();
+    expect(textActionsOf({ handle_text_tap_action: { action: "none" }, handle_text_hold_action: more })).toEqual({ hold: more });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("checks an action like tap_action and names the key in the error", () => {
+    expect(() => textActionsOf({ handle_text_tap_action: { action: "fly" } })).toThrow(/handle_text_tap_action\.action "fly"/);
+    expect(() => textActionsOf({ handle_text_hold_action: { action: "navigate", navigation_path: "x" } })).toThrow(/handle_text_hold_action\.navigation_path/);
+    expect(() => textActionsOf({ handle_text_double_tap_action: "toggle" })).toThrow(/handle_text_double_tap_action needs an "action"/);
+  });
+
+  it("warns and gives null while the text stays inside the handle", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, handle_content: "text", handle_text_tap_action: more, handle_text_hold_action: more });
+    expect(config.handle_text_actions).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/handle_text_tap_action, handle_text_hold_action/);
+    expect(warn.mock.calls[0][0]).toMatch(/"outside" or "outside-fixed"/);
+  });
+
+  it("warns, too, when the text fell back to inside (no text in the handle)", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, handle_content: "icon", handle_text_position: "outside", handle_text_tap_action: more });
+    expect(config.handle_text_position).toBe("inside");
+    expect(config.handle_text_actions).toBeNull();
+    expect(warn.mock.calls.some((call) => /handle_text_tap_action/.test(call[0]))).toBe(true);
+  });
+
+  it("does not warn about an action none while the text is inside", () => {
+    const warn = warnSpy();
+    normalizeConfig({ ...valueBase, handle_content: "text", handle_text_tap_action: { action: "none" } });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not change the other actions of the card", () => {
+    const config = normalizeConfig({ ...outside, handle_text_tap_action: more });
+    expect(config.tap_action).toBeUndefined();
+    expect(config.hold_action).toBeUndefined();
+  });
+
+  it("does not change the input", () => {
+    const raw = { ...outside, handle_text_tap_action: { ...more } };
+    const copy = JSON.parse(JSON.stringify(raw));
+    normalizeConfig(raw);
+    expect(raw).toEqual(copy);
   });
 });

@@ -9,6 +9,156 @@ if (!customElements.get("slabton-card-editor")) customElements.define("slabton-c
 
 const names = (schema) => schema.flatMap((item) => (item.schema ? names(item.schema) : [item.name]));
 
+describe("text placement fields", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const fieldOf = (config, name) => flat(buildSchema(config)).find((item) => item.name === name);
+
+  it("shows the bar text placement only with a bar text, right after it", () => {
+    expect(names(buildSchema({ entity: "sensor.a" }))).not.toContain("bar_text_align");
+    expect(names(buildSchema({ entity: "sensor.a", bar_text: "" }))).not.toContain("bar_text_valign");
+    const all = names(buildSchema({ entity: "sensor.a", bar_text: "Hi" }));
+    expect(all.indexOf("bar_text_align")).toBe(all.indexOf("bar_text") + 1);
+    expect(all.indexOf("bar_text_valign")).toBe(all.indexOf("bar_text") + 2);
+  });
+
+  it("offers start, center and end for both axes", () => {
+    for (const name of ["bar_text_align", "bar_text_valign"]) {
+      const field = fieldOf({ entity: "sensor.a", bar_text: "Hi" }, name);
+      expect(field.selector.select.options.map((o) => o.value), name).toEqual(["start", "center", "end"]);
+    }
+  });
+
+  it("shows handle_text_position only while the handle shows a text", () => {
+    // The value mode shows a text by default, the state mode an icon.
+    expect(fieldOf({ entity: "sensor.a" }, "handle_text_position")).toBeDefined();
+    expect(fieldOf({ entity: "input_select.a" }, "handle_text_position")).toBeUndefined();
+    expect(fieldOf({ entity: "input_select.a", handle_content: "text" }, "handle_text_position")).toBeDefined();
+    expect(fieldOf({ entity: "input_select.a", handle_content: "position" }, "handle_text_position")).toBeDefined();
+    expect(fieldOf({ entity: "sensor.a", handle_content: "icon" }, "handle_text_position")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_content: "none" }, "handle_text_position")).toBeUndefined();
+    expect(fieldOf({ clock: { display: "analog" }, handle_content: "text" }, "handle_text_position")).toBeUndefined();
+  });
+
+  it("shows handle_text_align only for outside-fixed, right after handle_text_position", () => {
+    expect(fieldOf({ entity: "sensor.a" }, "handle_text_align")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_text_position: "outside" }, "handle_text_align")).toBeUndefined();
+    const fixed = { entity: "sensor.a", handle_text_position: "outside-fixed" };
+    const layout = names(buildSchema(fixed));
+    expect(layout.indexOf("handle_text_align")).toBe(layout.indexOf("handle_text_position") + 1);
+    expect(fieldOf(fixed, "handle_text_align").selector.select.options.map((o) => o.value)).toEqual(["start", "center", "end"]);
+  });
+
+  it("puts handle_text_position after handle_content and offers inside and outside", () => {
+    const layout = names(buildSchema({ entity: "sensor.a" }));
+    expect(layout.indexOf("handle_text_position")).toBe(layout.indexOf("handle_content") + 1);
+    const field = fieldOf({ entity: "sensor.a" }, "handle_text_position");
+    expect(field.selector.select.options.map((o) => o.value)).toEqual(["inside", "outside", "outside-fixed"]);
+  });
+});
+
+describe("target placement field", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const targetField = (config, labelKey) => flat(buildSchema(config)).find((item) => item.labelKey === labelKey);
+  const sensor = { entity: "sensor.a", mode: "value" };
+
+  it("offers inside, outside and center", () => {
+    const field = targetField(sensor, "editor.target_placement");
+    expect(field.selector.select.options.map((o) => o.value)).toEqual(["inside", "outside", "center"]);
+  });
+
+  it("shows the side of the bar for the edge placements and leaves it out for center", () => {
+    expect(targetField(sensor, "editor.target_position")).toBeDefined();
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "inside" } }, "editor.target_position")).toBeDefined();
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "outside" } }, "editor.target_position")).toBeDefined();
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "center" } }, "editor.target_position")).toBeUndefined();
+  });
+
+  it("keeps the placement field itself for center, so the choice can be changed back", () => {
+    expect(targetField({ ...sensor, target: { entity: "input_number.g", placement: "center" } }, "editor.target_placement")).toBeDefined();
+  });
+
+  it("copes with a target that is not a map", () => {
+    expect(targetField({ ...sensor, target: "x" }, "editor.target_position")).toBeDefined();
+  });
+});
+
+describe("card frame switch (card_frame)", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+
+  /** An editor that holds `config`; `change` feeds `ha-form`'s echo to the handler. `el._form.data` is what the form shows. */
+  function editorFor(config) {
+    const el = document.createElement("slabton-card-editor");
+    el.setConfig(config);
+    el._form = {};
+    const events = [];
+    el.addEventListener("config-changed", (e) => events.push(e.detail.config));
+    const change = (value) => el._onChanged({ stopPropagation() {}, detail: { value } });
+    return { el, events, change };
+  }
+
+  it("offers a boolean no_frame switch in the layout section, for every mode", () => {
+    for (const entity of ["sensor.a", "input_select.a", "lock.a", "counter.a", "timer.a"]) {
+      const field = flat(buildSchema({ entity })).find((item) => item.name === "no_frame");
+      expect(field, entity).toBeDefined();
+      expect(field.selector).toEqual({ boolean: {} });
+    }
+    expect(names(buildSchema({ entity: "sensor.a" }))).toContain("no_frame");
+    expect(names(buildSchema({ mode: "clock" }))).toContain("no_frame");
+  });
+
+  it("labels the switch in both languages", () => {
+    for (const lang of ["en", "de"]) expect(t(lang, "editor.no_frame")).not.toBe("editor.no_frame");
+  });
+
+  it("leaves the form data alone while the frame is on, and shows the switch on for card_frame: false", () => {
+    const { el, change } = editorFor({ entity: "sensor.a" });
+    change({ entity: "sensor.a", thickness: 60 });
+    expect(el._form.data).toEqual({ entity: "sensor.a", thickness: 60 });
+    change({ entity: "sensor.a", thickness: 60, no_frame: true });
+    expect(el._form.data).toEqual({ entity: "sensor.a", thickness: 60, no_frame: true });
+    expect("card_frame" in el._form.data).toBe(false);
+  });
+
+  it("stores card_frame false for the switch on, and keeps the other options", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", thickness: 60 });
+    change({ entity: "sensor.a", thickness: 60, no_frame: true });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", thickness: 60, card_frame: false });
+  });
+
+  it("stores nothing for the switch off: card_frame goes back to its default", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", card_frame: false });
+    change({ entity: "sensor.a", no_frame: false });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a" });
+    expect("card_frame" in events.at(-1)).toBe(false);
+  });
+
+  it("keeps card_frame false when another field changes and the form echoes the switch on", () => {
+    const { el, events, change } = editorFor({ entity: "sensor.a", card_frame: false });
+    expect(el._config.card_frame).toBe(false);
+    change({ entity: "sensor.a", no_frame: true, thickness: 60 });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", thickness: 60, card_frame: false });
+  });
+
+  it("leaves a stored card_frame false alone when the form sends no switch at all", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", card_frame: false });
+    change({ entity: "sensor.a", thickness: 60 });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", thickness: 60, card_frame: false });
+  });
+
+  it("keeps an explicit card_frame true of the YAML", () => {
+    const { events, change } = editorFor({ entity: "sensor.a", card_frame: true });
+    change({ entity: "sensor.a", card_frame: true, thickness: 60 });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", card_frame: true, thickness: 60 });
+  });
+
+  it("never lets the form-only key into the stored config", () => {
+    const { events, change } = editorFor({ entity: "sensor.a" });
+    change({ entity: "sensor.a", no_frame: true });
+    change({ entity: "sensor.a", no_frame: false });
+    for (const config of events) expect("no_frame" in config).toBe(false);
+  });
+});
+
 describe("scale labels placement", () => {
   const scaleSection = (config) => buildSchema(config).find((item) => item.name === "scale");
 
@@ -114,6 +264,34 @@ describe("bar.segments survive the form", () => {
     expect(events.at(-1).bar).toEqual({ origin: "center" });
     const barSection = buildSchema(config).find((item) => item.name === "bar");
     expect(JSON.stringify(barSection)).toContain('"origin"');
+  });
+
+  it("offers an entity field for bar.charging_entity, keeps it, and drops it when it is cleared", () => {
+    const config = { entity: "sensor.soc", mode: "value", bar: { charging_entity: "binary_sensor.charging" } };
+    const { events, change } = editorFor(config);
+    const barSection = buildSchema(config).find((item) => item.name === "bar");
+    expect(barSection.schema.find((item) => item.name === "charging_entity")).toEqual({
+      name: "charging_entity", labelKey: "editor.bar_charging_entity", selector: { entity: {} },
+    });
+    change({ ...config, thickness: 48 });
+    expect(events.at(-1).bar).toEqual({ charging_entity: "binary_sensor.charging" });
+    change({ ...config, bar: { charging_entity: "sensor.phone_battery_state" } });
+    expect(events.at(-1).bar).toEqual({ charging_entity: "sensor.phone_battery_state" });
+    change({ ...config, bar: { charging_entity: "" } });
+    expect(events.at(-1).bar).toBeUndefined();
+  });
+
+  it("keeps bar.charging_entity next to the origin and the segments", () => {
+    const config = { entity: "sensor.soc", mode: "value", bar: { charging_entity: "binary_sensor.charging", origin: "center", segments: 5 } };
+    const { events, change } = editorFor(config);
+    change({ ...config, thickness: 56 });
+    expect(events.at(-1).bar).toEqual({ charging_entity: "binary_sensor.charging", origin: "center", segments: 5 });
+  });
+
+  it("labels the charging entity field in both languages", () => {
+    for (const lang of ["en", "de"]) {
+      expect(t(lang, "editor.bar_charging_entity")).not.toBe("editor.bar_charging_entity");
+    }
   });
 
   it("keeps mode and bar.attribute of a light bar when another field changes", () => {
@@ -235,7 +413,7 @@ describe("buildSchema", () => {
   });
 
   it("shows value fields for sensors and honors an explicit mode", () => {
-    expect(names(buildSchema({ entity: "sensor.a" }))).toEqual(expect.arrayContaining(["preset", "min", "max", "unit", "decimals"]));
+    expect(names(buildSchema({ entity: "sensor.a" }))).toEqual(expect.arrayContaining(["min", "max", "unit", "decimals"]));
     expect(names(buildSchema({ entity: "sensor.a", mode: "lock" }))).toContain("swipe_threshold");
   });
 
@@ -331,10 +509,47 @@ describe("buildSchema", () => {
     }
   });
 
+  it("shows the value profile only where the config still sets it", () => {
+    const flat = (config) => buildSchema(config).some((item) => item.name === "preset");
+    const inBar = (config) => buildSchema(config).find((item) => item.name === "bar").schema.some((item) => item.name === "preset");
+    expect(flat({ entity: "sensor.a" })).toBe(false);
+    expect(inBar({ entity: "sensor.a" })).toBe(false);
+    expect(flat({ entity: "sensor.a", preset: "soc" })).toBe(true);
+    expect(inBar({ entity: "sensor.a", preset: "soc" })).toBe(false);
+    expect(inBar({ entity: "sensor.a", bar: { preset: "energy" } })).toBe(true);
+    expect(flat({ entity: "sensor.a", bar: { preset: "energy" } })).toBe(false);
+    expect(flat({ entity: "sensor.a", preset: "none" })).toBe(true);
+    expect(flat({ entity: "sensor.a", preset: "" })).toBe(false);
+  });
+
+  it("keeps the mode out of the main list: it sits in the Advanced section", () => {
+    const schema = buildSchema({ entity: "sensor.a" });
+    expect(schema.some((item) => item.name === "mode")).toBe(false);
+    const advanced = schema.find((item) => item.type === "expandable" && item.title === "Advanced");
+    expect(advanced.name).toBe("");
+    expect(advanced.schema.map((item) => item.name)).toEqual(["mode"]);
+  });
+
+  it("limits min and max to 0..100 for a light or player bar, flat and in bar", () => {
+    const range = (config, where) => {
+      const fields = where === "bar" ? buildSchema(config).find((item) => item.name === "bar").schema : buildSchema(config);
+      const grid = fields.find((item) => item.type === "grid" && item.schema.some((field) => field.name === "min"));
+      return grid.schema.filter((field) => field.name === "min" || field.name === "max").map((field) => field.selector.number);
+    };
+    const light = { entity: "light.lamp", mode: "value", bar: { attribute: "brightness" } };
+    for (const where of ["flat", "bar"]) {
+      for (const limit of range(light, where)) expect(limit).toMatchObject({ min: 0, max: 100 });
+      for (const limit of range({ ...light, entity: "media_player.tv", bar: { attribute: "volume_level" } }, where)) expect(limit).toMatchObject({ min: 0, max: 100 });
+      for (const limit of range({ entity: "sensor.a", mode: "value" }, where)) expect(limit).toMatchObject({ min: -1e9, max: 1e9 });
+    }
+    // a separate bar entity is no settable attribute: the wide range stays
+    for (const limit of range({ ...light, bar: { entity: "light.other", attribute: "brightness" } }, "flat")) expect(limit).toMatchObject({ min: -1e9 });
+  });
+
   it("translates section titles", () => {
     const titles = (lang) => buildSchema({ entity: "switch.a" }, lang).filter((i) => i.type === "expandable").map((i) => i.title);
-    expect(titles("en")).toEqual(["Bar value", "Layout", "Colors", "Scale", "Appearance", "Actions"]);
-    expect(titles("de")).toEqual(["Balkenwert", "Layout", "Farben", "Skala", "Darstellung", "Aktionen"]);
+    expect(titles("en")).toEqual(["Advanced", "Bar value", "Layout", "Colors", "Scale", "Appearance", "Actions"]);
+    expect(titles("de")).toEqual(["Erweitert", "Balkenwert", "Layout", "Farben", "Skala", "Darstellung", "Aktionen"]);
   });
 
   it("offers the scale fields in every mode", () => {
@@ -378,10 +593,10 @@ describe("buildSchema", () => {
   it("offers font size and color per text area, the icon color only in the header", () => {
     const appearance = buildSchema({ entity: "switch.a" }).find((item) => item.name === "text");
     expect(appearance.type).toBe("expandable");
-    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale"]);
+    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale", "handle_label"]);
     const fields = (area) => appearance.schema.find((item) => item.name === area).schema.map((f) => f.name);
     expect(fields("header")).toEqual(["font_size", "color", "font_weight", "icon_color"]);
-    for (const area of ["bar", "info", "button", "scale"]) expect(fields(area)).toEqual(["font_size", "color"]);
+    for (const area of ["bar", "info", "button", "scale", "handle_label"]) expect(fields(area)).toEqual(["font_size", "color"]);
   });
 
   it("limits the font size like the config does", () => {
@@ -523,12 +738,12 @@ describe("SlabtonCardEditor", () => {
     };
     expect(labelsOf("en")).toEqual({
       section: "Appearance",
-      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels"],
+      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels", "Handle text outside the bar"],
       fields: ["Font size in px", "Color", "Font weight (number, bold or var(...))", "Icon color"],
     });
     expect(labelsOf("de")).toEqual({
       section: "Darstellung",
-      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung"],
+      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung", "Griff-Text außerhalb der Bar"],
       fields: ["Schriftgröße in px", "Farbe", "Schriftstärke (Zahl, bold oder var(...))", "Symbolfarbe"],
     });
   });
@@ -842,11 +1057,16 @@ describe("SlabtonCardEditor", () => {
 describe("bar_state_color switch", () => {
   const layoutSection = () => buildSchema({ entity: "input_select.a" }).find((item) => item.title === "Layout");
 
-  it("is a boolean field in the layout section, right after handle_overhang", () => {
+  it("is a boolean field in the layout section, right after handle_position", () => {
     const fields = layoutSection().schema.map((item) => item.name);
-    expect(fields.indexOf("bar_state_color")).toBe(fields.indexOf("handle_overhang") + 1);
+    expect(fields.indexOf("bar_state_color")).toBe(fields.indexOf("handle_position") + 1);
     const field = layoutSection().schema.find((item) => item.name === "bar_state_color");
     expect(field.selector).toEqual({ boolean: {} });
+  });
+
+  it("no longer offers the removed handle_overhang switch, nor a label for it", () => {
+    expect(layoutSection().schema.map((item) => item.name)).not.toContain("handle_overhang");
+    for (const lang of ["en", "de"]) expect(t(lang, "editor.handle_overhang")).toBe("editor.handle_overhang");
   });
 
   it("has a label in English and German", () => {
@@ -854,7 +1074,7 @@ describe("bar_state_color switch", () => {
     expect(t("de", "editor.bar_state_color")).toBe("Ganze Bar in der Zustandsfarbe");
   });
 
-  it("stores the switch as given, on and off (like handle_overhang)", () => {
+  it("stores the switch as given, on and off", () => {
     const el = document.createElement("slabton-card-editor");
     el.setConfig({ entity: "input_select.a" });
     el._form = {};
@@ -883,5 +1103,56 @@ describe("bar attribute field", () => {
 
   it("hides drag for a bar with an attribute", () => {
     expect(names(buildSchema({ entity: "input_number.a", bar: { attribute: "x" } }))).not.toContain("drag");
+  });
+});
+
+describe("target section and handle shape none in the editor", () => {
+  const section = (config) => buildSchema(config).find((item) => item.name === "target");
+
+  it("offers entity, attribute, placement and side of the target in the value mode", () => {
+    const target = section({ entity: "sensor.x", mode: "value" });
+    expect(target).toBeDefined();
+    expect(target.schema.map((f) => f.name)).toEqual(["entity", "attribute", "placement", "position"]);
+    expect(target.schema[0].selector).toEqual({ entity: {} });
+  });
+
+  it("has no target section in the other modes", () => {
+    expect(section({ entity: "input_select.mode", mode: "state" })).toBeUndefined();
+    expect(section({ entity: "sensor.x", mode: "counter" })).toBeUndefined();
+  });
+
+  it("offers none among the handle shapes, but not among the stickshift points", () => {
+    const layout = buildSchema({ entity: "sensor.x", mode: "value" }).flatMap((item) => item.schema ?? [item]).find((f) => f.name === "handle_shape");
+    expect(layout.selector.select.options.map((o) => o.value ?? o)).toContain("none");
+    const sx = buildSchema({ entity: "input_select.mode", mode: "state", stickshift: true }).find((item) => item.name === "stickshift");
+    const shape = sx.schema.find((f) => f.name === "shape");
+    expect(shape.selector.select.options.map((o) => o.value ?? o)).not.toContain("none");
+  });
+
+  it("drops a target the form cleared", () => {
+    expect(cleanConfig({ entity: "sensor.x", target: { entity: "", attribute: undefined } })).toEqual({ entity: "sensor.x" });
+    expect(cleanConfig({ entity: "sensor.x", target: { entity: "input_number.goal", attribute: "" } }).target).toEqual({ entity: "input_number.goal" });
+  });
+});
+
+describe("actions on the handle text (YAML only)", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const KEYS = ["handle_text_tap_action", "handle_text_double_tap_action", "handle_text_hold_action"];
+
+  it("keeps the keys when the form saves the config", () => {
+    const config = {
+      entity: "sensor.x",
+      handle_text_position: "outside",
+      handle_text_tap_action: { action: "more-info" },
+      handle_text_double_tap_action: { action: "toggle", entity: "light.lamp" },
+      handle_text_hold_action: { action: "navigate", navigation_path: "/lovelace/klima" },
+    };
+    expect(cleanConfig(config)).toEqual(config);
+  });
+
+  it("has no form field for them", () => {
+    const fields = names(buildSchema({ entity: "sensor.x", handle_text_position: "outside", handle_text_tap_action: { action: "more-info" } }));
+    for (const key of KEYS) expect(fields).not.toContain(key);
+    expect(flat(buildSchema({ entity: "sensor.x" })).some((field) => KEYS.includes(field.name))).toBe(false);
   });
 });
