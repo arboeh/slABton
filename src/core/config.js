@@ -8,7 +8,8 @@
 import {
   ACTION, ACTION_TYPES, ANIMATIONS, CLOCK_FACE_NUMBERS, CLOCK_FACE_OPTIONS, CLOCK_LABEL_STEP,
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
-  DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
+  DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_ACTION_KEYS,
+  HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
@@ -18,7 +19,7 @@ import {
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
-  VALUE_SETTABLE_DOMAINS, settableAttribute,
+  VALUE_SETTABLE_DOMAINS, hasAction, settableAttribute,
 } from "./constants.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
@@ -426,6 +427,27 @@ function resolveHandleTextPosition(layout, clock) {
   if (hasText && clock.display !== "analog") return position;
   warn(`handle_text_position "${position}" needs handle_content "text" or "position" and no analog clock and was ignored`);
   return DEFAULT_HANDLE_TEXT_POSITION;
+}
+
+/**
+ * `handle_text_tap_action`, `handle_text_double_tap_action` and `handle_text_hold_action`: the actions of the handle text outside the
+ * bar. Gives `{ tap, double_tap, hold }` with the ones that are set (the action none counts as not set), or null when none is. Without
+ * `handle_text_position` "outside" or "outside-fixed" (`position` is the resolved one) there is no text to act on: warns and gives null.
+ */
+function normalizeHandleTextActions(raw, position) {
+  const found = {};
+  const keys = [];
+  for (const [kind, key] of Object.entries(HANDLE_TEXT_ACTION_KEYS)) {
+    const action = normalizeAction(raw[key], key);
+    if (!hasAction(action)) continue;
+    found[kind] = action;
+    keys.push(key);
+  }
+  if (!keys.length) return null;
+  if (position !== DEFAULT_HANDLE_TEXT_POSITION) return found;
+  const verbs = keys.length === 1 ? "only works" : "only work";
+  warn(`${keys.join(", ")} ${verbs} with handle_text_position "outside" or "outside-fixed" and ${keys.length === 1 ? "was" : "were"} ignored`);
+  return null;
 }
 
 /** Colors, border, animation and CSS overrides. */
@@ -1231,6 +1253,7 @@ export function normalizeConfig(raw) {
   const range = normalizeRange(settable ? limitSettableRange(source) : source, presetDefaults);
 
   const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
+  const handleTextPosition = resolveHandleTextPosition(layout, clock);
   // `thresholds`, `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
@@ -1256,7 +1279,9 @@ export function normalizeConfig(raw) {
     timer: mode === MODE.TIMER ? normalizeTimer(raw, domain) : { ...TIMER_DEFAULTS },
     clock,
     ...layout,
-    handle_text_position: resolveHandleTextPosition(layout, clock),
+    handle_text_position: handleTextPosition,
+    // Own tap, double tap and hold action of the handle text outside the bar (null = none set, the text is a plain label).
+    handle_text_actions: normalizeHandleTextActions(raw, handleTextPosition),
     scale,
     target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
     ...normalizeLook(raw),

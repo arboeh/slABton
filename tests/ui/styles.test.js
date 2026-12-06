@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
+import { TEXT_HIT_MIN_PX } from "../../src/core/constants.js";
 import {
   applyVars, buildCss, buildVars, cardChromePx, cardHeightPx, cardSideChromePx, gridColumns, handleDimensions, handleExtra,
   handleOverhang, labelRoomAlong,
@@ -1383,5 +1384,59 @@ describe("length in percent", () => {
     expect(buildVars(config)["--slabton-length-pct"]).toBe("100");
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe("touch target of the handle text outside the bar (.h-hit)", () => {
+  const css = buildCss();
+  const rule = (selector) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start, `rule ${selector}`).toBeGreaterThanOrEqual(0);
+    return css.slice(start, css.indexOf("}", start));
+  };
+
+  it("is at least 44 x 44 px, the size comes from the constant", () => {
+    expect(TEXT_HIT_MIN_PX).toBe(44);
+    const hit = rule(".h-hit");
+    expect(hit).toContain(`min-width: ${TEXT_HIT_MIN_PX}px`);
+    expect(hit).toContain(`min-height: ${TEXT_HIT_MIN_PX}px`);
+  });
+
+  it("takes the pointer events the text itself gives up, and shows nothing", () => {
+    expect(rule(".h-out")).toContain("pointer-events: none");
+    const hit = rule(".h-hit");
+    expect(hit).toContain("pointer-events: auto");
+    expect(hit).toContain("color: transparent");
+    expect(hit).toContain("cursor: pointer");
+    expect(hit).toContain("user-select: none");
+    expect(css).toMatch(/\.h-hit \*[^{]*\{[^}]*color: transparent/);
+  });
+
+  it("leaves touch scrolling alone (no touch-action on the target)", () => {
+    expect(rule(".h-hit")).not.toContain("touch-action");
+  });
+
+  it("goes away with the hidden attribute and has a focus ring like the handle", () => {
+    expect(css).toMatch(/\.h-hit\[hidden\] \{[^}]*display: none/);
+    expect(rule(".h-hit:focus-visible")).toContain("outline: 2px solid var(--primary-color");
+  });
+
+  it("is placed after the base rule of the text, so the same specificity wins by order", () => {
+    expect(css.indexOf(".h-hit {")).toBeGreaterThan(css.indexOf(".h-out {"));
+  });
+
+  it("is only as wide as its text at outside-fixed, horizontal: not the whole bar", () => {
+    const fixed = rule(".o-h .h-out.h-fixed.h-hit");
+    expect(fixed).toContain("width: fit-content");
+    expect(fixed).toContain("left: auto");
+    expect(fixed).toContain("right: auto");
+    expect(rule(".o-h .h-fixed.h-hit.h-a-start")).toContain("left:");
+    expect(rule(".o-h .h-fixed.h-hit.h-a-center")).toContain("translateX(-50%)");
+    expect(rule(".o-h .h-fixed.h-hit.h-a-end")).toContain("right:");
+  });
+
+  it("does not change the rules of the text and the stage padding", () => {
+    expect(rule(".o-h .h-out.h-fixed")).toContain("left: 0; right: 0");
+    expect(css).toContain(".o-h .stage.ht-start { padding-top:");
   });
 });

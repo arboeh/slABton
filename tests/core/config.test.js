@@ -1970,3 +1970,85 @@ describe("target placement and position (edge tick like the scale)", () => {
     expect(() => targetOf({ ...goal, placement: "above" })).toThrow("target.placement");
   });
 });
+
+describe("actions on the handle text outside the bar", () => {
+  const outside = { ...valueBase, handle_content: "text", handle_text_position: "outside" };
+  const textActionsOf = (extra) => normalizeConfig({ ...outside, ...extra }).handle_text_actions;
+  const more = { action: "more-info" };
+
+  it("is null without one of the three keys and gives no warning", () => {
+    const warn = warnSpy();
+    expect(textActionsOf({})).toBeNull();
+    expect(normalizeConfig({ ...valueBase }).handle_text_actions).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the tap, double tap and hold action of the text, only those that are set", () => {
+    const actions = textActionsOf({
+      handle_text_tap_action: more,
+      handle_text_hold_action: { action: "navigate", navigation_path: "/lovelace/klima" },
+    });
+    expect(actions).toEqual({
+      tap: { action: "more-info" },
+      hold: { action: "navigate", navigation_path: "/lovelace/klima" },
+    });
+    expect(actions.double_tap).toBeUndefined();
+  });
+
+  it("takes a double tap action alone", () => {
+    expect(textActionsOf({ handle_text_double_tap_action: { action: "toggle" } })).toEqual({ double_tap: { action: "toggle" } });
+  });
+
+  it("works with outside-fixed, too", () => {
+    expect(textActionsOf({ handle_text_position: "outside-fixed", handle_text_tap_action: more })).toEqual({ tap: more });
+  });
+
+  it("counts the action none as not set", () => {
+    const warn = warnSpy();
+    expect(textActionsOf({ handle_text_tap_action: { action: "none" } })).toBeNull();
+    expect(textActionsOf({ handle_text_tap_action: { action: "none" }, handle_text_hold_action: more })).toEqual({ hold: more });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("checks an action like tap_action and names the key in the error", () => {
+    expect(() => textActionsOf({ handle_text_tap_action: { action: "fly" } })).toThrow(/handle_text_tap_action\.action "fly"/);
+    expect(() => textActionsOf({ handle_text_hold_action: { action: "navigate", navigation_path: "x" } })).toThrow(/handle_text_hold_action\.navigation_path/);
+    expect(() => textActionsOf({ handle_text_double_tap_action: "toggle" })).toThrow(/handle_text_double_tap_action needs an "action"/);
+  });
+
+  it("warns and gives null while the text stays inside the handle", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, handle_content: "text", handle_text_tap_action: more, handle_text_hold_action: more });
+    expect(config.handle_text_actions).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/handle_text_tap_action, handle_text_hold_action/);
+    expect(warn.mock.calls[0][0]).toMatch(/"outside" or "outside-fixed"/);
+  });
+
+  it("warns, too, when the text fell back to inside (no text in the handle)", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, handle_content: "icon", handle_text_position: "outside", handle_text_tap_action: more });
+    expect(config.handle_text_position).toBe("inside");
+    expect(config.handle_text_actions).toBeNull();
+    expect(warn.mock.calls.some((call) => /handle_text_tap_action/.test(call[0]))).toBe(true);
+  });
+
+  it("does not warn about an action none while the text is inside", () => {
+    const warn = warnSpy();
+    normalizeConfig({ ...valueBase, handle_content: "text", handle_text_tap_action: { action: "none" } });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not change the other actions of the card", () => {
+    const config = normalizeConfig({ ...outside, handle_text_tap_action: more });
+    expect(config.tap_action).toBeUndefined();
+    expect(config.hold_action).toBeUndefined();
+  });
+
+  it("does not change the input", () => {
+    const raw = { ...outside, handle_text_tap_action: { ...more } };
+    const copy = JSON.parse(JSON.stringify(raw));
+    normalizeConfig(raw);
+    expect(raw).toEqual(copy);
+  });
+});

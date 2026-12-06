@@ -210,6 +210,36 @@ describe("keyboard", () => {
     expect(cb.onStep).toHaveBeenCalledTimes(1);
   });
 
+  describe("arrow keys on a control that does not step (no onStep)", () => {
+    const arrow = (name) => {
+      const event = new Event("keydown", { bubbles: true, cancelable: true });
+      event.key = name;
+      handle.dispatchEvent(event);
+      return event;
+    };
+
+    it("leaves the arrow keys to the page (scrolling), horizontal and vertical", () => {
+      setup({ onStep: undefined });
+      for (const name of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) expect(arrow(name).defaultPrevented, name).toBe(false);
+      interaction.destroy();
+      setup({ onStep: undefined, horizontal: false });
+      for (const name of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) expect(arrow(name).defaultPrevented, name).toBe(false);
+    });
+
+    it("still takes Enter and Space as a tap and prevents their default", () => {
+      setup({ onStep: undefined });
+      expect(arrow("Enter").defaultPrevented).toBe(true);
+      expect(arrow(" ").defaultPrevented).toBe(true);
+      expect(cb.onTap).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps preventing the default of an arrow key where the control steps", () => {
+      setup();
+      expect(arrow("ArrowRight").defaultPrevented).toBe(true);
+      expect(arrow("ArrowDown").defaultPrevented).toBe(false);
+    });
+  });
+
   it("reverses arrows for rtl and uses up/down when vertical", () => {
     setup({ reversed: true });
     key("ArrowRight");

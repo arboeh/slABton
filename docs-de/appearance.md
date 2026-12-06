@@ -295,6 +295,33 @@ handle_text_align: start
 - Ungültige Werte der drei Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
 - Visueller Editor: Die Felder erscheinen mit `bar_text` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`handle_text_position`; `handle_text_align` nur bei `outside-fixed`).
 
+### Aktionen auf dem Griff-Text
+
+Der Griff-Text neben der Bar kann eigene Aktionen ausführen. Die Schlüssel nehmen dieselbe Aktions-Syntax wie `tap_action`:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.akku_soc
+preset: soc
+handle_content: text
+handle_text_position: outside
+handle_text_tap_action:
+  action: more-info
+handle_text_hold_action:
+  action: navigate
+  navigation_path: /lovelace/klima
+```
+
+- Schlüssel: `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action`. Nicht gesetzt heißt keine Aktion; anders als bei `tap_action` gibt es keinen Standard je Modus. Die Aktion `none` gilt als nicht gesetzt.
+- Nur mit `handle_text_position: outside` oder `outside-fixed`. Bei `inside` (auch wenn die Position auf `inside` zurückfällt) werden die Schlüssel mit Konsolenwarnung ignoriert, und es entsteht keine Tippfläche.
+- Tippfläche: ein unsichtbares Element an Platz, Seite und Ausrichtung des Textes, mindestens 44 x 44 px, ohne Layoutverschiebung. Es existiert nur, wenn mindestens eine der Aktionen gesetzt ist. Leerer Text blendet sie aus, es gibt also kein Ziel ohne sichtbaren Text.
+- Vorrang: Griff und Bar gewinnen dort, wo sie überlappen. Mit `handle_shape: none` führt ein Tipp auf den Text nur die Text-Aktion aus, nicht die Bar-Aktion.
+- Mit gesetzter Doppeltipp-Aktion wartet ein Tipp 300 ms, wie beim Griff.
+- Tastatur und Bedienhilfen: Die Fläche ist eine Schaltfläche mit dem Text als Name, erreichbar mit Tab. Enter und Leertaste führen die Tipp-Aktion aus; der sichtbare Text ist für Bedienhilfen verborgen. Der Fokusrahmen entspricht dem des Griffs.
+- Scrollen über der Fläche bleibt frei.
+- Nur YAML: Der visuelle Editor hat kein Feld für diese Schlüssel und behält sie.
+- `more-info` und `toggle` ohne eigene `entity` wirken auf die `entity` der Karte. Eine Karte ohne `entity` (Uhr) braucht `entity` in der Aktion.
+
 ## Skala
 
 ![Skala mit Beschriftung](/assets/shots/value-scale-light.png#only-light)

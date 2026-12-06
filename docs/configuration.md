@@ -73,6 +73,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `handle_content` | `icon` (`text` in `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
 | `handle_text_position` | `inside` | `inside` (in the handle), `outside` (beside the bar, follows the handle), `outside-fixed` (beside the bar at a fixed place). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning, see [Text placement](appearance.md#text-placement) |
 | `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |
+| `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | none | HA actions like `tap_action` for the handle text; unset means no action. Only with `handle_text_position` `outside` or `outside-fixed`, else ignored with a warning. Touch area at least 44 x 44 px, see [Actions on the handle text](appearance.md#actions-on-the-handle-text) |
 | `border_width` | 0 | Bar border in px |
 | `border_radius` | auto | Bar corner radius in px |
 | `card_frame` | `true` | `false`: card without border, shadow and background (padding stays), see [Card frame](appearance.md#card-frame) |

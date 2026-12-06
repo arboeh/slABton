@@ -74,6 +74,7 @@ Optionen ein:
 | `handle_content` | `icon` (`text` bei `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
 | `handle_text_position` | `inside` | `inside` (im Griff), `outside` (neben der Bar, folgt dem Griff), `outside-fixed` (neben der Bar an fester Stelle). Braucht `handle_content` `text` oder `position` und keine analoge Uhr, sonst ignoriert mit Warnung, siehe [Textplatzierung](appearance.md#textplatzierung) |
 | `handle_text_align` | `end` | `start`, `center`, `end`: Platz des Textes bei `outside-fixed` (Bildschirmseiten wie `bar_text_align`) |
+| `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | keine | HA-Aktionen wie `tap_action` für den Griff-Text; nicht gesetzt heißt keine Aktion. Nur mit `handle_text_position` `outside` oder `outside-fixed`, sonst mit Warnung ignoriert. Tippfläche mindestens 44 x 44 px, siehe [Aktionen auf dem Griff-Text](appearance.md#aktionen-auf-dem-griff-text) |
 | `border_width` | 0 | Rand der Bar in px |
 | `border_radius` | automatisch | Eckenradius der Bar in px |
 | `card_frame` | `true` | `false`: Karte ohne Rand, Schatten und Hintergrund (Padding bleibt), siehe [Kartenrahmen](appearance.md#kartenrahmen) |

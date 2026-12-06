@@ -1571,3 +1571,101 @@ describe("charge flow (bar.charging_entity)", () => {
     });
   });
 });
+
+describe("touch target of the handle text outside the bar (handle_text_*_action)", () => {
+  const value = {
+    entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", handle_text_position: "outside",
+    handle_text_tap_action: { action: "more-info" },
+  };
+  const view = { pos: 0.5, fillPos: 0.5, text: "21.5", barText: null, positionText: "50", icon: null, color: null, ariaNow: 50, ariaText: "21.5" };
+  const hit = (shadow) => shadow.querySelector(".h-hit");
+
+  it("adds no touch target and leaves the text alone without an action key", () => {
+    for (const extra of [{ handle_text_position: "outside", handle_text_tap_action: undefined }, { handle_text_position: "outside-fixed", handle_text_tap_action: undefined }]) {
+      const { config, shadow, refs } = setup({ ...value, ...extra });
+      updateView(refs, config, view);
+      expect(hit(shadow)).toBeNull();
+      expect(refs.textHit).toBeNull();
+      expect(refs.text.hasAttribute("aria-hidden")).toBe(false);
+    }
+  });
+
+  it("adds none while the text stays inside the handle, even with an action key", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { config, shadow, refs } = setup({ ...value, handle_text_position: "inside" });
+    updateView(refs, config, view);
+    expect(hit(shadow)).toBeNull();
+    expect(refs.text.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("builds the DOM of a card without the keys exactly as before", () => {
+    const plain = { ...value, handle_text_tap_action: undefined };
+    const first = setup(plain);
+    const second = setup({ ...plain, handle_text_hold_action: { action: "none" } });
+    expect(second.shadow.innerHTML).toBe(first.shadow.innerHTML);
+  });
+
+  it("puts the target next to the text on the carrier, below the handle, with the classes of the text", () => {
+    const { shadow, refs } = setup(value);
+    const target = hit(shadow);
+    expect(refs.textHit).toBe(target);
+    expect(target.parentElement.classList.contains("carrier")).toBe(true);
+    expect(target.classList.contains("h-out")).toBe(true);
+    expect(target.classList.contains("h-text")).toBe(false);
+    const order = [...target.parentElement.children];
+    expect(order.indexOf(target)).toBeLessThan(order.indexOf(shadow.querySelector(".handle")));
+  });
+
+  it("puts the target of outside-fixed into the bar with the place of the text", () => {
+    const { shadow } = setup({ ...value, handle_text_position: "outside-fixed", handle_text_align: "center" });
+    const target = hit(shadow);
+    expect(target.parentElement.classList.contains("bar")).toBe(true);
+    expect(["h-out", "h-fixed", "h-a-center"].every((name) => target.classList.contains(name))).toBe(true);
+    expect(shadow.querySelectorAll(".h-hit")).toHaveLength(1);
+  });
+
+  it("is a button with the text as its name; the visible text is left to the target (no double reading)", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, view);
+    const target = hit(shadow);
+    expect(target.getAttribute("role")).toBe("button");
+    expect(target.getAttribute("tabindex")).toBe("0");
+    expect(target.getAttribute("aria-label")).toBe("21.5");
+    expect(refs.text.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("copies the text with its unit span, the name without unit marks", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, { ...view, text: `21.5${UNIT_OPEN}°C${UNIT_CLOSE}` });
+    const target = hit(shadow);
+    expect(target.textContent).toBe("21.5°C");
+    expect(target.querySelector(".unit").textContent).toBe("°C");
+    expect(target.getAttribute("aria-label")).toBe("21.5°C");
+    expect(shadow.innerHTML).not.toContain(UNIT_OPEN);
+    expect(shadow.innerHTML).not.toContain(UNIT_CLOSE);
+  });
+
+  it("hides the target together with an empty text and shows it again with the next text", () => {
+    const { config, shadow, refs } = setup(value);
+    updateView(refs, config, { ...view, text: "" });
+    expect(refs.text.hidden).toBe(true);
+    expect(hit(shadow).hidden).toBe(true);
+    updateView(refs, config, view);
+    expect(hit(shadow).hidden).toBe(false);
+    expect(hit(shadow).textContent).toBe("21.5");
+  });
+
+  it("follows the text of the handle position and of a warning icon (hidden then)", () => {
+    const { config, shadow, refs } = setup({ ...value, handle_content: "position" });
+    updateView(refs, config, view);
+    expect(hit(shadow).textContent).toBe("50");
+    updateView(refs, config, { ...view, unavailable: true });
+    expect(hit(shadow).hidden).toBe(true);
+  });
+
+  it("is not a tab stop of the handle: the handle keeps its own role", () => {
+    const { config, refs } = setup(value);
+    updateView(refs, config, view);
+    expect(refs.handle.getAttribute("role")).toBe("slider");
+  });
+});

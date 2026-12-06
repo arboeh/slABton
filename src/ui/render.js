@@ -233,6 +233,9 @@ export const handleTextOutside = (config) => config.handle_text_position !== "in
 /** True when that text keeps a place along the bar (`outside-fixed`, set by `handle_text_align`) instead of following the handle. */
 export const handleTextFixed = (config) => config.handle_text_position === "outside-fixed";
 
+/** True when that text has an action of its own (`handle_text_*_action`): it gets a touch target (`.h-hit`) next to it. */
+export const handleTextHasHit = (config) => handleTextOutside(config) && Boolean(config.handle_text_actions);
+
 /**
  * Side of the bar (`start` = above / left, `end` = below / right) the handle text outside stands on: the horizontal bar's top, the
  * vertical bar's right side, unless scale ticks, scale labels or the target mark outside already use it, then the other side.
@@ -339,6 +342,12 @@ export function renderCard(shadow, config, css) {
   const insideText = textOut ? "" : '<span class="h-text" hidden></span>';
   const followText = textOut && !fixedText ? '<span class="h-text h-out" hidden></span>' : "";
   const placedText = fixedText ? `<span class="h-text h-out h-fixed h-a-${config.handle_text_align}" hidden></span>` : "";
+  // Touch target of that text when it has an action: an invisible copy of the text (so it is as wide) that grows to the minimum size
+  // away from the bar. It sits before the handle (and, fixed, before the bar's other layers), so the handle and the bar rank above it.
+  const hasHit = handleTextHasHit(config);
+  const hitAttrs = 'role="button" tabindex="0" hidden';
+  const followHit = hasHit && !fixedText ? `<span class="h-out h-hit" ${hitAttrs}></span>` : "";
+  const placedHit = hasHit && fixedText ? `<span class="h-out h-fixed h-a-${config.handle_text_align} h-hit" ${hitAttrs}></span>` : "";
   // Away from the bar: labels, ticks, target (the target stands nearest to it).
   const outsideBefore = (side === "start" ? outsideLabels + outsideTicks : "") + (config.target?.position === "start" ? targetOut : "");
   const outsideAfter = (config.target?.position === "end" ? targetOut : "") + (side === "end" ? outsideTicks + outsideLabels : "");
@@ -356,11 +365,11 @@ export function renderCard(shadow, config, css) {
             ${scaleHtml(config)}
             ${targetHtml(config)}
             ${barText}
-            ${placedText}
+            ${placedText}${placedHit}
             ${horizontal ? info : ""}
             ${switchesHtml(config)}
             ${stickshiftHtml(config)}
-            <div class="rail"><div class="carrier">
+            <div class="rail"><div class="carrier">${followHit}
               <div class="handle"${isDisplayOnly(config) ? "" : ' tabindex="0"'}>
                 <div class="content"><ha-icon class="h-icon"></ha-icon>${insideText}${isAnalog(config) ? dialHtml(config) : ""}</div>
               </div>
@@ -389,6 +398,9 @@ export function renderCard(shadow, config, css) {
   }
   const headerIcon = q(".header-icon");
   if (headerIcon && config.icon) headerIcon.setAttribute("icon", config.icon);
+  const textHit = q(".h-hit");
+  // The target is the one to read (a button named after the text): the visible copy stays out of the reading order.
+  if (textHit) q(".h-text").setAttribute("aria-hidden", "true");
 
   return {
     root: q(".root"),
@@ -398,6 +410,7 @@ export function renderCard(shadow, config, css) {
     content: q(".content"),
     icon: q(".h-icon"),
     text: q(".h-text"),
+    textHit,
     dial: dialRefs(q, config),
     barText: q(".bar-text"),
     target: q(".tgt-mark"),
@@ -546,6 +559,14 @@ function setUnavailableTitle(root, view) {
   else root.removeAttribute("title");
 }
 
+/** Touch target of the handle text outside the bar: the same text (so the same width), its name without unit marks; hidden with the text. */
+function setTextHit(hit, label, hidden) {
+  if (!hit) return;
+  hit.hidden = hidden;
+  setUnitText(hit, label);
+  hit.setAttribute("aria-label", stripUnitMarks(label ?? ""));
+}
+
 function setContent(refs, config, view) {
   const { icon, text, handle } = refs;
   const kind = config.handle_content;
@@ -567,6 +588,7 @@ function setContent(refs, config, view) {
   else handle.style.removeProperty("--slabton-handle-fill");
   text.hidden = label === "" || label == null;
   setUnitText(text, label);
+  setTextHit(refs.textHit, label, text.hidden);
   // Length of the text in characters (without unit marks): the CSS shrinks the handle font size until it fits.
   handle.style.setProperty("--slabton-chars", String(Math.max(1, [...stripUnitMarks(label)].length)));
 }

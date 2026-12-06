@@ -298,6 +298,17 @@ export const DEFAULT_BAR_TEXT_SIZE = 13;
 export const OUTSIDE_TEXT_GAP_PX = 3;
 /** Characters of a handle text outside a vertical bar that the room beside it holds (estimate; a longer text is cut). */
 export const OUTSIDE_TEXT_CHARS = 6;
+/**
+ * Actions of the handle text outside the bar: the gesture and the config key of its action (like `tap_action`, none by default).
+ * They need `handle_text_position` "outside" or "outside-fixed".
+ */
+export const HANDLE_TEXT_ACTION_KEYS = Object.freeze({
+  tap: "handle_text_tap_action",
+  double_tap: "handle_text_double_tap_action",
+  hold: "handle_text_hold_action",
+});
+/** Smallest side of the touch target around a handle text outside the bar (it has an action), in px. */
+export const TEXT_HIT_MIN_PX = 44;
 
 /**
  * The `scale:` block (tick marks in the bar). Positions are across the bar:

@@ -30,6 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Battery charge flow: `bar.charging_entity` names an entity whose state runs a light band over the fill while the battery charges (`on` / `charging`: forward) or discharges (`discharging`: backward); every other state is calm. Only with `mode: value` or `bar.entity`, not with `stickshift`. Quick start tile Battery asks for it as an optional second question. Visual editor field in section Bar, docs: *Charge flow*.
 
 - `target.placement: center` puts the target mark in the middle of the bar as a crosshair with a ring: the line across the bar reaches both edges (horizontal bar: above and below; vertical: left and right), the second line runs along the bar. `target.position` is ignored there. Docs: *Target marker*.
+- Actions on the handle text: `handle_text_tap_action`, `handle_text_double_tap_action` and `handle_text_hold_action` run actions when the handle text stands outside the bar (`handle_text_position: outside` or `outside-fixed`). The text gets an invisible touch area of at least 44 x 44 px without layout shift; for keyboard and screen readers it is a button named after the text. Without these keys nothing changes. YAML only. Docs: *Actions on the handle text*.
 
 ### Fixed
 
@@ -56,6 +57,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Timer tap waits 300 ms, so a double tap can be told apart from a single tap; start or pause runs after that delay.
 - **Visible change for all cards:** the bar is empty at its minimum and full at its maximum, in every mode, with `bar.segments` and `bar.origin`. The handle stays inside the bar: at the minimum on the start edge, at the maximum on the end edge. Before, the fill ended at the handle centre, so a piece of bar stayed filled or empty beside the handle at the ends. The scale, the target marker and the fill edge run over the whole bar; the handle centre stays inset by half a handle. Scale ticks and labels move with it.
 - **Visible change for cards with a centered `bar_text`:** the text no longer stands under the handle. It moves to the longer free part of the bar, on the side away from the handle; a text longer than that part is cut with an ellipsis. `bar_text_align` / `bar_text_valign` `start` and `end` are unchanged (the handle may still cover them there). A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text. Docs: *Text placement*.
+
+- Arrow keys on switches (`switches:`) scroll the page again; before, the card blocked them without doing anything. Enter and Space are unchanged.
 
 ### Removed
 

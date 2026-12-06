@@ -1134,3 +1134,25 @@ describe("target section and handle shape none in the editor", () => {
     expect(cleanConfig({ entity: "sensor.x", target: { entity: "input_number.goal", attribute: "" } }).target).toEqual({ entity: "input_number.goal" });
   });
 });
+
+describe("actions on the handle text (YAML only)", () => {
+  const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
+  const KEYS = ["handle_text_tap_action", "handle_text_double_tap_action", "handle_text_hold_action"];
+
+  it("keeps the keys when the form saves the config", () => {
+    const config = {
+      entity: "sensor.x",
+      handle_text_position: "outside",
+      handle_text_tap_action: { action: "more-info" },
+      handle_text_double_tap_action: { action: "toggle", entity: "light.lamp" },
+      handle_text_hold_action: { action: "navigate", navigation_path: "/lovelace/klima" },
+    };
+    expect(cleanConfig(config)).toEqual(config);
+  });
+
+  it("has no form field for them", () => {
+    const fields = names(buildSchema({ entity: "sensor.x", handle_text_position: "outside", handle_text_tap_action: { action: "more-info" } }));
+    for (const key of KEYS) expect(fields).not.toContain(key);
+    expect(flat(buildSchema({ entity: "sensor.x" })).some((field) => KEYS.includes(field.name))).toBe(false);
+  });
+});

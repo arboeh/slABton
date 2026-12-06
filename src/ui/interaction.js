@@ -59,7 +59,10 @@ function createTapDetector(opts) {
   };
 }
 
-/** Keyboard handler: Enter / Space tap, arrow keys step along the axis. */
+/**
+ * Keyboard handler: Enter / Space tap, arrow keys step along the axis. A control without `onStep` leaves the arrow keys alone
+ * (the page scrolls), so a plain button such as the handle text does not trap them.
+ */
 function createKeyHandler(opts, horizontal) {
   const forward = horizontal ? "ArrowRight" : "ArrowUp";
   const backward = horizontal ? "ArrowLeft" : "ArrowDown";
@@ -68,12 +71,12 @@ function createKeyHandler(opts, horizontal) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       opts.onTap?.();
-    } else if (event.key === forward || event.key === backward) {
+    } else if (opts.onStep && (event.key === forward || event.key === backward)) {
       event.preventDefault();
       // A held key repeats: one press is one step, otherwise every repeat would call a service.
       if (event.repeat) return;
       const step = event.key === forward ? 1 : -1;
-      opts.onStep?.(opts.reversed ? -step : step);
+      opts.onStep(opts.reversed ? -step : step);
     }
   };
 }

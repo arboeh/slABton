@@ -294,6 +294,33 @@ handle_text_align: start
 - Invalid values of the three options are a configuration error, like other choice options.
 - Visual editor: the fields appear with `bar_text` (bar text placement) and with a handle text (`handle_text_position`; `handle_text_align` only for `outside-fixed`).
 
+### Actions on the handle text
+
+The handle text outside the bar can run actions of its own. The keys take the same action syntax as `tap_action`:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.battery_soc
+preset: soc
+handle_content: text
+handle_text_position: outside
+handle_text_tap_action:
+  action: more-info
+handle_text_hold_action:
+  action: navigate
+  navigation_path: /lovelace/klima
+```
+
+- Keys: `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action`. Unset means no action; there is no mode default as with `tap_action`. The action `none` counts as unset.
+- Only with `handle_text_position: outside` or `outside-fixed`. With `inside` (also when the position fell back to `inside`) the keys are ignored with a console warning, and no touch area is made.
+- Touch area: an invisible element on the text's place, side and alignment, at least 44 x 44 px, without layout shift. It exists only when at least one of the actions is set. Empty text hides it, so there is no target without visible text.
+- Priority: the handle and the bar win where they overlap. With `handle_shape: none` a tap on the text runs only the text action, not the bar action.
+- With a double tap action set, a tap waits 300 ms, as on the handle.
+- Keyboard and screen readers: the area is a button named after the text, reached with Tab. Enter and Space run the tap action; the visible text is hidden from screen readers. The focus ring is the same as on the handle.
+- Scrolling over the area stays free.
+- YAML only: the visual editor has no field for these keys and keeps them.
+- `more-info` and `toggle` without their own `entity` act on the card's `entity`. A card without `entity` (clock) needs `entity` in the action.
+
 ## Scale
 
 ![scale with labels](assets/shots/value-scale-light.png#only-light)

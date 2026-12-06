@@ -8,7 +8,7 @@ import { animationCss } from "./animations.js";
 import {
   CARD_BORDER_PX, CARD_CHROME_PX, DEFAULT_UNIT_OPACITY, DEFAULT_UNIT_SIZE, DEFAULT_BAR_TEXT_SIZE, OUTSIDE_TEXT_CHARS, OUTSIDE_TEXT_GAP_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
-  SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_OPTIONS,
+  SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS,
 } from "../core/constants.js";
 
 /** Material 3 state layer: opacity of the overlay in the content color on hover, and on focus and press. */
@@ -605,10 +605,35 @@ function handleTextOutsideCss() {
     .o-v .h-fixed.h-a-start { top: ${end}; }
     .o-v .h-fixed.h-a-center { top: 50%; transform: translateY(-50%); }
     .o-v .h-fixed.h-a-end { top: auto; bottom: ${end}; }
+    ${handleTextHitCss()}
     .o-h .stage.ht-start { padding-top: ${margin} + ${size} + ${OUTSIDE_TEXT_GAP_PX}px); }
     .o-h .stage.ht-end { padding-bottom: ${margin} + ${size} + ${OUTSIDE_TEXT_GAP_PX}px); }
     .o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${OUTSIDE_TEXT_GAP_PX}px); }
     .o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${OUTSIDE_TEXT_GAP_PX}px); }`;
+}
+
+/**
+ * Touch target of a handle text outside the bar that has an action (`.h-hit`, an invisible copy of the text with the classes of the text):
+ * it takes the place, side and centering of the text from the rules above (same anchor to the bar) and grows to `TEXT_HIT_MIN_PX` in both
+ * directions, away from the bar on the cross axis (the anchor stays at the bar side) and symmetric along it. So the visible text and the
+ * bar do not move, and the target does not reach over the bar or the handle's reach; where it does, the handle and the bar come later
+ * in the DOM and win. `outside-fixed`, horizontal: the text box is the whole bar wide, the target only as wide as its text, at the
+ * place of the text (`h-a-*`). The scroll gesture stays free (`touch-action` untouched).
+ */
+function handleTextHitCss() {
+  const end = `${TEXT_END_GAP_PX}px`;
+  return `
+    .h-hit {
+      pointer-events: auto; box-sizing: border-box; min-width: ${TEXT_HIT_MIN_PX}px; min-height: ${TEXT_HIT_MIN_PX}px;
+      color: transparent; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    }
+    .h-hit * { color: transparent; }
+    .h-hit[hidden] { display: none; }
+    .h-hit:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+    .o-h .h-out.h-fixed.h-hit { left: auto; right: auto; width: fit-content; max-width: calc(100% - 2 * ${end}); padding: 0; }
+    .o-h .h-fixed.h-hit.h-a-start { left: ${end}; }
+    .o-h .h-fixed.h-hit.h-a-center { left: 50%; transform: translateX(-50%); }
+    .o-h .h-fixed.h-hit.h-a-end { right: ${end}; }`;
 }
 
 /** Light or dark tint of the hue of `surface` (relative color syntax), by its lightness: the on-color of a filled container. */

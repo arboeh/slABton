@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { MIN_CALL_INTERVAL_MS, PENDING_TIMEOUT_MS, SlabtonCard } from "../../src/ui/slabton-card.js";
+import { DOUBLE_TAP_MS, LONG_PRESS_MS } from "../../src/ui/interaction.js";
 import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
 
 const SELECT = "input_select.mode";
@@ -2197,5 +2198,173 @@ describe("handle_shape none on the card", () => {
     tap(q(el, ".bar"));
     vi.advanceTimersByTime(1000);
     expect(moreInfo).not.toHaveBeenCalled();
+  });
+});
+
+describe("actions on the handle text outside the bar (whole card)", () => {
+  const SENSOR = "sensor.temp";
+  const states = (state = "21.5") => ({ [SENSOR]: makeState(SENSOR, state, { unit_of_measurement: "°C" }) });
+  const perform = (service) => ({ action: "perform-action", perform_action: service, target: { entity_id: "light.lamp" } });
+  const TAP = perform("light.turn_on");
+  const DOUBLE = perform("light.toggle");
+  const HOLD = perform("light.turn_off");
+  const calls = (hass) => hass.callService.mock.calls.map(([domain, service]) => `${domain}.${service}`);
+  const make = (extra = {}, stateMap = states()) => create({
+    entity: SENSOR, mode: "value", handle_content: "text", handle_text_position: "outside", handle_text_tap_action: TAP, ...extra,
+  }, stateMap);
+  const hitOf = (el) => q(el, ".h-hit");
+
+  it("runs the tap action on a tap on the text", () => {
+    const { el, hass } = make();
+    tap(hitOf(el));
+    expect(hass.callService).toHaveBeenCalledWith("light", "turn_on", {}, { entity_id: "light.lamp" });
+  });
+
+  it("runs the tap action of outside-fixed, too", () => {
+    const { el, hass } = make({ handle_text_position: "outside-fixed" });
+    tap(hitOf(el));
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+  });
+
+  it("waits for a second tap while a double tap action is set, then runs the tap or the double tap action", () => {
+    const { el, hass } = make({ handle_text_double_tap_action: DOUBLE });
+    tap(hitOf(el));
+    expect(hass.callService).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 1);
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+    hass.callService.mockClear();
+    vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
+    tap(hitOf(el));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS / 2);
+    tap(hitOf(el));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(calls(hass)).toEqual(["light.toggle"]);
+  });
+
+  it("runs the hold action after a long press and no tap action on release", () => {
+    const { el, hass } = make({ handle_text_hold_action: HOLD });
+    pointer(hitOf(el), "pointerdown");
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    pointer(hitOf(el), "pointerup");
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(calls(hass)).toEqual(["light.turn_off"]);
+  });
+
+  it("takes a long press without a hold action for a tap, like the handle", () => {
+    const { el, hass } = make();
+    pointer(hitOf(el), "pointerdown");
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    expect(hass.callService).not.toHaveBeenCalled();
+    pointer(hitOf(el), "pointerup");
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+  });
+
+  it("does nothing on a gesture whose action is not set (only a hold action is set, a tap does nothing)", () => {
+    const { el, hass } = make({ handle_text_tap_action: undefined, handle_text_hold_action: HOLD });
+    tap(hitOf(el));
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("does not take the handle's gestures: a tap on the handle runs its own action only", () => {
+    const { el, hass } = make({ tap_action: { action: "perform-action", perform_action: "light.turn_off", target: { entity_id: "light.other" } } });
+    tap(q(el, ".handle"));
+    expect(calls(hass)).toEqual(["light.turn_off"]);
+  });
+
+  it("opens no more-info and does not drag when the text is used", () => {
+    const { el } = make();
+    const moreInfo = vi.fn();
+    el.addEventListener("hass-more-info", moreInfo);
+    tap(hitOf(el));
+    expect(moreInfo).not.toHaveBeenCalled();
+  });
+
+  it("takes the keyboard: Enter and Space run the tap action, the arrow keys stay with the page", () => {
+    const { el, hass } = make();
+    const key = (name) => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      hitOf(el).dispatchEvent(event);
+      return event;
+    };
+    expect(key("Enter").defaultPrevented).toBe(true);
+    vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
+    key(" ");
+    expect(hass.callService).toHaveBeenCalledTimes(2);
+    expect(key("ArrowRight").defaultPrevented).toBe(false);
+    expect(key("ArrowUp").defaultPrevented).toBe(false);
+    expect(hass.callService).toHaveBeenCalledTimes(2);
+  });
+
+  it("is not a control of the bar: with handle_shape none a tap on the text runs only the text action", () => {
+    const bar = { action: "perform-action", perform_action: "light.toggle", target: { entity_id: "light.bar" } };
+    for (const position of ["outside", "outside-fixed"]) {
+      document.body.innerHTML = "";
+      const { el, hass } = make({ handle_shape: "none", handle_text_position: position, tap_action: bar });
+      tap(hitOf(el));
+      expect(calls(hass), position).toEqual(["light.turn_on"]);
+      hass.callService.mockClear();
+      vi.advanceTimersByTime(MIN_CALL_INTERVAL_MS + 1);
+      tap(q(el, ".bar"));
+      expect(calls(hass), position).toEqual(["light.toggle"]);
+    }
+  });
+
+  it("keeps a hold on the text away from the bar's hold action (handle_shape none)", () => {
+    const { el, hass } = make({
+      handle_shape: "none", handle_text_hold_action: HOLD, hold_action: perform("light.toggle"),
+    });
+    pointer(hitOf(el), "pointerdown");
+    vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    pointer(hitOf(el), "pointerup");
+    expect(calls(hass)).toEqual(["light.turn_off"]);
+  });
+
+  it("does not run an action of the text while the entity is unavailable", () => {
+    const { el, hass } = make({}, states("unavailable"));
+    tap(hitOf(el));
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("runs it for an unavailable entity with allow_unavailable_actions (state mode), like the handle", () => {
+    const { el, hass } = create(
+      {
+        entity: SELECT, handle_content: "text", handle_text_position: "outside", handle_text_tap_action: TAP,
+        allow_unavailable_actions: true,
+      },
+      { [SELECT]: makeState(SELECT, "unavailable", { options: ["off", "on"] }) },
+    );
+    tap(hitOf(el));
+    expect(calls(hass)).toEqual(["light.turn_on"]);
+  });
+
+  it("runs the action of a toggle on its own entity (an action may name any entity)", () => {
+    const { el, hass } = make({ handle_text_tap_action: { action: "toggle", entity: "light.lamp" } });
+    tap(hitOf(el));
+    expect(hass.callService).toHaveBeenCalledWith("homeassistant", "toggle", { entity_id: "light.lamp" }, undefined);
+  });
+
+  it("takes the actions along with a new config and drops the old target", () => {
+    const { el, hass } = make();
+    const old = hitOf(el);
+    el.setConfig({ type: "custom:slabton-card", entity: SENSOR, mode: "value", handle_content: "text", handle_text_position: "outside" });
+    expect(hitOf(el)).toBeNull();
+    tap(old);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("fills the target with the text of the handle on every update", () => {
+    const { el, hass } = make();
+    expect(hitOf(el).textContent).toBe("21.5°C");
+    el.hass = withState(hass, SENSOR, "22.5", { unit_of_measurement: "°C" });
+    expect(hitOf(el).textContent).toBe("22.5°C");
+    expect(hitOf(el).getAttribute("aria-label")).toBe("22.5°C");
+  });
+
+  it("builds nothing for a card without the keys", () => {
+    const { el, hass } = make({ handle_text_tap_action: undefined });
+    expect(hitOf(el)).toBeNull();
+    tap(q(el, ".h-text"));
+    expect(calls(hass)).not.toContain("light.turn_on");
   });
 });

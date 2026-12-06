@@ -640,8 +640,8 @@ export class SlabtonCard extends HTMLElement {
     this._interactions.push(createInteraction({
       ...common,
       handle: config.handle_shape === HANDLE_NONE ? this._refs.bar : handle,
-      // The switches sit inside the bar: their taps and keys are theirs alone.
-      ignore: (event) => Boolean(event.target?.closest?.(".sw")),
+      // The switches and the touch target of the handle text sit inside the bar: their taps and keys are theirs alone.
+      ignore: (event) => Boolean(event.target?.closest?.(".sw, .h-hit")),
       rail,
       handleLength: handleDimensions(config).along,
       isDraggable: () => !this._blocked && this._mode.isDraggable(config, this._stateObj()),
@@ -681,6 +681,32 @@ export class SlabtonCard extends HTMLElement {
         onHold: () => run(sw.hold_action),
       }));
     }
+
+    if (this._refs.textHit) this._interactions.push(this._bindText(this._refs.textHit, common));
+  }
+
+  /**
+   * The handle text outside the bar as a control of its own (its touch target): tap, double tap and hold run the actions of
+   * `handle_text_*_action`. No drag and no arrow keys; a card or zone action never runs from here.
+   */
+  _bindText(hit, common) {
+    const actions = this._config.handle_text_actions;
+    return createInteraction({
+      ...common,
+      handle: hit,
+      hasDoubleTap: () => !this._blocked && hasAction(actions.double_tap),
+      hasHold: () => !this._blocked && hasAction(actions.hold),
+      onTap: () => this._runTextAction("tap"),
+      onDoubleTap: () => this._runTextAction("double_tap"),
+      onHold: () => this._runTextAction("hold"),
+    });
+  }
+
+  /** Run the action of the handle text for the gesture `kind` (`tap`, `double_tap`, `hold`); locked like the handle's actions. */
+  _runTextAction(kind) {
+    const action = this._config.handle_text_actions?.[kind];
+    if (this._blocked || !hasAction(action)) return;
+    this._runAction(action);
   }
 
   /**
