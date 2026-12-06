@@ -184,6 +184,23 @@
     else if (service === "toggle") moveCover(id, current.state === "closed" ? 100 : 0);
   }
 
+  // Light: brightness_pct sets the brightness (0..255) and switches on; turn_off / toggle change the state.
+  function lightService(current, service, data) {
+    if (service === "turn_off") return { ...current, state: "off" };
+    if (service === "toggle") return { ...current, state: current.state === "on" ? "off" : "on" };
+    const pct = data?.brightness_pct;
+    const attributes = pct === undefined ? current.attributes : { ...current.attributes, brightness: Math.round(pct * 2.55) };
+    return { ...current, state: "on", attributes };
+  }
+
+  // Player: volume_set and the media keys (play, pause, stop; previous / next keep the state).
+  function playerService(current, service, data) {
+    const states = { media_play: "playing", media_pause: "paused", media_stop: "idle", turn_off: "off", turn_on: "idle" };
+    if (service === "volume_set") return { ...current, attributes: { ...current.attributes, volume_level: data.volume_level } };
+    if (service === "media_play_pause") return { ...current, state: current.state === "playing" ? "paused" : "playing" };
+    return states[service] ? { ...current, state: states[service] } : current;
+  }
+
   function callService(domain, service, data, target) {
     document.dispatchEvent(new CustomEvent("mock-service-call", { detail: { domain, service, data, target } }));
     const id = target?.entity_id ?? data?.entity_id;
@@ -202,6 +219,10 @@
     } else if (domain === "cover") {
       coverService(id, service, data, current);
       return Promise.resolve();
+    } else if (domain === "light") {
+      next = lightService(current, service, data);
+    } else if (domain === "media_player") {
+      next = playerService(current, service, data);
     } else if (service === "select_option") {
       next = { ...current, state: data.option };
     } else if (service === "select_next") {

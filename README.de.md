@@ -135,7 +135,7 @@ target:
 - Timer-Aktionen (`timer.start_action`, `timer.end_action`) und Swipe zum Starten oder Stoppen eines Timers
 - Farben, Schriftgrößen und CSS-Variablen; Theme-fähig; beachtet reduzierte Bewegung
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
-- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Batterie), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
+- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
 - Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`

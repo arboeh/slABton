@@ -135,7 +135,7 @@ target:
 - Timer actions (`timer.start_action`, `timer.end_action`) and swipe to start or stop a timer
 - Colors, font sizes and CSS variables; theme aware; respects reduced motion
 - Set light brightness and media player volume from the bar (`mode: value` with `bar.attribute: brightness` or `volume_level`): drag the handle, tap toggles
-- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, battery), answer one question, done; the result is a normal config
+- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery), answer one question, done; the result is a normal config
 - Segmented bar (`bar.segments`): the bar as slats or level-meter segments, whole segments active or inactive
 - Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`

@@ -3,13 +3,7 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
-## [Unreleased]
-
-### Changed
-
-- Docs: the README gallery (EN and DE) shows eight more cards: battery bar (no handle, charge flow, target mark), power bar without card frame, cover with segments, charge mode as stickshift with scale, balance, volume, light brightness and media keys. The demo page has them as presets; `scripts/docs-screenshots.py --gallery` renders only these images.
-
-## [1.4.0] - 2026-12-05
+## [1.4.0] - 2026-12-06
 
 ### Added
 
@@ -41,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - The visual editor's drag switch for a light or player bar also shows when `bar.entity` names the card's own entity (the config already allowed setting then).
 - The editor hint color uses the theme's `--error-color` without a hard-coded fallback.
 - `preset:` on a settable attribute (light brightness, player volume) no longer bypasses the 0 to 100 range; it is ignored with a console warning.
+- `src/version.js` and `package-lock.json` said 1.3.5 while `package.json` said 1.4.0; the CI step `check-version` failed. All three say 1.4.0 now.
 
 ### Changed
 
@@ -63,6 +58,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - **Visible change for cards with a centered `bar_text`:** the text no longer stands under the handle. It moves to the longer free part of the bar, on the side away from the handle; a text longer than that part is cut with an ellipsis. `bar_text_align` / `bar_text_valign` `start` and `end` are unchanged (the handle may still cover them there). A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text. Docs: *Text placement*.
 
 - Arrow keys on switches (`switches:`) scroll the page again; before, the card blocked them without doing anything. Enter and Space are unchanged.
+
+- Docs: the README gallery (EN and DE) shows eight more cards: battery bar (no handle, charge flow, target mark), power bar without card frame, cover with segments, charge mode as stickshift with scale, balance, volume, light brightness and media keys. The demo page has them as presets; `scripts/docs-screenshots.py --gallery` renders only these images.
+- Docs: all docs screenshots are rendered again (unit next to the value in the new look); the promo video is new, 45 s, and shows the 1.4.0 features (balance, charge flow, target mark, segments, volume and light, media keys). The demo mock now answers `light.turn_on`, `media_player.volume_set` and the media keys.
+- Tooling: ESLint ignores `.venv/`.
 
 ### Removed
 

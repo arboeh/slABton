@@ -1,4 +1,4 @@
-"""Record the slABton promo video (about 30 s) from the real card.
+"""Record the slABton promo video (about 45 s) from the real card.
 
 Usage (after `npm run build`; needs playwright and ffmpeg on PATH):
     python scripts/promo/make-promo.py
@@ -25,8 +25,9 @@ from playwright.sync_api import Page, sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "docs" / "assets" / "promo"
 WIDTH, HEIGHT = 1280, 720
+MEDIA_KEYS = (2, 1, 3)  # point indexes of the media stickshift: pause, stop, play
 GIF_FILTER = (
-    "fps=15,scale=800:-1:flags=lanczos,split[a][b];"
+    "fps=12,scale=800:-1:flags=lanczos,split[a][b];"
     "[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
 )
 
@@ -72,10 +73,10 @@ def timeline(page: Page) -> None:
     page.wait_for_timeout(1200)
 
     page.evaluate("show('s-new')")  # stickshift: tap a point to jump straight to its state
-    page.wait_for_timeout(900)
+    page.wait_for_timeout(700)
     for index in (2, 0, 1, 2, 0):
         page.locator("#s-new .sx-pt").nth(index).click()
-        page.wait_for_timeout(900)
+        page.wait_for_timeout(750)
     page.wait_for_timeout(500)
 
     page.evaluate("show('s-state')")  # Auto -> On -> Off -> Idle
@@ -122,6 +123,40 @@ def timeline(page: Page) -> None:
     drag(page, "s-cover", 1.0, 900)
     page.wait_for_timeout(600)
 
+    page.evaluate("show('s-bars')")  # balance fills from the middle; battery shows the charge flow and the target mark
+    page.wait_for_timeout(700)
+    drag(page, "s-bars", 0.9, 800, card=0)
+    page.wait_for_timeout(500)
+    drag(page, "s-bars", 0.15, 900, card=0)
+    page.wait_for_timeout(400)
+    page.evaluate("call('input_select', 'select_option', { option: 'discharging' }, { entity_id: 'input_select.battery_state' })")
+    page.wait_for_timeout(900)
+    page.evaluate("call('input_select', 'select_option', { option: 'charging' }, { entity_id: 'input_select.battery_state' })")
+    page.wait_for_timeout(900)
+
+    page.evaluate("show('s-segments')")  # segmented cover and a bare power bar
+    page.wait_for_timeout(700)
+    drag(page, "s-segments", 0.3, 900, card=0)
+    page.wait_for_timeout(300)
+    for value in (7800, 10400, 2600, 5900):
+        page.evaluate(
+            "(v) => call('input_number', 'set_value', { value: v }, { entity_id: 'sensor.home_power' })", value
+        )
+        page.wait_for_timeout(420)
+    drag(page, "s-segments", 1.0, 900, card=0)
+    page.wait_for_timeout(500)
+
+    page.evaluate("show('s-media')")  # attribute bars and media keys
+    page.wait_for_timeout(700)
+    drag(page, "s-media", 0.85, 800, card=0)
+    page.wait_for_timeout(300)
+    drag(page, "s-media", 0.3, 800, card=1)
+    page.wait_for_timeout(300)
+    for index in MEDIA_KEYS:
+        page.locator("#s-media .sx-pt").nth(index).click()
+        page.wait_for_timeout(750)
+    page.wait_for_timeout(300)
+
     page.evaluate("show('s-more')")
     page.wait_for_timeout(800)
     for _ in range(3):
@@ -130,7 +165,7 @@ def timeline(page: Page) -> None:
     page.wait_for_timeout(400)
 
     page.evaluate("show('outro')")
-    page.wait_for_timeout(1300)
+    page.wait_for_timeout(1100)
 
 
 def ffmpeg(raw: pathlib.Path, *args: str, start: str) -> None:
