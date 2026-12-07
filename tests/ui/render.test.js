@@ -25,6 +25,43 @@ const mapAll = (shadow, selector, read) => [...shadow.querySelectorAll(selector)
 const textOf = (el) => el.textContent;
 const edgeOf = (el) => el.style.getPropertyValue("--slabton-tick-e");
 
+describe("root classes track-fill and ht-size", () => {
+  const classesOf = (extra = {}) => rootClasses(normalizeConfig({ entity: "sensor.x", mode: "value", ...extra })).split(" ");
+
+  it("adds track-fill only with bar_track_from_fill", () => {
+    expect(classesOf()).not.toContain("track-fill");
+    expect(classesOf({ bar_track_from_fill: true })).toContain("track-fill");
+  });
+
+  it("drops track-fill when bar_color wins", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(classesOf({ bar_track_from_fill: true, bar_color: "#eee" })).not.toContain("track-fill");
+  });
+
+  it("adds ht-size only when styles: sets the handle text size", () => {
+    expect(classesOf()).not.toContain("ht-size");
+    expect(classesOf({ styles: { "handle-text-size": "24px" } })).toContain("ht-size");
+    expect(classesOf({ styles: { "--slabton-handle-text-size": "24px" } })).toContain("ht-size");
+    expect(classesOf({ styles: { "button-size": "24px" } })).not.toContain("ht-size");
+  });
+
+  it("puts the classes on the rendered root", () => {
+    const { shadow } = setup({ entity: "sensor.x", mode: "value", bar_track_from_fill: true, styles: { "handle-text-size": "24px" } });
+    expect(shadow.querySelector(".root").classList.contains("track-fill")).toBe(true);
+    expect(shadow.querySelector(".root").classList.contains("ht-size")).toBe(true);
+  });
+});
+
+describe("threshold color on the root", () => {
+  it("sets --slabton-active-color from the view color", () => {
+    const { config, refs } = setup({ entity: "sensor.x", mode: "value", min: 0, max: 100, thresholds: [{ from: 0, color: "green" }, { from: 50, color: "red" }] });
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "70")));
+    expect(refs.root.style.getPropertyValue("--slabton-active-color")).toBe("red");
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "20")));
+    expect(refs.root.style.getPropertyValue("--slabton-active-color")).toBe("green");
+  });
+});
+
 describe("unit next to a value", () => {
   const value = { entity: "sensor.x", mode: "value", min: 0, max: 100, handle_content: "text", bar_text: "{value}" };
   const fenced = `21.5${UNIT_OPEN}°C${UNIT_CLOSE}`;

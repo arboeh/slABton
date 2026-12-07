@@ -80,6 +80,8 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | theme | CSS colors |
 | `bar_state_color` | `false` | `true` colors the whole bar in the color of the current state (`states[].color`), see [State color](appearance.md#state-color) |
+| `bar_track_from_fill` | `false` | `true` gives the track a share of the active color; ignored with `bar_color`, `styles` `bar-color` or `bar_state_color`, see [Track from the fill color](appearance.md#track-from-the-fill-color) |
+| `thresholds` | none | List of `{ from, color }`: bar color by value range (value mode or `bar.entity`, not with `stickshift`), see [Threshold colors](appearance.md#threshold-colors) |
 | `styles` | none | Map of CSS variables, see [Styling](appearance.md#styling) |
 | `tap_action`, `double_tap_action`, `hold_action` | by mode | HA actions plus `cycle`, `cycle_back` |
 | `switches` | none | `start`, `mid`, `end`, each with `entity`, `icon`, `name`, `states`, actions, see [Switch states](#switch-states-and-handle-zones) |

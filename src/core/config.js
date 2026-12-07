@@ -13,7 +13,7 @@ import {
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
-  MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS,
+  MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THRESHOLDS, HANDLE_TEXT_SIZE_VAR,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
   MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_CENTER, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
@@ -45,7 +45,7 @@ export { CLOCK_FACE_NUMBERS };
 export const HOUR_FORMATS = ["auto", "12", "24"];
 
 /** Names reserved for later releases: accepted, warned about once and ignored. */
-export const RESERVED_KEYS = Object.freeze(["thresholds", "shape", "control"]);
+export const RESERVED_KEYS = Object.freeze(["shape", "control"]);
 
 /** Longest accepted `bar_text` / `timer.info`. */
 export const MAX_TEXT_LENGTH = 200;
@@ -209,6 +209,9 @@ function warnUnreachableStates(states, domain) {
   }
 }
 
+/** A number without a unit ("24", "-1.5"). */
+const UNITLESS_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
+
 /** Text of a finite number, else null (YAML `.nan` / `.inf` give no usable CSS value). */
 const finiteText = (value) => (Number.isFinite(value) ? String(value) : null);
 
@@ -226,7 +229,9 @@ function normalizeStyles(raw) {
       warn(`ignored unsafe styles value for "${key}"`);
       continue;
     }
-    out[key.startsWith("--") ? key : `--slabton-${key}`] = css;
+    const name = key.startsWith("--") ? key : `--slabton-${key}`;
+    // The handle text size is a font size: a bare number (YAML `24`) is not a valid one, so it counts as px.
+    out[name] = name === HANDLE_TEXT_SIZE_VAR && UNITLESS_NUMBER_RE.test(css) ? `${css}px` : css;
   }
   return out;
 }
@@ -457,11 +462,35 @@ function normalizeLook(raw) {
     border_radius: toNumber(raw.border_radius, null, 0, 999),
     animation: pickEnum(raw.animation, ANIMATIONS, DEFAULTS.animation, "animation"),
     bar_state_color: raw.bar_state_color === true,
+    bar_track_from_fill: normalizeTrackFromFill(raw),
     card_frame: normalizeCardFrame(raw.card_frame),
     styles: normalizeStyles(raw.styles),
   };
   for (const key of COLOR_KEYS) look[key] = safeCss(raw[key], null);
   return look;
+}
+
+/** `styles:` spellings of the bar color variable (`--slabton-bar-color`): an explicit bar color wins over `bar_track_from_fill`. */
+const BAR_COLOR_STYLE_KEYS = Object.freeze(["bar-color", "--slabton-bar-color"]);
+
+/**
+ * `bar_track_from_fill`: the track takes a share of the active color (threshold, state or fill color) instead of the neutral tone.
+ * `bar_color` and `bar_state_color` color the track themselves and win; anything but a boolean warns and gives false.
+ */
+function normalizeTrackFromFill(raw) {
+  const value = raw.bar_track_from_fill;
+  if (value == null || value === "" || value === false) return false;
+  if (value !== true) {
+    warn("bar_track_from_fill must be true or false and was ignored");
+    return false;
+  }
+  // An own color of the bar wins: `bar_color` (when it is usable), `bar_state_color` or `styles: bar-color`.
+  const ownBarColor = safeCss(raw.bar_color, null) != null || BAR_COLOR_STYLE_KEYS.some((key) => isPlainObject(raw.styles) && !isBlank(raw.styles[key]));
+  if (ownBarColor || raw.bar_state_color === true) {
+    warn("bar_track_from_fill has no effect together with bar_color, styles bar-color or bar_state_color and was ignored");
+    return false;
+  }
+  return true;
 }
 
 /** Step size (value mode): a number of at least MIN_STEP, else null (warns about an unusable value). */
@@ -625,6 +654,68 @@ function normalizeBarOrigin(raw, { mode, barEntity, stickshift }) {
     return BAR_ORIGIN_MIN;
   }
   return origin;
+}
+
+/** A threshold start: a number or a signed decimal text; null when missing, NaN when unusable. */
+function thresholdFrom(value) {
+  if (isBlank(value)) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+  return typeof value === "string" && SIGNED_NUMBER_RE.test(value.trim()) ? Number(value) : NaN;
+}
+
+/** One `thresholds` entry as `{ from, color }` (`from` null = from the bottom), or null (warns about an unusable entry). */
+function normalizeThresholdEntry(item, index) {
+  const label = `thresholds[${index}]`;
+  if (!isPlainObject(item)) {
+    warn(`${label} must be a map with from and color and was ignored`);
+    return null;
+  }
+  const color = textColor(item.color, `${label}.color`);
+  if (color == null) {
+    if (isBlank(item.color)) warn(`${label} needs a color and was ignored`);
+    return null;
+  }
+  const from = thresholdFrom(item.from);
+  if (Number.isNaN(from)) {
+    warn(`${label}.from must be a number and the entry was ignored`);
+    return null;
+  }
+  return Object.freeze({ from, color });
+}
+
+/**
+ * `thresholds`: the color of the bar by value range. Each entry `{ from, color }` holds from `from` (inclusive) up to the next
+ * entry; the first may omit `from` (from the bottom). Returned sorted by `from`; null when unset or unusable. Only a value bar
+ * has them (value mode or a separate bar entity); a stickshift has no fill.
+ */
+function normalizeThresholds(raw, { mode, barEntity, stickshift }) {
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) {
+    warn("thresholds must be a list of { from, color } and was ignored");
+    return null;
+  }
+  if (!raw.length) return null;
+  if (stickshift) {
+    warn("thresholds cannot be combined with stickshift and was ignored");
+    return null;
+  }
+  if (mode !== MODE.VALUE && !barEntity) {
+    warn("thresholds needs the value mode or bar.entity and was ignored");
+    return null;
+  }
+  if (raw.length > MAX_THRESHOLDS) warn(`thresholds keeps the first ${MAX_THRESHOLDS} entries, the rest was ignored`);
+  const kept = [];
+  raw.slice(0, MAX_THRESHOLDS).forEach((item, index) => {
+    const entry = normalizeThresholdEntry(item, index);
+    if (!entry) return;
+    if (entry.from == null && kept.some((other) => other.from == null)) {
+      warn(`thresholds[${index}] has no from, but only one entry may start at the bottom; it was ignored`);
+      return;
+    }
+    kept.push(entry);
+  });
+  kept.sort((a, b) => (a.from ?? -Infinity) - (b.from ?? -Infinity));
+  return kept.length ? kept : null;
 }
 
 /**
@@ -1244,6 +1335,7 @@ export function normalizeConfig(raw) {
   const plainLayout = resolveHandleNone(rawLayout, { stickshift: stickshift != null });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
   const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
+  const thresholds = normalizeThresholds(raw.thresholds, { mode, barEntity, stickshift: stickshift != null });
   const barChargingEntity = normalizeChargingEntity(raw.bar?.charging_entity, { mode, barEntity, stickshift: stickshift != null });
   const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
     barSegments, domain, raw, mode, barEntity, barAttribute,
@@ -1254,7 +1346,7 @@ export function normalizeConfig(raw) {
 
   const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
   const handleTextPosition = resolveHandleTextPosition(layout, clock);
-  // `thresholds`, `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
+  // `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
     entity,
@@ -1265,6 +1357,8 @@ export function normalizeConfig(raw) {
     bar_attribute: barAttribute,
     bar_segments: barSegments,
     bar_origin: barOrigin,
+    // Color of the bar by value range, sorted `{ from, color }` (null = none).
+    thresholds,
     // Entity whose state runs the charge / discharge flow on the fill (null = no flow).
     bar_charging_entity: barChargingEntity,
     // The bar measures an attribute of the main entity itself (no separate `bar.entity`).

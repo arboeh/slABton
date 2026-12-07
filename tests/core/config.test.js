@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULTS, MAX_TEXT_LENGTH, RESERVED_KEYS, inferMode, normalizeConfig } from "../../src/core/config.js";
+import { MAX_THRESHOLDS } from "../../src/core/constants.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -512,9 +513,11 @@ describe("validation", () => {
     expect(() => normalizeConfig({ entity: "sensor.t", min: 10, max: 10 })).toThrow(/max must be greater/);
   });
 
-  it("ignores reserved thresholds", () => {
-    const c = normalizeConfig({ ...base, thresholds: [{ value: 1 }] });
-    expect(c.thresholds).toBeUndefined();
+  it("ignores thresholds in a mode without a value bar", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const c = normalizeConfig({ ...base, thresholds: [{ from: 1, color: "red" }] });
+    expect(c.thresholds).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -925,9 +928,9 @@ describe("new modes", () => {
 describe("reserved keys and texts", () => {
   it("warns once per reserved key and ignores it", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const c = normalizeConfig({ ...base, thresholds: [], shape: "circle", control: "select" });
-    expect(RESERVED_KEYS).toEqual(["thresholds", "shape", "control"]);
-    expect(warn).toHaveBeenCalledTimes(3);
+    const c = normalizeConfig({ ...base, shape: "circle", control: "select" });
+    expect(RESERVED_KEYS).toEqual(["shape", "control"]);
+    expect(warn).toHaveBeenCalledTimes(2);
     for (const key of RESERVED_KEYS) expect(c[key]).toBeUndefined();
   });
 
@@ -2050,5 +2053,135 @@ describe("actions on the handle text outside the bar", () => {
     const copy = JSON.parse(JSON.stringify(raw));
     normalizeConfig(raw);
     expect(raw).toEqual(copy);
+  });
+});
+
+describe("thresholds", () => {
+  const thresholdsOf = (thresholds, extra = {}) => normalizeConfig({ ...valueBase, ...extra, thresholds }).thresholds;
+  const stops = [{ from: 0, color: "green" }, { from: 2000, color: "yellow" }, { from: 4000, color: "red" }];
+
+  it("is no longer a reserved key", () => {
+    expect(RESERVED_KEYS).not.toContain("thresholds");
+    const warn = warnSpy();
+    expect(thresholdsOf(stops)).toHaveLength(3);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("is null without the option and for an empty list", () => {
+    expect(normalizeConfig(valueBase).thresholds).toBeNull();
+    expect(thresholdsOf([])).toBeNull();
+  });
+
+  it("sorts by from and lets the first entry start at the bottom", () => {
+    const sorted = thresholdsOf([{ from: 4000, color: "red" }, { color: "green" }, { from: 2000, color: "yellow" }]);
+    expect(sorted).toEqual([{ from: null, color: "green" }, { from: 2000, color: "yellow" }, { from: 4000, color: "red" }]);
+  });
+
+  it("takes negative numbers and signed texts as from", () => {
+    const parsed = thresholdsOf([{ from: -10, color: "blue" }, { from: "-5.5", color: "teal" }, { from: "20", color: "red" }]);
+    expect(parsed.map((entry) => entry.from)).toEqual([-10, -5.5, 20]);
+  });
+
+  it("drops an entry that is not a map, has no color, an unsafe color or a from that is no number, with a warning each", () => {
+    const warn = warnSpy();
+    const parsed = thresholdsOf(["red", { from: 1 }, { from: 2, color: "url(javascript:x)" }, { from: "abc", color: "red" }, { from: 3, color: "blue" }]);
+    expect(parsed).toEqual([{ from: 3, color: "blue" }]);
+    expect(warn).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps only one entry without from", () => {
+    const warn = warnSpy();
+    const parsed = thresholdsOf([{ color: "green" }, { color: "red" }, { from: 5, color: "blue" }]);
+    expect(parsed).toEqual([{ from: null, color: "green" }, { from: 5, color: "blue" }]);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds\[1\].*only one entry/));
+  });
+
+  it("keeps the first 20 entries", () => {
+    const warn = warnSpy();
+    const many = Array.from({ length: 25 }, (_, index) => ({ from: index, color: "red" }));
+    expect(thresholdsOf(many)).toHaveLength(MAX_THRESHOLDS);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/first 20 entries/));
+  });
+
+  it("warns and gives null when it is not a list", () => {
+    const warn = warnSpy();
+    expect(thresholdsOf({ from: 0, color: "red" })).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds must be a list/));
+  });
+
+  it("needs the value mode or bar.entity", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, thresholds: stops }).thresholds).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds needs the value mode or bar.entity/));
+    expect(normalizeConfig({ ...base, bar: { entity: "sensor.power" }, thresholds: stops }).thresholds).toHaveLength(3);
+  });
+
+  it("is dropped with a stickshift", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, stickshift: {}, thresholds: stops });
+    expect(config.thresholds).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds cannot be combined with stickshift/));
+  });
+
+  it("does not change the input", () => {
+    const raw = { ...valueBase, thresholds: [{ from: 4000, color: "red" }, { from: 0, color: "green" }] };
+    const copy = JSON.parse(JSON.stringify(raw));
+    normalizeConfig(raw);
+    expect(raw).toEqual(copy);
+  });
+});
+
+describe("bar_track_from_fill", () => {
+  it("is false by default and true when set", () => {
+    expect(normalizeConfig(valueBase).bar_track_from_fill).toBe(false);
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true }).bar_track_from_fill).toBe(true);
+  });
+
+  it("warns about anything but a boolean and gives false", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: "yes" }).bar_track_from_fill).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar_track_from_fill must be true or false/));
+  });
+
+  it("gives way to bar_color and bar_state_color with a warning", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true, bar_color: "#eee" }).bar_track_from_fill).toBe(false);
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true, bar_state_color: true }).bar_track_from_fill).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives way to a bar color set in styles (both spellings) with a warning", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true, styles: { "bar-color": "#333" } }).bar_track_from_fill).toBe(false);
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true, styles: { "--slabton-bar-color": "#333" } }).bar_track_from_fill).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays on next to styles without a bar color", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true, styles: { "fill-color": "red" } }).bar_track_from_fill).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("is not switched off by a bar_color that is unusable and dropped anyway", () => {
+    warnSpy();
+    const config = normalizeConfig({ ...valueBase, bar_track_from_fill: true, bar_color: "url(x)" });
+    expect(config.bar_color).toBeNull();
+    expect(config.bar_track_from_fill).toBe(true);
+  });
+});
+
+describe("styles handle-text-size", () => {
+  const sizeOf = (value) => normalizeConfig({ ...valueBase, styles: { "handle-text-size": value } }).styles["--slabton-handle-text-size"];
+
+  it("takes a bare number as px and keeps a value with a unit", () => {
+    expect(sizeOf(24)).toBe("24px");
+    expect(sizeOf("24")).toBe("24px");
+    expect(sizeOf("1.5em")).toBe("1.5em");
+    expect(sizeOf("24px")).toBe("24px");
+  });
+
+  it("leaves a bare number of other variables as it was", () => {
+    expect(normalizeConfig({ ...valueBase, styles: { "switch-size": 32 } }).styles["--slabton-switch-size"]).toBe("32");
   });
 });

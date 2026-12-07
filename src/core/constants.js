@@ -225,6 +225,15 @@ export const CARD_CHROME_PX = 26;
 export const CARD_BORDER_PX = 1;
 /** `card_frame` default: the card keeps its border, shadow and background. */
 export const DEFAULT_CARD_FRAME = true;
+/** Most entries of `thresholds` (a color per value range of the bar). */
+export const MAX_THRESHOLDS = 20;
+/**
+ * CSS variable (`styles:`, size with unit, e.g. "24px") for the size of the handle text. Set: it replaces the button size, the 45 %
+ * cap of the handle width is gone, and a handle without a shape lets the text stand over the bar.
+ */
+export const HANDLE_TEXT_SIZE_VAR = "--slabton-handle-text-size";
+/** `bar_track_from_fill`: share of the active color in the track, in %, the rest is the card background (opaque, no see-through). */
+export const TRACK_FROM_FILL_PERCENT = 20;
 /** The unit of a value (`%`, `°C`) next to the number: its size as a share of the text size and its opacity (`styles:` overrides both). */
 export const DEFAULT_UNIT_SIZE = 0.667;
 export const DEFAULT_UNIT_OPACITY = 0.7;

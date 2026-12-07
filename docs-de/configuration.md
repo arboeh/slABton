@@ -81,6 +81,8 @@ Optionen ein:
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | Theme | CSS-Farben |
 | `bar_state_color` | `false` | `true` färbt die ganze Bar in der Farbe des aktuellen Zustands (`states[].color`), siehe [Zustandsfarbe](appearance.md#zustandsfarbe) |
+| `bar_track_from_fill` | `false` | `true` gibt der Spur einen Anteil der aktiven Farbe; wird mit `bar_color`, `styles` `bar-color` oder `bar_state_color` mit Warnung ignoriert, siehe [Spur aus der Füllfarbe](appearance.md#spur-aus-der-fullfarbe) |
+| `thresholds` | keiner | Liste aus `{ from, color }`: Bar-Farbe nach Wertbereich (Modus `value` oder `bar.entity`, nicht mit `stickshift`), siehe [Schwellenfarben](appearance.md#schwellenfarben) |
 | `styles` | keine | Map mit CSS-Variablen, siehe [Styling](appearance.md#styling) |
 | `tap_action`, `double_tap_action`, `hold_action` | nach Modus | HA-Aktionen plus `cycle`, `cycle_back` |
 | `switches` | keine | `start`, `mid`, `end`, je mit `entity`, `icon`, `name`, `states`, Aktionen, siehe [Switch-Zustände](#switch-zustande-und-griff-zonen) |

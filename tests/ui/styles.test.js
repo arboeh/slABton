@@ -8,6 +8,35 @@ import {
 
 const cfg = (extra = {}) => normalizeConfig({ entity: "input_select.x", ...extra });
 
+describe("track from the fill color and handle text size (css)", () => {
+  const css = buildCss();
+
+  it("mixes the track of a track-fill root from the active color into the card background, behind @supports", () => {
+    const rule = /\.root\.track-fill \{ --slabton-bar-color: color-mix\(in srgb, var\(--slabton-active-color, var\(--slabton-fill-color, var\(--primary-color, #03a9f4\)\)\) 20%, var\(--card-background-color, #fff\)\); \}/;
+    expect(css).toMatch(rule);
+    expect(css.indexOf("@supports (background: color-mix(in srgb, red, blue)) {\n      .root.track-fill")).toBeGreaterThan(-1);
+  });
+
+  it("keeps the old handle font size as the fallback of --slabton-handle-text-size (45 % cap only without the variable)", () => {
+    expect(css).toContain("font-size: min(var(--slabton-handle-text-size, min(var(--slabton-button-size, 14px), calc(var(--slabton-hw) * 0.45))),");
+  });
+
+  it("does not cut the text of a handle without a shape when the size is set", () => {
+    expect(css).toContain(".root.ht-size.shape-none .handle { overflow: visible; font-size: var(--slabton-handle-text-size); }");
+    expect(css).toContain(".root.ht-size.shape-none .h-text { overflow: visible; text-overflow: clip; padding: 0; }");
+  });
+
+  it("anchors that text to the handle box by the handle position, so it grows inward and not over the bar ends", () => {
+    expect(css).toContain(".root.ht-size.shape-none.o-h .content { left: calc(var(--slabton-e, 0) * 100%); top: 50%; transform: translate(calc(var(--slabton-e, 0) * -100%), -50%); }");
+    expect(css).toContain(".root.ht-size.shape-none.o-v .content { top: calc(var(--slabton-e, 0) * 100%); left: 50%; transform: translate(-50%, calc(var(--slabton-e, 0) * -100%)); }");
+    expect(css).toContain(".root.ht-size.shape-none .content { position: absolute; max-width: none; white-space: nowrap; }");
+  });
+
+  it("carries --slabton-handle-text-size from styles: to the host variables", () => {
+    expect(buildVars(cfg({ styles: { "handle-text-size": "24px" } }))["--slabton-handle-text-size"]).toBe("24px");
+  });
+});
+
 describe("card frame sizes (card_frame)", () => {
   it("counts the border of ha-card only with a frame: padding 2 x 12 plus border 2 x 1", () => {
     expect(cardChromePx(cfg())).toBe(26);
@@ -915,13 +944,13 @@ describe("buildCss", () => {
     expect(css).toMatch(/\.header \{[^}]*font-size: var\(--slabton-header-size, 14px\)/);
     expect(css).toMatch(/\.bar-text \{[^}]*font-size: var\(--slabton-bar-text-size, 13px\)/);
     expect(css).toMatch(/\.info \{[^}]*font-size: var\(--slabton-info-size, 13px\)/);
-    expect(css).toMatch(/\.handle \{[^}]*font-size: min\(var\(--slabton-button-size, 14px\), /);
+    expect(css).toMatch(/\.handle \{[^}]*font-size: min\(var\(--slabton-handle-text-size, min\(var\(--slabton-button-size, 14px\), /);
   });
 
   it("shrinks the handle text and its padding with the handle width so thin bars do not cut the value", () => {
     const css = buildCss();
     // 45 % of the width: the default handle (40 px) keeps the 14 px text, a 20 px handle gets 9 px.
-    expect(css).toMatch(/\.handle \{[^}]*font-size: min\(var\(--slabton-button-size, 14px\), calc\(var\(--slabton-hw\) \* 0\.45\),/);
+    expect(css).toMatch(/\.handle \{[^}]*font-size: min\(var\(--slabton-handle-text-size, min\(var\(--slabton-button-size, 14px\), calc\(var\(--slabton-hw\) \* 0\.45\)\)\),/);
     expect(css).toMatch(/\.h-text \{[^}]*padding: 0 min\(4px, calc\(var\(--slabton-hw\) \/ 10\)\)/);
     // The on-screen width is the length horizontally and the cross size vertically.
     expect(css).toContain(".o-h .handle { --slabton-hw: var(--slabton-hl); }");

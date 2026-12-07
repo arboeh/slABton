@@ -419,6 +419,7 @@ handle_content: text
 ```
 
 - Der Griff dient nur der Anzeige: Er lässt sich nicht ziehen, hat keine Pfeiltasten-Aktion und keinen Tab-Stopp.
+- Mit `styles: handle-text-size` steht der Text bündig am Anfang (bzw. am Ende) der Bar und wächst bei größerer Breite nach innen, er ragt also nie über die Bar-Enden.
 - Dafür nimmt die Bar die Zeigeraktionen an: Tippen, Doppeltippen und Halten führen die Aktionen der Karte aus (Standard: more-info), und die Bar zeigt einen Zeiger als Cursor. Die ganze Bar ist die Tippfläche, nicht nur der Griff; eine Aktion wie `call-service` lässt sich daher leicht versehentlich auslösen. Nur Maus und Touch: die Bar ist kein Tab-Stopp, Tastaturnutzer erreichen diese Aktionen nicht. Schalter (`switches:`) in der Bar behalten ihre eigenen Tipps und Tasten.
 - Bedienhilfen erhalten den Kartennamen und den Wert als Bezeichnung eines Bildes, zum Beispiel „Akku: 80 %“. Mit `target:` steht der Zielwert in der Bezeichnung mit.
 - Text und Icon nehmen `button_color`, sonst `text_color`, sonst die Textfarbe des Themes.
@@ -447,6 +448,44 @@ states:
 - Ein Zustand ohne `color`, ein anderer Modus oder ein nicht verfügbares Entity lässt die Bar bei `bar_color` (oder der Theme-Standardfarbe).
 - Bar und Füllung haben dann dieselbe Farbe, der Füllstand ist nicht mehr erkennbar; nur der Griff zeigt die Position.
 - Visueller Editor: Schalter „Ganze Bar in der Zustandsfarbe“ im Abschnitt „Layout“.
+
+## Schwellenfarben
+
+Die Bar nimmt eine Farbe nach ihrem Wertbereich an. `thresholds` ist eine Liste harter Stufen: Jeder Eintrag `{ from, color }` gilt ab seinem `from` (einschließlich) bis zum nächsten `from`.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.netz_leistung
+mode: value
+bar:
+  min: 0
+  max: 12000
+  unit: "W"
+bar_text: "{value}"
+thresholds:
+  - { from: 0, color: green }
+  - { from: 2000, color: yellow }
+  - { from: 4000, color: orange }
+  - { from: 8000, color: red }
+```
+
+- Quelle: der Wert der Bar in ihren Einheiten: `mode: value` an der Entity der Karte oder eine eigene `bar.entity` / `bar.attribute`. Andere Modi und `stickshift` ignorieren die Option mit Konsolenwarnung.
+- `from` ist eine Zahl (negative Werte gehen, wie bei `bar.origin`). Ein Eintrag ohne `from` gilt ab unten: setze ihn an den Anfang der Liste. Die Einträge werden nach `from` sortiert; bei gleichem `from` gewinnt der spätere Eintrag der Liste.
+- Ein Wert unter dem niedrigsten `from` oder ohne lesbaren Wert ergibt keine Schwellenfarbe: die Bar behält ihre normale Farbe oder die Zustandsfarbe.
+- Ein lesbarer Wert gewinnt gegen die Zustandsfarbe aus `states`. Der Griff nimmt die Farbe nur im Modus `value`; in den anderen Modi behält er die Zustandsfarbe.
+- `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
+- Grenze: 20 Einträge, der Rest wird mit Warnung ignoriert. Es gibt keinen Verlauf: die Farbe springt an der Stufe.
+- Füllung, Griff und Segmente (`on_color`) nehmen die Farbe.
+
+### Spur aus der Füllfarbe
+
+`bar_track_from_fill: true` gibt der Spur einen Anteil der aktiven Farbe (Schwelle, Zustand oder Füllfarbe), der in den Kartenhintergrund gemischt wird, damit sie deckend ist. Füllung und Spur passen dann im Farbton zusammen.
+
+- Standard `false`: die Spur behält ihren normalen Ton.
+- Funktioniert ohne `thresholds`.
+- `bar_color`, `styles: bar-color` und `bar_state_color` färben die Spur selbst: Ist eine davon gesetzt, wird die Option mit Konsolenwarnung ignoriert.
+- Der Anteil ist 20 % (Konstante `TRACK_FROM_FILL_PERCENT` im Code, keine Option). Ohne Unterstützung von `color-mix` bleibt die Spur wie sie ist.
+- Visueller Editor: Schalter „Hintergrund der Bar aus der Füllfarbe“ neben „Ganze Bar in der Zustandsfarbe“. Er ist ausgeblendet, solange eine eigene Bar-Farbe gesetzt ist.
 
 ## Header
 
@@ -489,6 +528,18 @@ Der Block [`text:`](appearance.md#textdarstellung) setzt diese Variablen. `style
 Nur Header, nur als `styles:`-Variablen (keine `text:`-Option): `--slabton-header-opacity` (Standard 1) und `--slabton-header-icon-size` (Standard 20px).
 
 Einheit neben dem Wert: `--slabton-unit-size` (Standard `0.667`, Faktor der Textgröße) und `--slabton-unit-opacity` (Standard `0.7`), siehe [Einheit neben dem Wert](#einheit-neben-dem-wert).
+
+Griff-Textgröße: `--slabton-handle-text-size`, mit `styles:` und Einheit gesetzt:
+
+```yaml
+styles:
+  handle-text-size: 24px
+```
+
+- Sie ersetzt `--slabton-button-size` im Griff-Text und hebt die 45-%-Kappe der Griffbreite auf. Das Einpassen nach Länge gilt weiter.
+- Eine Zahl ohne Einheit gilt als px.
+- Nicht für das Griff-Icon, nicht für Text außerhalb der Bar (`handle_text_position: outside`, `--slabton-handle-label-size`) und nicht für Stickshift-Punkte.
+- Nur `styles:` ergibt die Verankerung aus [Griff ohne Form](#griff-ohne-form); eine card-mod-Variable hebt nur die Kappe auf.
 
 Skala: `--slabton-scale-size` und `--slabton-scale-color` setzen `scale.size` und `scale.color`; `styles:` kann sie überschreiben.
 Skala-Beschriftung: `--slabton-scale-label-size` und `--slabton-scale-label-color` (gesetzt durch `text.scale`).

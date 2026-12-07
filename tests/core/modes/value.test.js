@@ -3,7 +3,7 @@ import { normalizeConfig } from "../../../src/core/config.js";
 import { NOTICE } from "../../../src/core/constants.js";
 import {
   COVER_PENDING_TIMEOUT_MS, SLOW_PENDING_TIMEOUT_MS, defaultActions, isDraggable, keepsPending, keptPendingTimeoutMs, measure, onRelease,
-  pendingTimeoutMs, range, resolveStep, stepRelease, valueAt, view,
+  pendingTimeoutMs, range, resolveStep, stepRelease, thresholdColor, valueAt, view,
 } from "../../../src/core/modes/value.js";
 import { UNIT_CLOSE, UNIT_OPEN } from "../../../src/core/util.js";
 import { makeState } from "../../helpers/mock-hass.js";
@@ -693,5 +693,53 @@ describe("settable attributes", () => {
       expect(config.settable_attribute).toBeNull();
       expect(isDraggable(config, makeState("switch.x", "on"))).toBe(false);
     });
+  });
+});
+
+describe("thresholds", () => {
+  const stops = [{ from: 0, color: "green" }, { from: 2000, color: "yellow" }, { from: 4000, color: "red" }];
+  const power = (extra = {}) => sensor({ mode: "value", min: 0, max: 12000, thresholds: stops, ...extra });
+  const colorAt = (state, extra) => view(power(extra), makeState("sensor.t", String(state))).color;
+
+  it("picks the entry whose range holds the value", () => {
+    expect(colorAt(500)).toBe("green");
+    expect(colorAt(2500)).toBe("yellow");
+    expect(colorAt(9000)).toBe("red");
+  });
+
+  it("starts an entry at its from (inclusive) and ends it before the next one", () => {
+    expect(colorAt(1999.9)).toBe("green");
+    expect(colorAt(2000)).toBe("yellow");
+    expect(colorAt(4000)).toBe("red");
+  });
+
+  it("takes the last color above the range and no color below the first from", () => {
+    expect(colorAt(50000)).toBe("red");
+    expect(colorAt(-5)).toBeNull();
+  });
+
+  it("colors from the bottom when the first entry has no from", () => {
+    const color = view(power({ thresholds: [{ color: "blue" }, { from: 10, color: "red" }] }), makeState("sensor.t", "-300")).color;
+    expect(color).toBe("blue");
+  });
+
+  it("has no color for an unreadable or unavailable value, and without thresholds", () => {
+    expect(colorAt("unavailable")).toBeNull();
+    expect(colorAt("abc")).toBeNull();
+    expect(view(power({ thresholds: undefined }), makeState("sensor.t", "500")).color).toBeNull();
+  });
+
+  it("follows the dragged value", () => {
+    const config = normalizeConfig({ entity: "input_number.v", min: 0, max: 100, thresholds: [{ from: 0, color: "green" }, { from: 50, color: "red" }] });
+    const stateObj = makeState("input_number.v", "10", { min: 0, max: 100 });
+    expect(view(config, stateObj).color).toBe("green");
+    expect(view(config, stateObj, undefined, { dragPos: 0.8 }).color).toBe("red");
+  });
+
+  it("thresholdColor reads a plain list", () => {
+    expect(thresholdColor(null, 5)).toBeNull();
+    expect(thresholdColor([], 5)).toBeNull();
+    expect(thresholdColor(stops, Number.NaN)).toBeNull();
+    expect(thresholdColor(stops, 3000)).toBe("yellow");
   });
 });

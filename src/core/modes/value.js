@@ -96,15 +96,32 @@ const hasPosition = (stateObj) => Number.isFinite(coverPosition(stateObj));
 
 const isMoving = (stateObj) => stateObj?.state === COVER_STATE.OPENING || stateObj?.state === COVER_STATE.CLOSING;
 
-/** View shared by all value-mode shapes: handle and fill at `frac`, aria values from `frac` and `text` (the aria text without unit marks). */
-function buildView(config, { frac, text, unavailable, icon, notice = null }) {
+/**
+ * Color of the `thresholds` entry that holds `value` (the last one whose `from` is at or below it), or null: no thresholds,
+ * no readable value, or a value below the first `from`. `thresholds` is sorted by `from` (config.js).
+ */
+export function thresholdColor(thresholds, value) {
+  if (!thresholds?.length || !Number.isFinite(value)) return null;
+  let color = null;
+  for (const entry of thresholds) {
+    if ((entry.from ?? -Infinity) > value) break;
+    color = entry.color;
+  }
+  return color;
+}
+
+/**
+ * View shared by all value-mode shapes: handle and fill at `frac`, aria values from `frac` and `text` (the aria text without
+ * unit marks). `value` (the number shown, when there is one) picks the threshold color.
+ */
+function buildView(config, { frac, text, unavailable, icon, notice = null, value = null }) {
   return {
     pos: resolveHandlePosition(config, frac, frac > 0),
     fillPos: frac,
     icon,
     text,
     positionText: String(Math.round(frac * 100)),
-    color: null,
+    color: unavailable ? null : thresholdColor(config?.thresholds, value),
     unavailable,
     ariaNow: Math.round(frac * 100),
     ariaText: stripUnitMarks(text),
@@ -137,9 +154,9 @@ function coverStateView(config, stateObj, pending) {
 /** Position of a cover as the value mode shows it. `moving` lets the card show the travel. */
 function coverPositionView(config, stateObj, pending, ctx) {
   const live = liveValue(config, stateObj, ctx);
-  const { valid, frac, text, rangeOk } = measureValue(config, stateObj, live ?? pending ?? coverPosition(stateObj));
+  const { valid, frac, text, rangeOk, value } = measureValue(config, stateObj, live ?? pending ?? coverPosition(stateObj));
   const notice = rangeOk ? null : NOTICE.INVALID_VALUE_RANGE;
-  return { ...buildView(config, { frac, text, unavailable: !valid, icon: coverIcon(config, stateObj), notice }), moving: isMoving(stateObj) };
+  return { ...buildView(config, { frac, text, unavailable: !valid, icon: coverIcon(config, stateObj), notice, value }), moving: isMoving(stateObj) };
 }
 
 /** The cover can be set from the card: position support, drag on, available, valid range. */
@@ -216,7 +233,7 @@ function settableView(config, stateObj, pending, ctx, settable) {
     return buildView(config, { frac: 0, text: "–", unavailable: false, icon });
   }
   const { valid, frac, text, rangeOk } = measureValue(config, stateObj, value);
-  return buildView(config, { frac, text, unavailable: !valid, icon, notice: rangeOk ? null : NOTICE.INVALID_VALUE_RANGE });
+  return buildView(config, { frac, text, unavailable: !valid, icon, notice: rangeOk ? null : NOTICE.INVALID_VALUE_RANGE, value });
 }
 
 /**
@@ -346,9 +363,9 @@ export function view(config, stateObj, pending, ctx) {
   const settable = settableOf(config);
   if (settable) return settableView(config, stateObj, pending, ctx, settable);
   const live = liveValue(config, stateObj, ctx);
-  const { valid, frac, text, rangeOk } = measure(config, stateObj, live ?? pending);
+  const { valid, frac, text, rangeOk, value } = measure(config, stateObj, live ?? pending);
   const icon = config.icon ?? stateObj?.attributes?.icon ?? "mdi:gauge";
-  return buildView(config, { frac, text, unavailable: !valid, icon, notice: rangeOk ? null : NOTICE.INVALID_VALUE_RANGE });
+  return buildView(config, { frac, text, unavailable: !valid, icon, notice: rangeOk ? null : NOTICE.INVALID_VALUE_RANGE, value });
 }
 
 /**

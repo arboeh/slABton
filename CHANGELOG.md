@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `thresholds`: the bar takes a color by its value range. A list of `{ from, color }` hard steps; each holds from its `from` up to the next one. Value mode or a separate `bar.entity`; ignored with a warning in other modes and with `stickshift`. Docs: *Threshold colors*.
+- `bar_track_from_fill: true`: the track takes a fixed share of the active color, opaque on the card background. Works without `thresholds`. Ignored with a warning together with `bar_color`, `styles: bar-color` or `bar_state_color`. Visual editor switch next to `bar_state_color`. Docs: *Track from the fill color*.
+- `styles: handle-text-size: 24px`: size of the handle text, replaces the button size and lifts the 45 % cap of the handle width. A bare number counts as px. On a handle without shape the text is anchored to the bar ends and grows inward. Docs: *Styling*, *Handle without shape*.
+
+### Changed
+
+- `thresholds` is no longer a reserved name: before it was accepted and ignored with a warning.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

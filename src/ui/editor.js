@@ -198,6 +198,8 @@ function layoutFields(config, mode) {
     { name: "handle_position", selector: select(HANDLE_POSITIONS) },
     ...(config.handle_position === "fixed" ? [{ name: "fixed_position", selector: number(0, 100) }] : []),
     { name: "bar_state_color", selector: bool() },
+    // Hidden where an own bar color makes the option useless (it stays when it is already set, so it can be switched off).
+    ...(config.bar_track_from_fill || !(config.bar_color || config.bar_state_color) ? [{ name: "bar_track_from_fill", selector: bool() }] : []),
     { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
     ...(showsHandleText(config, mode) ? [{ name: "handle_text_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),

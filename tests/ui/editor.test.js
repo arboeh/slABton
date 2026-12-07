@@ -9,6 +9,23 @@ if (!customElements.get("slabton-card-editor")) customElements.define("slabton-c
 
 const names = (schema) => schema.flatMap((item) => (item.schema ? names(item.schema) : [item.name]));
 
+describe("bar_track_from_fill field", () => {
+  it("sits right after bar_state_color and has a label in both languages", () => {
+    const all = names(buildSchema({ entity: "sensor.a" }));
+    expect(all.indexOf("bar_track_from_fill")).toBe(all.indexOf("bar_state_color") + 1);
+    expect(t("en", "editor.bar_track_from_fill")).toBe("Bar background from the fill color");
+    expect(t("de", "editor.bar_track_from_fill")).toBe("Hintergrund der Bar aus der Füllfarbe");
+  });
+
+  it("is hidden where bar_color or bar_state_color make it useless, unless it is already set", () => {
+    const has = (config) => names(buildSchema({ entity: "sensor.a", ...config })).includes("bar_track_from_fill");
+    expect(has({})).toBe(true);
+    expect(has({ bar_color: "#eee" })).toBe(false);
+    expect(has({ bar_state_color: true })).toBe(false);
+    expect(has({ bar_color: "#eee", bar_track_from_fill: true })).toBe(true);
+  });
+});
+
 describe("text placement fields", () => {
   const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
   const fieldOf = (config, name) => flat(buildSchema(config)).find((item) => item.name === name);

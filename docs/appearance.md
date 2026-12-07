@@ -418,6 +418,7 @@ handle_content: text
 ```
 
 - The handle is display only: it cannot be dragged, has no arrow key action, and no tab stop.
+- With `styles: handle-text-size` the text stands flush at the bar start (or end) and grows inward when it is wider, so it never stands over the bar ends.
 - The bar takes the taps instead: tap, double tap and hold run the card's actions (default: more-info), and the bar shows a pointer cursor. The whole bar is the tap area, not only the handle, so an action such as `call-service` can be triggered by mistake. Pointer and touch only: the bar is no tab stop, keyboard users do not reach these actions. Switches in the bar (`switches:`) keep their own taps and keys.
 - Screen readers get the card name and the value as the label of an image, for example "Battery: 80 %". With a `target:` the target value is in the label too.
 - The text and the icon take `button_color`, else `text_color`, else the theme text color.
@@ -446,6 +447,44 @@ states:
 - A state without `color`, another mode, or an unavailable entity leaves the bar in `bar_color` (or the theme default).
 - Bar and fill then share the color, so the fill level is no longer visible; only the handle shows the position.
 - Visual editor: switch "Whole bar in the state color" in the Layout section.
+
+## Threshold colors
+
+The bar takes a color by its value range. `thresholds` is a list of hard steps: each entry `{ from, color }` holds from its `from` (inclusive) up to the next `from`.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.grid_power
+mode: value
+bar:
+  min: 0
+  max: 12000
+  unit: "W"
+bar_text: "{value}"
+thresholds:
+  - { from: 0, color: green }
+  - { from: 2000, color: yellow }
+  - { from: 4000, color: orange }
+  - { from: 8000, color: red }
+```
+
+- Source: the value of the bar in its units: `mode: value` on the card's entity, or a separate `bar.entity` / `bar.attribute`. Other modes and `stickshift` ignore the option with a console warning.
+- `from` is a number (negative values work, as with `bar.origin`). An entry without `from` starts at the bottom: put it first in the list. Entries are sorted by `from`; with equal `from` the later entry in the list wins.
+- A value below the lowest `from`, or no readable value, gives no threshold color: the bar keeps its normal color or the state color.
+- A readable value wins over the state color of `states`. The handle takes the color in `mode: value` only; other modes keep the state color on the handle.
+- `color`: any CSS color that `styles:` accepts. Unsafe values are ignored with a console warning.
+- Limit: 20 entries, the rest is ignored with a warning. There is no gradient: the color changes at the step.
+- Fill, handle and segments (`on_color`) take the color.
+
+### Track from the fill color
+
+`bar_track_from_fill: true` gives the track a share of the active color (threshold, state or fill color), mixed into the card background so it is opaque. Fill and track then match in hue.
+
+- Default `false`: the track keeps its normal tone.
+- Works without `thresholds`.
+- `bar_color`, `styles: bar-color` and `bar_state_color` color the track themselves: with one of them set, the option is ignored with a console warning.
+- The share is 20 % (constant `TRACK_FROM_FILL_PERCENT` in the code, not an option). Without `color-mix` support the track stays as it is.
+- Visual editor: switch "Bar background from the fill color" next to "Whole bar in the state color". It is hidden while an own bar color is set.
 
 ## Header
 
@@ -488,6 +527,18 @@ The [`text:` block](appearance.md#text-appearance) sets these variables. `styles
 Header only as `styles:` variables (no `text:` option): `--slabton-header-opacity` (default 1) and `--slabton-header-icon-size` (default 20px).
 
 Unit next to the value: `--slabton-unit-size` (default `0.667`, factor of the text size) and `--slabton-unit-opacity` (default `0.7`), see [Unit next to the value](#unit-next-to-the-value).
+
+Handle text size: `--slabton-handle-text-size`, set with `styles:` and a unit:
+
+```yaml
+styles:
+  handle-text-size: 24px
+```
+
+- It replaces `--slabton-button-size` in the handle text and drops the 45 % cap of the handle width. The fit by length still applies.
+- A bare number counts as px.
+- Not for the handle icon, for text outside the bar (`handle_text_position: outside`, `--slabton-handle-label-size`) or for stickshift points.
+- Only `styles:` gives the anchoring of [Handle without shape](#handle-without-shape); a card-mod variable only lifts the cap.
 
 Scale: `--slabton-scale-size` and `--slabton-scale-color` are set by `scale.size` and `scale.color`; `styles:` can override them.
 Scale labels: `--slabton-scale-label-size` and `--slabton-scale-label-color` (set by `text.scale`).

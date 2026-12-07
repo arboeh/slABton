@@ -8,7 +8,7 @@ und Konsolenwarnungen bleiben Englisch.
 
 ## Reservierte Namen
 
-`thresholds`, `shape` und `control` sind für spätere Versionen reserviert. Sie werden akzeptiert,
+`shape` und `control` sind für spätere Versionen reserviert. Sie werden akzeptiert,
 ignoriert und mit Warnung protokolliert. Mehrere Bars oder Buttons in einer Karte (`bars:`) sind nicht Teil des Schemas.
 
 
@@ -109,6 +109,15 @@ Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance
 - `handle_shape` akzeptiert `none`; `stickshift.shape` nicht und meldet einen Fehler, wie bei einer ungültigen Form.
 - `none` mit `stickshift` oder `handle_position: switch`: Warnung, Form zurück auf `round`. Bei `none` ist `drag` aus.
 
+## Schwellenfarben und Track
+
+- `thresholds` ist nicht mehr reserviert. `normalizeThresholds` (`src/core/config.js`) prüft Liste, Modus und `stickshift`, behält höchstens `MAX_THRESHOLDS` (20, `src/core/constants.js`) und sortiert nach `from` (stabil: bei gleichem `from` gewinnt der spätere Eintrag). Ein fehlendes `from` zählt als unten; dieser Eintrag gehört an den Anfang der Liste.
+- `thresholdColor(thresholds, value)` (`src/core/modes/value.js`): die Farbe des letzten Eintrags, dessen `from` auf oder unter dem Wert liegt, sonst `null`. `buildView` setzt `color` daraus; eine nicht verfügbare Ansicht hat keine.
+- `_barColor` (`src/ui/slabton-card.js`): die Schwelle des Balkenwertes (`bar.valid`), wenn er lesbar ist, sonst die Ansichtsfarbe. Bar und Füllung lesen `--slabton-active-color` (`render.js` `updateView`). Der Griff nimmt die Schwellenfarbe nur im Modus `value`; sonst bleibt die Zustandsfarbe.
+- `bar_track_from_fill`: `normalizeTrackFromFill` (`src/core/config.js`) schaltet die Option mit Warnung ab, wenn `bar_color`, `styles` `bar-color` oder `bar_state_color` gesetzt ist. Wurzelklasse `track-fill` (`render.js`); `styles.js` setzt `--slabton-bar-color` als `color-mix` mit `TRACK_FROM_FILL_PERCENT` (20) unter `@supports`.
+- `--slabton-handle-text-size`: `normalizeStyles` hängt an eine Zahl ohne Einheit `px` an. Wurzelklasse `ht-size` (setzt `render.js` nur, wenn `styles:` die Variable enthält): `handleTextSizeCss` (`src/ui/styles.js`) hebt die 45-%-Kappe auf und verankert bei `handle_shape: none` `.content` über `--slabton-e` am Griff-Kasten. Eine card-mod-Variable hebt die Kappe, bekommt aber keine Klasse, also keine Verankerung.
+- Tests: `tests/core/config.test.js`, `tests/core/modes/value.test.js`, `tests/ui/card.test.js`, `tests/ui/styles.test.js`, `tests/ui/render.test.js`, `tests/ui/editor.test.js`.
+
 ## Entwicklung
 
 ```bash
@@ -131,5 +140,5 @@ Schlüssel und `{Platzhalter}` behalten und die Datei in `src/core/i18n.js` eint
 
 ## Roadmap
 
-Geplant als eigene Folgevorgänge: Zähler durch Ziehen setzen; Thresholds mit Farbwechsel;
+Geplant als eigene Folgevorgänge: Zähler durch Ziehen setzen; Farbverlauf zwischen den Schwellen;
 Lock der ganzen Karte; Kreis und 3/4-Kreis; mehrere Bars und Griffe; Select-Dropdown; Stunden- und Minutenzeiger auf der Skala; andere Kalender.

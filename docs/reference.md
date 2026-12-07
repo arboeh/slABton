@@ -7,7 +7,7 @@ language of the user. Other languages fall back to English. Config errors and co
 
 ## Reserved names
 
-`thresholds`, `shape` and `control` are reserved for later releases. They are accepted, ignored
+`shape` and `control` are reserved for later releases. They are accepted, ignored
 and logged with a warning. Several bars or buttons in one card (`bars:`) are not part of the schema.
 
 
@@ -108,6 +108,15 @@ Details of [Target marker](appearance.md#target-marker) and [Handle without shap
 - `handle_shape` accepts `none`; `stickshift.shape` does not and reports an error, like an invalid shape.
 - `none` with `stickshift` or `handle_position: switch`: warning, shape back to `round`. With `none` `drag` is off.
 
+## Threshold colors and track
+
+- `thresholds` is no longer reserved. `normalizeThresholds` (`src/core/config.js`) checks the list, the mode and `stickshift`, keeps at most `MAX_THRESHOLDS` (20, `src/core/constants.js`) and sorts by `from` (stable: with equal `from` the later entry wins). A missing `from` counts as the bottom; put that entry first in the list.
+- `thresholdColor(thresholds, value)` (`src/core/modes/value.js`): the color of the last entry whose `from` is at or below the value, else `null`. The `buildView` gets `color` from it; an unavailable view has none.
+- `_barColor` (`src/ui/slabton-card.js`): the threshold of the bar value (`bar.valid`) when it reads, else the view color. The bar and fill read `--slabton-active-color` (`render.js` `updateView`). The handle takes the threshold color in the value mode only; other modes keep the state color.
+- `bar_track_from_fill`: `normalizeTrackFromFill` (`src/core/config.js`) turns it off with a warning when `bar_color`, `styles` `bar-color` or `bar_state_color` is set. Root class `track-fill` (`render.js`); `styles.js` sets `--slabton-bar-color` to `color-mix` with `TRACK_FROM_FILL_PERCENT` (20) under `@supports`.
+- `--slabton-handle-text-size`: `normalizeStyles` appends `px` to a bare number. Root class `ht-size` (set by `render.js` only when `styles:` carries the variable): `handleTextSizeCss` (`src/ui/styles.js`) drops the 45 % cap, and with `handle_shape: none` anchors `.content` to the handle box by `--slabton-e`. A card-mod variable lifts the cap but gets no class, so no anchoring.
+- Tests: `tests/core/config.test.js`, `tests/core/modes/value.test.js`, `tests/ui/card.test.js`, `tests/ui/styles.test.js`, `tests/ui/render.test.js`, `tests/ui/editor.test.js`.
+
 ## Development
 
 ```bash
@@ -130,5 +139,5 @@ checks that every language has the same keys and placeholders as English.
 
 ## Roadmap
 
-Planned as separate follow-ups: setting a counter by dragging; thresholds with color change;
+Planned as separate follow-ups: setting a counter by dragging; color gradient between thresholds;
 card lock; circle and 3/4 circle; multiple bars and handles; select dropdown; hour and minute hands on the scale; other calendars.

@@ -41,6 +41,7 @@
   "editor.handle_position": "Griffposition",
   "editor.fixed_position": "Feste Position in %",
   "editor.bar_state_color": "Ganze Bar in der Zustandsfarbe",
+  "editor.bar_track_from_fill": "Hintergrund der Bar aus der Füllfarbe",
   "editor.no_frame": "Kein Kartenrahmen (ohne Rand, Schatten und Hintergrund)",
   "editor.handle_content": "Griffinhalt",
   "editor.animation": "Animation",

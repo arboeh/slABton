@@ -6,7 +6,7 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
+import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_SIZE_VAR, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
 import { axisFraction, escapeHtml, splitUnit, stripUnitMarks } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
@@ -272,6 +272,9 @@ export function rootClasses(config) {
   if (!config.drag || ownAttribute || READ_ONLY_MODES.includes(config.mode)) classes.push("nodrag");
   if (config.allow_unavailable_actions) classes.push("allow-actions");
   if (config.bar_state_color) classes.push("bar-state");
+  if (config.bar_track_from_fill) classes.push("track-fill");
+  // A handle text size from `styles:` lets the text of a handle without a shape stand over the bar (see handleTextSizeCss).
+  if (config.styles?.[HANDLE_TEXT_SIZE_VAR] != null) classes.push("ht-size");
   if (config.stickshift) classes.push("sx-on");
   // Nothing of the handle shows (no shape, no text or icon): the centered bar text has nothing to dodge.
   if (config.handle_shape === HANDLE_NONE && config.handle_content === "none") classes.push("no-handle");
@@ -659,7 +662,9 @@ export function updateView(refs, config, view, options = {}) {
   }
   const edge = axisFraction(handlePos, horizontal, reversed);
   root.style.setProperty("--slabton-e", String(edge));
-  if (view.color) root.style.setProperty("--slabton-active-color", view.color);
+  // The bar and fill take the bar color (a threshold of a separate bar value), else the color of the state.
+  const activeColor = view.barColor ?? view.color;
+  if (activeColor) root.style.setProperty("--slabton-active-color", activeColor);
   else root.style.removeProperty("--slabton-active-color");
   root.classList.toggle("unavailable", Boolean(view.unavailable));
   // `blocked` (gestures locked) can differ from `unavailable` (hint only): a bar attribute that cannot be read.

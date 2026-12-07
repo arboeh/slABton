@@ -35,6 +35,66 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("thresholds (whole card)", () => {
+  const POWER = "sensor.power";
+  const thresholds = [{ from: 0, color: "green" }, { from: 4000, color: "orange" }, { from: 8000, color: "red" }];
+  const active = (el) => q(el, ".root").style.getPropertyValue("--slabton-active-color");
+  const powerStates = (value) => ({ [SELECT]: selectState(), [POWER]: makeState(POWER, value) });
+
+  it("colors a value card by its own value", () => {
+    const { el } = create({ entity: POWER, mode: "value", min: 0, max: 12000, thresholds }, { [POWER]: makeState(POWER, "9000") });
+    expect(active(el)).toBe("red");
+  });
+
+  it("colors a card with bar.entity by the value of that entity", () => {
+    const { el } = create({ bar: { entity: POWER, min: 0, max: 12000 }, thresholds }, powerStates("5000"));
+    expect(active(el)).toBe("orange");
+  });
+
+  it("follows the bar entity when it changes", () => {
+    const { el, hass } = create({ bar: { entity: POWER, min: 0, max: 12000 }, thresholds }, powerStates("1000"));
+    expect(active(el)).toBe("green");
+    el.hass = withState(hass, POWER, "9500");
+    expect(active(el)).toBe("red");
+  });
+
+  it("has no threshold color while the bar entity is unreadable", () => {
+    const { el } = create({ bar: { entity: POWER, min: 0, max: 12000 }, thresholds }, powerStates("unavailable"));
+    expect(active(el)).toBe("");
+  });
+
+  it("colors a card by an attribute of the bar entity", () => {
+    const { el } = create({ bar: { entity: "sensor.b", attribute: "level", min: 0, max: 100 }, thresholds: [{ from: 0, color: "green" }, { from: 50, color: "red" }] },
+      { [SELECT]: selectState(), "sensor.b": makeState("sensor.b", "5", { level: 70 }) });
+    expect(active(el)).toBe("red");
+  });
+
+  describe("with states that have colors (state mode)", () => {
+    const states = [{ value: "off" }, { value: "auto", color: "blue" }, { value: "on" }, { value: "idle" }];
+    const handleFill = (el) => q(el, ".handle").style.getPropertyValue("--slabton-handle-fill");
+
+    it("colors the bar by the threshold but keeps the state color on the handle", () => {
+      const { el } = create({ states, bar: { entity: POWER, min: 0, max: 12000 }, thresholds }, powerStates("9000"));
+      expect(active(el)).toBe("red");
+      expect(handleFill(el)).toBe("blue");
+    });
+
+    it("falls back to the state color for the bar while the bar entity is unreadable", () => {
+      const { el } = create({ states, bar: { entity: POWER, min: 0, max: 12000 }, thresholds }, powerStates("unavailable"));
+      expect(active(el)).toBe("blue");
+      expect(handleFill(el)).toBe("blue");
+    });
+  });
+
+  it("does not let the threshold of the card's own value color a value card with a separate bar entity", () => {
+    // The card's value 80 would be red; the bar entity shows 10, so the bar (and the handle on it) is green.
+    const { el } = create({ entity: "sensor.main", mode: "value", min: 0, max: 100, bar: { entity: "sensor.b", min: 0, max: 100 },
+      thresholds: [{ from: 0, color: "green" }, { from: 50, color: "red" }] },
+    { "sensor.main": makeState("sensor.main", "80"), "sensor.b": makeState("sensor.b", "10") });
+    expect(active(el)).toBe("green");
+  });
+});
+
 describe("unit next to a value (whole card)", () => {
   const SENSOR = "sensor.temp";
   const GOAL = "sensor.goal";

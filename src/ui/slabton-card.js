@@ -382,8 +382,12 @@ export class SlabtonCard extends HTMLElement {
     // Stickshift: the active point with an own entity shows that entity's state (above the zone and the main state).
     const pointState = this._pointMatch(this._activeEntry());
     const targetAria = this._targetAria(ctx.lang);
+    const barColor = this._barColor(view, bar);
     return {
       ...view,
+      // The handle keeps the color of the state (`color`); only a value bar's handle follows the bar (it shows that value).
+      color: this._config.mode === MODE.VALUE ? barColor : view.color,
+      barColor,
       ariaText: targetAria && view.ariaText ? `${view.ariaText}, ${targetAria}` : view.ariaText,
       icon: pointState?.icon ?? zoneState?.icon ?? zone?.icon ?? view.icon,
       iconColor: pointState?.color ?? zoneState?.color ?? this._stickshiftIconColor(view),
@@ -402,6 +406,18 @@ export class SlabtonCard extends HTMLElement {
       barText: config.bar_text ? renderTemplate(config.bar_text, values, config.mode) : null,
       info: config.timer.info ? renderTemplate(config.timer.info, values, config.mode) : null,
     };
+  }
+
+  /**
+   * Color of the bar: the `thresholds` color of the value of a separate bar (entity or attribute) when it is readable, else the
+   * color of the view (the state color; in the value mode the view colors by the card's own value, which a separate bar does not show).
+   * It reaches the bar and its fill (`--slabton-active-color`); the handle takes `view.color` (see `_decorate`).
+   */
+  _barColor(view, bar) {
+    const { thresholds, mode } = this._config;
+    if (!bar || !thresholds) return view.color ?? null;
+    const own = mode === MODE.VALUE ? null : (view.color ?? null);
+    return (bar.valid ? valueMode.thresholdColor(thresholds, bar.value) : null) ?? own;
   }
 
   /** Stickshift: icon color of the handle on the active point (`active_color`, else the color of the state). */

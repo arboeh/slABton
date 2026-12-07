@@ -7,8 +7,8 @@
 import { animationCss } from "./animations.js";
 import {
   CARD_BORDER_PX, CARD_CHROME_PX, DEFAULT_UNIT_OPACITY, DEFAULT_UNIT_SIZE, DEFAULT_BAR_TEXT_SIZE, OUTSIDE_TEXT_CHARS, OUTSIDE_TEXT_GAP_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
-  GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
-  SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS,
+  GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SIZE_VAR, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
+  SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS, TRACK_FROM_FILL_PERCENT,
 } from "../core/constants.js";
 
 /** Material 3 state layer: opacity of the overlay in the content color on hover, and on focus and press. */
@@ -289,6 +289,34 @@ function handleNoneCss() {
       color: var(--slabton-button-color, var(--slabton-none-ink));
     }
     .root.shape-none .bar { cursor: pointer; }`;
+}
+
+/**
+ * `--slabton-handle-text-size` on a handle without a shape (root class `ht-size`, set by render.js when `styles:` carries the
+ * variable): the handle box is invisible, so the text takes the size as it is and is not cut at the box. It is anchored to the box
+ * by the handle position (--slabton-e): flush with the box start at the bar start, flush with the box end at the bar end, so a text
+ * wider than the box grows inward and never stands over the bar ends, whatever its width.
+ */
+function handleTextSizeCss() {
+  return `
+    .root.ht-size.shape-none .handle { overflow: visible; font-size: var(${HANDLE_TEXT_SIZE_VAR}); }
+    .root.ht-size.shape-none .content { position: absolute; max-width: none; white-space: nowrap; }
+    .root.ht-size.shape-none.o-h .content { left: calc(var(--slabton-e, 0) * 100%); top: 50%; transform: translate(calc(var(--slabton-e, 0) * -100%), -50%); }
+    .root.ht-size.shape-none.o-v .content { top: calc(var(--slabton-e, 0) * 100%); left: 50%; transform: translate(-50%, calc(var(--slabton-e, 0) * -100%)); }
+    .root.ht-size.shape-none .h-text { overflow: visible; text-overflow: clip; padding: 0; }`;
+}
+
+/**
+ * `bar_track_from_fill` (root class `track-fill`): the track is a share of the active color (threshold, state or fill color)
+ * mixed into the card background, so it is opaque. It sets `--slabton-bar-color` on the root, so the bar and the off segments follow.
+ * The config drops the option when `bar_color` or `bar_state_color` is set.
+ */
+function trackFromFillCss() {
+  const active = "var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)))";
+  return `
+    @supports (background: color-mix(in srgb, red, blue)) {
+      .root.track-fill { --slabton-bar-color: color-mix(in srgb, ${active} ${TRACK_FROM_FILL_PERCENT}%, var(--card-background-color, #fff)); }
+    }`;
 }
 
 /** Variables of the stickshift layer: point size and opacity and the gate; colors only when configured. */
@@ -858,6 +886,7 @@ export function buildCss() {
       .bar { background: var(--slabton-bar-color, ${TRACK_TONE}); }
       .bar-state .bar { background: var(--slabton-active-color, var(--slabton-bar-color, ${TRACK_TONE})); }
     }
+    ${trackFromFillCss()}
     /* Stickshift: the bar itself is gone (no background, border or fill); the points, the gate and the handle stay on its track. */
     .root.sx-on .bar { background: none; border-color: transparent; }
     .root.sx-on .fill-clip { display: none; }
@@ -956,12 +985,14 @@ export function buildCss() {
       box-shadow: ${ELEVATION_1};
       cursor: grab; user-select: none; -webkit-user-select: none; font-weight: 600;
       /* Text width of the handle is its width on screen (--slabton-hw); a small handle gets a smaller text (45 %: the 40 px default keeps 14 px).
-         A long text (--slabton-chars, set by render.js) shrinks it further to fit, down to the smallest font size, then it is cut. */
-      font-size: min(var(--slabton-button-size, 14px), calc(var(--slabton-hw) * 0.45),
+         --slabton-handle-text-size (styles:) replaces the button size and that 45 % cap. A long text (--slabton-chars, set by render.js)
+         shrinks it further to fit, down to the smallest font size, then it is cut. */
+      font-size: min(var(${HANDLE_TEXT_SIZE_VAR}, min(var(--slabton-button-size, 14px), calc(var(--slabton-hw) * 0.45))),
         max(${MIN_FONT_SIZE}px, calc((var(--slabton-hw) - ${HANDLE_TEXT_SPACE_PX}px) / (var(--slabton-chars, 1) * ${HANDLE_CHAR_WIDTH_EM}))));
     }
     ${handleFillCss()}
     ${handleNoneCss()}
+    ${handleTextSizeCss()}
     .o-h .handle { --slabton-hw: var(--slabton-hl); }
     .o-v .handle { --slabton-hw: var(--slabton-hc); }
     .o-h .handle { left: 0; top: 50%; margin-top: calc(var(--slabton-hc) / -2); width: var(--slabton-hl); height: var(--slabton-hc); touch-action: pan-y; }
