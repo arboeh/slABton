@@ -2089,6 +2089,27 @@ describe("thresholds", () => {
     expect(warn).toHaveBeenCalledTimes(4);
   });
 
+  it("reads text_color per entry and allows an entry with text_color only", () => {
+    const warn = warnSpy();
+    const parsed = thresholdsOf([{ from: 0, color: "green", text_color: "darkgreen" }, { from: 5, text_color: "red" }]);
+    expect(parsed).toEqual([{ from: 0, color: "green", textColor: "darkgreen" }, { from: 5, color: null, textColor: "red" }]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("drops the whole entry when color is set but unsafe, even with a valid text_color", () => {
+    const warn = warnSpy();
+    const parsed = thresholdsOf([{ from: 0, color: "green" }, { from: 5, color: "url(javascript:x)", text_color: "red" }]);
+    expect(parsed).toEqual([{ from: 0, color: "green" }]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an unsafe text_color but keeps the entry with a color, and drops one with neither", () => {
+    const warn = warnSpy();
+    const parsed = thresholdsOf([{ from: 0, color: "green", text_color: "url(javascript:x)" }, { from: 5, text_color: "url(javascript:x)" }]);
+    expect(parsed).toEqual([{ from: 0, color: "green" }]);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps only one entry without from", () => {
     const warn = warnSpy();
     const parsed = thresholdsOf([{ color: "green" }, { color: "red" }, { from: 5, color: "blue" }]);

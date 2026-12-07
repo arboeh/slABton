@@ -3,7 +3,7 @@ import { normalizeConfig } from "../../../src/core/config.js";
 import { NOTICE } from "../../../src/core/constants.js";
 import {
   COVER_PENDING_TIMEOUT_MS, SLOW_PENDING_TIMEOUT_MS, defaultActions, isDraggable, keepsPending, keptPendingTimeoutMs, measure, onRelease,
-  pendingTimeoutMs, range, resolveStep, stepRelease, thresholdColor, valueAt, view,
+  pendingTimeoutMs, range, resolveStep, stepRelease, thresholdColor, thresholdEntry, valueAt, view,
 } from "../../../src/core/modes/value.js";
 import { UNIT_CLOSE, UNIT_OPEN } from "../../../src/core/util.js";
 import { makeState } from "../../helpers/mock-hass.js";
@@ -734,6 +734,33 @@ describe("thresholds", () => {
     const stateObj = makeState("input_number.v", "10", { min: 0, max: 100 });
     expect(view(config, stateObj).color).toBe("green");
     expect(view(config, stateObj, undefined, { dragPos: 0.8 }).color).toBe("red");
+  });
+
+  it("view carries the text color of the entry that holds the value", () => {
+    const config = normalizeConfig({ entity: "input_number.v", min: 0, max: 100, thresholds: [{ from: 0, color: "green", text_color: "darkgreen" }, { from: 50, color: "red" }] });
+    expect(view(config, makeState("input_number.v", "10", { min: 0, max: 100 })).textColor).toBe("darkgreen");
+    expect(view(config, makeState("input_number.v", "70", { min: 0, max: 100 })).textColor).toBe("darkgreen");
+    expect(view(config, makeState("input_number.v", "unavailable", { min: 0, max: 100 })).textColor).toBeNull();
+  });
+
+  it("thresholdEntry gives the colors that hold at the value", () => {
+    expect(thresholdEntry(null, 5)).toBeNull();
+    expect(thresholdEntry(stops, -1)).toBeNull();
+    expect(thresholdEntry(stops, 0)).toEqual({ color: "green", textColor: null });
+    expect(thresholdEntry(stops, 4000)).toEqual({ color: "red", textColor: null });
+    expect(thresholdEntry(stops, Number.NaN)).toBeNull();
+  });
+
+  it("carries each color field on from the step before when an entry leaves it out", () => {
+    const mixed = [
+      { from: 0, color: "green", textColor: "white" },
+      { from: 20, color: null, textColor: "red" },
+      { from: 50, color: "blue", textColor: null },
+    ];
+    expect(thresholdEntry(mixed, 10)).toEqual({ color: "green", textColor: "white" });
+    expect(thresholdEntry(mixed, 30)).toEqual({ color: "green", textColor: "red" });
+    expect(thresholdEntry(mixed, 60)).toEqual({ color: "blue", textColor: "red" });
+    expect(thresholdColor(mixed, 30)).toBe("green");
   });
 
   it("thresholdColor reads a plain list", () => {

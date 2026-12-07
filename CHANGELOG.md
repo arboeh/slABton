@@ -9,10 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 - `thresholds`: the bar takes a color by its value range. A list of `{ from, color }` hard steps; each holds from its `from` up to the next one. Value mode or a separate `bar.entity`; ignored with a warning in other modes and with `stickshift`. Docs: *Threshold colors*.
 - `bar_track_from_fill: true`: the track takes a fixed share of the active color, opaque on the card background. Works without `thresholds`. Ignored with a warning together with `bar_color`, `styles: bar-color` or `bar_state_color`. Visual editor switch next to `bar_state_color`. Docs: *Track from the fill color*.
-- `styles: handle-text-size: 24px`: size of the handle text, replaces the button size and lifts the 45 % cap of the handle width. A bare number counts as px. On a handle without shape the text is anchored to the bar ends and grows inward. Docs: *Styling*, *Handle without shape*.
+- `styles: handle-text-size: 24px`: size of the handle text, replaces the button size and lifts the 45 % cap of the handle width. A bare number counts as px. On a handle without shape the text is anchored to the bar ends and grows inward; it keeps 12 px from the bar ends. Docs: *Styling*, *Handle without shape*.
+- `thresholds[].text_color`: colors the text outside the bar (handle text outside) and `bar_text` by the value of the bar. An entry may carry `color`, `text_color` or both; a field the entry leaves out is carried forward from the entry below. Without `text_color` nothing changes; `--slabton-handle-label-color` and `--slabton-bar-text-color` win. `text_color` replaces the automatic contrast color of `bar_text`. Not for the handle text inside the bar, also not on a handle without shape
 
 ### Changed
 
+- `thresholds`: an entry with a `color` that is set but unsafe is dropped as a whole (with a console warning), it no longer carries a color forward.
 - `thresholds` is no longer a reserved name: before it was accepted and ignored with a warning.
 
 ## [1.4.0] - 2026-12-06

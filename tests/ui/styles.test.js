@@ -27,8 +27,8 @@ describe("track from the fill color and handle text size (css)", () => {
   });
 
   it("anchors that text to the handle box by the handle position, so it grows inward and not over the bar ends", () => {
-    expect(css).toContain(".root.ht-size.shape-none.o-h .content { left: calc(var(--slabton-e, 0) * 100%); top: 50%; transform: translate(calc(var(--slabton-e, 0) * -100%), -50%); }");
-    expect(css).toContain(".root.ht-size.shape-none.o-v .content { top: calc(var(--slabton-e, 0) * 100%); left: 50%; transform: translate(-50%, calc(var(--slabton-e, 0) * -100%)); }");
+    expect(css).toContain(".root.ht-size.shape-none.o-h .content { left: calc(var(--slabton-e, 0) * 100%); top: 50%; transform: translate(calc(var(--slabton-e, 0) * -100% + (1 - 2 * var(--slabton-e, 0)) * (12px - var(--slabton-pad))), -50%); }");
+    expect(css).toContain(".root.ht-size.shape-none.o-v .content { top: calc(var(--slabton-e, 0) * 100%); left: 50%; transform: translate(-50%, calc(var(--slabton-e, 0) * -100% + (1 - 2 * var(--slabton-e, 0)) * (12px - var(--slabton-pad)))); }");
     expect(css).toContain(".root.ht-size.shape-none .content { position: absolute; max-width: none; white-space: nowrap; }");
   });
 
@@ -183,7 +183,7 @@ describe("handle text outside css", () => {
   it("sizes and colors the outside label by its own variables, falling back to the bar text size", () => {
     const css = buildCss();
     expect(css).toMatch(/\.h-out \{[^}]*font-size: var\(--slabton-handle-label-size, var\(--slabton-bar-text-size, 13px\)\)/);
-    expect(css).toMatch(/\.h-out \{[^}]*color: var\(--slabton-handle-label-color, var\(--slabton-text-color/);
+    expect(css).toMatch(/\.h-out \{[^}]*color: var\(--slabton-handle-label-color, var\(--slabton-threshold-text, var\(--slabton-text-color/);
   });
 
   const css = buildCss();
@@ -963,10 +963,17 @@ describe("buildCss", () => {
     expect(css).toMatch(/\.handle \{[^}]*max\(8px, calc\(\(var\(--slabton-hw\) - 8px\) \/ \(var\(--slabton-chars, 1\) \* 0\.7\)\)\)\);/);
   });
 
+  it("lets the threshold text color sit behind the explicit text variables", () => {
+    const css = buildCss();
+    expect(css).toMatch(/\.h-out \{[^}]*color: var\(--slabton-handle-label-color, var\(--slabton-threshold-text, var\(--slabton-text-color/);
+    expect(css).toMatch(/\.bar-text \{[^}]*color: var\(--slabton-bar-text-color, var\(--slabton-threshold-text, var\(--slabton-text-color/);
+    expect(css).not.toMatch(/\.info \{[^}]*--slabton-threshold-text/);
+  });
+
   it("falls back to the common text color for every area", () => {
     const css = buildCss();
     const fallback = "var(--slabton-text-color, var(--primary-text-color, #212121))";
-    expect(css).toMatch(new RegExp(`\\.bar-text \\{[^}]*color: var\\(--slabton-bar-text-color, ${escapeRe(fallback)}\\)`));
+    expect(css).toMatch(new RegExp(`\\.bar-text \\{[^}]*color: var\\(--slabton-bar-text-color, var\\(--slabton-threshold-text, ${escapeRe(fallback)}\\)\\)`));
     expect(css).toMatch(new RegExp(`\\.info \\{[^}]*color: var\\(--slabton-info-color, ${escapeRe(fallback)}\\)`));
   });
 
@@ -990,10 +997,10 @@ describe("buildCss", () => {
     expect(css).toMatch(/--slabton-over-bar: clamp\(0, calc\(\(var\(--slabton-p, 0\) - var\(--slabton-bt-at, 0\.5\)\) \* 1000\), 1\);/);
     expect(css).toMatch(/\.bar-state \{ --slabton-over-bar: 1; --slabton-over-far: 1; \}/);
     expect(css).toMatch(/\.root\.sx-on \{ --slabton-over-bar: 0; --slabton-over-far: 0; \}/);
-    expect(css).toMatch(/@supports \(color: oklch\(from red l c h\)\) \{\s*\.bar-text \{ color: var\(--slabton-bar-text-color, var\(--slabton-text-color, color-mix\(in srgb, oklch\(from var\(--slabton-fill-surface\) /);
+    expect(css).toMatch(/@supports \(color: oklch\(from red l c h\)\) \{\s*\.bar-text \{ color: var\(--slabton-bar-text-color, var\(--slabton-threshold-text, var\(--slabton-text-color, color-mix\(in srgb, oklch\(from var\(--slabton-fill-surface\) /);
     expect(css).toMatch(/\.o-h \.info:not\(\.info-right\) \{ --slabton-over-info: 1; \}/);
     // The plain theme text color stays the base rule (browsers without relative colors) and explicit colors win.
-    expect(css).toMatch(/\.bar-text \{[^}]*color: var\(--slabton-bar-text-color, var\(--slabton-text-color, var\(--primary-text-color, #212121\)\)\);/);
+    expect(css).toMatch(/\.bar-text \{[^}]*color: var\(--slabton-bar-text-color, var\(--slabton-threshold-text, var\(--slabton-text-color, var\(--primary-text-color, #212121\)\)\)\);/);
     expect(css).toMatch(/\.info \{[^}]*color: var\(--slabton-info-color, var\(--slabton-text-color, var\(--primary-text-color, #212121\)\)\);/);
   });
 

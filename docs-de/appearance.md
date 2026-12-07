@@ -419,7 +419,7 @@ handle_content: text
 ```
 
 - Der Griff dient nur der Anzeige: Er lässt sich nicht ziehen, hat keine Pfeiltasten-Aktion und keinen Tab-Stopp.
-- Mit `styles: handle-text-size` steht der Text bündig am Anfang (bzw. am Ende) der Bar und wächst bei größerer Breite nach innen, er ragt also nie über die Bar-Enden.
+- Mit `styles: handle-text-size` steht der Text bündig am Anfang (bzw. am Ende) der Bar und wächst bei größerer Breite nach innen, er ragt also nie über die Bar-Enden. Er hält 12 px Abstand zum Bar-Ende, gemessen vom Bar-Ende und nicht vom Griff-Kasten.
 - Dafür nimmt die Bar die Zeigeraktionen an: Tippen, Doppeltippen und Halten führen die Aktionen der Karte aus (Standard: more-info), und die Bar zeigt einen Zeiger als Cursor. Die ganze Bar ist die Tippfläche, nicht nur der Griff; eine Aktion wie `call-service` lässt sich daher leicht versehentlich auslösen. Nur Maus und Touch: die Bar ist kein Tab-Stopp, Tastaturnutzer erreichen diese Aktionen nicht. Schalter (`switches:`) in der Bar behalten ihre eigenen Tipps und Tasten.
 - Bedienhilfen erhalten den Kartennamen und den Wert als Bezeichnung eines Bildes, zum Beispiel „Akku: 80 %“. Mit `target:` steht der Zielwert in der Bezeichnung mit.
 - Text und Icon nehmen `button_color`, sonst `text_color`, sonst die Textfarbe des Themes.
@@ -451,7 +451,7 @@ states:
 
 ## Schwellenfarben
 
-Die Bar nimmt eine Farbe nach ihrem Wertbereich an. `thresholds` ist eine Liste harter Stufen: Jeder Eintrag `{ from, color }` gilt ab seinem `from` (einschließlich) bis zum nächsten `from`.
+Die Bar nimmt eine Farbe nach ihrem Wertbereich an. `thresholds` ist eine Liste harter Stufen: Jeder Eintrag `{ from, color, text_color }` gilt ab seinem `from` (einschließlich) bis zum nächsten `from`.
 
 ```yaml
 type: custom:slabton-card
@@ -473,7 +473,11 @@ thresholds:
 - `from` ist eine Zahl (negative Werte gehen, wie bei `bar.origin`). Ein Eintrag ohne `from` gilt ab unten: setze ihn an den Anfang der Liste. Die Einträge werden nach `from` sortiert; bei gleichem `from` gewinnt der spätere Eintrag der Liste.
 - Ein Wert unter dem niedrigsten `from` oder ohne lesbaren Wert ergibt keine Schwellenfarbe: die Bar behält ihre normale Farbe oder die Zustandsfarbe.
 - Ein lesbarer Wert gewinnt gegen die Zustandsfarbe aus `states`. Der Griff nimmt die Farbe nur im Modus `value`; in den anderen Modi behält er die Zustandsfarbe.
-- `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
+- `color`: jede CSS-Farbe, die `styles:` akzeptiert. Ein Eintrag mit unsicherer `color` fällt ganz weg, mit Konsolenwarnung.
+- `text_color` (optional): die Textfarbe für denselben Bereich. Sie färbt den Text außerhalb der Bar (`handle_text_position: outside`) und `bar_text` nach dem Wert der Bar. Ein Eintrag braucht `color`, `text_color` oder beides. Ein Feld, das ein Eintrag weglässt, wird vom Eintrag darunter übernommen (je Feld). Unsichere Werte werden mit Konsolenwarnung ignoriert.
+- Ohne `text_color` ändert sich nichts. Die expliziten Variablen `--slabton-handle-label-color` und `--slabton-bar-text-color` gewinnen gegen `text_color`.
+- `text_color` ersetzt die automatische Kontrastfarbe von `bar_text`: Wähle eine Farbe, die auf der Bar-Farbe lesbar ist, bei jeder Stufe.
+- Nicht betroffen: der Griff-Text in der Bar, auch bei einem Griff ohne Form (`handle_shape: none`).
 - Grenze: 20 Einträge, der Rest wird mit Warnung ignoriert. Es gibt keinen Verlauf: die Farbe springt an der Stufe.
 - Füllung, Griff und Segmente (`on_color`) nehmen die Farbe.
 

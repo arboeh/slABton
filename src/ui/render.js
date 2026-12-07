@@ -666,6 +666,9 @@ export function updateView(refs, config, view, options = {}) {
   const activeColor = view.barColor ?? view.color;
   if (activeColor) root.style.setProperty("--slabton-active-color", activeColor);
   else root.style.removeProperty("--slabton-active-color");
+  // Text color of the threshold (`thresholds[].text_color`); the explicit text variables still win (styles.js).
+  if (view.textColor) root.style.setProperty("--slabton-threshold-text", view.textColor);
+  else root.style.removeProperty("--slabton-threshold-text");
   root.classList.toggle("unavailable", Boolean(view.unavailable));
   // `blocked` (gestures locked) can differ from `unavailable` (hint only): a bar attribute that cannot be read.
   root.classList.toggle("blocked", Boolean(view.blocked ?? view.unavailable));

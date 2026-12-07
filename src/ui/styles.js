@@ -295,14 +295,15 @@ function handleNoneCss() {
  * `--slabton-handle-text-size` on a handle without a shape (root class `ht-size`, set by render.js when `styles:` carries the
  * variable): the handle box is invisible, so the text takes the size as it is and is not cut at the box. It is anchored to the box
  * by the handle position (--slabton-e): flush with the box start at the bar start, flush with the box end at the bar end, so a text
- * wider than the box grows inward and never stands over the bar ends, whatever its width.
+ * wider than the box grows inward and never stands over the bar ends, whatever its width. It keeps `TEXT_END_GAP_PX` from the bar end
+ * (the gap runs from +gap at the start to -gap at the end, less the handle box's own inset `--slabton-pad`), like the text beside the bar.
  */
 function handleTextSizeCss() {
   return `
     .root.ht-size.shape-none .handle { overflow: visible; font-size: var(${HANDLE_TEXT_SIZE_VAR}); }
     .root.ht-size.shape-none .content { position: absolute; max-width: none; white-space: nowrap; }
-    .root.ht-size.shape-none.o-h .content { left: calc(var(--slabton-e, 0) * 100%); top: 50%; transform: translate(calc(var(--slabton-e, 0) * -100%), -50%); }
-    .root.ht-size.shape-none.o-v .content { top: calc(var(--slabton-e, 0) * 100%); left: 50%; transform: translate(-50%, calc(var(--slabton-e, 0) * -100%)); }
+    .root.ht-size.shape-none.o-h .content { left: calc(var(--slabton-e, 0) * 100%); top: 50%; transform: translate(calc(var(--slabton-e, 0) * -100% + (1 - 2 * var(--slabton-e, 0)) * (${TEXT_END_GAP_PX}px - var(--slabton-pad))), -50%); }
+    .root.ht-size.shape-none.o-v .content { top: calc(var(--slabton-e, 0) * 100%); left: 50%; transform: translate(-50%, calc(var(--slabton-e, 0) * -100% + (1 - 2 * var(--slabton-e, 0)) * (${TEXT_END_GAP_PX}px - var(--slabton-pad)))); }
     .root.ht-size.shape-none .h-text { overflow: visible; text-overflow: clip; padding: 0; }`;
 }
 
@@ -618,7 +619,7 @@ function handleTextOutsideCss() {
     .h-out {
       position: absolute; padding: 0; line-height: 1; white-space: nowrap; pointer-events: none; font-weight: 600;
       font-size: ${size};
-      color: var(--slabton-handle-label-color, var(--slabton-text-color, var(--primary-text-color, #212121)));
+      color: var(--slabton-handle-label-color, var(--slabton-threshold-text, var(--slabton-text-color, var(--primary-text-color, #212121))));
     }
     .o-h .h-out { left: calc(var(--slabton-hl) / 2); transform: translateX(-50%); }
     .o-h .ht-start .h-out { bottom: 100%; margin-bottom: ${reach}; }
@@ -692,7 +693,7 @@ function barTextCss() {
     .bar-state { --slabton-over-bar: 1; --slabton-over-far: 1; }
     .root.sx-on { --slabton-over-bar: 0; --slabton-over-far: 0; }
     @supports (color: oklch(from red l c h)) {
-      .bar-text { color: var(--slabton-bar-text-color, var(--slabton-text-color, ${mix("var(--slabton-over-bar)")})); }
+      .bar-text { color: var(--slabton-bar-text-color, var(--slabton-threshold-text, var(--slabton-text-color, ${mix("var(--slabton-over-bar)")}))); }
       .o-h .info { color: var(--slabton-info-color, var(--slabton-text-color, ${mix("var(--slabton-over-info)")})); }
       .o-h .info:not(.info-right) { --slabton-over-info: 1; }
       .o-h .info.info-right { --slabton-over-info: var(--slabton-over-far, 0); }
@@ -929,7 +930,7 @@ export function buildCss() {
     }
     .bar-text {
       font-size: var(--slabton-bar-text-size, 13px);
-      color: var(--slabton-bar-text-color, var(--slabton-text-color, var(--primary-text-color, #212121)));
+      color: var(--slabton-bar-text-color, var(--slabton-threshold-text, var(--slabton-text-color, var(--primary-text-color, #212121))));
     }
     .info {
       font-size: var(--slabton-info-size, 13px);

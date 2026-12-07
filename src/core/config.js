@@ -663,16 +663,21 @@ function thresholdFrom(value) {
   return typeof value === "string" && SIGNED_NUMBER_RE.test(value.trim()) ? Number(value) : NaN;
 }
 
-/** One `thresholds` entry as `{ from, color }` (`from` null = from the bottom), or null (warns about an unusable entry). */
+/**
+ * One `thresholds` entry as `{ from, color, textColor? }` (`from` null = from the bottom), or null (warns about an unusable entry).
+ * `color` or `text_color` may be left out, not both; a `color` that is set but unsafe drops the whole entry (never a silent gap).
+ */
 function normalizeThresholdEntry(item, index) {
   const label = `thresholds[${index}]`;
   if (!isPlainObject(item)) {
-    warn(`${label} must be a map with from and color and was ignored`);
+    warn(`${label} must be a map with from and color or text_color and was ignored`);
     return null;
   }
   const color = textColor(item.color, `${label}.color`);
-  if (color == null) {
-    if (isBlank(item.color)) warn(`${label} needs a color and was ignored`);
+  const entryTextColor = textColor(item.text_color, `${label}.text_color`);
+  if (color == null && !isBlank(item.color)) return null;
+  if (color == null && entryTextColor == null) {
+    if (isBlank(item.text_color)) warn(`${label} needs a color or text_color and was ignored`);
     return null;
   }
   const from = thresholdFrom(item.from);
@@ -680,18 +685,18 @@ function normalizeThresholdEntry(item, index) {
     warn(`${label}.from must be a number and the entry was ignored`);
     return null;
   }
-  return Object.freeze({ from, color });
+  return Object.freeze(entryTextColor == null ? { from, color } : { from, color, textColor: entryTextColor });
 }
 
 /**
- * `thresholds`: the color of the bar by value range. Each entry `{ from, color }` holds from `from` (inclusive) up to the next
- * entry; the first may omit `from` (from the bottom). Returned sorted by `from`; null when unset or unusable. Only a value bar
- * has them (value mode or a separate bar entity); a stickshift has no fill.
+ * `thresholds`: the color of the bar (and, with `text_color`, of the text) by value range. Each entry `{ from, color, text_color }`
+ * holds from `from` (inclusive) up to the next entry; the first may omit `from` (from the bottom). Returned sorted by `from`;
+ * null when unset or unusable. Only a value bar has them (value mode or a separate bar entity); a stickshift has no fill.
  */
 function normalizeThresholds(raw, { mode, barEntity, stickshift }) {
   if (raw == null) return null;
   if (!Array.isArray(raw)) {
-    warn("thresholds must be a list of { from, color } and was ignored");
+    warn("thresholds must be a list of { from, color, text_color } and was ignored");
     return null;
   }
   if (!raw.length) return null;

@@ -52,6 +52,16 @@ describe("root classes track-fill and ht-size", () => {
   });
 });
 
+describe("threshold text color on the root", () => {
+  it("sets and clears --slabton-threshold-text from view.textColor", () => {
+    const { config, refs } = setup({ entity: "sensor.x", mode: "value", min: 0, max: 100, thresholds: [{ from: 0, color: "green", text_color: "darkgreen" }, { from: 50, color: "red" }] });
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "20")));
+    expect(refs.root.style.getPropertyValue("--slabton-threshold-text")).toBe("darkgreen");
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "unavailable")));
+    expect(refs.root.style.getPropertyValue("--slabton-threshold-text")).toBe("");
+  });
+});
+
 describe("threshold color on the root", () => {
   it("sets --slabton-active-color from the view color", () => {
     const { config, refs } = setup({ entity: "sensor.x", mode: "value", min: 0, max: 100, thresholds: [{ from: 0, color: "green" }, { from: 50, color: "red" }] });

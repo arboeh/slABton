@@ -388,6 +388,7 @@ export class SlabtonCard extends HTMLElement {
       // The handle keeps the color of the state (`color`); only a value bar's handle follows the bar (it shows that value).
       color: this._config.mode === MODE.VALUE ? barColor : view.color,
       barColor,
+      textColor: this._barTextColor(view, bar),
       ariaText: targetAria && view.ariaText ? `${view.ariaText}, ${targetAria}` : view.ariaText,
       icon: pointState?.icon ?? zoneState?.icon ?? zone?.icon ?? view.icon,
       iconColor: pointState?.color ?? zoneState?.color ?? this._stickshiftIconColor(view),
@@ -418,6 +419,16 @@ export class SlabtonCard extends HTMLElement {
     if (!bar || !thresholds) return view.color ?? null;
     const own = mode === MODE.VALUE ? null : (view.color ?? null);
     return (bar.valid ? valueMode.thresholdColor(thresholds, bar.value) : null) ?? own;
+  }
+
+  /**
+   * Text color of the `thresholds` entry that holds the value of the bar (same source as `_barColor`: a separate bar's value
+   * when there is one, else the card's own value in the view), or null. It reaches the outside text and `bar_text`.
+   */
+  _barTextColor(view, bar) {
+    const { thresholds } = this._config;
+    if (!bar || !thresholds) return view.textColor ?? null;
+    return (bar.valid ? valueMode.thresholdEntry(thresholds, bar.value)?.textColor : null) ?? null;
   }
 
   /** Stickshift: icon color of the handle on the active point (`active_color`, else the color of the state). */

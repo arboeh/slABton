@@ -97,17 +97,23 @@ const hasPosition = (stateObj) => Number.isFinite(coverPosition(stateObj));
 const isMoving = (stateObj) => stateObj?.state === COVER_STATE.OPENING || stateObj?.state === COVER_STATE.CLOSING;
 
 /**
- * Color of the `thresholds` entry that holds `value` (the last one whose `from` is at or below it), or null: no thresholds,
- * no readable value, or a value below the first `from`. `thresholds` is sorted by `from` (config.js).
+ * `{ color, textColor }` that holds at `value`, or null: no thresholds, no readable value, or a value below the first `from`.
+ * Each field carries on from the last entry at or below `value` that sets it, so an entry with only `text_color` keeps the bar
+ * color of the step before (and the other way round). `thresholds` is sorted by `from` (config.js).
  */
-export function thresholdColor(thresholds, value) {
+export function thresholdEntry(thresholds, value) {
   if (!thresholds?.length || !Number.isFinite(value)) return null;
-  let color = null;
+  let hit = null;
   for (const entry of thresholds) {
     if ((entry.from ?? -Infinity) > value) break;
-    color = entry.color;
+    hit = { color: entry.color ?? hit?.color ?? null, textColor: entry.textColor ?? hit?.textColor ?? null };
   }
-  return color;
+  return hit;
+}
+
+/** Bar color that holds at `value` (see `thresholdEntry`), or null. */
+export function thresholdColor(thresholds, value) {
+  return thresholdEntry(thresholds, value)?.color ?? null;
 }
 
 /**
@@ -115,13 +121,15 @@ export function thresholdColor(thresholds, value) {
  * unit marks). `value` (the number shown, when there is one) picks the threshold color.
  */
 function buildView(config, { frac, text, unavailable, icon, notice = null, value = null }) {
+  const hit = unavailable ? null : thresholdEntry(config?.thresholds, value);
   return {
     pos: resolveHandlePosition(config, frac, frac > 0),
     fillPos: frac,
     icon,
     text,
     positionText: String(Math.round(frac * 100)),
-    color: unavailable ? null : thresholdColor(config?.thresholds, value),
+    color: hit?.color ?? null,
+    textColor: hit?.textColor ?? null,
     unavailable,
     ariaNow: Math.round(frac * 100),
     ariaText: stripUnitMarks(text),

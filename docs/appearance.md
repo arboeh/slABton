@@ -418,7 +418,7 @@ handle_content: text
 ```
 
 - The handle is display only: it cannot be dragged, has no arrow key action, and no tab stop.
-- With `styles: handle-text-size` the text stands flush at the bar start (or end) and grows inward when it is wider, so it never stands over the bar ends.
+- With `styles: handle-text-size` the text stands flush at the bar start (or end) and grows inward when it is wider, so it never stands over the bar ends. It keeps 12 px from the bar end, counted from the bar end and not from the handle box.
 - The bar takes the taps instead: tap, double tap and hold run the card's actions (default: more-info), and the bar shows a pointer cursor. The whole bar is the tap area, not only the handle, so an action such as `call-service` can be triggered by mistake. Pointer and touch only: the bar is no tab stop, keyboard users do not reach these actions. Switches in the bar (`switches:`) keep their own taps and keys.
 - Screen readers get the card name and the value as the label of an image, for example "Battery: 80 %". With a `target:` the target value is in the label too.
 - The text and the icon take `button_color`, else `text_color`, else the theme text color.
@@ -450,7 +450,7 @@ states:
 
 ## Threshold colors
 
-The bar takes a color by its value range. `thresholds` is a list of hard steps: each entry `{ from, color }` holds from its `from` (inclusive) up to the next `from`.
+The bar takes a color by its value range. `thresholds` is a list of hard steps: each entry `{ from, color, text_color }` holds from its `from` (inclusive) up to the next `from`.
 
 ```yaml
 type: custom:slabton-card
@@ -472,7 +472,11 @@ thresholds:
 - `from` is a number (negative values work, as with `bar.origin`). An entry without `from` starts at the bottom: put it first in the list. Entries are sorted by `from`; with equal `from` the later entry in the list wins.
 - A value below the lowest `from`, or no readable value, gives no threshold color: the bar keeps its normal color or the state color.
 - A readable value wins over the state color of `states`. The handle takes the color in `mode: value` only; other modes keep the state color on the handle.
-- `color`: any CSS color that `styles:` accepts. Unsafe values are ignored with a console warning.
+- `color`: any CSS color that `styles:` accepts. An entry with an unsafe `color` is dropped as a whole, with a console warning.
+- `text_color` (optional): the text color for the same range. It colors the text outside the bar (`handle_text_position: outside`) and `bar_text` by the value of the bar. An entry needs `color`, `text_color` or both. A field an entry leaves out is carried forward from the entry below (per field). Unsafe values are ignored with a console warning.
+- Without `text_color` nothing changes. The explicit variables `--slabton-handle-label-color` and `--slabton-bar-text-color` win over `text_color`.
+- `text_color` replaces the automatic contrast color of `bar_text`: pick a color that reads on the bar color, at every step.
+- Not affected: the handle text inside the bar, also on a handle without shape (`handle_shape: none`).
 - Limit: 20 entries, the rest is ignored with a warning. There is no gradient: the color changes at the step.
 - Fill, handle and segments (`on_color`) take the color.
 

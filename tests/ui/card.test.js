@@ -46,6 +46,42 @@ describe("thresholds (whole card)", () => {
     expect(active(el)).toBe("red");
   });
 
+  it("sets the threshold text color by the value of the bar, not the main value", () => {
+    const textual = [{ from: 0, color: "green", text_color: "lime" }, { from: 4000, color: "orange", text_color: "gold" }];
+    const text = (el) => q(el, ".root").style.getPropertyValue("--slabton-threshold-text");
+    const { el, hass } = create({ bar: { entity: POWER, min: 0, max: 12000 }, thresholds: textual }, powerStates("5000"));
+    expect(text(el)).toBe("gold");
+    el.hass = withState(hass, POWER, "1000");
+    expect(text(el)).toBe("lime");
+    el.hass = withState(hass, POWER, "unavailable");
+    expect(text(el)).toBe("");
+  });
+
+  describe("threshold text color paths", () => {
+    const textual = [{ from: 0, color: "green", text_color: "lime" }, { from: 4000, color: "orange", text_color: "gold" }];
+    const text = (el) => q(el, ".root").style.getPropertyValue("--slabton-threshold-text");
+
+    it("follows the own value of a value card without bar.entity", () => {
+      const { el, hass } = create({ entity: POWER, mode: "value", min: 0, max: 12000, thresholds: textual }, { [POWER]: makeState(POWER, "5000") });
+      expect(text(el)).toBe("gold");
+      el.hass = withState(hass, POWER, "1000");
+      expect(text(el)).toBe("lime");
+    });
+
+    it("keeps the bar color of the step before for a step with only text_color", () => {
+      const partial = [{ from: 0, color: "green" }, { from: 4000, text_color: "gold" }];
+      const { el } = create({ entity: POWER, mode: "value", min: 0, max: 12000, thresholds: partial }, { [POWER]: makeState(POWER, "5000") });
+      expect(active(el)).toBe("green");
+      expect(text(el)).toBe("gold");
+    });
+
+    it("follows the valid bar value while the main entity is unavailable", () => {
+      const { el } = create({ entity: "sensor.main", mode: "value", bar: { entity: POWER, min: 0, max: 12000 }, thresholds: textual },
+        { "sensor.main": makeState("sensor.main", "unavailable"), [POWER]: makeState(POWER, "5000") });
+      expect(text(el)).toBe("gold");
+    });
+  });
+
   it("colors a card with bar.entity by the value of that entity", () => {
     const { el } = create({ bar: { entity: POWER, min: 0, max: 12000 }, thresholds }, powerStates("5000"));
     expect(active(el)).toBe("orange");
