@@ -8,7 +8,9 @@ import { animationCss } from "./animations.js";
 import {
   CARD_BORDER_PX, CARD_CHROME_PX, DEFAULT_UNIT_OPACITY, DEFAULT_UNIT_SIZE, DEFAULT_BAR_TEXT_SIZE, OUTSIDE_TEXT_CHARS, OUTSIDE_TEXT_GAP_PX, DEFAULT_SCALE_LABEL_SIZE, DEFAULT_SCALE_SIZE, DEFAULT_VERTICAL_LENGTH, TARGET_ARM_PX, TARGET_SIZE_FACTOR, GRID, GRID_COLUMN_GAP_PX,
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SIZE_VAR, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
-  SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS, TRACK_FROM_FILL_PERCENT,
+  SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS,
+  TRACK_FROM_FILL_PERCENT,
+  TEXT_BASELINE_EM,
 } from "../core/constants.js";
 
 /** Material 3 state layer: opacity of the overlay in the content color on hover, and on focus and press. */
@@ -32,6 +34,11 @@ const TRACK_TONE = `color-mix(in srgb, var(--slabton-text-color, var(--primary-t
  * fill's own hue (lightness `HANDLE_CONTRAST_DARK_L`, chroma scaled by `HANDLE_CONTRAST_DARK_CHROMA`), not neutral black.
  */
 const HANDLE_CONTRAST_SWITCH_L = 0.65;
+/** Air between the bar and a text beside it: `double.text_gap` (`--slabton-double-text-gap`, also settable in `styles:`), else the default. */
+const DOUBLE_GAP = `var(--slabton-double-text-gap, ${OUTSIDE_TEXT_GAP_PX}px)`;
+/** Weight and opacity of a text beside the bar (`text.handle_label`; the sides of `double:` start from them). */
+const HANDLE_LABEL_WEIGHT = "var(--slabton-handle-label-weight, 600)";
+const HANDLE_LABEL_OPACITY = "var(--slabton-handle-label-opacity, 1)";
 const HANDLE_CONTRAST_DARK_L = 0.22;
 const HANDLE_CONTRAST_DARK_CHROMA = 0.4;
 
@@ -48,6 +55,9 @@ export function cardSideChromePx(config) {
   return cardChromePx(config) / 2;
 }
 
+/** Handle size in px; a `double:` card has no handle. */
+const handleSizeOf = (config) => (config.double ? 0 : config.handle_size);
+
 /** Handle size across and along the bar axis, in px. */
 export function handleDimensions(config) {
   const cross = config.handle_size;
@@ -58,9 +68,11 @@ export function handleDimensions(config) {
 /**
  * How far the handle sticks out of the bar on each side across the bar axis, in px.
  * Derived from the sizes, not from `pad` (a border makes `pad` negative for a handle
- * that still fits inside the bar). Zero when the handle is not larger than the bar.
+ * that still fits inside the bar). Zero when the handle is not larger than the bar, and for a `double:` card.
  */
 export function handleExtra(config) {
+  // A `double:` card has no handle: nothing sticks out, whatever `handle_size` says.
+  if (config.double) return 0;
   return Math.max(0, (config.handle_size - config.thickness) / 2);
 }
 
@@ -100,7 +112,7 @@ export function handleGapCross(config) {
  * the card padding and, when it sticks out, its edge gap). At least the default columns, at most `GRID_MAX_COLUMNS` (one section).
  */
 export function gridColumns(config) {
-  const needed = Math.max(config.thickness, config.handle_size) + 2 * (cardSideChromePx(config) + handleGapCross(config));
+  const needed = Math.max(config.thickness, handleSizeOf(config)) + 2 * (cardSideChromePx(config) + handleGapCross(config));
   const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
   return Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
 }
@@ -123,7 +135,8 @@ function stylePx(config, name) {
  * `styles:` override in px, then the default.
  */
 function outsideLabelsPx(config) {
-  if (!config.scale?.labels || config.scale.labelsPlacement !== "outside") return 0;
+  const labels = config.scale?.labels;
+  if (!labels || config.scale.labelsPlacement !== "outside") return 0;
   const size = config.text?.scale?.font_size ?? stylePx(config, "--slabton-scale-label-size") ?? DEFAULT_SCALE_LABEL_SIZE;
   return size + SCALE_LABEL_GAP_PX;
 }
@@ -183,7 +196,9 @@ function outsideHandleTextPx(config) {
   if (config.handle_text_position === "inside") return 0;
   const size = config.text?.handle_label?.font_size ?? stylePx(config, "--slabton-handle-label-size")
     ?? config.text?.bar?.font_size ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
-  return size + OUTSIDE_TEXT_GAP_PX;
+  const sides = config.double ? [config.text?.double_start?.font_size, config.text?.double_end?.font_size] : [];
+  const gap = config.double ? (stylePx(config, "--slabton-double-text-gap") ?? config.double.text_gap) : OUTSIDE_TEXT_GAP_PX;
+  return Math.max(size, ...sides.filter(Number.isFinite)) + gap;
 }
 
 /**
@@ -193,7 +208,7 @@ function outsideHandleTextPx(config) {
  */
 export function cardHeightPx(config) {
   if (config.orientation !== "vertical") {
-    return cardChromePx(config) + 2 * handleGapCross(config) + Math.max(config.thickness, config.handle_size)
+    return cardChromePx(config) + 2 * handleGapCross(config) + Math.max(config.thickness, handleSizeOf(config))
       + outsideTicksPx(config) + outsideLabelsPx(config) + outsideTargetPx(config) + outsideHandleTextPx(config);
   }
   const length = config.length > 0 ? config.length : DEFAULT_VERTICAL_LENGTH;
@@ -201,9 +216,11 @@ export function cardHeightPx(config) {
 }
 
 /** Variables for the configured `text:` options only; unset options keep the CSS default. */
-function textVars(text) {
+function textVars(text, double) {
   const vars = {};
   for (const [area, options] of Object.entries(TEXT_OPTIONS)) {
+    // The sides of `double:` only count on a double card (they also widen the room for the text beside the bar).
+    if (!double && area.startsWith("double_")) continue;
     for (const [option, { css, unit }] of Object.entries(options)) {
       const value = text?.[area]?.[option];
       if (value == null) continue;
@@ -391,8 +408,9 @@ export function buildVars(config) {
   if (config.scale?.color) vars["--slabton-scale-color"] = config.scale.color;
   if (config.target?.size != null) vars["--slabton-target-size"] = `${config.target.size}px`;
   if (config.target?.color) vars["--slabton-target-color"] = config.target.color;
+  if (config.double) vars["--slabton-double-text-gap"] = `${config.double.text_gap}px`;
   // `text:` comes after `styles:` so that it wins: text option > styles > default.
-  return { ...vars, ...config.styles, ...textVars(config.text) };
+  return { ...vars, ...config.styles, ...textVars(config.text, config.double) };
 }
 
 /**
@@ -430,6 +448,8 @@ function scaleLabelCss() {
     .o-h .scale.tk-out.sc-end .tick-label { bottom: ${SCALE_LABEL_GAP_PX}px; }
     .o-v .scale.tk-out.sc-start .tick-label { left: ${SCALE_LABEL_GAP_PX}px; }
     .o-v .scale.tk-out.sc-end .tick-label { right: ${SCALE_LABEL_GAP_PX}px; }
+    .tick-label[hidden], .tick[hidden] { display: none; }
+    .tick-label.thin { visibility: hidden; }
     ${outsideLabelCss()}
     ${outsideTickCss()}`;
 }
@@ -615,12 +635,15 @@ function textPlacementCss() {
 function handleTextOutsideCss() {
   const end = `${TEXT_END_GAP_PX}px`;
   const size = `var(--slabton-handle-label-size, var(--slabton-bar-text-size, ${DEFAULT_BAR_TEXT_SIZE}px))`;
-  const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${OUTSIDE_TEXT_GAP_PX}px)`;
-  const textWidth = `calc(${size} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
+  // The room follows the larger text: the handle text, or the larger side of `double:` (unset, both are the handle text size).
+  const room = `max(${size}, var(--slabton-double-start-size, ${size}), var(--slabton-double-end-size, ${size}))`;
+  const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${DOUBLE_GAP})`;
+  const textWidth = `calc(${room} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
   const margin = "calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)";
   return `
     .h-out {
-      position: absolute; padding: 0; line-height: 1; white-space: nowrap; pointer-events: none; font-weight: 600;
+      position: absolute; padding: 0; line-height: 1; white-space: nowrap; pointer-events: none;
+      font-weight: ${HANDLE_LABEL_WEIGHT}; opacity: ${HANDLE_LABEL_OPACITY};
       font-size: ${size};
       color: var(--slabton-handle-label-color, var(--slabton-threshold-text, var(--slabton-text-color, var(--primary-text-color, #212121))));
     }
@@ -638,10 +661,10 @@ function handleTextOutsideCss() {
     .o-v .h-fixed.h-a-center { top: 50%; transform: translateY(-50%); }
     .o-v .h-fixed.h-a-end { top: auto; bottom: ${end}; }
     ${handleTextHitCss()}
-    .o-h .stage.ht-start { padding-top: ${margin} + ${size} + ${OUTSIDE_TEXT_GAP_PX}px); }
-    .o-h .stage.ht-end { padding-bottom: ${margin} + ${size} + ${OUTSIDE_TEXT_GAP_PX}px); }
-    .o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${OUTSIDE_TEXT_GAP_PX}px); }
-    .o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${OUTSIDE_TEXT_GAP_PX}px); }`;
+    .o-h .stage.ht-start { padding-top: ${margin} + ${room} + ${DOUBLE_GAP}); }
+    .o-h .stage.ht-end { padding-bottom: ${margin} + ${room} + ${DOUBLE_GAP}); }
+    .o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${DOUBLE_GAP}); }
+    .o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${DOUBLE_GAP}); }`;
 }
 
 /**
@@ -658,8 +681,20 @@ function doubleCss() {
   const end = `${TEXT_END_GAP_PX}px`;
   const pad = `${TEXT_EDGE_PAD_PX}px`;
   const size = `var(--slabton-handle-label-size, var(--slabton-bar-text-size, ${DEFAULT_BAR_TEXT_SIZE}px))`;
-  const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${OUTSIDE_TEXT_GAP_PX}px)`;
+  const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${DOUBLE_GAP})`;
   const textWidth = `calc(${size} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
+  const sideCss = (key, place, side) => {
+    const out = place === "d-out";
+    const color = out ? `var(--slabton-handle-label-color, var(--slabton-d-tc, ${base}))` : `var(--slabton-bar-text-color, var(--slabton-d-tc, ${base}))`;
+    return `
+    .d-text.${place}.${side} {
+      font-size: var(--slabton-double-${key}-size, ${size});
+      color: var(--slabton-double-${key}-color, ${color});
+      font-weight: var(--slabton-double-${key}-weight, ${out ? HANDLE_LABEL_WEIGHT : "600"});
+      opacity: var(--slabton-double-${key}-opacity, ${out ? HANDLE_LABEL_OPACITY : "1"});
+    }`;
+  };
+  const room = `max(${size}, var(--slabton-double-start-size, ${size}), var(--slabton-double-end-size, ${size}))`;
   const along = "calc((var(--slabton-d-to, 1) - var(--slabton-d-from, 0)) * 100%)";
   const from = "calc(var(--slabton-d-from, 0) * 100%)";
   const base = "var(--slabton-text-color, var(--primary-text-color, #212121))";
@@ -690,6 +725,7 @@ function doubleCss() {
     .d-text > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .d-text.d-in { color: var(--slabton-bar-text-color, var(--slabton-d-tc, ${base})); }
     .d-text.d-out { color: var(--slabton-handle-label-color, var(--slabton-d-tc, ${base})); }
+    ${["d-in", "d-out"].map((place) => `${sideCss("start", place, "d-s")}${sideCss("end", place, "d-e")}`).join("")}
     .o-h .d-text { left: ${from}; width: ${along}; padding: 0 ${end}; align-items: center; }
     .o-h .d-in { top: 0; bottom: 0; }
     .o-h .d-text[data-ax="start"] { justify-content: flex-start; }
@@ -698,6 +734,13 @@ function doubleCss() {
     .o-h .d-in[data-cx="start"] { align-items: flex-start; padding-block: ${pad}; }
     .o-h .d-in[data-cx="end"] { align-items: flex-end; padding-block: ${pad}; }
     .o-h .ht-start .d-out { bottom: 100%; margin-bottom: ${reach}; }
+    .o-h .d-out { height: ${room}; }
+    ${["start", "end"].map((key) => {
+      const own = `var(--slabton-double-${key}-size, ${size})`;
+      const side = key === "start" ? "d-s" : "d-e";
+      return `.root.dbl-baseline.o-h .ht-start .d-out.${side} { align-items: flex-end; transform: translateY(calc((${room} - ${own}) * -${Number((1 - TEXT_BASELINE_EM).toFixed(2))})); }
+    .root.dbl-baseline.o-h .ht-end .d-out.${side} { align-items: flex-start; transform: translateY(calc((${room} - ${own}) * ${TEXT_BASELINE_EM})); }`;
+    }).join(" ")}
     .o-h .ht-end .d-out { top: 100%; margin-top: ${reach}; }
     .o-v .d-text { top: ${from}; height: ${along}; padding: ${end} 0; align-items: center; }
     .o-v .d-in { left: 0; right: 0; justify-content: center; }

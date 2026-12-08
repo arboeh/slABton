@@ -16,12 +16,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `bar_track_from_fill: true`: the track takes a fixed share of the active color, opaque on the card background. Works without `thresholds`. Ignored with a warning together with `bar_color`, `styles: bar-color` or `bar_state_color`. Visual editor switch next to `bar_state_color`. Docs: *Track from the fill color*.
 - `styles: handle-text-size: 24px`: size of the handle text, replaces the button size and lifts the 45 % cap of the handle width. A bare number counts as px. On a handle without shape the text is anchored to the bar ends and grows inward; it keeps 12 px from the bar ends. Docs: *Styling*, *Handle without shape*.
 - `thresholds[].text_color`: colors the text outside the bar (handle text outside) and `bar_text` by the value of the bar. An entry may carry `color`, `text_color` or both; a field the entry leaves out is carried forward from the entry below. Without `text_color` nothing changes; `--slabton-handle-label-color` and `--slabton-bar-text-color` win. `text_color` replaces the automatic contrast color of `bar_text`. Not for the handle text inside the bar, also not on a handle without shape
+- `scale.labels` takes a mode: `off`, `ends` (minimum and maximum, as `true` before), `zero` (a label `0` at the value 0), `ends_zero` and `all` (a label at every tick, thinned by the card to the room the bar has, the ends and the zero label stay; it measures again when the card is resized). `zero` and `ends_zero` need `min < 0 < max`, otherwise the zero label is left out with a warning. Visual editor: a selection with the five modes. Docs: *Scale*, *Label modes*.
+- Extra tick at 0 when a zero label is shown and 0 does not lie on a tick of the scale, inside or outside the bar, also with a range from `bar.entity`.
+- `text.double_start` and `text.double_end`: `font_size`, `color`, `font_weight` and `opacity` for the value text of each side of `double:`, so the two sides can have different sizes. CSS variables `--slabton-double-start-*` and `--slabton-double-end-*`. Docs: *Text appearance*.
+- `text.handle_label` takes `font_weight` and `opacity` (`--slabton-handle-label-weight`, `--slabton-handle-label-opacity`). `opacity`: a number from 0 to 1 or `var(--name)`.
+- `double.text_gap` (px, 0 to 40, default 3; also `--slabton-double-text-gap`): the distance between the bar and a text beside it.
+- `double.text_baseline` (`baseline` default, `center`): both texts beside a horizontal bar on one baseline or centered on one line.
+- `double.start.text_align` and `double.end.text_align`: the place of the text along the bar per side; it replaces `double.text_align` for that side.
+- `double:` needs no `entity` of the card: without one it is a value card. Docs: *Double bar*.
 
 ### Changed
 
 - Handle text outside with `handle_shape: none`: a centered `bar_text` now stands in the middle of the bar. Before, the bar text still dodged a handle that was not there.
 - `thresholds`: an entry with a `color` that is set but unsafe is dropped as a whole (with a console warning), it no longer carries a color forward.
 - `thresholds` is no longer a reserved name: before it was accepted and ignored with a warning.
+- `scale.labels` default is `off` (`false` and a blank value count as `off`, `true` as `ends`: existing cards keep their look).
+- A negative zero in a scale label is written `0`, not `-0`.
+- A `double:` card has no handle: `handle_size` no longer adds room around the bar and the card is lower than before (about 36 px with the default handle size).
+- A `text:` map inside a `double` side (`double.end.text`, the text template) is ignored with a warning that points to `text.double_end`.
 
 ## [1.4.0] - 2026-12-06
 

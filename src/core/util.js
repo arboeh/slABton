@@ -30,6 +30,12 @@ export function str(value) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** `value.toFixed(decimals)` without the sign of a negative zero ("-0.0" -> "0.0"). */
+export function fixedText(value, decimals) {
+  const text = value.toFixed(decimals);
+  return Number(text) === 0 ? text.replace("-", "") : text;
+}
+
 export function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
 }

@@ -242,6 +242,52 @@ describe("scale labels placement", () => {
     change({ entity: "sensor.a", orientation: "vertical", scale: { enabled: true, labels: true, labels_placement: "inside", position: "left" } });
     expect(events.at(-1).scale).toEqual({ labels: true, position: "left" });
   });
+
+  it("offers labels as a choice: off, ends, zero, ends_zero and all", () => {
+    const field = scaleSection({ entity: "sensor.a" }).schema.find((item) => item.name === "labels");
+    expect(field.labelKey).toBe("editor.scale_labels");
+    expect(field.selector.select.options.map((o) => o.value)).toEqual(["off", "ends", "zero", "ends_zero", "all"]);
+  });
+
+  describe("labels mode in the form", () => {
+    /** Editor with a stand-in form that already got the data of `config` (jsdom has no ha-form: `_publish` writes it). */
+    function editorFor(config) {
+      const el = document.createElement("slabton-card-editor");
+      el.setConfig(config);
+      el._form = {};
+      el._publish();
+      const events = [];
+      el.addEventListener("config-changed", (e) => events.push(e.detail.config));
+      const change = (value) => el._onChanged({ stopPropagation() {}, detail: { value } });
+      return { el, events, change };
+    }
+
+    it("shows the older boolean as ends and off, and a missing option as off", () => {
+      expect(editorFor({ entity: "sensor.a", scale: { labels: true } }).el._form.data.scale.labels).toBe("ends");
+      expect(editorFor({ entity: "sensor.a", scale: { labels: false } }).el._form.data.scale.labels).toBe("off");
+      expect(editorFor({ entity: "sensor.a", scale: { ticks: 4 } }).el._form.data.scale.labels).toBe("off");
+      expect(editorFor({ entity: "sensor.a", scale: true }).el._form.data.scale.labels).toBe("off");
+      expect(editorFor({ entity: "sensor.a", scale: { labels: "all" } }).el._form.data.scale.labels).toBe("all");
+    });
+
+    it("stores ends as the older labels: true, and the other modes as written", () => {
+      const { events, change } = editorFor({ entity: "sensor.a", scale: { ticks: 4 } });
+      change({ entity: "sensor.a", scale: { enabled: true, ticks: 4, labels: "ends" } });
+      expect(events.at(-1).scale).toEqual({ ticks: 4, labels: true });
+      for (const mode of ["zero", "ends_zero", "all"]) {
+        change({ entity: "sensor.a", scale: { enabled: true, ticks: 4, labels: mode } });
+        expect(events.at(-1).scale, mode).toEqual({ ticks: 4, labels: mode });
+      }
+    });
+
+    it("stores nothing for off, and keeps the scale on when it was the last option", () => {
+      const { events, change } = editorFor({ entity: "sensor.a", scale: { labels: "all" } });
+      change({ entity: "sensor.a", scale: { enabled: true, ticks: 4, labels: "off" } });
+      expect(events.at(-1).scale).toEqual({ ticks: 4 });
+      change({ entity: "sensor.a", scale: { enabled: true, labels: "off" } });
+      expect(events.at(-1).scale).toBe(true);
+    });
+  });
 });
 
 describe("bar.segments survive the form", () => {
@@ -525,9 +571,9 @@ describe("buildSchema", () => {
     });
   });
 
-  it("offers the tick labels switch in the scale section", () => {
+  it("offers the tick labels choice in the scale section", () => {
     const fields = buildSchema({ entity: "sensor.a" }).find((item) => item.name === "scale").schema;
-    expect(fields.find((f) => f.name === "labels").selector).toEqual({ boolean: {} });
+    expect(fields.find((f) => f.name === "labels").selector.select.options.map((o) => o.value)).toEqual(["off", "ends", "zero", "ends_zero", "all"]);
   });
 
   it("offers bar_text and the bar block in every mode", () => {
@@ -622,10 +668,11 @@ describe("buildSchema", () => {
   it("offers font size and color per text area, the icon color only in the header", () => {
     const appearance = buildSchema({ entity: "switch.a" }).find((item) => item.name === "text");
     expect(appearance.type).toBe("expandable");
-    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale", "handle_label"]);
+    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale", "handle_label", "double_start", "double_end"]);
     const fields = (area) => appearance.schema.find((item) => item.name === area).schema.map((f) => f.name);
     expect(fields("header")).toEqual(["font_size", "color", "font_weight", "icon_color"]);
-    for (const area of ["bar", "info", "button", "scale", "handle_label"]) expect(fields(area)).toEqual(["font_size", "color"]);
+    for (const area of ["bar", "info", "button", "scale"]) expect(fields(area)).toEqual(["font_size", "color"]);
+    for (const area of ["handle_label", "double_start", "double_end"]) expect(fields(area)).toEqual(["font_size", "color", "font_weight", "opacity"]);
   });
 
   it("limits the font size like the config does", () => {
@@ -767,12 +814,12 @@ describe("SlabtonCardEditor", () => {
     };
     expect(labelsOf("en")).toEqual({
       section: "Appearance",
-      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels", "Handle text outside the bar"],
+      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels", "Handle text outside the bar", "Double bar: text of the start side", "Double bar: text of the end side"],
       fields: ["Font size in px", "Color", "Font weight (number, bold or var(...))", "Icon color"],
     });
     expect(labelsOf("de")).toEqual({
       section: "Darstellung",
-      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung", "Griff-Text außerhalb der Bar"],
+      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung", "Griff-Text außerhalb der Bar", "Double-Bar: Text der Start-Seite", "Double-Bar: Text der End-Seite"],
       fields: ["Schriftgröße in px", "Farbe", "Schriftstärke (Zahl, bold oder var(...))", "Symbolfarbe"],
     });
   });
@@ -791,14 +838,14 @@ describe("SlabtonCardEditor", () => {
       section: "Scale",
       fields: [
         "Show scale", "Segments (ticks = segments + 1)", "Ticks inside, outside the bar or hidden", "Position across the bar", "Tick length in px", "Tick color",
-        "Show labels at the ticks", "Labels inside or outside the bar",
+        "Labels at the ticks: off, ends, zero, ends_zero (ends and zero point) or all (every tick)", "Labels inside or outside the bar",
       ],
     });
     expect(labelsOf("de")).toEqual({
       section: "Skala",
       fields: [
         "Skala anzeigen", "Segmente (Striche = Segmente + 1)", "Striche innerhalb, außerhalb des Balkens oder ausgeblendet", "Position quer zum Balken", "Strichlänge in px", "Strichfarbe",
-        "Beschriftung an den Strichen anzeigen", "Beschriftung innerhalb oder außerhalb des Balkens",
+        "Beschriftung an den Strichen: off (aus), ends (Enden), zero (Nullpunkt), ends_zero (Enden und Nullpunkt) oder all (jeder Strich)", "Beschriftung innerhalb oder außerhalb des Balkens",
       ],
     });
   });
@@ -858,7 +905,8 @@ describe("SlabtonCardEditor", () => {
     return { editor, form, send };
   };
 
-  const placements = { labels_placement: "inside", ticks_placement: "inside" };
+  // What the form shows for a scale option that is not set: the default placements, and the labels off.
+  const placements = { labels_placement: "inside", ticks_placement: "inside", labels: "off" };
 
   it("shows scale: true and scale: {} as an enabled section with the default placements", () => {
     expect(setup({ entity: "switch.a", scale: true }).form.data)
@@ -874,7 +922,7 @@ describe("SlabtonCardEditor", () => {
 
   it("shows a stored placement instead of the default", () => {
     expect(setup({ entity: "switch.a", scale: { labels_placement: "outside", ticks_placement: "none" } }).form.data)
-      .toEqual({ entity: "switch.a", scale: { enabled: true, labels_placement: "outside", ticks_placement: "none" } });
+      .toEqual({ entity: "switch.a", scale: { enabled: true, labels_placement: "outside", ticks_placement: "none", labels: "off" } });
   });
 
   it("shows the enabled switch on even when the YAML scale map has its own enabled: false", () => {
@@ -1183,5 +1231,23 @@ describe("actions on the handle text (YAML only)", () => {
     const fields = names(buildSchema({ entity: "sensor.x", handle_text_position: "outside", handle_text_tap_action: { action: "more-info" } }));
     for (const key of KEYS) expect(fields).not.toContain(key);
     expect(flat(buildSchema({ entity: "sensor.x" })).some((field) => KEYS.includes(field.name))).toBe(false);
+  });
+});
+
+describe("entity field of a double card", () => {
+  it("is optional with double, required without", () => {
+    const required = (config) => buildSchema(config).find((item) => item.name === "entity").required;
+    expect(required({ entity: "sensor.a" })).toBe(true);
+    expect(required({ double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } })).toBe(false);
+  });
+});
+
+describe("scale.labels in the form", () => {
+  it("shows a mode that is not offered as off", () => {
+    const editor = document.createElement("slabton-card-editor");
+    editor.hass = { states: {}, locale: { language: "en" } };
+    editor.setConfig({ entity: "sensor.a", scale: { labels: "foo" } });
+    const form = editor.shadowRoot.querySelector("ha-form");
+    expect(form.data.scale.labels).toBe("off");
   });
 });

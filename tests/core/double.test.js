@@ -65,6 +65,13 @@ describe("double: config", () => {
     expect(double.start.color).toBeTruthy();
   });
 
+  it("warns where the text style of a side goes when its text is a map", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ end: { text: { handle_label: { font_size: 20 } } } }));
+    expect(double.end.text).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.end\.text is the text of the side.*text\.double_end/));
+  });
+
   it("falls back to the default range when max is not above min", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(doubleOf(both({ start: { min: 5, max: 5 } })).start).toMatchObject({ min: 0, max: 100 });
@@ -189,5 +196,63 @@ describe("double: doubleGeometry", () => {
     expect(g.start.edge).toBe("hi");
     expect(g.end.edge).toBe("lo");
     expect(g.zero).toBeCloseTo(0.5);
+  });
+});
+
+describe("double: without the card's own entity", () => {
+  it("needs no entity and takes the value mode", () => {
+    const config = normalizeConfig({ double: { start: side("sensor.a"), end: side("sensor.b") } });
+    expect(config.entity).toBeNull();
+    expect(config.mode).toBe("value");
+    expect(config.double.start.entity).toBe("sensor.a");
+  });
+
+  it("still needs an entity without double", () => {
+    expect(() => normalizeConfig({ mode: "value" })).toThrow(/entity is required/);
+  });
+});
+
+describe("double: text placement options", () => {
+  it("takes the defaults: gap 3 px, baseline, no own align per side", () => {
+    const double = doubleOf(both());
+    expect(double.text_gap).toBe(3);
+    expect(double.text_baseline).toBe("baseline");
+    expect(double.start.text_align).toBeNull();
+    expect(double.end.text_align).toBeNull();
+  });
+
+  it("reads the gap, the baseline mode and the align of a side", () => {
+    const double = doubleOf(both({ block: { text_gap: 10, text_baseline: "center" }, end: { text_align: "end" }, start: { text_align: "start" } }));
+    expect(double.text_gap).toBe(10);
+    expect(double.text_baseline).toBe("center");
+    expect(double.start.text_align).toBe("start");
+    expect(double.end.text_align).toBe("end");
+  });
+
+  it("limits the gap", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(doubleOf(both({ block: { text_gap: 500 } })).text_gap).toBe(40);
+    expect(doubleOf(both({ block: { text_gap: -4 } })).text_gap).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown baseline mode and side align", () => {
+    expect(() => doubleOf(both({ block: { text_baseline: "top" } }))).toThrow(/text_baseline/);
+    expect(() => doubleOf(both({ start: { text_align: "middle" } }))).toThrow(/double\.start\.text_align/);
+  });
+});
+
+describe("double: an unusable block without the card's own entity", () => {
+  it.each([
+    ["a missing side", { start: side("sensor.a") }],
+    ["an empty block", {}],
+  ])("still throws that the entity is required (%s)", (_name, block) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => normalizeConfig({ mode: "value", double: block })).toThrow(/entity is required/);
+  });
+
+  it("throws for another mode than value (the block is ignored then)", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => normalizeConfig({ mode: "state", double: { start: side("sensor.a"), end: side("sensor.b") } })).toThrow(/entity is required/);
   });
 });

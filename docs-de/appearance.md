@@ -247,10 +247,18 @@ text:
 | `scale` | `color` | Textfarbe | Beschriftung an den Skala-Strichen (`scale.labels`) |
 | `handle_label` | `font_size` | Bar-Textgröße (`bar.font_size`) | Griff-Text neben der Bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
 | `handle_label` | `color` | Kartentextfarbe | Griff-Text neben der Bar; CSS `--slabton-handle-label-color`, nicht die Gegenfarbe des Griffs |
+| `handle_label` | `font_weight` | 600 | Griff-Text neben der Bar; CSS `--slabton-handle-label-weight` |
+| `handle_label` | `opacity` | 1 | Griff-Text neben der Bar; CSS `--slabton-handle-label-opacity` |
+| `double_start`, `double_end` | `font_size` | Griff-Textgröße neben der Bar, Bar-Textgröße innen | Wert-Text einer Seite von [`double:`](#doppelte-bar); CSS `--slabton-double-start-size`, `--slabton-double-end-size` |
+| `double_start`, `double_end` | `color` | `text_color` der `thresholds`, sonst Textfarbe | Wert-Text dieser Seite; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Schlägt `handle_label.color` und `bar.color` |
+| `double_start`, `double_end` | `font_weight` | 600 | Wert-Text dieser Seite; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
+| `double_start`, `double_end` | `opacity` | 1 | Wert-Text dieser Seite; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
 
 - `font_size`: Zahl von 8 bis 48 (px) oder Dezimaltext wie `"12"`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
-- `font_weight` gibt es nur im Bereich `header`: eine Zahl von 1 bis 1000 (`700`), ein Schlüsselwort (`normal`, `bold`, `lighter`, `bolder`) oder eine CSS-Variable wie `var(--font-weight-l)`. Andere Werte werden mit Konsolenwarnung ignoriert.
+- `font_weight` gibt es in `header`, `handle_label`, `double_start` und `double_end`: eine Zahl von 1 bis 1000 (`700`), ein Schlüsselwort (`normal`, `bold`, `lighter`, `bolder`) oder eine CSS-Variable wie `var(--font-weight-l)`. Andere Werte werden mit Konsolenwarnung ignoriert.
+- `opacity` gibt es in `handle_label`, `double_start` und `double_end`: eine Zahl von 0 bis 1 oder eine CSS-Variable wie `var(--opacity-xs)`. Andere Werte werden mit Konsolenwarnung ignoriert.
+- `double_start` und `double_end` zählen nur bei einer Karte mit `double:`, sonst werden sie ignoriert. Dieselben Werte setzt `styles:` (`--slabton-double-end-size: 22px`), `text:` gewinnt.
 - `icon_color` gibt es nur im Bereich `header`. Andere unbekannte Schlüssel werden mit Warnung ignoriert.
 - Rangfolge: `text:` schlägt `styles:`, `styles:` schlägt den Standardwert. Ungültige Werte stoppen die Karte nicht; die übrigen Werte gelten weiter.
 - `button.font_size` setzt nur den Griff-Text; das Griff-Icon folgt `handle_size`. `button.color` färbt auch das Icon.
@@ -347,9 +355,9 @@ scale:
 | `position` | `bottom` (vertikal: `right`) | Rand quer zur Bar: `top` / `bottom` (horizontal) oder `left` / `right` (vertikal). `start`, `center`, `end` gehen auch: `start` ist oben bzw. links, `end` unten bzw. rechts |
 | `size` | 8 px | Strichlänge in px, 2 bis zur Bar-Dicke `thickness` |
 | `color` | Textfarbe mit 45 % | Jede CSS-Farbe, die `styles:` akzeptiert |
-| `ticks_placement` | `inside` | `inside`: Striche in der Bar. `outside`: Striche zwischen Bar und Beschriftung, auf der Seite, auf die `position` zeigt; Länge `size`. `none`: keine Striche, nur die Beschriftung, auf der Spur, die die Striche gehabt hätten. `none` braucht `labels: true`, sonst wird es mit Warnung ignoriert |
-| `labels` | `false` | Beschriftung an den Strichen. Uhr: Stunden 0, 6, 12, 18, 24. Wert und Zähler: Minimum und Maximum, nur bei festem Bereich (`min` und `max`, bzw. `counter`) oder bei eigenem `bar.entity` der Domain `input_number` / `number` (dessen Attribute `min` / `max`). Zustand: Namen der konfigurierten `states` (mindestens zwei). Innen in der Bar: mindestens 28 px Bar-Dicke, sonst keine Beschriftung, mit Warnung |
-| `labels_placement` | `inside` | `inside`: Beschriftung in der Bar neben den Strichen. `outside`: Beschriftung neben der Bar, auf der Seite, auf die `position` zeigt (oben bzw. links bei `start` und `center`, unten bzw. rechts bei `end`); ohne Mindestdicke. Braucht `labels: true`, sonst wird es mit Warnung ignoriert |
+| `ticks_placement` | `inside` | `inside`: Striche in der Bar. `outside`: Striche zwischen Bar und Beschriftung, auf der Seite, auf die `position` zeigt; Länge `size`. `none`: keine Striche, nur die Beschriftung, auf der Spur, die die Striche gehabt hätten. `none` braucht `labels`, sonst wird es mit Warnung ignoriert |
+| `labels` | `off` | Beschriftung an den Strichen, ein Modus: `off` (auch `false` oder leer), `ends` (auch `true`): Minimum und Maximum, `zero`: nur der Wert 0, `ends_zero`: Minimum, Maximum und 0, `all`: jeder Strich, ausgedünnt auf den Platz der Bar. Uhr: Stunden 0, 6, 12, 18, 24. Wert und Zähler: nur bei festem Bereich (`min` und `max`, bzw. `counter`) oder bei eigenem `bar.entity` der Domain `input_number` / `number` (dessen Attribute `min` / `max`). Zustand: Namen der konfigurierten `states` (mindestens zwei). Innen in der Bar: mindestens 28 px Bar-Dicke, sonst keine Beschriftung, mit Warnung. Siehe [Beschriftungsmodi](#beschriftungsmodi) |
+| `labels_placement` | `inside` | `inside`: Beschriftung in der Bar neben den Strichen. `outside`: Beschriftung neben der Bar, auf der Seite, auf die `position` zeigt (oben bzw. links bei `start` und `center`, unten bzw. rechts bei `end`); ohne Mindestdicke. Braucht `labels`, sonst wird es mit Warnung ignoriert |
 
 - `scale: true` übernimmt alle Standardwerte. `scale: false` oder fehlender Block: aus.
 - Alle Modi: die Striche laufen über die ganze Bar, von ihrem Anfang bis zu ihrem Ende. Der Strich für Wert i/ticks steht bei diesem Wert auf der Bar, und die Füllung endet dort ebenso. Die Griffmitte läuft an jedem Ende um eine halbe Griffbreite eingerückt, daher steht der Griff nahe den Enden bis zu einer halben Griffbreite neben seinem Strich; bei Zustand und Schloss ruht der Griff auf der Position seines Zustands auf der Griffspur. `direction: rtl` spiegelt sie.
@@ -369,6 +377,14 @@ scale:
 - Visueller Editor: Standardwerte werden nicht gespeichert (bei der Analoguhr bleibt `clock.face.ticks: true` draußen; `ticks: false` bleibt erhalten). Unter dem Formular nennen Hinweiszeilen Werte, die die Karte ignoriert oder begrenzt: abgelehnte Farben, ein `step` unter `1e-9`, ein `scale.size` über der Bar-Dicke oder unter 2. Ein `scale.size` über der Bar wird auf die neue Dicke gesetzt, wenn `thickness` verkleinert wird.
 - Visueller Editor: Abschnitt „Skala“ mit Schalter „Skala anzeigen“. Ausschalten entfernt alle Skala-Optionen; Einschalten startet mit den Standardwerten.
 
+### Beschriftungsmodi
+
+- `ends` (oder `true`): Beschriftung am ersten und am letzten Strich. `zero`: nur ein Label `0` beim Wert 0. `ends_zero`: beides. `all`: ein Label an jedem Strich.
+- Das Null-Label steht am Ort des Werts 0 und zeigt nur `0`; es trägt die Klasse `zero`. Es braucht einen Bereich von unter bis über 0 (`min < 0 < max`): sonst warnen `zero` und `ends_zero` und lassen es weg (`ends_zero` zeigt dann nur die Enden). Bei einem `bar.entity` kommt der Bereich aus dessen Attributen: das Null-Label erscheint, sobald der Bereich 0 umfasst.
+- Strich bei 0: Liegt 0 nicht auf einem Strich (zum Beispiel -20 bis 40 mit 8 Segmenten), zeichnet die Karte einen zusätzlichen Strich bei 0 neben den anderen, innen oder außen. Er folgt einem Bereich aus `bar.entity`. Nicht bei `ticks_placement: none`. Liegt 0 auf einem Strich, braucht es keine Zusatzmarke.
+- Ein Endlabel direkt neben dem Null-Label (näher als ein halbes Segment) entfällt, damit sie sich nicht überlappen. Bei einem Bereich aus `bar.entity` entscheidet die Karte das, sobald der Bereich bekannt ist, und blendet das Endlabel dann aus; ändert sich der Bereich, erscheint es wieder.
+- `all` dünnt sich selbst aus: Die Karte misst die Labels und zeigt jedes n-te, das kleinste n, das 4 px Abstand lässt. Die Enden und das Null-Label bleiben immer. Auf einer schmalen Karte erscheinen weniger Labels; sie kommen zurück, wenn die Karte breiter wird. Ausgeblendete Labels behalten ihren Platz.
+- Eine negative Null wird als `0` geschrieben, nie als `-0` (zum Beispiel `-0.3` mit `decimals: 0`).
 
 ## Zielmarke
 
@@ -530,7 +546,7 @@ double:
 ```
 
 - `zero`: der Nullpunkt in Prozent der Bar, 1 bis 99, Standard 50. Die Seite `start` wächst von dort zum Anfang der Bar (links, vertikal unten), die Seite `end` zum Ende. Mit `zero: 30` hat die Start-Seite 30 % der Bar, die End-Seite 70 %. `direction: rtl` spiegelt die Bar.
-- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert.
+- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `text_align`, `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert. Die Karte braucht mit `double:` keine eigene `entity`; ohne sie ist sie eine Wertkarte, der Tipp öffnet kein More-Info und die Kopfzeile hat kein Icon (`name` geht weiter). Ein ignorierter `double`-Block ohne `entity` ist wieder ein Fehler.
 - `thresholds` je Seite funktionieren wie [Schwellenfarben](#schwellenfarben) (`from`, `color`, `text_color`). Die `thresholds` der Karte werden mit `double` ignoriert.
 - Ein nicht lesbarer Wert ergibt eine leere Bar und den Text "–".
 - Ecken: die äußeren, freien Enden der Balken sind standardmäßig gerade; mit `bar_fill_rounded: true` übernehmen sie die Ecken der Bar. Die Enden am Nullpunkt sind immer gerade. Ein dünner Strich markiert den Nullpunkt.
@@ -540,14 +556,16 @@ double:
 
 - `text_position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite.
 - `text_side`: `start` (Standard) oder `end`. Horizontal: über (`start`) oder unter (`end`) der Bar. Vertikal: links (`start`) oder rechts (`end`).
+- `text_gap` (px, 0 bis 40, Standard 3): Abstand zwischen Bar und einem Text neben der Bar. Auch `styles: --slabton-double-text-gap: 8px` (`styles:` schlägt `text_gap`). Die Kartenhöhe folgt dem Wert.
+- `text_baseline` (`baseline` Standard, `center`): waagerechte Bar, Text außen. `baseline` setzt die Grundlinien beider Texte auf eine Linie, `center` zentriert sie auf einer Linie. Das zählt, wenn die beiden Seiten verschieden groß sind. Die Grundlinie ist für die üblichen Schriften geschätzt und kann bei anderen um einen Pixel abweichen. Nicht bei `inside` und nicht bei senkrechter Bar.
 - `text` einer Seite: Vorlage mit `{name}` und `{value}` (Wert mit Einheit). Standard: der Wert mit Einheit.
-- `text_align` und `text_valign` (`auto`, `start`, `center`, `end`; Standard `auto`) platzieren den Text wie `bar_text_align` und `bar_text_valign`, nach Bildschirmseiten: `text_align` links / rechts, `text_valign` oben / unten. Entlang der Bar bestimmen sie den Platz in der Hälfte der Seite, quer zur Bar (nur `inside`) den Abstand zum Rand. `auto`: `inside` steht am äußeren Ende seiner Hälfte, `outside` in der Mitte seiner Hälfte, quer immer mittig. Beide Seiten teilen sich die Werte.
-- Die Texte beider Seiten haben dieselbe Größe (die Bar-Textgröße). Die frühere Option `text_scale` gibt es nicht mehr; sie wird mit Konsolenwarnung ignoriert.
+- `text_align` und `text_valign` (`auto`, `start`, `center`, `end`; Standard `auto`) platzieren den Text wie `bar_text_align` und `bar_text_valign`, nach Bildschirmseiten: `text_align` links / rechts, `text_valign` oben / unten. Entlang der Bar bestimmen sie den Platz in der Hälfte der Seite, quer zur Bar (nur `inside`) den Abstand zum Rand. `auto`: `inside` steht am äußeren Ende seiner Hälfte, `outside` in der Mitte seiner Hälfte, quer immer mittig. Eine Seite kann ein eigenes `text_align` haben (`double.start.text_align`, `double.end.text_align`), es ersetzt für diese Seite das des Blocks.
+- Größe, Farbe, Stärke und Deckkraft je Seite: `text.double_start` und `text.double_end` (siehe [Textdarstellung](#textdarstellung)). Ohne sie nehmen beide Texte die Griff-Textgröße neben der Bar, innen die Bar-Textgröße. Die frühere Option `text_scale` gibt es nicht mehr; sie wird mit Konsolenwarnung ignoriert. Eine `text:`-Map in einer Seite ist kein Stil (`double.end.text` ist die Textvorlage): Sie wird mit einer Warnung ignoriert, die auf `text.double_end` zeigt.
 - `bar_text` der Karte steht am Nullpunkt, nicht in der Mitte der Bar.
 - Kurze Seiten: Bei `zero` nahe 1 oder 99 wird der Text `inside` auf der kurzen Seite abgeschnitten. Dort `text_position: outside` nutzen.
 - `bar_track_from_fill: true` funktioniert: Jede Hälfte des Tracks nimmt die Farbe ihrer Seite.
 
-Mit `double` nicht unterstützt (mit Warnung ignoriert): Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. Der Griff ist ohne Form erzwungen.
+Mit `double` nicht unterstützt (mit Warnung ignoriert): Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. Der Griff ist ohne Form erzwungen. Eine Karte mit `double:` hat keinen Griff, `handle_size` braucht dort keinen Platz.
 
 ## Header
 

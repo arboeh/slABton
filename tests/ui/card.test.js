@@ -2629,3 +2629,95 @@ describe("double bar", () => {
     });
   });
 });
+
+describe("scale labels that follow the range of the bar entity (zero label and ticks)", () => {
+  const MAIN = "sensor.main";
+  const BAR = "input_number.bar";
+  const barState = (min, max) => makeState(BAR, "10", { min, max, step: 1 });
+  const states = (min, max) => ({ [MAIN]: makeState(MAIN, "5"), [BAR]: barState(min, max) });
+  const labels = (el) => [...el.shadowRoot.querySelectorAll(".tick-label")];
+
+  it("puts the zero label at the value 0 of the range the entity reports and moves it with the range", () => {
+    const { el, hass } = create({ entity: MAIN, mode: "value", bar: { entity: BAR }, scale: { labels: "ends_zero" } }, states(-20, 60));
+    const zero = q(el, ".tick-label.zero");
+    expect(zero.hidden).toBe(false);
+    expect(zero.style.getPropertyValue("--slabton-tick-e")).toBe("0.25");
+    el.hass = withState(hass, BAR, "10", { min: -60, max: 20, step: 1 });
+    expect(zero.style.getPropertyValue("--slabton-tick-e")).toBe("0.75");
+    el.hass = withState(hass, BAR, "10", { min: 0, max: 100, step: 1 });
+    expect(zero.hidden).toBe(true);
+  });
+
+  it("writes the value of each tick for the mode all", () => {
+    const { el } = create({
+      entity: MAIN, mode: "value", decimals: 0, bar: { entity: BAR }, scale: { labels: "all", ticks: 4 },
+    }, states(-50, 50));
+    expect(labels(el).map((label) => label.textContent)).toEqual(["-50", "-25", "0", "25", "50"]);
+    expect(labels(el).map((label) => label.classList.contains("zero"))).toEqual([false, false, true, false, false]);
+  });
+
+  it("keeps the labels of the last range while the bar entity is unavailable", () => {
+    const { el, hass } = create({
+      entity: MAIN, mode: "value", decimals: 0, bar: { entity: BAR }, scale: { labels: "all", ticks: 4 },
+    }, states(-50, 50));
+    el.hass = withState(hass, BAR, "unavailable");
+    expect(labels(el).map((label) => label.textContent)).toEqual(["-50", "-25", "0", "25", "50"]);
+  });
+});
+
+describe("double card without an entity of its own", () => {
+  it("renders both sides from their own entities", () => {
+    const el = document.createElement("slabton-card");
+    el.setConfig({
+      type: "custom:slabton-card",
+      double: { start: { entity: "sensor.a", min: 0, max: 10 }, end: { entity: "sensor.b", min: 0, max: 10 } },
+    });
+    el.hass = createHass({ "sensor.a": makeState("sensor.a", "4"), "sensor.b": makeState("sensor.b", "8") });
+    document.body.appendChild(el);
+    vi.advanceTimersByTime(0);
+    const texts = [...el.shadowRoot.querySelectorAll(".d-text")].map((node) => node.textContent);
+    expect(texts).toEqual(["4.0", "8.0"]);
+    expect(el.getCardSize()).toBeGreaterThan(0);
+  });
+});
+
+describe("thinning the scale labels on resize", () => {
+  const observers = [];
+  beforeEach(() => {
+    observers.length = 0;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback) { this.callback = callback; this.observed = []; this.disconnected = 0; observers.push(this); }
+      observe(el) { this.observed.push(el); }
+      disconnect() { this.disconnected += 1; }
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const make = () => create(
+    { entity: "sensor.x", mode: "value", min: -50, max: 50, scale: { ticks: 10, labels: "all" } },
+    { "sensor.x": makeState("sensor.x", "10") },
+  );
+
+  it("watches the bar of a card whose labels can be thinned and stops when it leaves the page", () => {
+    const { el } = make();
+    expect(observers).toHaveLength(1);
+    expect(observers[0].observed).toEqual([q(el, ".bar")]);
+    el.remove();
+    expect(observers[0].disconnected).toBeGreaterThan(0);
+  });
+
+  it("observes again after the card was attached anew and after a new config", () => {
+    const { el } = make();
+    el.remove();
+    document.body.appendChild(el);
+    expect(observers.length).toBeGreaterThan(1);
+    expect(observers.at(-1).observed).toHaveLength(1);
+    el.setConfig({ type: "custom:slabton-card", entity: "sensor.x", mode: "value", scale: { labels: "ends" } });
+    expect(observers.at(-1).disconnected).toBeGreaterThan(0);
+  });
+
+  it("does not watch a card without optional labels", () => {
+    create({ entity: "sensor.x", mode: "value", min: -50, max: 50, scale: { labels: "ends" } }, { "sensor.x": makeState("sensor.x", "10") });
+    expect(observers).toHaveLength(0);
+  });
+});

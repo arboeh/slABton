@@ -91,7 +91,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `text` | defaults | Font size and color per text area, see [Text appearance](appearance.md#text-appearance) |
 | `scale` | none | Tick marks and labels, each inside or outside the bar, see [Scale](appearance.md#scale) |
 | `target` | none | Second, read-only value as a mark on the bar (mode `value` only), see [Target marker](appearance.md#target-marker) |
-| `double` | none | Two entities as two bars on one bar with a movable zero point, display only (mode `value` only), see [Double bar](appearance.md#double-bar) |
+| `double` | none | Two entities as two bars on one bar with a movable zero point, display only (mode `value` only), the card's own `entity` is optional, see [Double bar](appearance.md#double-bar) |
 
 A `cover` entity runs in the `value` mode without further options: drag sets the position, tap toggles, hold stops, see [Covers](modes.md#covers).
 

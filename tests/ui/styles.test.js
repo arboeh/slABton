@@ -232,6 +232,11 @@ describe("handle text outside css", () => {
     expect(ruleOf(".o-v .h-out")).toContain("text-overflow: ellipsis");
   });
 
+  it("lets the weight and the opacity of the handle text outside be set", () => {
+    expect(ruleOf(".h-out")).toContain("font-weight: var(--slabton-handle-label-weight, 600)");
+    expect(ruleOf(".h-out")).toContain("opacity: var(--slabton-handle-label-opacity, 1)");
+  });
+
   it("makes a horizontal card one line of text plus the gap higher", () => {
     const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
     expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" }))).toBe(cardHeightPx(cfg(inside)) + 13 + 3);
@@ -1522,10 +1527,111 @@ describe("double bar css", () => {
     expect(css).toContain('.o-v .d-in[data-cx="end"]');
   });
 
+  it("gives each side its own size, color, weight and opacity, falling back to the text beside / in the bar", () => {
+    const rule = (place, side) => css.match(new RegExp(String.raw`\.d-text\.${place}\.${side} \{([^}]*)\}`))?.[1] ?? "";
+    for (const [key, side] of [["start", "d-s"], ["end", "d-e"]]) {
+      const out = rule("d-out", side);
+      expect(out).toContain(`font-size: var(--slabton-double-${key}-size, var(--slabton-handle-label-size`);
+      expect(out).toContain(`color: var(--slabton-double-${key}-color, var(--slabton-handle-label-color`);
+      expect(out).toContain(`opacity: var(--slabton-double-${key}-opacity, var(--slabton-handle-label-opacity, 1))`);
+      const inside = rule("d-in", side);
+      expect(inside).toContain(`color: var(--slabton-double-${key}-color, var(--slabton-bar-text-color`);
+      expect(inside).toContain(`font-weight: var(--slabton-double-${key}-weight, 600)`);
+      expect(inside).toContain(`opacity: var(--slabton-double-${key}-opacity, 1)`);
+    }
+  });
+
+  it("keeps room beside the bar for the larger of the two sides", () => {
+    const rule = css.match(/\.o-h \.stage\.ht-start \{ padding-top: ([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("max(var(--slabton-handle-label-size");
+    expect(rule).toContain("var(--slabton-double-start-size");
+    expect(rule).toContain("var(--slabton-double-end-size");
+  });
+
+  it("makes the card as high as the larger side of a double bar outside", () => {
+    const double = { entity: "sensor.x", mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } };
+    const small = cardHeightPx(normalizeConfig(double));
+    expect(cardHeightPx(normalizeConfig({ ...double, text: { double_end: { font_size: 30 } } }))).toBe(small + 30 - 13);
+    expect(cardHeightPx(normalizeConfig({ ...double, text: { double_start: { font_size: 10 } } }))).toBe(small);
+  });
+
   it("has outside and inside text, a touch target per side and an ellipsis", () => {
     expect(css).toContain(".d-text.d-out");
     expect(css).toContain(".d-text.d-in");
     expect(css).toContain(".d-hit");
     expect(css).toContain("text-overflow: ellipsis");
+  });
+});
+
+describe("zero label of the scale", () => {
+  const css = buildCss();
+
+  it("draws no strokes: the zero label is the plain digit", () => {
+    expect(css).not.toContain(".tick-label.zero::before");
+    expect(css).not.toContain(".tick-label.zero::after");
+  });
+
+  it("takes no room while the card hides the label", () => {
+    expect(css).toContain(".tick-label[hidden], .tick[hidden] { display: none; }");
+  });
+
+  it("keeps the place of a thinned label (visibility), so it can be measured again", () => {
+    expect(css).toContain(".tick-label.thin { visibility: hidden; }");
+  });
+
+  it("adds no height for the zero label: labels outside stay one line", () => {
+    const outside = (labels) => cfg({
+      entity: "sensor.x", mode: "value", min: -50, max: 50, scale: { labels, labels_placement: "outside" },
+    });
+    const ends = cardHeightPx(outside("ends"));
+    expect(cardHeightPx(outside("ends_zero"))).toBe(ends);
+    expect(cardHeightPx(outside("zero"))).toBe(ends);
+    expect(cardHeightPx(outside("all"))).toBe(ends);
+  });});
+
+describe("double bar text placement css", () => {
+  const css = buildCss();
+  const double = (block = {}, extra = {}) => normalizeConfig({
+    entity: "sensor.x", mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" }, ...block }, ...extra,
+  });
+
+  it("sets the gap as a variable and uses it for the room and the distance to the bar", () => {
+    expect(buildVars(double({ text_gap: 9 }))["--slabton-double-text-gap"]).toBe("9px");
+    expect(buildVars(double())["--slabton-double-text-gap"]).toBe("3px");
+    expect(css).toMatch(/\.o-h \.stage\.ht-start \{ padding-top: [^}]*var\(--slabton-double-text-gap, 3px\)/);
+    expect(css).toMatch(/\.o-h \.ht-start \.d-out \{[^}]*margin-bottom: calc\([^}]*var\(--slabton-double-text-gap, 3px\)/);
+  });
+
+  it("lets styles: override the gap", () => {
+    expect(buildVars(double({}, { styles: { "--slabton-double-text-gap": "12px" } }))["--slabton-double-text-gap"]).toBe("12px");
+  });
+
+  it("adds the gap to the height of the card", () => {
+    const small = cardHeightPx(double({ text_gap: 3 }));
+    expect(cardHeightPx(double({ text_gap: 10 }))).toBe(small + 7);
+  });
+
+  it("needs no room for a handle: a double card is as high as bar plus text", () => {
+    const base = double({}, { handle_size: 60 });
+    expect(cardHeightPx(base)).toBe(cardHeightPx(double({}, { handle_size: 20 })));
+  });
+
+  it("puts the root class of the baseline mode, and the rules shift the smaller text onto the baseline of the larger", () => {
+    expect(css).toMatch(/\.root\.dbl-baseline\.o-h \.ht-start \.d-out\.d-s \{[^}]*align-items: flex-end;[^}]*translateY\(calc\(\(max\([^}]*\* -0\.16\)\)/);
+    expect(css).toMatch(/\.root\.dbl-baseline\.o-h \.ht-end \.d-out\.d-e \{[^}]*align-items: flex-start;[^}]*\* 0\.84\)\)/);
+    expect(css).toMatch(/\.o-h \.d-out \{ height: max\(/);
+  });
+});
+
+describe("text sides of double only count on a double card", () => {
+  const text = { double_start: { font_size: 30 }, double_end: { font_size: 20 } };
+  it("sets the variables for a double card", () => {
+    const double = normalizeConfig({ entity: "sensor.x", mode: "value", text, double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } });
+    expect(buildVars(double)["--slabton-double-start-size"]).toBe("30px");
+  });
+  it("leaves them out of a card without double", () => {
+    const vars = buildVars(normalizeConfig({ entity: "sensor.x", mode: "value", text }));
+    expect(vars["--slabton-double-start-size"]).toBeUndefined();
+    expect(vars["--slabton-double-end-size"]).toBeUndefined();
   });
 });

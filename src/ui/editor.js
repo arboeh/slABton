@@ -14,7 +14,7 @@ import {
 import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
   MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, TARGET_CENTER, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
-  SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
+  SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, DEFAULT_SCALE_LABEL_MODE, SCALE_LABEL_MODES, SCALE_LABELS_OFF, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
@@ -276,7 +276,7 @@ function scaleFields(config) {
     { name: "position", labelKey: "editor.scale_position", selector: select(scalePositionsFor(config.orientation)) },
     { name: "size", labelKey: "editor.scale_size", selector: number(MIN_SCALE_SIZE, thicknessOf(config)) },
     { name: "color", labelKey: "editor.scale_color", selector: text() },
-    { name: "labels", labelKey: "editor.scale_labels", selector: bool() },
+    { name: "labels", labelKey: "editor.scale_labels", selector: select([SCALE_LABELS_OFF, ...SCALE_LABEL_MODES]) },
     { name: "labels_placement", labelKey: "editor.scale_labels_placement", selector: select(SCALE_LABEL_PLACEMENTS) },
   ];
 }
@@ -287,7 +287,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   const mode = MODES.includes(config.mode) ? config.mode : inferMode(domain, { legacyCover: isLegacyCoverConfig(config) });
 
   return [
-    { name: "entity", required: mode !== MODE.CLOCK, selector: { entity: {} } },
+    { name: "entity", required: mode !== MODE.CLOCK && !config.double, selector: { entity: {} } },
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
     { name: "name", selector: text() },
     { name: "icon", selector: { icon: {} } },
@@ -360,8 +360,16 @@ export function cleanConfig(data) {
 function formData(config) {
   const { scale, ...base } = config;
   const rest = withStickshiftForm(withFaceDefaults(withFrameForm(base)));
-  if (scale === true) return { ...rest, scale: { ...DEFAULT_PLACEMENTS, enabled: true } };
-  return isPlainObject(scale) ? { ...rest, scale: { ...DEFAULT_PLACEMENTS, ...scale, enabled: true } } : rest;
+  const defaults = { ...DEFAULT_PLACEMENTS, labels: SCALE_LABELS_OFF, enabled: true };
+  if (scale === true) return { ...rest, scale: defaults };
+  if (!isPlainObject(scale)) return rest;
+  return { ...rest, scale: { ...defaults, ...scale, labels: labelsForm(scale.labels), enabled: true } };
+}
+
+/** Form value of `scale.labels`: `true` is "ends" (the older boolean option), a missing option or `false` is "off"; a mode stays as written. */
+function labelsForm(labels) {
+  if (labels === true) return DEFAULT_SCALE_LABEL_MODE;
+  return SCALE_LABEL_MODES.includes(labels) ? labels : SCALE_LABELS_OFF;
 }
 
 /** Keys of a `stickshift` map that the form shapes itself: `enabled` is form-only, the gate is a section. */
@@ -454,11 +462,16 @@ function withoutUnusedFace(config) {
 /** Copy of `map` without `key`. */
 const omit = (map, key) => Object.fromEntries(Object.entries(map).filter(([name]) => name !== key));
 
-/** The scale fields without a placement that equals its default (copy; the input stays as it is). */
-function dropDefaultPlacements(fields) {
+/**
+ * The scale fields as stored (copy; the input stays as it is): without a placement that equals its default, without labels
+ * "off", and the mode "ends" as the older `labels: true`.
+ */
+function dropScaleDefaults(fields) {
   const kept = { ...fields };
   if (kept.labels_placement === DEFAULT_SCALE_LABEL_PLACEMENT) delete kept.labels_placement;
   if (kept.ticks_placement === DEFAULT_SCALE_TICK_PLACEMENT) delete kept.ticks_placement;
+  if (kept.labels === SCALE_LABELS_OFF) delete kept.labels;
+  else if (kept.labels === DEFAULT_SCALE_LABEL_MODE) kept.labels = true;
   return kept;
 }
 
@@ -471,8 +484,8 @@ function resolveScale(formScale, previous) {
   if (!isPlainObject(formScale)) return undefined;
   const { enabled, ...fields } = formScale;
   if (enabled === false) return undefined;
-  // The editor stores no default: `labels_placement: inside` and `ticks_placement: inside` go.
-  const options = pruneCleared(dropDefaultPlacements(fields));
+  // The editor stores no default: `labels_placement: inside`, `ticks_placement: inside` and `labels: off` go.
+  const options = pruneCleared(dropScaleDefaults(fields));
   if (Object.keys(options).length > 0) return options;
   const wasOn = previous !== undefined && previous !== null && previous !== false;
   return enabled === true || wasOn ? true : undefined;

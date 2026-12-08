@@ -92,7 +92,7 @@ Optionen ein:
 | `text` | Standardwerte | Schriftgröße und Farbe je Textbereich, siehe [Textdarstellung](appearance.md#textdarstellung) |
 | `scale` | keine | Striche und Beschriftung, je innen oder außerhalb der Bar, siehe [Skala](appearance.md#skala) |
 | `target` | keine | Zweiter, nur lesender Wert als Marke an der Bar (nur Modus `value`), siehe [Zielmarke](appearance.md#zielmarke) |
-| `double` | keine | Zwei Entities als zwei Balken auf einer Bar mit verschiebbarem Nullpunkt, nur Anzeige (nur Modus `value`), siehe [Doppelte Bar](appearance.md#doppelte-bar) |
+| `double` | keine | Zwei Entities als zwei Balken auf einer Bar mit verschiebbarem Nullpunkt, nur Anzeige (nur Modus `value`), die eigene `entity` der Karte ist optional, siehe [Doppelte Bar](appearance.md#doppelte-bar) |
 
 Ein `cover`-Entity läuft ohne weitere Optionen im Modus `value`: Ziehen setzt die Position, Tippen schaltet um, Halten stoppt, siehe [Covers](modes.md#covers).
 

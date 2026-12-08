@@ -6,8 +6,11 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, DOUBLE_SIDES, HANDLE_TEXT_SIZE_VAR, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
-import { axisFraction, escapeHtml, splitUnit, stripUnitMarks } from "../core/util.js";
+import {
+  CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, DOUBLE_SIDES, HANDLE_TEXT_SIZE_VAR, LABEL_MIN_GAP_PX, MODE, READ_ONLY_MODES, SCALE_BOUND, TARGET_CENTER, UNAVAILABLE_ICON, ZERO_COLLISION_TICKS,
+  isZeroPoint,
+} from "../core/constants.js";
+import { axisFraction, escapeHtml, fixedText, splitUnit, stripUnitMarks } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
 const ON_STATES = ["on", "open", "unlocked", "home"];
@@ -147,25 +150,104 @@ function placeTicks(shadow, config) {
   });
 }
 
+/** Tolerance for a position that lies on a whole tick. */
+const ON_TICK_EPSILON = 1e-6;
+
+/**
+ * Extra tick at the zero point: the scale's ticks divide the range evenly, 0 usually lies between two of them, and a zero label
+ * without a mark would float. Added next to the ticks (inside or outside the bar), only when ticks are shown. `position` is the
+ * zero point in ticks (null: unknown yet, hidden). A zero that lies on a tick needs no extra mark.
+ * @returns {HTMLElement | null}
+ */
+function placeZeroTick(shadow, config, position) {
+  const mode = config.scale?.ticksPlacement;
+  if (mode !== "inside" && mode !== "outside") return null;
+  if (!config.scale.labels?.some((label) => label.zero)) return null;
+  const container = shadow.querySelector(mode === "outside" ? ".scale-ticks" : ".scale");
+  if (!container) return null;
+  const tick = shadow.ownerDocument.createElement("span");
+  tick.className = "tick tick-zero";
+  container.appendChild(tick);
+  moveZeroTick(config, tick, position);
+  return tick;
+}
+
+/** Put the zero tick at `position` (in ticks), hide it for an unknown position or one that lies on a tick of the scale. */
+function moveZeroTick(config, tick, position) {
+  const onTick = !Number.isFinite(position) || Math.abs(position - Math.round(position)) < ON_TICK_EPSILON;
+  tick.hidden = onTick;
+  if (!onTick) tick.style.setProperty("--slabton-tick-e", tickEdge(config, position));
+}
+
 /**
  * Add the tick labels (`scale.labels`): plain text, on the same track as the ticks (in the scale, or in the
  * container beside the bar for labels outside).
- * @returns {{bound: string, el: HTMLElement}[]} the labels whose text follows the bar entity's range (see `updateView`)
+ * The label of the zero point carries the class `zero`.
+ * @returns {{bound: string, el: HTMLElement, tick?: number}[]} the labels whose text follows the bar entity's range (see `updateView`)
  */
 function placeLabels(shadow, config) {
   const scale = shadow.querySelector(labelsOutside(config) ? ".scale-labels" : ".scale");
   const labels = config.scale?.labels;
   const bound = [];
   if (!scale || !labels?.length) return bound;
-  for (const { index, text, bound: name } of labels) {
+  for (const { index, text, zero, optional, bound: name, tick } of labels) {
     const label = shadow.ownerDocument.createElement("span");
-    label.className = "tick-label";
+    label.className = zero ? "tick-label zero" : "tick-label";
+    if (optional) label.dataset.opt = "";
     label.textContent = text;
     label.style.setProperty("--slabton-tick-e", tickEdge(config, index));
+    // The zero point of a range the entity brings is unknown until its attributes arrive.
+    if (name === SCALE_BOUND.ZERO) label.hidden = true;
     scale.appendChild(label);
-    if (name) bound.push({ bound: name, el: label });
+    const entry = name ? { bound: name, el: label, ...(tick === undefined ? {} : { tick }) } : null;
+    if (entry) bound.push(entry);
+    // The zero tick of a range the entity brings follows the zero label (its place is not known yet).
+    if (zero) {
+      const zeroTick = placeZeroTick(shadow, config, entry ? NaN : index);
+      if (zeroTick && entry) entry.zeroTick = zeroTick;
+    }
   }
   return bound;
+}
+
+/**
+ * Thin the labels of the mode "all" to the room the bar has: the ends and the zero point always show, of the others every n-th
+ * (the smallest n that leaves `LABEL_MIN_GAP_PX` between all shown labels). Hidden labels keep their place (`visibility`), so they
+ * can be measured again after a resize. Layout is read only when the bar length or a label text changed since the last run.
+ */
+export function thinLabels(refs, config) {
+  const labels = refs.optionalLabels;
+  // A card without layout (not shown yet, or no browser) cannot be measured: the labels stay as they are until it has.
+  if (!labels?.length || !refs.bar.offsetWidth) return;
+  const all = [...refs.root.querySelectorAll(".tick-label")].filter((el) => !el.hidden);
+  const horizontal = config.orientation === "horizontal";
+  const key = `${horizontal ? refs.bar.offsetWidth : refs.bar.offsetHeight}|${all.map((el) => el.textContent).join(",")}`;
+  if (key === refs.thinKey) return;
+  refs.thinKey = key;
+  for (const el of labels) el.classList.remove("thin");
+  // Every label is measured once; the search below only compares the numbers.
+  const spans = new Map(all.map((el) => {
+    const box = el.getBoundingClientRect();
+    return [el, horizontal ? [box.left, box.right] : [box.top, box.bottom]];
+  }));
+  const fits = (kept) => {
+    const sorted = kept.map((el) => spans.get(el)).sort((a, b) => a[0] - b[0]);
+    return sorted.every((box, i) => i === 0 || box[0] - sorted[i - 1][1] >= LABEL_MIN_GAP_PX);
+  };
+  // The zero point is always fixed, also when the entity's range made an optional label the one at 0.
+  const isFixed = (el) => !("opt" in el.dataset) || el.classList.contains("zero");
+  const fixed = all.filter(isFixed);
+  const optional = all.filter((el) => !isFixed(el));
+  const apply = (shown) => { for (const el of optional) el.classList.toggle("thin", !shown.includes(el)); };
+  // The fixed labels alone already collide: no optional label can help.
+  if (!fits(fixed)) return apply([]);
+  for (let step = 1; step <= optional.length; step += 1) {
+    for (let phase = 0; phase < step; phase += 1) {
+      const shown = optional.filter((_, i) => i % step === phase);
+      if (fits([...fixed, ...shown])) return apply(shown);
+    }
+  }
+  apply([]);
 }
 
 // --- analog dial ------------------------------------------------------------
@@ -284,7 +366,7 @@ export function rootClasses(config) {
   // Nothing of the handle shows (no shape, and no text or icon in it: none, or the text stands outside the bar): the centered bar text has nothing to dodge.
   if (config.handle_shape === HANDLE_NONE && (config.handle_content === "none" || handleTextOutside(config))) classes.push("no-handle");
   if (config.bar_segments) classes.push("seg-on");
-  if (config.double) classes.push("dbl");
+  if (config.double) classes.push("dbl", `dbl-${config.double.text_baseline}`);
   classes.push(...barTextClasses(config));
   return classes.join(" ");
 }
@@ -451,6 +533,7 @@ export function renderCard(shadow, config, css) {
     double: doubleRefs(q, config),
     info: q(".info"),
     boundLabels,
+    optionalLabels: [...shadow.querySelectorAll(".tick-label[data-opt]")],
     switches,
     sx: q(".sx"),
     points: [],
@@ -645,12 +728,13 @@ const cssFraction = (n) => String(Math.round(n * TICK_PRECISION) / TICK_PRECISIO
 /**
  * `double:` the place of a side's text within its half, as `[along the bar, across the bar]` (`start` | `center` | `end`, the screen sides:
  * left / top, middle, right / bottom). `text_align` is left / right, `text_valign` top / bottom, so along a horizontal bar it is `text_align`,
- * along a vertical one `text_valign`. `auto`: along the bar an inside text stands at the outer end of its half (`edge`: `lo` = left / top),
+ * along a vertical one `text_valign`. A side's own `text_align` replaces the block's. `auto`: along the bar an inside text stands at the outer end of its half (`edge`: `lo` = left / top),
  * an outside text is centered; across the bar always centered.
  */
-function doubleTextPlaces(config, edge) {
+function doubleTextPlaces(config, edge, sideAlign) {
   const horizontal = config.orientation === "horizontal";
-  const { text_align: align, text_valign: valign, text_position: position } = config.double;
+  const { text_align: blockAlign, text_valign: valign, text_position: position } = config.double;
+  const align = sideAlign ?? blockAlign;
   const along = horizontal ? align : valign;
   const across = horizontal ? valign : align;
   const autoAlong = position === "outside" ? "center" : (edge === "lo" ? "start" : "end");
@@ -682,7 +766,7 @@ function updateDouble(refs, config, view) {
       el.style.setProperty("--slabton-d-to", cssFraction(place.to));
     }
     text.dataset.at = place.edge;
-    const [along, across] = doubleTextPlaces(config, place.edge);
+    const [along, across] = doubleTextPlaces(config, place.edge, config.double[key].text_align);
     text.dataset.ax = along;
     text.dataset.cx = across;
     setOrRemoveVar(text, "--slabton-d-tc", side.textColor);
@@ -698,12 +782,56 @@ function setOrRemoveVar(el, name, value) {
   else el.style.removeProperty(name);
 }
 
-/** Scale labels that show the range of the bar entity: text only, written when it changed. */
-function updateBoundLabels(refs, view) {
-  if (!refs.boundLabels?.length || !view.scaleLabels) return;
-  for (const { bound, el } of refs.boundLabels) {
-    const text = view.scaleLabels[bound];
-    if (text != null && el.textContent !== text) el.textContent = text;
+/** Write `text` into a label when it changed. */
+function setLabelText(el, text) {
+  if (text != null && el.textContent !== text) el.textContent = text;
+}
+
+/**
+ * Label between the ends or at the zero point of a range the bar entity brings (`range`: its min, max and decimals).
+ * A tick label shows the value of its tick ("0" with the zero mark when that is 0); the zero label stands at the value 0,
+ * and is hidden while the range does not reach from below to above 0.
+ */
+function updateRangeLabel(config, { bound, el, tick, zeroTick }, range) {
+  const { min, max, decimals } = range;
+  const valid = max > min;
+  if (bound === SCALE_BOUND.ZERO) {
+    el.hidden = !(valid && min < 0 && max > 0);
+    const position = el.hidden ? NaN : (config.scale.ticks * (0 - min)) / (max - min);
+    if (!el.hidden) el.style.setProperty("--slabton-tick-e", tickEdge(config, position));
+    if (zeroTick) moveZeroTick(config, zeroTick, position);
+    return;
+  }
+  const value = min + (tick * (max - min)) / config.scale.ticks;
+  const zero = valid && isZeroPoint(value, min, max);
+  el.classList.toggle("zero", zero);
+  setLabelText(el, !valid ? "" : (zero ? "0" : fixedText(value, decimals)));
+}
+
+/**
+ * Scale labels that show the range of the bar entity: the ends from the texts the card computed (`view.scaleLabels`), the
+ * ticks between them and the zero point from the range itself (`view.scaleRange`). Without a view of the range they stay as they are.
+ */
+function updateBoundLabels(refs, config, view) {
+  if (!refs.boundLabels?.length) return;
+  for (const label of refs.boundLabels) {
+    if (label.bound === SCALE_BOUND.MIN || label.bound === SCALE_BOUND.MAX) setLabelText(label.el, view.scaleLabels?.[label.bound]);
+    else if (view.scaleRange) updateRangeLabel(config, label, view.scaleRange);
+  }
+  if (view.scaleRange) yieldEndLabels(config, refs.boundLabels, view.scaleRange);
+}
+
+/**
+ * An end label right next to the zero label (closer than `ZERO_COLLISION_TICKS`) gives way to it, as for a fixed range: with a range from
+ * the bar entity that is only known now. Both stay when the range does not span 0.
+ */
+function yieldEndLabels(config, boundLabels, { min, max }) {
+  if (!boundLabels.some((label) => label.bound === SCALE_BOUND.ZERO)) return;
+  const spans = max > min && min < 0 && max > 0;
+  const zero = spans ? (config.scale.ticks * (0 - min)) / (max - min) : null;
+  for (const { bound, el } of boundLabels) {
+    if (bound === SCALE_BOUND.MIN) el.hidden = zero !== null && zero < ZERO_COLLISION_TICKS;
+    else if (bound === SCALE_BOUND.MAX) el.hidden = zero !== null && config.scale.ticks - zero < ZERO_COLLISION_TICKS;
   }
 }
 
@@ -776,7 +904,8 @@ export function updateView(refs, config, view, options = {}) {
     refs.info.classList.toggle("info-right", edge < 0.5);
   }
 
-  updateBoundLabels(refs, view);
+  updateBoundLabels(refs, config, view);
+  thinLabels(refs, config);
   updateTarget(refs, config, view);
   updateDouble(refs, config, view);
   setRole(handle, config, view);

@@ -1208,10 +1208,117 @@ describe("scale labels", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale\.labels needs a bar thickness of at least 28 \(is 27\)/));
   });
 
-  it("warn about a value that is not a boolean", () => {
+  it("warn about a value that is neither a boolean nor a mode", () => {
     const warn = quiet();
-    expect(labelsOf({ mode: "clock" }, { labels: "yes" })).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale\.labels must be true or false/));
+    for (const value of ["yes", 3, "ENDS", [], {}]) {
+      expect(labelsOf({ mode: "clock" }, { labels: value }), String(value)).toBeNull();
+    }
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale\.labels must be true, false or one of ends, zero, ends_zero, all/));
+  });
+});
+
+describe("scale label modes (scale.labels)", () => {
+  const quiet = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+  const labelsOf = (config, labels, scale = {}) => normalizeConfig({ ...config, scale: { labels, ...scale } }).scale.labels;
+  const texts = (labels) => labels.map((l) => `${l.index}:${l.text}`);
+  const signed = { entity: "sensor.t", min: -10, max: 30, decimals: 0 };
+
+  it("treats true like ends and takes ends without a warning", () => {
+    const warn = quiet();
+    expect(texts(labelsOf(signed, true))).toEqual(["0:-10", "10:30"]);
+    expect(texts(labelsOf(signed, "ends"))).toEqual(["0:-10", "10:30"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("zero: only the label of the value 0, at its place between the ticks, marked as zero", () => {
+    const warn = quiet();
+    expect(labelsOf(signed, "zero")).toEqual([{ index: 2.5, text: "0", zero: true }]);
+    expect(labelsOf({ ...signed, min: -50, max: 50 }, "zero")).toEqual([{ index: 5, text: "0", zero: true }]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("ends_zero: both ends and the zero label in the order of the scale", () => {
+    const warn = quiet();
+    expect(labelsOf(signed, "ends_zero")).toEqual([
+      { index: 0, text: "-10" }, { index: 2.5, text: "0", zero: true }, { index: 10, text: "30" },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("drops an end label that lies less than half a tick from the zero label", () => {
+    quiet();
+    const low = labelsOf({ ...signed, min: -1, max: 100 }, "ends_zero");
+    expect(low.map((l) => l.text)).toEqual(["0", "100"]);
+    const high = labelsOf({ ...signed, min: -100, max: 1 }, "ends_zero");
+    expect(high.map((l) => l.text)).toEqual(["-100", "0"]);
+  });
+
+  it("keeps the end label at 0 of a range that starts or ends there (no zero mark in the mode all)", () => {
+    quiet();
+    const labels = labelsOf({ entity: "sensor.t", min: 0, max: 100, decimals: 0 }, "all", { ticks: 2 });
+    expect(labels).toEqual([{ index: 0, text: "0" }, { index: 1, text: "50", optional: true }, { index: 2, text: "100" }]);
+  });
+
+  it("without 0 in the range: zero is ignored with a warning, ends_zero shows the ends only", () => {
+    const warn = quiet();
+    expect(labelsOf({ ...signed, min: 0, max: 100 }, "zero")).toBeNull();
+    expect(texts(labelsOf({ ...signed, min: 0, max: 100 }, "ends_zero"))).toEqual(["0:0", "10:100"]);
+    expect(texts(labelsOf({ ...signed, min: 5, max: 100 }, "ends_zero"))).toEqual(["0:5", "10:100"]);
+    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale\.labels "zero" needs a range from below to above 0/));
+  });
+
+  it("all: a label at every tick with the decimals of the bar, the tick at 0 marked as zero", () => {
+    const warn = quiet();
+    const labels = labelsOf({ ...signed, min: -50, max: 50 }, "all", { ticks: 4 });
+    expect(texts(labels)).toEqual(["0:-50", "1:-25", "2:0", "3:25", "4:50"]);
+    expect(labels.filter((l) => l.zero).map((l) => l.index)).toEqual([2]);
+    expect(texts(labelsOf({ entity: "sensor.t", min: 0, max: 1, decimals: 1 }, "all", { ticks: 2 }))).toEqual(["0:0.0", "1:0.5", "2:1.0"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("all: writes every tick, only the ends and the zero tick are fixed (the card thins the rest to the room it has)", () => {
+    quiet();
+    const base100 = { entity: "sensor.t", min: 0, max: 100, decimals: 0 };
+    const labels = labelsOf(base100, "all", { ticks: 40 });
+    expect(labels).toHaveLength(41);
+    expect(labels.filter((l) => !l.optional).map((l) => l.index)).toEqual([0, 40]);
+    const signedAll = labelsOf({ ...base100, min: -50, max: 50 }, "all", { ticks: 100 });
+    expect(signedAll.find((l) => l.index === 50)).toMatchObject({ zero: true });
+    expect(signedAll.find((l) => l.index === 50).optional).toBeUndefined();
+  });
+
+  it("clock and state labels ignore the mode, except zero (no zero point): warn and off", () => {
+    const warn = quiet();
+    const clock = texts(labelsOf({ mode: "clock" }, true));
+    for (const labels of ["ends", "ends_zero", "all"]) expect(texts(labelsOf({ mode: "clock" }, labels))).toEqual(clock);
+    const states = [{ value: "a" }, { value: "b" }];
+    const state = { entity: "input_select.s", mode: "state", states };
+    for (const labels of ["ends", "ends_zero", "all"]) expect(texts(labelsOf(state, labels))).toEqual(["0:a", "10:b"]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(labelsOf({ mode: "clock" }, "zero")).toBeNull();
+    expect(labelsOf(state, "zero")).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale\.labels "zero" has no zero point in mode "clock"/));
+  });
+
+  it("marks the labels of a range the entity brings as bound, the zero label and the ticks included", () => {
+    const warn = quiet();
+    const config = { entity: "sensor.x", bar: { entity: "input_number.y" } };
+    expect(labelsOf(config, "zero")).toEqual([{ index: 0, text: "0", zero: true, bound: "zero" }]);
+    expect(labelsOf(config, "ends_zero").map((l) => l.bound)).toEqual(["min", "zero", "max"]);
+    const all = labelsOf(config, "all", { ticks: 4 });
+    expect(all.map((l) => l.bound)).toEqual(["min", "tick", "tick", "tick", "max"]);
+    expect(all.filter((l) => l.bound === "tick").map((l) => l.tick)).toEqual([1, 2, 3]);
+    expect(all.some((l) => l.zero)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("requested labels with a mode count as requested for the tick placement warning", () => {
+    const warn = quiet();
+    const scale = normalizeConfig({ ...signed, scale: { labels: "zero", ticks_placement: "none" } }).scale;
+    expect(scale.ticksPlacement).toBe("none");
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 
@@ -1311,7 +1418,9 @@ describe("text block", () => {
     info: { font_size: null, color: null },
     button: { font_size: null, color: null },
     scale: { font_size: null, color: null },
-    handle_label: { font_size: null, color: null },
+    handle_label: { font_size: null, color: null, font_weight: null, opacity: null },
+    double_start: { font_size: null, color: null, font_weight: null, opacity: null },
+    double_end: { font_size: null, color: null, font_weight: null, opacity: null },
   };
 
   it("defaults every value to null without text:", () => {
@@ -1328,7 +1437,9 @@ describe("text block", () => {
         info: { font_size: 11, color: "grey" },
         button: { font_size: 18, color: "white" },
         scale: { font_size: 9, color: "#888" },
-        handle_label: { font_size: 11, color: "teal" },
+        handle_label: { font_size: 11, color: "teal", font_weight: 500, opacity: 0.7 },
+        double_start: { font_size: 20, opacity: "var(--opacity-xs)" },
+        double_end: { font_size: 12, color: "red", font_weight: "bold" },
       },
     });
     expect(c.text).toEqual({
@@ -1337,8 +1448,20 @@ describe("text block", () => {
       info: { font_size: 11, color: "grey" },
       button: { font_size: 18, color: "white" },
       scale: { font_size: 9, color: "#888" },
-      handle_label: { font_size: 11, color: "teal" },
+      handle_label: { font_size: 11, color: "teal", font_weight: "500", opacity: "0.7" },
+      double_start: { font_size: 20, color: null, font_weight: null, opacity: "var(--opacity-xs)" },
+      double_end: { font_size: 12, color: "red", font_weight: "bold", opacity: null },
     });
+  });
+
+  it.each([[0, "0"], [1, "1"], [0.35, "0.35"], ["0.5", "0.5"], ["var(--opacity-xs)", "var(--opacity-xs)"]])("keeps opacity %j as CSS text", (value, css) => {
+    expect(normalizeConfig({ ...base, text: { handle_label: { opacity: value } } }).text.handle_label.opacity).toBe(css);
+  });
+
+  it.each([[1.5], [-0.1], ["half"], ["50%"], ["calc(1 - 0.5)"], [{}], [true]])("ignores opacity %j with a warning", (value) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(normalizeConfig({ ...base, text: { double_end: { opacity: value } } }).text.double_end.opacity).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.double_end\.opacity/));
   });
 
   it("does not mutate the input", () => {
@@ -2231,5 +2354,13 @@ describe("styles handle-text-size", () => {
 
   it("leaves a bare number of other variables as it was", () => {
     expect(normalizeConfig({ ...valueBase, styles: { "switch-size": 32 } }).styles["--slabton-switch-size"]).toBe("32");
+  });
+});
+
+describe("scale label texts without a negative zero", () => {
+  it("writes 0 instead of -0 for a small negative value of the mode all", () => {
+    const labels = normalizeConfig({ entity: "sensor.x", mode: "value", min: -0.3, max: 9.7, decimals: 0, scale: { ticks: 10, labels: "all" } }).scale.labels;
+    expect(labels.map((label) => label.text)).not.toContain("-0");
+    expect(labels[0].text).toBe("0");
   });
 });

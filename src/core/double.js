@@ -6,8 +6,9 @@
  */
 
 import {
-  DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DOUBLE_OPTIONS, DOUBLE_SIDES,
-  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_ZERO, MIN_DOUBLE_ZERO, MODE,
+  DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_TEXT_BASELINE, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DOUBLE_OPTIONS, DOUBLE_SIDES,
+  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_BASELINES, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_TEXT_GAP, MAX_DOUBLE_ZERO,
+  MIN_DOUBLE_ZERO, MODE, OUTSIDE_TEXT_GAP_PX,
 } from "./constants.js";
 import { thresholdEntry } from "./modes/value.js";
 import { axisFraction, clamp, formatValue, isPlainObject, isUnavailable, parseNumericState, pickEnum, str, toNumber, warn } from "./util.js";
@@ -45,6 +46,7 @@ function normalizeSide(raw, key, deps) {
     warn(`${key} needs an entity and was ignored`);
     return null;
   }
+  if (isPlainObject(raw.text)) warn(`${key}.text is the text of the side (a string); size, color, weight and opacity go in text.double_${key.split(".").pop()} of the card and were ignored`);
   const attribute = str(raw.attribute);
   if (attribute != null && !ATTRIBUTE_RE.test(attribute)) throw new Error(`slabton-card: ${key}.attribute is not a valid attribute name`);
   const entity = deps.checkEntity(raw.entity, `${key}.entity`);
@@ -56,6 +58,8 @@ function normalizeSide(raw, key, deps) {
     unit: str(raw.unit),
     decimals: raw.decimals == null || raw.decimals === "" ? null : toNumber(raw.decimals, 0, 0, MAX_DECIMALS),
     color: deps.textColor(raw.color, `${key}.color`),
+    // Own place of the text along the bar; null = the one of the block.
+    text_align: raw.text_align == null || raw.text_align === "" ? null : pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, `${key}.text_align`),
     thresholds: deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false }),
     text: deps.normalizeText(raw.text, `${key}.text`, MODE.VALUE),
     ...deps.normalizeTriggers(raw, `${key}.`),
@@ -102,6 +106,8 @@ export function normalizeDouble(raw, mode, deps) {
     text_side: pickEnum(raw.text_side, DOUBLE_TEXT_SIDES, "start", "double.text_side"),
     text_align: pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_align"),
     text_valign: pickEnum(raw.text_valign, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_valign"),
+    text_gap: toNumber(raw.text_gap, OUTSIDE_TEXT_GAP_PX, 0, MAX_DOUBLE_TEXT_GAP),
+    text_baseline: pickEnum(raw.text_baseline, DOUBLE_TEXT_BASELINES, DEFAULT_DOUBLE_TEXT_BASELINE, "double.text_baseline"),
     start: sides.start,
     end: sides.end,
   };

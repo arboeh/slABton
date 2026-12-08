@@ -246,10 +246,18 @@ text:
 | `scale` | `color` | text color | Labels at the scale ticks (`scale.labels`) |
 | `handle_label` | `font_size` | bar text size (`bar.font_size`) | Handle text beside the bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
 | `handle_label` | `color` | card text color | Handle text beside the bar; CSS `--slabton-handle-label-color`, not the on-color of the handle |
+| `handle_label` | `font_weight` | 600 | Handle text beside the bar; CSS `--slabton-handle-label-weight` |
+| `handle_label` | `opacity` | 1 | Handle text beside the bar; CSS `--slabton-handle-label-opacity` |
+| `double_start`, `double_end` | `font_size` | handle text size beside the bar, bar text size inside | Value text of one side of [`double:`](#double-bar); CSS `--slabton-double-start-size`, `--slabton-double-end-size` |
+| `double_start`, `double_end` | `color` | `thresholds` `text_color`, else text color | Value text of that side; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Wins over `handle_label.color` and `bar.color` |
+| `double_start`, `double_end` | `font_weight` | 600 | Value text of that side; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
+| `double_start`, `double_end` | `opacity` | 1 | Value text of that side; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
 
 - `font_size`: number from 8 to 48 (px), or decimal text such as `"12"`. Other values are ignored with a console warning.
 - `color`: any CSS color accepted by `styles:`. Unsafe values are ignored with a console warning.
-- `font_weight` exists only in `header`: a number from 1 to 1000 (`700`), a keyword (`normal`, `bold`, `lighter`, `bolder`) or a CSS variable such as `var(--font-weight-l)`. Other values are ignored with a console warning.
+- `font_weight` exists in `header`, `handle_label`, `double_start` and `double_end`: a number from 1 to 1000 (`700`), a keyword (`normal`, `bold`, `lighter`, `bolder`) or a CSS variable such as `var(--font-weight-l)`. Other values are ignored with a console warning.
+- `opacity` exists in `handle_label`, `double_start` and `double_end`: a number from 0 to 1 or a CSS variable such as `var(--opacity-xs)`. Other values are ignored with a console warning.
+- `double_start` and `double_end` only count on a card with `double:`; without it they are ignored. The same values can be set with `styles:` (`--slabton-double-end-size: 22px`), `text:` wins.
 - `icon_color` exists only in `header`. Other unknown keys are ignored with a warning.
 - Priority: `text:` beats `styles:`, `styles:` beats the default. Invalid values do not stop the card; the other values still apply.
 - `button.font_size` sets only the handle text; the handle icon follows `handle_size`. `button.color` also colors the icon.
@@ -346,9 +354,9 @@ scale:
 | `position` | `bottom` (vertical: `right`) | Edge across the bar: `top` / `bottom` (horizontal) or `left` / `right` (vertical). `start`, `center`, `end` also work: `start` is top or left, `end` bottom or right |
 | `size` | 8 px | Tick length in px, 2 up to the bar `thickness` |
 | `color` | text color at 45 % | Any CSS color that `styles:` accepts |
-| `ticks_placement` | `inside` | `inside`: ticks in the bar. `outside`: ticks between the bar and the labels, on the side `position` points to; length `size`. `none`: no ticks, only labels, on the track the ticks would have had. `none` needs `labels: true`, otherwise ignored with a warning |
-| `labels` | `false` | Labels at the ticks. Clock: hours 0, 6, 12, 18, 24. Value and counter: minimum and maximum, only with a fixed range (`min` and `max`, or `counter`) or with a separate `bar.entity` of the domain `input_number` / `number` (its `min` / `max` attributes). State: names of the configured `states` (at least two). Inside the bar: needs a bar thickness of 28 px, otherwise no labels, with a warning |
-| `labels_placement` | `inside` | `inside`: labels in the bar next to the ticks. `outside`: labels next to the bar, on the side `position` points to (top or left for `start` and `center`, bottom or right for `end`); no minimum thickness. Needs `labels: true`, otherwise ignored with a warning |
+| `ticks_placement` | `inside` | `inside`: ticks in the bar. `outside`: ticks between the bar and the labels, on the side `position` points to; length `size`. `none`: no ticks, only labels, on the track the ticks would have had. `none` needs `labels`, otherwise ignored with a warning |
+| `labels` | `off` | Labels at the ticks, a mode: `off` (also `false` or empty), `ends` (also `true`): minimum and maximum, `zero`: only the value 0, `ends_zero`: minimum, maximum and 0, `all`: every tick, thinned to the room the bar has. Clock: hours 0, 6, 12, 18, 24. Value and counter: only with a fixed range (`min` and `max`, or `counter`) or with a separate `bar.entity` of the domain `input_number` / `number` (its `min` / `max` attributes). State: names of the configured `states` (at least two). Inside the bar: needs a bar thickness of 28 px, otherwise no labels, with a warning. See [Label modes](#label-modes) |
+| `labels_placement` | `inside` | `inside`: labels in the bar next to the ticks. `outside`: labels next to the bar, on the side `position` points to (top or left for `start` and `center`, bottom or right for `end`); no minimum thickness. Needs `labels`, otherwise ignored with a warning |
 
 - `scale: true` takes all defaults. `scale: false` or a missing block means off.
 - All modes: the ticks run over the whole bar, from its start edge to its end edge. The tick for value i/ticks stands at that value on the bar, and the fill ends there too. The handle centre travels inset by half a handle at each end, so near the ends the handle sits up to half a handle away from its tick; in state and lock the handle rests on its state's position on the handle track. `direction: rtl` mirrors them.
@@ -368,6 +376,14 @@ scale:
 - Visual editor: default values are not stored (for the analog clock, `clock.face.ticks: true` stays out; `ticks: false` is kept). Under the form, hint lines name values the card ignores or clamps: colors it rejects, a `step` below `1e-9`, a `scale.size` above the bar thickness or below 2. A `scale.size` above the bar is set to the new thickness when `thickness` is lowered.
 - Visual editor: section "Scale" with a "Show scale" switch. Switching it off removes all scale options; switching it on again starts with the defaults.
 
+### Label modes
+
+- `ends` (or `true`): label at the first and the last tick. `zero`: only a label `0` at the value 0. `ends_zero`: both. `all`: a label at every tick.
+- The zero label stands at the place of the value 0 and shows plain `0`; the label carries the class `zero`. It needs a range from below to above 0 (`min < 0 < max`): otherwise `zero` and `ends_zero` warn and leave it out (`ends_zero` then shows only the ends). With a `bar.entity` the range comes from its attributes: the zero label shows as soon as the range spans 0.
+- Tick at 0: when 0 does not lie on a tick (for example -20 to 40 with 8 segments), the card draws an extra tick at 0 next to the others, inside or outside the bar. It follows a range from `bar.entity`. Not with `ticks_placement: none`. A zero that lies on a tick needs no extra mark.
+- An end label next to the zero label (closer than half a segment) is left out, so they do not overlap. With a range from `bar.entity` the card decides when the range is known and hides the end label then, and shows it again when the range changes.
+- `all` thins itself: the card measures the labels and shows every n-th one, the smallest n that leaves 4 px between them. The ends and the zero label always stay. On a narrow card fewer labels show; they come back when the card gets wider. Hidden labels keep their place.
+- A negative zero is written `0`, never `-0` (for example `-0.3` with `decimals: 0`).
 
 ## Target marker
 
@@ -529,7 +545,7 @@ double:
 ```
 
 - `zero`: the zero point in percent of the bar, 1 to 99, default 50. The `start` side grows from there to the start of the bar (left, or bottom when vertical), the `end` side to the end. With `zero: 30` the start side has 30 % of the bar, the end side 70 %. `direction: rtl` mirrors the bar.
-- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning.
+- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `text_align`, `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning. The card needs no `entity` of its own with `double:`; without one it is a value card, the tap does not open a more-info and the header has no icon (`name` still works). An ignored `double` block without an `entity` is an error again.
 - `thresholds` per side work like [Threshold colors](#threshold-colors) (`from`, `color`, `text_color`). The `thresholds` of the card are ignored with `double`.
 - An unreadable value gives an empty bar and the text "–".
 - Corners: the outer, free ends of the bars are straight by default; with `bar_fill_rounded: true` they take the corners of the bar. The ends at the zero point are always straight. A thin mark shows the zero point.
@@ -539,14 +555,16 @@ double:
 
 - `text_position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side.
 - `text_side`: `start` (default) or `end`. Horizontal: above (`start`) or below (`end`) the bar. Vertical: left (`start`) or right (`end`).
+- `text_gap` (px, 0 to 40, default 3): the distance between the bar and a text beside it. Also `styles: --slabton-double-text-gap: 8px` (`styles:` wins over `text_gap`). The card height follows it.
+- `text_baseline` (`baseline` default, `center`): horizontal bar, text outside. `baseline` puts the baselines of both texts on one line, `center` centers them on one line. It matters when the two sides have different sizes. The baseline is an estimate for the usual fonts and can be off by a pixel for others. Not for `inside` and not for a vertical bar.
 - `text` of a side: template with `{name}` and `{value}` (value with unit). Default: the value with unit.
-- `text_align` and `text_valign` (`auto`, `start`, `center`, `end`; default `auto`) place the text like `bar_text_align` and `bar_text_valign`, screen sides: `text_align` left / right, `text_valign` top / bottom. Along the bar they set the place within the half of the side, across the bar (`inside` only) the distance from the edge. `auto`: `inside` stands at the outer end of its half, `outside` in the middle of its half, across always centered. Both sides share the values.
-- The texts of both sides have the same size (the bar text size). The former option `text_scale` is gone and is ignored with a console warning.
+- `text_align` and `text_valign` (`auto`, `start`, `center`, `end`; default `auto`) place the text like `bar_text_align` and `bar_text_valign`, screen sides: `text_align` left / right, `text_valign` top / bottom. Along the bar they set the place within the half of the side, across the bar (`inside` only) the distance from the edge. `auto`: `inside` stands at the outer end of its half, `outside` in the middle of its half, across always centered. A side can have its own `text_align` (`double.start.text_align`, `double.end.text_align`), it replaces the one of the block for that side.
+- Size, color, weight and opacity of each side: `text.double_start` and `text.double_end` (see [Text appearance](#text-appearance)). Without them both texts take the handle text size beside the bar, or the bar text size inside. The former option `text_scale` is gone and is ignored with a console warning. A `text:` map inside a side is not a style (`double.end.text` is the text template): it is ignored with a warning that points to `text.double_end`.
 - `bar_text` of the card sits at the zero point, not in the middle of the bar.
 - Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `text_position: outside` there.
 - `bar_track_from_fill: true` works: each half of the track takes the color of its side.
 
-Not supported with `double` (ignored with a warning): scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. The handle is forced to no shape.
+Not supported with `double` (ignored with a warning): scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. The handle is forced to no shape. A card with `double:` has no handle, so `handle_size` takes no room.
 
 ## Header
 

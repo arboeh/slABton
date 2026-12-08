@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { normalizeConfig } from "../../src/core/config.js";
-import { renderCard, rootClasses, segmentsActive, segmentsRange, updateSwitches, updateView, zoneOf } from "../../src/ui/render.js";
+import { renderCard, rootClasses, segmentsActive, segmentsRange, thinLabels, updateSwitches, updateView, zoneOf } from "../../src/ui/render.js";
 import { doubleGeometry } from "../../src/core/double.js";
 import { buildCss } from "../../src/ui/styles.js";
 import * as stateMode from "../../src/core/modes/state.js";
@@ -1754,6 +1754,21 @@ describe("double bar markup", () => {
     expect(setup({ entity: "sensor.a", mode: "value" }).shadow.querySelector(".root").classList.contains("dbl")).toBe(false);
   });
 
+  it("marks the baseline mode on the root", () => {
+    expect(setupDouble().shadow.querySelector(".root").classList.contains("dbl-baseline")).toBe(true);
+    const centered = setup({ entity: "sensor.a", mode: "value", double: { ...double, text_baseline: "center" } });
+    expect(centered.shadow.querySelector(".root").classList.contains("dbl-center")).toBe(true);
+  });
+
+  it("gives a side its own text_align and keeps the block's for the other", () => {
+    const { config, refs } = setup({ entity: "sensor.a", mode: "value", double: { ...double, text_align: "center", end: { entity: "sensor.b", text_align: "start" } } });
+    const sides = ["start", "end"].map((key) => ({ key, frac: 0.5, text: "1", label: "1", color: null, textColor: null, name: "" }));
+    const geometry = { zero: 0.5, start: { lo: 0, hi: 0.5, from: 0, to: 0.5, edge: "lo" }, end: { lo: 0.5, hi: 1, from: 0.5, to: 1, edge: "hi" } };
+    updateView(refs, config, { pos: 0, fillPos: 0, text: "", positionText: "", icon: null, color: null, ariaNow: 0, ariaText: "", double: { sides, geometry } });
+    expect(refs.double.texts.start.dataset.ax).toBe("center");
+    expect(refs.double.texts.end.dataset.ax).toBe("start");
+  });
+
   it("renders two fills in the clip and no single fill", () => {
     const { shadow, refs } = setupDouble();
     expect(shadow.querySelectorAll(".fill-clip .d-fill")).toHaveLength(2);
@@ -1776,5 +1791,211 @@ describe("double bar markup", () => {
     // Vertical: along the bar is text_valign, across it text_align; the start side sits at the bottom (edge hi).
     expect(places({ orientation: "vertical" }, { text_position: "inside" })).toEqual([["end", "center"], ["start", "center"]]);
     expect(places({ orientation: "vertical" }, { text_position: "inside", text_valign: "center", text_align: "start" })).toEqual([["center", "start"], ["center", "start"]]);
+  });
+});
+
+describe("scale label modes: the zero label", () => {
+  const view = { pos: 0.5, fillPos: 0.5, text: "", positionText: "", icon: null, color: null, ariaNow: 50, ariaText: "" };
+  const signed = { entity: "sensor.x", mode: "value", min: -50, max: 50, decimals: 0 };
+  const labelEls = (shadow) => [...shadow.querySelectorAll(".tick-label")];
+
+  it("gives only the label of the zero point the class zero, at the place of the value 0", () => {
+    const { shadow } = setup({ ...signed, scale: { labels: "ends_zero" } });
+    expect(mapAll(shadow, ".tick-label", textOf)).toEqual(["-50", "0", "50"]);
+    expect(mapAll(shadow, ".tick-label", (el) => el.classList.contains("zero"))).toEqual([false, true, false]);
+    expect(edgeOf(shadow.querySelector(".tick-label.zero"))).toBe("0.5");
+  });
+
+  it("writes one label per tick for the mode all, and marks the tick at 0", () => {
+    const { shadow } = setup({ ...signed, scale: { labels: "all", ticks: 4 } });
+    expect(mapAll(shadow, ".tick-label", textOf)).toEqual(["-50", "-25", "0", "25", "50"]);
+    expect(mapAll(shadow, ".tick-label.zero", textOf)).toEqual(["0"]);
+  });
+
+  describe("the tick at 0", () => {
+    const uneven = { entity: "sensor.x", mode: "value", min: -20, max: 40, decimals: 0 };
+    const zeroTick = (shadow) => shadow.querySelector(".tick-zero");
+
+    it.each([["inside", ".scale"], ["outside", ".scale-ticks"]])("adds a tick at 0 where 0 lies between two ticks (ticks %s)", (placement, container) => {
+      const { shadow } = setup({ ...uneven, scale: { ticks: 8, labels: "ends_zero", ticks_placement: placement } });
+      expect(zeroTick(shadow).parentElement.matches(container)).toBe(true);
+      expect(zeroTick(shadow).hidden).toBe(false);
+      expect(edgeOf(zeroTick(shadow))).toBe("0.3333");
+      expect(edgeOf(shadow.querySelector(".tick-label.zero"))).toBe("0.3333");
+    });
+
+    it("adds it for the mode zero too", () => {
+      const { shadow } = setup({ ...uneven, scale: { ticks: 8, labels: "zero" } });
+      expect(zeroTick(shadow).hidden).toBe(false);
+    });
+
+    it("does not double a tick that already stands at 0", () => {
+      const { shadow } = setup({ ...signed, scale: { ticks: 10, labels: "ends_zero" } });
+      expect(zeroTick(shadow).hidden).toBe(true);
+    });
+
+    it("adds none without a zero label or without ticks", () => {
+      expect(zeroTick(setup({ ...uneven, scale: { ticks: 8, labels: "ends" } }).shadow)).toBeNull();
+      expect(zeroTick(setup({ ...uneven, scale: { ticks: 8, labels: "ends_zero", ticks_placement: "none" } }).shadow)).toBeNull();
+    });
+
+    it("follows the range the bar entity brings", () => {
+      const { config, refs, shadow } = setup({ entity: "sensor.x", mode: "value", bar: { entity: "input_number.y" }, scale: { ticks: 8, labels: "ends_zero" } });
+      expect(zeroTick(shadow).hidden).toBe(true);
+      updateView(refs, config, { ...view, scaleLabels: { min: "-20", max: "40" }, scaleRange: { min: -20, max: 40, decimals: 0 } });
+      expect(zeroTick(shadow).hidden).toBe(false);
+      expect(edgeOf(zeroTick(shadow))).toBe("0.3333");
+      updateView(refs, config, { ...view, scaleLabels: { min: "0", max: "40" }, scaleRange: { min: 0, max: 40, decimals: 0 } });
+      expect(zeroTick(shadow).hidden).toBe(true);
+    });
+  });
+
+  it("draws labels without a zero point as before (no zero class)", () => {
+    const { shadow } = setup({ ...signed, min: 0, max: 100, scale: { labels: true } });
+    expect(shadow.querySelector(".tick-label.zero")).toBeNull();
+    expect(mapAll(shadow, ".tick-label", textOf)).toEqual(["0", "100"]);
+  });
+
+  describe("with a range the bar entity brings", () => {
+    const barEntity = { entity: "sensor.x", mode: "value", bar: { entity: "input_number.y" } };
+
+    it("keeps the zero label hidden until the range spans 0, then puts it at the value 0", () => {
+      const { config, refs, shadow } = setup({ ...barEntity, scale: { labels: "ends_zero" } });
+      const zero = shadow.querySelector(".tick-label.zero");
+      expect(zero.hidden).toBe(true);
+      updateView(refs, config, { ...view, scaleLabels: { min: "-20.0", max: "60.0" }, scaleRange: { min: -20, max: 60, decimals: 1 } });
+      expect(zero.hidden).toBe(false);
+      expect(edgeOf(zero)).toBe("0.25");
+      updateView(refs, config, { ...view, scaleLabels: { min: "0.0", max: "100.0" }, scaleRange: { min: 0, max: 100, decimals: 1 } });
+      expect(zero.hidden).toBe(true);
+    });
+
+    it("lets an end label next to the zero label give way, as for a fixed range", () => {
+      const { config, refs, shadow } = setup({ ...barEntity, scale: { labels: "ends_zero" } });
+      const [min, , max] = [...shadow.querySelectorAll(".tick-label")];
+      const range = (lo, hi) => updateView(refs, config, { ...view, scaleLabels: { min: String(lo), max: String(hi) }, scaleRange: { min: lo, max: hi, decimals: 0 } });
+      range(-1, 100);
+      expect(min.hidden).toBe(true);
+      expect(max.hidden).toBe(false);
+      range(-100, 1);
+      expect(min.hidden).toBe(false);
+      expect(max.hidden).toBe(true);
+      range(-20, 60);
+      expect([min.hidden, max.hidden]).toEqual([false, false]);
+      range(0, 100);
+      expect([min.hidden, max.hidden]).toEqual([false, false]);
+    });
+
+    it("keeps its last state without a view of the range", () => {
+      const { config, refs, shadow } = setup({ ...barEntity, scale: { labels: "ends_zero" } });
+      updateView(refs, config, { ...view, scaleLabels: { min: "-20.0", max: "60.0" }, scaleRange: { min: -20, max: 60, decimals: 1 } });
+      updateView(refs, config, { ...view, scaleLabels: null, scaleRange: null });
+      expect(shadow.querySelector(".tick-label.zero").hidden).toBe(false);
+      expect(mapAll(shadow, ".tick-label", textOf)[0]).toBe("-20.0");
+    });
+
+    it("writes the value of every tick for the mode all and shows the zero mark on the tick at 0", () => {
+      const { config, refs, shadow } = setup({ ...barEntity, scale: { labels: "all", ticks: 4 } });
+      updateView(refs, config, { ...view, scaleLabels: { min: "-50", max: "50" }, scaleRange: { min: -50, max: 50, decimals: 0 } });
+      expect(mapAll(shadow, ".tick-label", textOf)).toEqual(["-50", "-25", "0", "25", "50"]);
+      expect(mapAll(shadow, ".tick-label", (el) => el.classList.contains("zero"))).toEqual([false, false, true, false, false]);
+      updateView(refs, config, { ...view, scaleLabels: { min: "0", max: "100" }, scaleRange: { min: 0, max: 100, decimals: 0 } });
+      expect(mapAll(shadow, ".tick-label", textOf)).toEqual(["0", "25", "50", "75", "100"]);
+      expect(labelEls(shadow).some((el) => el.classList.contains("zero"))).toBe(false);
+    });
+
+    it("empties the tick labels of a range that is not valid", () => {
+      const { config, refs, shadow } = setup({ ...barEntity, scale: { labels: "all", ticks: 2 } });
+      updateView(refs, config, { ...view, scaleLabels: { min: "", max: "" }, scaleRange: { min: 5, max: 5, decimals: 0 } });
+      expect(mapAll(shadow, ".tick-label", textOf)).toEqual(["", "", ""]);
+    });
+  });
+});
+
+describe("thinning the labels of the mode all", () => {
+  const scaleAll = { entity: "sensor.x", mode: "value", min: -100, max: 100, scale: { ticks: 10, labels: "all" } };
+  const WIDTH = 200;
+  const LABEL = 30;
+
+  /** jsdom has no layout: the bar is `WIDTH` px long, a label `LABEL` px wide, standing at its tick (`--slabton-tick-e`). */
+  function withLayout(refs) {
+    Object.defineProperty(refs.bar, "offsetWidth", { configurable: true, value: WIDTH });
+    for (const el of refs.root.querySelectorAll(".tick-label")) {
+      el.getBoundingClientRect = () => {
+        const left = Number(edgeOf(el)) * WIDTH - LABEL / 2;
+        return { left, right: left + LABEL, top: 0, bottom: 10 };
+      };
+    }
+  }
+  const shown = (shadow) => mapAll(shadow, ".tick-label:not(.thin)", textOf);
+
+  it("marks every label but the ends and the zero tick as optional", () => {
+    const { refs, shadow } = setup(scaleAll);
+    expect(refs.optionalLabels).toHaveLength(8);
+    expect(shadow.querySelectorAll(".tick-label")).toHaveLength(11);
+  });
+
+  it("keeps all labels without layout (card not shown, no browser)", () => {
+    const { refs, config, shadow } = setup(scaleAll);
+    thinLabels(refs, config);
+    expect(shadow.querySelectorAll(".tick-label.thin")).toHaveLength(0);
+  });
+
+  it("hides every optional label when the fixed ones already touch", () => {
+    const { refs, config, shadow } = setup(scaleAll);
+    withLayout(refs);
+    for (const el of refs.root.querySelectorAll(".tick-label")) {
+      if (!("opt" in el.dataset)) el.getBoundingClientRect = () => ({ left: 0, right: 40, top: 0, bottom: 10 });
+    }
+    thinLabels(refs, config);
+    expect(shadow.querySelectorAll(".tick-label[data-opt]:not(.thin)")).toHaveLength(0);
+  });
+
+  it("hides labels that would touch, keeps the ends and the zero tick and spaces the rest evenly", () => {
+    const { refs, config, shadow } = setup(scaleAll);
+    withLayout(refs);
+    thinLabels(refs, config);
+    const visible = shown(shadow);
+    expect(visible[0]).toBe("-100.0");
+    expect(visible.at(-1)).toBe("100.0");
+    expect(visible).toContain("0");
+    expect(visible.length).toBeLessThan(11);
+    expect(visible.length).toBeGreaterThan(3);
+  });
+
+  it("shows every label when there is room", () => {
+    const { refs, config, shadow } = setup(scaleAll);
+    withLayout(refs);
+    for (const el of refs.root.querySelectorAll(".tick-label")) {
+      el.getBoundingClientRect = () => {
+        const left = Number(edgeOf(el)) * 2000;
+        return { left, right: left + LABEL, top: 0, bottom: 10 };
+      };
+    }
+    Object.defineProperty(refs.bar, "offsetWidth", { configurable: true, value: 2000 });
+    thinLabels(refs, config);
+    expect(shadow.querySelectorAll(".tick-label.thin")).toHaveLength(0);
+  });
+
+  it("measures again when the bar length changes and brings the hidden labels back", () => {
+    const { refs, config, shadow } = setup(scaleAll);
+    withLayout(refs);
+    thinLabels(refs, config);
+    expect(shadow.querySelectorAll(".tick-label.thin").length).toBeGreaterThan(0);
+    for (const el of refs.root.querySelectorAll(".tick-label")) {
+      el.getBoundingClientRect = () => {
+        const left = Number(edgeOf(el)) * 2000;
+        return { left, right: left + LABEL, top: 0, bottom: 10 };
+      };
+    }
+    Object.defineProperty(refs.bar, "offsetWidth", { configurable: true, value: 2000 });
+    thinLabels(refs, config);
+    expect(shadow.querySelectorAll(".tick-label.thin")).toHaveLength(0);
+  });
+
+  it("leaves the other label modes alone", () => {
+    const { refs, config } = setup({ ...scaleAll, scale: { ticks: 10, labels: "ends_zero" } });
+    expect(refs.optionalLabels).toHaveLength(0);
+    expect(() => thinLabels(refs, config)).not.toThrow();
   });
 });

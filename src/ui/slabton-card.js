@@ -14,7 +14,7 @@ import { VERSION } from "../version.js";
 import { HANDLE_NONE, normalizeConfig } from "../core/config.js";
 import { doubleGeometry, measureSide } from "../core/double.js";
 import {
-  ACTION, ANIMATION_PULSE, CARD_SIZE, CARD_UNIT_PX, GRID, GRID_FIT_TOLERANCE_PX, MODE, NOTICE, TICK_MS, hasAction,
+  ACTION, ANIMATION_PULSE, CARD_SIZE, CARD_UNIT_PX, GRID, GRID_FIT_TOLERANCE_PX, MODE, NOTICE, SCALE_BOUND, TICK_MS, hasAction,
 } from "../core/constants.js";
 import { resolveLanguage, resolveLocale, t } from "../core/i18n.js";
 import { Pulse } from "../core/pulse.js";
@@ -29,7 +29,7 @@ import * as valueMode from "../core/modes/value.js";
 import { renderTemplate } from "../core/placeholders.js";
 import { STUB_DOMAINS } from "../core/templates.js";
 import {
-  matchState, renderCard, renderPoints, stickshiftSignature, updatePointContent, updatePoints, updateSwitches, updateView, zoneOf,
+  matchState, renderCard, renderPoints, stickshiftSignature, thinLabels, updatePointContent, updatePoints, updateSwitches, updateView, zoneOf,
 } from "./render.js";
 import { applyVars, buildCss, cardHeightPx, gridColumns, handleDimensions } from "./styles.js";
 import {
@@ -108,6 +108,7 @@ export class SlabtonCard extends HTMLElement {
     this._varKeys = applyVars(this, config, this._varKeys);
     this._refs = renderCard(this.shadowRoot, config, buildCss());
     this._bind();
+    this._watchLabels();
     if (this._hass) this._update();
   }
 
@@ -157,11 +158,13 @@ export class SlabtonCard extends HTMLElement {
 
   connectedCallback() {
     document.addEventListener("visibilitychange", this._onVisibility);
+    this._watchLabels();
     if (this._config && this._refs) this._update();
   }
 
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this._onVisibility);
+    this._labelObserver?.disconnect();
     this._clearPending();
     this._stopTick();
   }
@@ -443,6 +446,7 @@ export class SlabtonCard extends HTMLElement {
       chargeFlow: config.bar_charging_entity ? chargeFlow(this._hass?.states?.[config.bar_charging_entity]) : null,
       modeFillPos: view.fillPos,
       scaleLabels: this._boundScaleLabels(barState),
+      scaleRange: this._boundScaleRange(barState),
       // A travelling cover pulses like an expired timer, but only with `animation: pulse` (opt-in).
       expired: ctx.expired || Boolean(view.moving && config.animation === ANIMATION_PULSE),
       barText: config.bar_text ? renderTemplate(config.bar_text, values, config.mode) : null,
@@ -486,12 +490,31 @@ export class SlabtonCard extends HTMLElement {
    * the configured range.
    */
   _boundScaleLabels(barState) {
+    const range = this._boundRange(barState);
+    if (!range) return null;
+    const { min, max } = range;
+    if (!(max > min)) return { min: "", max: "" };
+    return { min: min.toFixed(this._config.decimals), max: max.toFixed(this._config.decimals) };
+  }
+
+  /**
+   * Range of the bar entity (`{min, max, decimals}`) for the labels between the ends and the zero label, which the render step
+   * computes itself; null when no label follows the range or the bar state cannot be used (same rule as `_boundScaleLabels`).
+   */
+  _boundScaleRange(barState) {
+    const labels = this._config.scale?.labels;
+    if (!labels?.some((label) => label.bound === SCALE_BOUND.TICK || label.bound === SCALE_BOUND.ZERO)) return null;
+    const range = this._boundRange(barState);
+    return range ? { ...range, decimals: this._config.decimals } : null;
+  }
+
+  /** `{min, max}` of the bar entity when a scale label follows it and its state is usable, else null. */
+  _boundRange(barState) {
     const config = this._config;
     if (!config.scale?.labels?.some((label) => label.bound)) return null;
     if (!barState || isUnavailable(barState)) return null;
     const { min, max } = valueMode.range(config, { entity_id: config.bar_entity, ...barState }, config.bar_attribute ?? undefined);
-    if (!(max > min)) return { min: "", max: "" };
-    return { min: min.toFixed(config.decimals), max: max.toFixed(config.decimals) };
+    return { min, max };
   }
 
   /** Log a mode notice once per config. */
@@ -664,7 +687,17 @@ export class SlabtonCard extends HTMLElement {
 
   // --- interaction --------------------------------------------------------
 
+  /** Thin the scale labels again when the card changes its size (only cards whose labels can be thinned). */
+  _watchLabels() {
+    this._labelObserver?.disconnect();
+    this._labelObserver = null;
+    if (!this.isConnected || !this._refs?.optionalLabels?.length || typeof ResizeObserver === "undefined") return;
+    this._labelObserver = new ResizeObserver(() => thinLabels(this._refs, this._config));
+    this._labelObserver.observe(this._refs.bar);
+  }
+
   _teardown() {
+    this._labelObserver?.disconnect();
     for (const interaction of [...this._interactions, ...this._pointInteractions]) interaction.destroy();
     this._interactions = [];
     this._pointInteractions = [];

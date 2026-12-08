@@ -10,21 +10,21 @@ import {
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
   DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_HANDLE_TEXT_SIDE, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_ACTION_KEYS,
   HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, TEXT_PLACEMENTS,
-  DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
+  DEFAULT_SCALE_LABEL_MODE, DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT, SCALE_BOUND, SCALE_LABEL_MODES,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
-  MODE, MODES, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THRESHOLDS, HANDLE_TEXT_SIZE_VAR,
+  MODE, MODES, MAX_FONT_SIZE, ZERO_COLLISION_TICKS, MAX_SCALE_TICKS, MAX_THRESHOLDS, HANDLE_TEXT_SIZE_VAR,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
   MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_CENTER, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
-  VALUE_SETTABLE_DOMAINS, hasAction, settableAttribute,
+  VALUE_SETTABLE_DOMAINS, hasAction, isZeroPoint, settableAttribute,
 } from "./constants.js";
 import { normalizeDouble } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
-import { clamp, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
+import { clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
 
 export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
@@ -866,9 +866,21 @@ function textFontWeight(value, key) {
   return css;
 }
 
-/** The reader for one `text:` option: sizes, weights, everything else is a CSS color. */
+/** `text.<area>.opacity`: a number from 0 to 1 or a CSS variable (`var(--opacity-xs)`) as CSS text, or null (warns about an unusable value). */
+function textOpacity(value, key) {
+  if (isBlank(value)) return null;
+  const n = parsePlainNumber(value);
+  if (n >= 0 && n <= 1) return String(n);
+  const css = typeof value === "string" ? safeCss(value, null) : null;
+  if (css != null && CSS_VAR_RE.test(css)) return css;
+  warn(`${key} must be a number from 0 to 1 or var(--name) and was ignored`);
+  return null;
+}
+
+/** The reader for one `text:` option: sizes, weights, opacities, everything else is a CSS color. */
 function textReader(key, option) {
   if (option.unit) return textFontSize;
+  if (key === "opacity") return textOpacity;
   return key === "font_weight" ? textFontWeight : textColor;
 }
 
@@ -964,18 +976,76 @@ function fixedRange(mode, { domain, range, counter, barEntity, barAttribute }) {
   return min != null && max != null ? { min, max, decimals: 0 } : null;
 }
 
+/** True when the range reaches from below to above 0 (a zero label has a place on it). */
+const spansZero = (min, max) => min < 0 && max > 0;
+
 /**
- * Minimum at the first and maximum at the last tick (number with `decimals`, no unit). Labels with `bound`
- * ("min" / "max") start with the configured range and are replaced by the card once the bar entity's range is known.
+ * Labels with `bound` start with the configured range and are replaced by the card once the bar entity's range is known:
+ * "min" / "max" (the ends), "tick" (a tick between them, with its `tick` index) and "zero" (hidden until the range spans 0).
  */
-function rangeLabels(ticks, mode, context) {
+const boundOf = (limits, name, extra = {}) => (limits.runtime ? { bound: name, ...extra } : {});
+
+/** The zero label: "0" at the value 0, `zero: true` marks it. Null when a fixed range does not span 0. */
+function zeroLabel(ticks, limits) {
+  const { min, max } = limits;
+  if (!limits.runtime && !spansZero(min, max)) return null;
+  const index = max > min ? (ticks * (0 - min)) / (max - min) : 0;
+  return { index, text: "0", zero: true, ...boundOf(limits, SCALE_BOUND.ZERO) };
+}
+
+/** Labels of the modes "ends", "zero" and "ends_zero": minimum at the first tick, maximum at the last, 0 at its value. */
+function endLabels(ticks, limits, labelMode) {
+  const zero = labelMode === "ends" ? null : zeroLabel(ticks, limits);
+  if (labelMode !== "ends" && !zero) {
+    warn(`scale.labels "${labelMode}" needs a range from below to above 0 (min < 0 < max): the zero label was ignored`);
+  }
+  const labels = [];
+  if (labelMode !== "zero") {
+    // A fixed range knows where 0 is: an end label right next to it would overlap the zero label.
+    const fixedZero = zero && !limits.runtime ? zero.index : null;
+    const keepMin = fixedZero === null || fixedZero >= ZERO_COLLISION_TICKS;
+    const keepMax = fixedZero === null || ticks - fixedZero >= ZERO_COLLISION_TICKS;
+    if (keepMin) labels.push({ index: 0, text: fixedText(limits.min, limits.decimals), ...boundOf(limits, SCALE_BOUND.MIN) });
+    if (zero) labels.push(zero);
+    if (keepMax) labels.push({ index: ticks, text: fixedText(limits.max, limits.decimals), ...boundOf(limits, SCALE_BOUND.MAX) });
+    return labels;
+  }
+  return zero ? [zero] : labels;
+}
+
+/**
+ * One label per tick (the mode "all"): the value at the tick, without unit. The ends and the tick at 0 are fixed, every other
+ * label is `optional`: the card hides the ones that do not fit (see `thinLabels`). The tick at 0 shows "0" with the zero mark
+ * (fixed ranges; a range that only the entity brings is judged by the card).
+ */
+function allLabels(ticks, limits) {
+  const { min, max, decimals, runtime } = limits;
+  const labels = [];
+  for (let index = 0; index <= ticks; index += 1) {
+    const value = min + (index * (max - min)) / ticks;
+    // Only a 0 inside the range is the zero point; a range that starts or ends at 0 keeps its end label.
+    const zero = !runtime && spansZero(min, max) && isZeroPoint(value, min, max);
+    const end = index === 0 || index === ticks;
+    const name = index === 0 ? SCALE_BOUND.MIN : (index === ticks ? SCALE_BOUND.MAX : SCALE_BOUND.TICK);
+    labels.push({
+      index,
+      text: zero ? "0" : fixedText(value, decimals),
+      ...(zero ? { zero: true } : {}),
+      ...(end || zero ? {} : { optional: true }),
+      ...boundOf(limits, name, name === SCALE_BOUND.TICK ? { tick: index } : {}),
+    });
+  }
+  return labels;
+}
+
+/**
+ * Value and counter scales: labels by the mode of `scale.labels` (number with `decimals`, no unit). Null without a
+ * fixed range; an empty list when the mode has nothing to show (zero label without 0 in the range).
+ */
+function rangeLabels(ticks, mode, context, labelMode) {
   const limits = fixedRange(mode, context);
   if (!limits) return null;
-  const bound = (name) => (limits.runtime ? { bound: name } : {});
-  return [
-    { index: 0, text: limits.min.toFixed(limits.decimals), ...bound("min") },
-    { index: ticks, text: limits.max.toFixed(limits.decimals), ...bound("max") },
-  ];
+  return labelMode === "all" ? allLabels(ticks, limits) : endLabels(ticks, limits, labelMode);
 }
 
 /**
@@ -993,14 +1063,28 @@ function stateLabels(ticks, states) {
 const LABEL_MODES = [MODE.CLOCK, MODE.VALUE, MODE.COUNTER, MODE.STATE];
 
 /**
+ * Mode of `scale.labels`: `true` is "ends" (the older boolean option), one of `SCALE_LABEL_MODES` as written. Null when the
+ * option is off or missing; an invalid value warns and counts as off.
+ */
+function scaleLabelMode(value) {
+  if (isBlank(value) || value === false) return null;
+  if (value === true) return DEFAULT_SCALE_LABEL_MODE;
+  if (typeof value === "string" && SCALE_LABEL_MODES.includes(value)) return value;
+  warn(`scale.labels must be true, false or one of ${SCALE_LABEL_MODES.join(", ")} and was ignored`);
+  return null;
+}
+
+/**
  * Tick labels as `[{ index, text }]`, or null (off, or not possible in this mode or bar; warns when requested).
- * Clock: hours. Value and counter: minimum and maximum. State: the configured state names.
- * The other modes have nothing to label.
+ * Clock: hours. Value and counter: by the mode of `scale.labels` (ends, zero point, both, every tick). State: the configured
+ * state names. The other modes have nothing to label. Clock and state have no zero point: "zero" is ignored there.
  */
 function scaleLabels(value, ticks, mode, context) {
-  if (isBlank(value) || value === false) return null;
-  if (value !== true) {
-    warn("scale.labels must be true or false and was ignored");
+  const labelMode = scaleLabelMode(value);
+  if (!labelMode) return null;
+  const hasNumbers = mode !== MODE.CLOCK && (mode !== MODE.STATE || Boolean(context.barAttribute));
+  if (LABEL_MODES.includes(mode) && !hasNumbers && labelMode === "zero") {
+    warn(`scale.labels "zero" has no zero point in mode "${mode}" and was ignored`);
     return null;
   }
   if (!LABEL_MODES.includes(mode)) {
@@ -1019,9 +1103,9 @@ function scaleLabels(value, ticks, mode, context) {
     if (!labels) warn('scale.labels needs at least two configured states (set states) in mode "state" and was ignored');
     return labels;
   }
-  const labels = rangeLabels(ticks, mode, context);
+  const labels = rangeLabels(ticks, mode, context, labelMode);
   if (!labels) warn(`scale.labels needs a fixed range (set min and max) in mode "${mode}" and was ignored`);
-  return labels;
+  return labels?.length ? labels : null;
 }
 
 /** `scale.labels_placement`: "inside" (default) or "outside"; an invalid value warns and falls back. */
@@ -1364,13 +1448,17 @@ function doubleLayout(layout, double) {
 export function normalizeConfig(rawConfig) {
   if (!isPlainObject(rawConfig)) throw new Error("slabton-card: invalid configuration");
   const hasEntity = rawConfig.entity != null && rawConfig.entity !== "";
-  // The clock needs no entity; every other mode does.
-  if (!hasEntity && rawConfig.mode !== MODE.CLOCK) throw new Error("slabton-card: entity is required");
+  // The clock needs no entity, nor does a `double:` card (its two sides bring their own); every other mode does.
+  if (!hasEntity && rawConfig.mode !== MODE.CLOCK && !isPlainObject(rawConfig.double)) throw new Error("slabton-card: entity is required");
   const entity = hasEntity ? checkEntity(rawConfig.entity, "entity") : null;
   const domain = entity ? entity.split(".")[0] : "";
 
-  const mode = pickEnum(rawConfig.mode, MODES, inferMode(domain, { legacyCover: isLegacyCoverConfig(rawConfig) }), "mode");
+  // Without an entity of its own a `double:` card is a value card (the state mode would read the entity).
+  const inferred = !hasEntity && isPlainObject(rawConfig.double) ? MODE.VALUE : inferMode(domain, { legacyCover: isLegacyCoverConfig(rawConfig) });
+  const mode = pickEnum(rawConfig.mode, MODES, inferred, "mode");
   const double = normalizeDouble(rawConfig.double, mode, DOUBLE_DEPS);
+  // A `double:` block that was ignored (a side is missing, another mode) leaves the card without an entity: the old rule applies again.
+  if (!entity && !double && mode !== MODE.CLOCK) throw new Error("slabton-card: entity is required");
   const raw = double ? withoutDoubleConflicts(rawConfig) : rawConfig;
   const { source, barEntity: resolvedBarEntity, barAttribute } = resolveBar(raw, entity);
   const settable = resolveSettable(mode, domain, { barEntity: resolvedBarEntity, entity, barAttribute });

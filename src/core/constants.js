@@ -281,6 +281,21 @@ export const TEXT_OPTIONS = Object.freeze({
   handle_label: Object.freeze({
     font_size: Object.freeze({ css: "--slabton-handle-label-size", unit: "px" }),
     color: Object.freeze({ css: "--slabton-handle-label-color" }),
+    font_weight: Object.freeze({ css: "--slabton-handle-label-weight" }),
+    opacity: Object.freeze({ css: "--slabton-handle-label-opacity" }),
+  }),
+  // Value text of one side of `double:` (in or beside the bar); unset: the bar text (inside) or the handle text outside (beside).
+  double_start: Object.freeze({
+    font_size: Object.freeze({ css: "--slabton-double-start-size", unit: "px" }),
+    color: Object.freeze({ css: "--slabton-double-start-color" }),
+    font_weight: Object.freeze({ css: "--slabton-double-start-weight" }),
+    opacity: Object.freeze({ css: "--slabton-double-start-opacity" }),
+  }),
+  double_end: Object.freeze({
+    font_size: Object.freeze({ css: "--slabton-double-end-size", unit: "px" }),
+    color: Object.freeze({ css: "--slabton-double-end-color" }),
+    font_weight: Object.freeze({ css: "--slabton-double-end-weight" }),
+    opacity: Object.freeze({ css: "--slabton-double-end-opacity" }),
   }),
 });
 export const TEXT_AREAS = Object.freeze(Object.keys(TEXT_OPTIONS));
@@ -351,6 +366,23 @@ export const DEFAULT_SCALE_LABEL_SIZE = 10;
 export const SCALE_LABEL_GAP_PX = 3;
 /** Smallest bar thickness (px) that has room for a tick plus its label (labels inside only). */
 export const MIN_LABEL_THICKNESS = 28;
+/**
+ * `scale.labels` modes (value and counter scales): the range ends, the zero point only, both, or a label at every tick.
+ * `true` means "ends" (the older boolean option), `false` / missing off. `SCALE_LABELS_OFF` is the editor's name for off.
+ */
+export const SCALE_LABEL_MODES = Object.freeze(["ends", "zero", "ends_zero", "all"]);
+export const DEFAULT_SCALE_LABEL_MODE = "ends";
+export const SCALE_LABELS_OFF = "off";
+/** Smallest gap between two scale labels the card keeps when it thins the labels of the mode "all", in px. */
+export const LABEL_MIN_GAP_PX = 4;
+/** Kinds of a scale label that follows the range of the bar entity at runtime (`bound`, see `updateBoundLabels`). */
+/** A label closer than this many ticks to the zero label gives way to it (the end labels of a range). */
+export const ZERO_COLLISION_TICKS = 0.5;
+export const SCALE_BOUND = Object.freeze({ MIN: "min", MAX: "max", TICK: "tick", ZERO: "zero" });
+/** Share of the range a value may differ from 0 and still count as the zero point (float noise of `min + i * step`). */
+const ZERO_TOLERANCE = 1e-9;
+/** True when `value` is the zero point of the range `min`..`max` (an empty range has none). */
+export const isZeroPoint = (value, min, max) => Math.abs(value) < (max - min) * ZERO_TOLERANCE;
 /** Clock scale labels: every n-th hour of the 24 h day (the bar always shows 24 h, whatever `hour_format` says). */
 export const CLOCK_LABEL_STEP = 6;
 export const DEFAULT_SCALE_POSITION = "end";
@@ -387,10 +419,10 @@ export const MAX_TARGET_SIZE = 60;
  * thresholds and actions. `text_position` puts the value text of a side in the bar or outside beside it, `text_side` picks the side of
  * the bar for the outside text (`start` = above a horizontal bar, left of a vertical one).
  */
-export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_align", "text_valign", "start", "end"]);
+export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_align", "text_valign", "text_gap", "text_baseline", "start", "end"]);
 export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
 export const DOUBLE_SIDE_OPTIONS = Object.freeze([
-  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text",
+  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text", "text_align",
   "tap_action", "double_tap_action", "hold_action",
 ]);
 export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);
@@ -402,6 +434,15 @@ export const DOUBLE_TEXT_SIDES = Object.freeze(["start", "end"]);
  */
 export const DOUBLE_TEXT_ALIGNS = Object.freeze(["auto", "start", "center", "end"]);
 export const DEFAULT_DOUBLE_TEXT_ALIGN = "auto";
+/**
+ * Outside a horizontal bar the two texts stand on a common line: `baseline` (default) puts their baselines on one line, `center` centers
+ * them on it. `text_gap` is the air between bar and text in px. The baseline of a text with `line-height: 1` lies about 0.84 em below its
+ * top (an estimate, the fonts differ a little).
+ */
+export const DOUBLE_TEXT_BASELINES = Object.freeze(["baseline", "center"]);
+export const DEFAULT_DOUBLE_TEXT_BASELINE = "baseline";
+export const MAX_DOUBLE_TEXT_GAP = 40;
+export const TEXT_BASELINE_EM = 0.84;
 export const DEFAULT_DOUBLE_ZERO = 50;
 export const MIN_DOUBLE_ZERO = 1;
 export const MAX_DOUBLE_ZERO = 99;
