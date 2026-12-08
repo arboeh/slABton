@@ -21,6 +21,7 @@ import {
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
   VALUE_SETTABLE_DOMAINS, hasAction, settableAttribute,
 } from "./constants.js";
+import { normalizeDouble } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { clamp, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
@@ -1314,15 +1315,53 @@ const isDragCapable = (mode, domain, settable) => (
   mode !== MODE.VALUE || VALUE_SETTABLE_DOMAINS.includes(domain) || domain === COVER_DOMAIN || settable != null
 );
 
-export function normalizeConfig(raw) {
-  if (!isPlainObject(raw)) throw new Error("slabton-card: invalid configuration");
-  const hasEntity = raw.entity != null && raw.entity !== "";
+/** Helpers `double.js` takes from here (this file imports it, so it cannot import them back). */
+const DOUBLE_DEPS = Object.freeze({ checkEntity, normalizeThresholds, normalizeText, normalizeTriggers, textColor });
+
+/** Options a `double:` card cannot use (it has two bars of its own): warned about and dropped from the config. */
+const DOUBLE_CONFLICT_KEYS = Object.freeze(["scale", "target", "thresholds", "stickshift", "states", "switches", "handle_zones"]);
+const DOUBLE_CONFLICT_BAR_KEYS = Object.freeze(["entity", "attribute", "origin", "segments", "charging_entity"]);
+
+function withoutDoubleConflicts(raw) {
+  const kept = { ...raw };
+  for (const key of DOUBLE_CONFLICT_KEYS) {
+    if (kept[key] == null) continue;
+    warn(`${key} cannot be combined with double and was ignored`);
+    delete kept[key];
+  }
+  if (isPlainObject(raw.bar)) {
+    kept.bar = { ...raw.bar };
+    for (const key of DOUBLE_CONFLICT_BAR_KEYS) {
+      if (kept.bar[key] == null) continue;
+      warn(`bar.${key} cannot be combined with double and was ignored`);
+      delete kept.bar[key];
+    }
+  }
+  return kept;
+}
+
+/** A `double:` card shows two bars and no handle: no shape, no handle content, the value texts sit in or beside the bar. */
+function doubleLayout(layout, double) {
+  return {
+    ...layout,
+    handle_shape: HANDLE_NONE,
+    handle_position: "start",
+    handle_content: "none",
+    handle_text_position: double.text_position === "outside" ? "outside" : DEFAULT_HANDLE_TEXT_POSITION,
+  };
+}
+
+export function normalizeConfig(rawConfig) {
+  if (!isPlainObject(rawConfig)) throw new Error("slabton-card: invalid configuration");
+  const hasEntity = rawConfig.entity != null && rawConfig.entity !== "";
   // The clock needs no entity; every other mode does.
-  if (!hasEntity && raw.mode !== MODE.CLOCK) throw new Error("slabton-card: entity is required");
-  const entity = hasEntity ? checkEntity(raw.entity, "entity") : null;
+  if (!hasEntity && rawConfig.mode !== MODE.CLOCK) throw new Error("slabton-card: entity is required");
+  const entity = hasEntity ? checkEntity(rawConfig.entity, "entity") : null;
   const domain = entity ? entity.split(".")[0] : "";
 
-  const mode = pickEnum(raw.mode, MODES, inferMode(domain, { legacyCover: isLegacyCoverConfig(raw) }), "mode");
+  const mode = pickEnum(rawConfig.mode, MODES, inferMode(domain, { legacyCover: isLegacyCoverConfig(rawConfig) }), "mode");
+  const double = normalizeDouble(rawConfig.double, mode, DOUBLE_DEPS);
+  const raw = double ? withoutDoubleConflicts(rawConfig) : rawConfig;
   const { source, barEntity: resolvedBarEntity, barAttribute } = resolveBar(raw, entity);
   const settable = resolveSettable(mode, domain, { barEntity: resolvedBarEntity, entity, barAttribute });
   // A settable attribute is the card's own value: the card handles it like the value mode of the entity itself.
@@ -1342,15 +1381,16 @@ export function normalizeConfig(raw) {
   const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
   const thresholds = normalizeThresholds(raw.thresholds, { mode, barEntity, stickshift: stickshift != null });
   const barChargingEntity = normalizeChargingEntity(raw.bar?.charging_entity, { mode, barEntity, stickshift: stickshift != null });
-  const layout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
+  const cardLayout = coverSegmentLayout(stickshift ? stickshiftLayout(plainLayout) : plainLayout, {
     barSegments, domain, raw, mode, barEntity, barAttribute,
   });
+  const layout = double ? doubleLayout(cardLayout, double) : cardLayout;
   const clock = mode === MODE.CLOCK ? normalizeClock(raw, layout) : { ...CLOCK_DEFAULTS, face: { ...CLOCK_FACE_DEFAULTS } };
   const counter = mode === MODE.COUNTER ? normalizeCounter(raw) : { ...COUNTER_DEFAULTS };
   const range = normalizeRange(settable ? limitSettableRange(source) : source, presetDefaults);
 
   const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
-  const handleTextPosition = resolveHandleTextPosition(layout, clock);
+  const handleTextPosition = double ? layout.handle_text_position : resolveHandleTextPosition(layout, clock);
   // `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
@@ -1389,6 +1429,8 @@ export function normalizeConfig(raw) {
     hold_reverse: raw.hold_reverse === true,
     allow_unavailable_actions: normalizeAllowUnavailable(raw.allow_unavailable_actions, mode),
     drag: raw.drag !== false && layout.handle_shape !== HANDLE_NONE && isDragCapable(mode, domain, settable),
+    // `double:` (two bars on one bar, display only), null without it.
+    double,
     ...normalizeLock(raw),
     preset,
     ...range,

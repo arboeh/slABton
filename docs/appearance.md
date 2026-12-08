@@ -490,6 +490,53 @@ thresholds:
 - The share is 20 % (constant `TRACK_FROM_FILL_PERCENT` in the code, not an option). Without `color-mix` support the track stays as it is.
 - Visual editor: switch "Bar background from the fill color" next to "Whole bar in the state color". It is hidden while an own bar color is set.
 
+## Double bar
+
+`double:` shows two entities as two bars on one bar. They meet at a zero point you can move. Display only: no handle, no drag. Value mode only.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.session_cost
+mode: value
+bar_text: "- 0 -"
+double:
+  zero: 40
+  start:
+    entity: sensor.session_cost
+    name: cost
+    min: 0
+    max: 10
+    unit: "€"
+    decimals: 2
+    color: green
+  end:
+    entity: sensor.session_energy
+    name: energy
+    min: 0
+    max: 50
+    unit: "kWh"
+    color: purple
+```
+
+- `zero`: the zero point in percent of the bar, 1 to 99, default 50. The `start` side grows from there to the start of the bar (left, or bottom when vertical), the `end` side to the end. With `zero: 30` the start side has 30 % of the bar, the end side 70 %. `direction: rtl` mirrors the bar.
+- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning.
+- `thresholds` per side work like [Threshold colors](#threshold-colors) (`from`, `color`, `text_color`). The `thresholds` of the card are ignored with `double`.
+- An unreadable value gives an empty bar and the text "–".
+- Corners: the outer, free ends of the bars take the corners of the bar, the ends at the zero point are straight. A thin mark shows the zero point.
+- Click: a tap on a side runs its `tap_action`. Default: more-info of the entity of that side.
+
+### Text of the sides
+
+- `text_position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side.
+- `text_side`: `start` (default) or `end`. Horizontal: above (`start`) or below (`end`) the bar. Vertical: left (`start`) or right (`end`).
+- `text` of a side: template with `{name}` and `{value}` (value with unit). Default: the value with unit.
+- `text_scale`: the longer bar keeps the full text size, a shorter one gets a size in proportion to its length, down to `text_scale` percent of the full size. 10 to 100, default 50. `100` gives both texts the same size.
+- `bar_text` of the card sits at the zero point, not in the middle of the bar.
+- Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `text_position: outside` there.
+- `bar_track_from_fill: true` works: each half of the track takes the color of its side.
+
+Not supported with `double` (ignored with a warning): scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. The handle is forced to no shape.
+
 ## Header
 
 `header_position` (`top`, `bottom`, `none`) and `header_icon_position` (`left`, `right`, `none`) and `header_align` (`start`, `center`, `end`) place the header. `text.header` sets size, color and icon color (see [Text appearance](#text-appearance)).

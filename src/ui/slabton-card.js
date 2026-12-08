@@ -12,6 +12,7 @@
 
 import { VERSION } from "../version.js";
 import { HANDLE_NONE, normalizeConfig } from "../core/config.js";
+import { doubleGeometry, measureSide } from "../core/double.js";
 import {
   ACTION, ANIMATION_PULSE, CARD_SIZE, CARD_UNIT_PX, GRID, GRID_FIT_TOLERANCE_PX, MODE, NOTICE, TICK_MS, hasAction,
 } from "../core/constants.js";
@@ -248,7 +249,9 @@ export class SlabtonCard extends HTMLElement {
     const target = this._config.target?.entity;
     // The charge flow follows the charging entity.
     const charging = this._config.bar_charging_entity;
-    return [this._config.entity, this._config.bar_entity, target, charging, ...switches, ...zones, ...points].filter(Boolean);
+    // Both bars of a `double:` card follow their own entity.
+    const double = this._config.double ? [this._config.double.start.entity, this._config.double.end.entity] : [];
+    return [this._config.entity, this._config.bar_entity, target, charging, ...double, ...switches, ...zones, ...points].filter(Boolean);
   }
 
   _relevantChanged(previous, next) {
@@ -322,7 +325,45 @@ export class SlabtonCard extends HTMLElement {
     const stateObj = this._stateObj();
     const ctx = { ...this._context(now, this._pulse.active), dragPos: this._dragPos };
     const view = this._mode.view(config, stateObj, this._pendingValue() ?? undefined, ctx);
-    return this._decorate(view, stateObj, ctx);
+    const decorated = this._decorate(view, stateObj, ctx);
+    return config.double ? this._withDouble(decorated) : decorated;
+  }
+
+  /**
+   * `double:` card: the view of the card's own entity gives way to the two sides. Nothing is unavailable or blocked as a whole (a side
+   * that cannot be read shows an empty bar and "–"); the aria text names both values.
+   */
+  _withDouble(decorated) {
+    const config = this._config;
+    const sides = ["start", "end"].map((key) => {
+      const side = config.double[key];
+      const state = this._hass?.states?.[side.entity];
+      const reading = measureSide(side, state, config.decimals);
+      const name = side.name ?? state?.attributes?.friendly_name ?? "";
+      const values = { name, state: state?.state ?? "", value: reading.text };
+      const label = side.text ? renderTemplate(side.text, values, MODE.VALUE) : reading.text;
+      return { key, ...reading, name, label };
+    });
+    const geometry = doubleGeometry(
+      config.double.zero, sides[0].frac, sides[1].frac, config.orientation === "horizontal", config.direction === "rtl", config.double.text_scale,
+    );
+    const ariaText = sides.map((side) => [side.name, stripUnitMarks(side.text)].filter(Boolean).join(" ")).join(", ");
+    return {
+      ...decorated,
+      unavailable: false,
+      blocked: false,
+      unavailableText: null,
+      fillPos: 0,
+      originPos: 0,
+      targetPos: null,
+      color: null,
+      barColor: null,
+      textColor: null,
+      text: "",
+      positionText: "",
+      ariaText,
+      double: { sides, geometry },
+    };
   }
 
   /** Position 0..1 where the fill starts (`bar.origin`); 0 = start of the bar. Only the value bar has one. */
@@ -662,6 +703,10 @@ export class SlabtonCard extends HTMLElement {
     const config = this._config;
     const horizontal = config.orientation === "horizontal";
     const common = { horizontal, reversed: config.direction === "rtl" };
+    if (config.double) {
+      this._bindDouble(common);
+      return;
+    }
 
     // Without a handle shape the bar itself takes the taps (a handle that is no control cannot).
     this._interactions.push(createInteraction({
@@ -710,6 +755,23 @@ export class SlabtonCard extends HTMLElement {
     }
 
     if (this._refs.textHit) this._interactions.push(this._bindText(this._refs.textHit, common));
+  }
+
+  /** `double:` card: each side has a touch target over its half of the bar with its own tap, double tap and hold action. */
+  _bindDouble(common) {
+    for (const [key, hit] of Object.entries(this._refs.double.hits)) {
+      const side = this._config.double[key];
+      const run = (action) => this._runAction(action ?? { action: ACTION.MORE_INFO }, side.entity);
+      this._interactions.push(createInteraction({
+        ...common,
+        handle: hit,
+        hasDoubleTap: () => hasAction(side.double_tap_action),
+        hasHold: () => hasAction(side.hold_action),
+        onTap: () => run(side.tap_action),
+        onDoubleTap: () => run(side.double_tap_action),
+        onHold: () => run(side.hold_action),
+      }));
+    }
   }
 
   /**

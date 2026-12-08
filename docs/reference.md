@@ -119,6 +119,17 @@ Details of [Target marker](appearance.md#target-marker) and [Handle without shap
 - `--slabton-handle-text-size`: `normalizeStyles` appends `px` to a bare number. Root class `ht-size` (set by `render.js` only when `styles:` carries the variable): `handleTextSizeCss` (`src/ui/styles.js`) drops the 45 % cap, and with `handle_shape: none` anchors `.content` to the handle box by `--slabton-e`, with `TEXT_END_GAP_PX` (12) less the handle box inset `--slabton-pad` from the bar end. A card-mod variable lifts the cap but gets no class, so no anchoring.
 - Tests: `tests/core/config.test.js`, `tests/core/modes/value.test.js`, `tests/ui/card.test.js`, `tests/ui/styles.test.js`, `tests/ui/render.test.js`, `tests/ui/editor.test.js`.
 
+## Double bar
+
+Details of [Double bar](appearance.md#double-bar):
+
+- `double` keys: `zero`, `text_position`, `text_side`, `text_scale`, `start`, `end`. Unknown keys are ignored with a warning. A side takes `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action`, `double_tap_action`.
+- `double.zero`: number 1 to 99, default 50. `double.text_scale`: number 10 to 100, default 50. `text_position`: `inside` or `outside`, `text_side`: `start` or `end`. Anything else warns and takes the default.
+- A side needs an `entity`; `max` must be above `min` (else the range 0 to 100 is used, with a warning); `attribute` must be a plain attribute name (else a configuration error).
+- Only in `mode: value`; other modes ignore `double` with a warning. With `double`, the options of the single bar (scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`, `thresholds` of the card) are ignored with a warning.
+- The card observes both side entities: a change of either redraws the bar.
+- Code: `src/core/double.js` (`normalizeDouble`, `measureSide`, `doubleGeometry`), markup in `src/ui/render.js` (`.d-fill`, `.d-zero`, `.d-text`, `.d-hit`), rules in `doubleCss` (`src/ui/styles.js`).
+
 ## Development
 
 ```bash

@@ -2464,3 +2464,168 @@ describe("actions on the handle text outside the bar (whole card)", () => {
     expect(calls(hass)).not.toContain("light.turn_on");
   });
 });
+
+describe("double bar", () => {
+  const COST = "sensor.session_cost";
+  const ENERGY = "sensor.session_energy";
+  const doubleStates = (cost = "1.12", energy = "3.3") => ({
+    [COST]: makeState(COST, cost, { unit_of_measurement: "€", friendly_name: "Cost" }),
+    [ENERGY]: makeState(ENERGY, energy, { unit_of_measurement: "kWh", friendly_name: "Energy" }),
+  });
+  const doubleConfig = (extra = {}, block = {}) => ({
+    entity: COST,
+    mode: "value",
+    double: {
+      zero: 40,
+      start: { entity: COST, max: 10, name: "kosten", color: "green" },
+      end: { entity: ENERGY, max: 10, name: "energie", color: "purple" },
+      ...block,
+    },
+    ...extra,
+  });
+  const make = (extra, block, states = doubleStates()) => create(doubleConfig(extra, block), states);
+  const root = (el) => q(el, ".root");
+
+  it("renders two fills, the zero mark, two texts and two touch targets", () => {
+    const { el } = make();
+    expect(root(el).classList.contains("dbl")).toBe(true);
+    expect(el.shadowRoot.querySelectorAll(".d-fill")).toHaveLength(2);
+    expect(el.shadowRoot.querySelectorAll(".d-hit")).toHaveLength(2);
+    expect(el.shadowRoot.querySelectorAll(".d-text")).toHaveLength(2);
+    expect(q(el, ".d-zero")).not.toBeNull();
+    expect(q(el, ".fill")).toBeNull();
+  });
+
+  it("renders nothing of it without the option", () => {
+    const { el } = create({});
+    expect(root(el).classList.contains("dbl")).toBe(false);
+    expect(q(el, ".d-fill")).toBeNull();
+  });
+
+  it("sets the zero point, the spans and the colors of each side", () => {
+    const { el } = make();
+    expect(parseFloat(root(el).style.getPropertyValue("--slabton-d-zp"))).toBeCloseTo(0.4);
+    const [start, end] = [...el.shadowRoot.querySelectorAll(".d-fill")];
+    expect(parseFloat(start.style.getPropertyValue("--slabton-d-lo"))).toBeCloseTo(0.4 - 0.112 * 0.4);
+    expect(parseFloat(start.style.getPropertyValue("--slabton-d-hi"))).toBeCloseTo(0.4);
+    expect(parseFloat(end.style.getPropertyValue("--slabton-d-lo"))).toBeCloseTo(0.4);
+    expect(parseFloat(end.style.getPropertyValue("--slabton-d-hi"))).toBeCloseTo(0.4 + 0.33 * 0.6);
+    expect(start.style.getPropertyValue("--slabton-d-c")).toBe("green");
+    expect(end.style.getPropertyValue("--slabton-d-c")).toBe("purple");
+  });
+
+  it("marks the outer end of each fill and colors the track halves by side for bar_track_from_fill", () => {
+    const { el } = make({ bar_track_from_fill: true });
+    expect(root(el).classList.contains("track-fill")).toBe(true);
+    const [start, end] = [...el.shadowRoot.querySelectorAll(".d-fill")];
+    expect([start.dataset.at, end.dataset.at]).toEqual(["lo", "hi"]);
+    expect(root(el).style.getPropertyValue("--slabton-d-cl")).toBe("green");
+    expect(root(el).style.getPropertyValue("--slabton-d-ch")).toBe("purple");
+  });
+
+  it("mirrors the track colors with rtl", () => {
+    const { el } = make({ bar_track_from_fill: true, direction: "rtl" });
+    expect(root(el).style.getPropertyValue("--slabton-d-cl")).toBe("purple");
+    expect(root(el).style.getPropertyValue("--slabton-d-ch")).toBe("green");
+  });
+
+  it("shows the value text of each side, outside by default and inside on request", () => {
+    const { el } = make({}, { start: { entity: COST, max: 10, decimals: 2 } });
+    const texts = [...el.shadowRoot.querySelectorAll(".d-text")].map((node) => node.textContent);
+    expect(texts[0]).toContain("1.12");
+    expect(texts[1]).toContain("3.3");
+    expect(el.shadowRoot.querySelectorAll(".d-text.d-out")).toHaveLength(2);
+    const inside = make({}, { text_position: "inside" });
+    expect(inside.el.shadowRoot.querySelectorAll(".d-text.d-in")).toHaveLength(2);
+  });
+
+  it("renders the text template of a side", () => {
+    const { el } = make({}, { start: { entity: COST, max: 10, name: "kosten", text: "{name}: {value}" } });
+    expect(el.shadowRoot.querySelector(".d-text").textContent).toContain("kosten:");
+  });
+
+  it("updates when only one of the two entities changes", () => {
+    const { el, hass } = make();
+    const end = () => el.shadowRoot.querySelectorAll(".d-fill")[1].style.getPropertyValue("--slabton-d-hi");
+    const before = end();
+    el.hass = withState(hass, COST, "5");
+    expect(end()).toBe(before);
+    el.hass = withState(el.hass, ENERGY, "9", { unit_of_measurement: "kWh" });
+    expect(end()).not.toBe(before);
+    expect(el.shadowRoot.querySelectorAll(".d-text")[1].textContent).toContain("9");
+  });
+
+  it("shows an empty bar and a dash for an unavailable side, the other side stays", () => {
+    const { el } = make({}, {}, doubleStates("unavailable"));
+    expect(root(el).classList.contains("unavailable")).toBe(false);
+    expect(el.shadowRoot.querySelectorAll(".d-text")[0].textContent).toContain("–");
+    expect(el.shadowRoot.querySelectorAll(".d-text")[1].textContent).toContain("3.3");
+  });
+
+  it("colors the text of a side by its threshold", () => {
+    const thresholds = [{ from: 0, color: "green", text_color: "lime" }, { from: 5, color: "red", text_color: "pink" }];
+    const { el } = make({}, { start: { entity: COST, max: 10, thresholds } }, doubleStates("7"));
+    const start = el.shadowRoot.querySelectorAll(".d-fill")[0];
+    expect(start.style.getPropertyValue("--slabton-d-c")).toBe("red");
+    expect(el.shadowRoot.querySelectorAll(".d-text")[0].style.getPropertyValue("--slabton-d-tc")).toBe("pink");
+  });
+
+  it("names both values in the aria text", () => {
+    const { el } = make();
+    const aria = [...el.shadowRoot.querySelectorAll(".d-hit")].map((hit) => hit.getAttribute("aria-label")).join("|");
+    expect(aria).toContain("kosten");
+    expect(aria).toContain("energie");
+  });
+
+  it("flips the geometry for a vertical bar", () => {
+    const { el } = make({ orientation: "vertical" });
+    expect(root(el).classList.contains("o-v")).toBe(true);
+    const [start] = [...el.shadowRoot.querySelectorAll(".d-fill")];
+    expect(parseFloat(start.style.getPropertyValue("--slabton-d-lo"))).toBeCloseTo(0.6);
+    expect(parseFloat(start.style.getPropertyValue("--slabton-d-hi"))).toBeCloseTo(0.6 + 0.112 * 0.4);
+  });
+
+  describe("actions", () => {
+    const hits = (el) => [...el.shadowRoot.querySelectorAll(".d-hit")];
+    const watch = (el) => {
+      const spy = vi.fn();
+      el.addEventListener("hass-more-info", spy);
+      return spy;
+    };
+
+    it("opens more-info of the entity of the tapped side by default", () => {
+      const { el } = make();
+      const moreInfo = watch(el);
+      tap(hits(el)[1]);
+      vi.advanceTimersByTime(600);
+      expect(moreInfo).toHaveBeenCalledTimes(1);
+      expect(moreInfo.mock.calls[0][0].detail).toEqual({ entityId: ENERGY });
+      tap(hits(el)[0]);
+      vi.advanceTimersByTime(600);
+      expect(moreInfo.mock.calls[1][0].detail).toEqual({ entityId: COST });
+    });
+
+    it("runs the tap action of the tapped side only", () => {
+      const action = { action: "perform-action", perform_action: "script.turn_on", target: { entity_id: "script.x" } };
+      const { el, hass } = make({}, { end: { entity: ENERGY, max: 10, tap_action: action } });
+      const moreInfo = watch(el);
+      tap(hits(el)[1]);
+      vi.advanceTimersByTime(600);
+      expect(hass.callService).toHaveBeenCalledWith("script", "turn_on", {}, { entity_id: "script.x" });
+      tap(hits(el)[0]);
+      vi.advanceTimersByTime(600);
+      expect(hass.callService).toHaveBeenCalledTimes(1);
+      expect(moreInfo).toHaveBeenCalledTimes(1);
+    });
+
+    it("never changes a state by dragging", () => {
+      const { el, hass } = make();
+      mockRect(q(el, ".bar"), { left: 0, top: 0, width: 200, height: 20 });
+      pointer(q(el, ".bar"), "pointerdown", { clientX: 10, clientY: 5 });
+      pointer(q(el, ".bar"), "pointermove", { clientX: 150, clientY: 5 });
+      pointer(q(el, ".bar"), "pointerup", { clientX: 150, clientY: 5 });
+      vi.advanceTimersByTime(600);
+      expect(hass.callService).not.toHaveBeenCalled();
+    });
+  });
+});

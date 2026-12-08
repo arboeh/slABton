@@ -1716,3 +1716,21 @@ describe("touch target of the handle text outside the bar (handle_text_*_action)
     expect(refs.handle.getAttribute("role")).toBe("slider");
   });
 });
+
+describe("double bar markup", () => {
+  const double = { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } };
+  const setupDouble = () => setup({ entity: "sensor.a", mode: "value", double });
+
+  it("marks the root with dbl only for a double card", () => {
+    expect(setupDouble().shadow.querySelector(".root").classList.contains("dbl")).toBe(true);
+    expect(setup({ entity: "sensor.a", mode: "value" }).shadow.querySelector(".root").classList.contains("dbl")).toBe(false);
+  });
+
+  it("renders two fills in the clip and no single fill", () => {
+    const { shadow, refs } = setupDouble();
+    expect(shadow.querySelectorAll(".fill-clip .d-fill")).toHaveLength(2);
+    expect(shadow.querySelector(".fill")).toBeNull();
+    expect(shadow.querySelector(".d-zero")).not.toBeNull();
+    expect(refs.double).toBeTruthy();
+  });
+});

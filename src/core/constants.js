@@ -376,6 +376,31 @@ export const MIN_TARGET_SIZE = 6;
 export const MAX_TARGET_SIZE = 60;
 
 /**
+ * `double:` block (value mode): two entities as two bars on one bar, `start` (left, vertical: bottom) and `end` (right, vertical: top),
+ * that meet at a movable zero point (`zero`, percent of the bar from its start side). Display only; each side has its own range,
+ * thresholds and actions. `text_position` puts the value text of a side in the bar or outside beside it, `text_side` picks the side of
+ * the bar for the outside text (`start` = above a horizontal bar, left of a vertical one).
+ */
+export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_scale", "start", "end"]);
+export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
+export const DOUBLE_SIDE_OPTIONS = Object.freeze([
+  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text",
+  "tap_action", "double_tap_action", "hold_action",
+]);
+export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);
+export const DOUBLE_TEXT_SIDES = Object.freeze(["start", "end"]);
+export const DEFAULT_DOUBLE_ZERO = 50;
+export const MIN_DOUBLE_ZERO = 1;
+export const MAX_DOUBLE_ZERO = 99;
+/** The text of the shorter side shrinks to this share of the text size; the longer side keeps the full size. */
+export const DEFAULT_DOUBLE_TEXT_SCALE = 50;
+export const MIN_DOUBLE_TEXT_SCALE = 10;
+export const MAX_DOUBLE_TEXT_SCALE = 100;
+/** Range of a side without `min` / `max`. */
+export const DOUBLE_DEFAULT_MIN = 0;
+export const DOUBLE_DEFAULT_MAX = 100;
+
+/**
  * Analog clock face (`clock.face`). Numbers: none, the quarters (12, 3, 6, 9) or all hours.
  * The handle needs a minimum cross size (`handle_size`, px) for the dial and for each numbers level.
  */

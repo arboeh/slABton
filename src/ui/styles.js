@@ -642,6 +642,73 @@ function handleTextOutsideCss() {
 }
 
 /**
+ * `double:` (class `dbl` on the root): two bars on one bar. Each `.d-fill` is the whole bar clipped to its span (`--slabton-d-lo` ..
+ * `--slabton-d-hi`, physical fractions from the left / top edge, already mirrored for rtl and the vertical axis). Its outer end (`data-at`
+ * "lo" / "hi", also where it does not reach the end of the bar) is round like the bar, the inner end at the zero point is straight.
+ * With `bar_track_from_fill` each half of the track takes the color of its side (`--slabton-d-cl` left / top half, `--slabton-d-ch` the other). `.d-zero` marks the zero point (`--slabton-d-zp`). `.d-text` is the
+ * value text of a side, over its half of the bar (`--slabton-d-from` .. `--slabton-d-to`): `.d-in` in the bar at its outer end,
+ * `.d-out` beside the bar on the side of the stage class `ht-start` / `ht-end` (room: see handleTextOutsideCss). Its size is the
+ * bar text size times `--slabton-d-f` (the shorter bar's text is smaller), its color the threshold's `text_color` (`--slabton-d-tc`)
+ * unless an explicit text color is set. `.d-hit` is the touch target of a side. The centered `bar_text` stands on the zero point.
+ */
+function doubleCss() {
+  const end = `${TEXT_END_GAP_PX}px`;
+  const size = `var(--slabton-handle-label-size, var(--slabton-bar-text-size, ${DEFAULT_BAR_TEXT_SIZE}px))`;
+  const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${OUTSIDE_TEXT_GAP_PX}px)`;
+  const textWidth = `calc(${size} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
+  const along = "calc((var(--slabton-d-to, 1) - var(--slabton-d-from, 0)) * 100%)";
+  const from = "calc(var(--slabton-d-from, 0) * 100%)";
+  const base = "var(--slabton-text-color, var(--primary-text-color, #212121))";
+  const round = "calc(var(--slabton-bar-radius) - var(--slabton-border-width))";
+  const mix = (color) => `color-mix(in srgb, ${color} ${TRACK_FROM_FILL_PERCENT}%, var(--card-background-color, #fff))`;
+  return `
+    .d-fill { position: absolute; background: var(--slabton-d-c, var(--slabton-fill-color, var(--primary-color, #03a9f4))); opacity: var(--slabton-fill-opacity, 1); }
+    .d-fill.d-e { background: var(--slabton-d-c, var(--accent-color, #ff9800)); }
+    .o-h .d-fill { top: 0; bottom: 0; left: calc(var(--slabton-d-lo, 0) * 100%); right: calc((1 - var(--slabton-d-hi, 0)) * 100%); }
+    .o-v .d-fill { left: 0; right: 0; top: calc(var(--slabton-d-lo, 0) * 100%); bottom: calc((1 - var(--slabton-d-hi, 0)) * 100%); }
+    .o-h .d-fill[data-at="lo"] { border-radius: ${round} 0 0 ${round}; }
+    .o-h .d-fill[data-at="hi"] { border-radius: 0 ${round} ${round} 0; }
+    .o-v .d-fill[data-at="lo"] { border-radius: ${round} ${round} 0 0; }
+    .o-v .d-fill[data-at="hi"] { border-radius: 0 0 ${round} ${round}; }
+    .anim-slide .d-fill, .anim-shimmer .d-fill { transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), right 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), bottom 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    @supports (background: color-mix(in srgb, red, blue)) {
+      .root.dbl.track-fill.o-h .bar { background: linear-gradient(to right, ${mix("var(--slabton-d-cl)")} calc(var(--slabton-d-zp, 0.5) * 100%), ${mix("var(--slabton-d-ch)")} 0); }
+      .root.dbl.track-fill.o-v .bar { background: linear-gradient(to bottom, ${mix("var(--slabton-d-cl)")} calc(var(--slabton-d-zp, 0.5) * 100%), ${mix("var(--slabton-d-ch)")} 0); }
+    }
+    .d-zero { position: absolute; pointer-events: none; background: var(--slabton-d-zero-color, ${base}); opacity: 0.55; }
+    .o-h .d-zero { top: 0; bottom: 0; width: 2px; margin-left: -1px; left: calc(var(--slabton-d-zp, 0.5) * 100%); }
+    .o-v .d-zero { left: 0; right: 0; height: 2px; margin-top: -1px; top: calc(var(--slabton-d-zp, 0.5) * 100%); }
+    .d-text {
+      position: absolute; box-sizing: border-box; display: flex; line-height: 1; white-space: nowrap; overflow: hidden;
+      pointer-events: none; font-weight: 600; font-size: calc(${size} * var(--slabton-d-f, 1));
+    }
+    .d-text[hidden] { display: none; }
+    .d-text > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .d-text.d-in { color: var(--slabton-bar-text-color, var(--slabton-d-tc, ${base})); }
+    .d-text.d-out { color: var(--slabton-handle-label-color, var(--slabton-d-tc, ${base})); }
+    .o-h .d-text { left: ${from}; width: ${along}; padding: 0 ${end}; align-items: center; }
+    .o-h .d-in { top: 0; bottom: 0; }
+    .o-h .d-in[data-at="lo"] { justify-content: flex-start; }
+    .o-h .d-in[data-at="hi"] { justify-content: flex-end; }
+    .o-h .d-out { justify-content: center; }
+    .o-h .ht-start .d-out { bottom: 100%; margin-bottom: ${reach}; }
+    .o-h .ht-end .d-out { top: 100%; margin-top: ${reach}; }
+    .o-v .d-text { top: ${from}; height: ${along}; padding: ${end} 0; align-items: center; }
+    .o-v .d-in { left: 0; right: 0; justify-content: center; }
+    .o-v .d-in[data-at="lo"] { align-items: flex-start; }
+    .o-v .d-in[data-at="hi"] { align-items: flex-end; }
+    .o-v .d-out { max-width: ${textWidth}; }
+    .o-v .ht-end .d-out { left: 100%; margin-left: ${reach}; justify-content: flex-start; }
+    .o-v .ht-start .d-out { right: 100%; margin-right: ${reach}; justify-content: flex-end; }
+    .d-hit { position: absolute; cursor: pointer; background: transparent; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    .d-hit:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
+    .o-h .d-hit { top: 0; bottom: 0; left: ${from}; width: ${along}; }
+    .o-v .d-hit { left: 0; right: 0; top: ${from}; height: ${along}; }
+    .root.dbl.o-h .bar-text { inset: 0 auto 0 calc(var(--slabton-d-zp, 0.5) * 100%); transform: translateX(-50%); padding: 0 ${end}; max-width: 50%; }
+    .root.dbl.o-v .bar-text { inset: calc(var(--slabton-d-zp, 0.5) * 100%) 0 auto 0; transform: translateY(-50%); padding: ${end} 0; max-height: 50%; }`;
+}
+
+/**
  * Touch target of a handle text outside the bar that has an action (`.h-hit`, an invisible copy of the text with the classes of the text):
  * it takes the place, side and centering of the text from the rules above (same anchor to the bar) and grows to `TEXT_HIT_MIN_PX` in both
  * directions, away from the bar on the cross axis (the anchor stays at the bar side) and symmetric along it. So the visible text and the
@@ -1005,6 +1072,7 @@ export function buildCss() {
     .h-icon { --mdc-icon-size: calc(var(--slabton-hc) * 0.55); }
     .h-text { padding: 0 min(4px, calc(var(--slabton-hw) / 10)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     ${handleTextOutsideCss()}
+    ${doubleCss()}
     ${dialCss()}
     .handle:focus-visible, .sw:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 

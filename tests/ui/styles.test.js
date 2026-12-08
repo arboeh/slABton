@@ -1476,3 +1476,37 @@ describe("touch target of the handle text outside the bar (.h-hit)", () => {
     expect(css).toContain(".o-h .stage.ht-start { padding-top:");
   });
 });
+
+describe("double bar css", () => {
+  const css = buildCss();
+
+  it("spans each fill by its lo/hi and rounds only its outer end, the zero end stays straight", () => {
+    expect(css).toContain(".d-fill");
+    expect(css).toContain("--slabton-d-lo");
+    expect(css).toContain("--slabton-d-hi");
+    expect(css).not.toMatch(/\.d-fill \{[^}]*clip-path/);
+    expect(css).toMatch(/\.o-h \.d-fill\[data-at="lo"\] \{ border-radius: [^;]* 0 0 [^;]*; \}/);
+    expect(css).toMatch(/\.o-h \.d-fill\[data-at="hi"\] \{ border-radius: 0 /);
+    expect(css).toMatch(/\.o-v \.d-fill\[data-at="lo"\]/);
+  });
+
+  it("tints each half of the track with the color of its side for bar_track_from_fill", () => {
+    expect(css).toMatch(/\.root\.dbl\.track-fill\.o-h \.bar \{ background: linear-gradient\(to right,/);
+    expect(css).toMatch(/\.root\.dbl\.track-fill\.o-v \.bar \{ background: linear-gradient\(to bottom,/);
+    expect(css).toContain("--slabton-d-cl");
+    expect(css).toContain("--slabton-d-ch");
+  });
+
+  it("places the zero mark and the middle bar text at the zero point", () => {
+    expect(css).toContain(".d-zero");
+    expect(css).toContain("--slabton-d-zp");
+    expect(css).toContain(".root.dbl.o-h .bar-text");
+  });
+
+  it("has outside and inside text, a touch target per side and an ellipsis", () => {
+    expect(css).toContain(".d-text.d-out");
+    expect(css).toContain(".d-text.d-in");
+    expect(css).toContain(".d-hit");
+    expect(css).toContain("text-overflow: ellipsis");
+  });
+});

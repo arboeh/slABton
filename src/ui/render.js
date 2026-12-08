@@ -6,7 +6,7 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_SIZE_VAR, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
+import { CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, DOUBLE_SIDES, HANDLE_TEXT_SIZE_VAR, MODE, READ_ONLY_MODES, TARGET_CENTER, UNAVAILABLE_ICON } from "../core/constants.js";
 import { axisFraction, escapeHtml, splitUnit, stripUnitMarks } from "../core/util.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
@@ -241,6 +241,7 @@ export const handleTextHasHit = (config) => handleTextOutside(config) && Boolean
  * vertical bar's right side, unless scale ticks, scale labels or the target mark outside already use it, then the other side.
  */
 export function handleTextSide(config) {
+  if (config.double) return config.double.text_side;
   const preferred = config.orientation === "horizontal" ? "start" : "end";
   const taken = new Set();
   if (ticksOutside(config) || labelsOutside(config)) taken.add(outsideSide(config));
@@ -279,6 +280,7 @@ export function rootClasses(config) {
   // Nothing of the handle shows (no shape, no text or icon): the centered bar text has nothing to dodge.
   if (config.handle_shape === HANDLE_NONE && config.handle_content === "none") classes.push("no-handle");
   if (config.bar_segments) classes.push("seg-on");
+  if (config.double) classes.push("dbl");
   classes.push(...barTextClasses(config));
   return classes.join(" ");
 }
@@ -317,6 +319,30 @@ function setUnitText(el, text, wrap = false) {
   const run = doc.createElement("span");
   run.append(...nodes);
   el.replaceChildren(run);
+}
+
+const DOUBLE_KEYS = DOUBLE_SIDES;
+const DOUBLE_SIDE_CLASS = { start: "d-s", end: "d-e" };
+
+/** Color of a side without its own (the default of its `.d-fill` rule), for the track of `bar_track_from_fill`. */
+const DOUBLE_DEFAULT_COLOR = { start: "var(--slabton-fill-color, var(--primary-color, #03a9f4))", end: "var(--accent-color, #ff9800)" };
+/** `double:` the two bars of the fill layer (they replace the single fill). */
+/** `double:` the two bars of the fill layer (they replace the single fill). */
+const doubleFillsHtml = () => DOUBLE_KEYS.map((key) => `<div class="d-fill ${DOUBLE_SIDE_CLASS[key]}"></div>`).join("");
+
+/** `double:` the zero mark, the value text of each side (in the bar or beside it) and its touch target. */
+function doubleMarksHtml(config) {
+  const place = config.double.text_position === "outside" ? "d-out" : "d-in";
+  const texts = DOUBLE_KEYS.map((key) => `<span class="d-text ${place} ${DOUBLE_SIDE_CLASS[key]}" hidden></span>`).join("");
+  const hits = DOUBLE_KEYS.map((key) => `<span class="d-hit ${DOUBLE_SIDE_CLASS[key]}" role="button" tabindex="0"></span>`).join("");
+  return `<div class="d-zero" aria-hidden="true"></div>${texts}${hits}`;
+}
+
+/** Element references of the `double:` layers, or null without the option. */
+function doubleRefs(q, config) {
+  if (!config.double) return null;
+  const pick = (kind) => Object.fromEntries(DOUBLE_KEYS.map((key) => [key, q(`.${kind}.${DOUBLE_SIDE_CLASS[key]}`)]));
+  return { fills: pick("d-fill"), texts: pick("d-text"), hits: pick("d-hit") };
 }
 
 /** Build the card DOM inside `shadow` and return element references. */
@@ -363,7 +389,7 @@ export function renderCard(shadow, config, css) {
           ${horizontal ? "" : info}
           ${outsideBefore}
           <div class="bar">
-            <div class="fill-clip"><div class="fill"></div></div>
+            <div class="fill-clip">${config.double ? doubleFillsHtml() : '<div class="fill"></div>'}</div>
             ${segmentsHtml(config)}
             ${scaleHtml(config)}
             ${targetHtml(config)}
@@ -378,6 +404,7 @@ export function renderCard(shadow, config, css) {
               </div>
               ${followText}
             </div></div>
+            ${config.double ? doubleMarksHtml(config) : ""}
           </div>
           ${outsideAfter}
         </div>
@@ -417,6 +444,7 @@ export function renderCard(shadow, config, css) {
     dial: dialRefs(q, config),
     barText: q(".bar-text"),
     target: q(".tgt-mark"),
+    double: doubleRefs(q, config),
     info: q(".info"),
     boundLabels,
     switches,
@@ -607,6 +635,48 @@ function updateTarget(refs, config, view) {
   mark.style.setProperty("--slabton-tgt-e", String(Math.round(edge * TICK_PRECISION) / TICK_PRECISION));
 }
 
+/** Number rounded to four decimals for a CSS variable (far below a pixel on any bar). */
+const cssFraction = (n) => String(Math.round(n * TICK_PRECISION) / TICK_PRECISION);
+
+/**
+ * `double:` places both bars, the zero mark, the value texts and the touch targets from the view's geometry (physical fractions
+ * from the left / top edge, see `doubleGeometry`) and gives each side its color and text color (thresholds). A side without a
+ * color keeps the default of its CSS rule.
+ */
+function updateDouble(refs, config, view) {
+  const parts = refs.double;
+  if (!parts || !view.double) return;
+  const { sides, geometry } = view.double;
+  refs.root.style.setProperty("--slabton-d-zp", cssFraction(geometry.zero));
+  DOUBLE_KEYS.forEach((key, index) => {
+    const side = sides[index];
+    const place = geometry[key];
+    const fill = parts.fills[key];
+    fill.style.setProperty("--slabton-d-lo", cssFraction(place.lo));
+    fill.style.setProperty("--slabton-d-hi", cssFraction(place.hi));
+    setOrRemoveVar(fill, "--slabton-d-c", side.color);
+    fill.dataset.at = place.edge;
+    refs.root.style.setProperty(place.edge === "lo" ? "--slabton-d-cl" : "--slabton-d-ch", side.color ?? DOUBLE_DEFAULT_COLOR[key]);
+    const text = parts.texts[key];
+    for (const el of [text, parts.hits[key]]) {
+      el.style.setProperty("--slabton-d-from", cssFraction(place.from));
+      el.style.setProperty("--slabton-d-to", cssFraction(place.to));
+    }
+    text.dataset.at = place.edge;
+    text.style.setProperty("--slabton-d-f", cssFraction(place.scale));
+    setOrRemoveVar(text, "--slabton-d-tc", side.textColor);
+    text.hidden = stripUnitMarks(side.label) === "";
+    setUnitText(text, side.label, true);
+    parts.hits[key].setAttribute("aria-label", [side.name, stripUnitMarks(side.text)].filter(Boolean).join(": "));
+  });
+}
+
+/** Set a CSS variable on `el`, or remove it for an empty value. */
+function setOrRemoveVar(el, name, value) {
+  if (value) el.style.setProperty(name, value);
+  else el.style.removeProperty(name);
+}
+
 /** Scale labels that show the range of the bar entity: text only, written when it changed. */
 function updateBoundLabels(refs, view) {
   if (!refs.boundLabels?.length || !view.scaleLabels) return;
@@ -687,6 +757,7 @@ export function updateView(refs, config, view, options = {}) {
 
   updateBoundLabels(refs, view);
   updateTarget(refs, config, view);
+  updateDouble(refs, config, view);
   setRole(handle, config, view);
 
   // Timer and clock text changes every second; only the icon (state) change replays an animation.

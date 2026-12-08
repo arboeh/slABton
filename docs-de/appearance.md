@@ -491,6 +491,53 @@ thresholds:
 - Der Anteil ist 20 % (Konstante `TRACK_FROM_FILL_PERCENT` im Code, keine Option). Ohne Unterstützung von `color-mix` bleibt die Spur wie sie ist.
 - Visueller Editor: Schalter „Hintergrund der Bar aus der Füllfarbe“ neben „Ganze Bar in der Zustandsfarbe“. Er ist ausgeblendet, solange eine eigene Bar-Farbe gesetzt ist.
 
+## Doppelte Bar
+
+`double:` zeigt zwei Entities als zwei Balken auf einer Bar. Sie treffen sich an einem verschiebbaren Nullpunkt. Nur Anzeige: kein Griff, kein Ziehen. Nur im Modus `value`.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.session_cost
+mode: value
+bar_text: "- 0 -"
+double:
+  zero: 40
+  start:
+    entity: sensor.session_cost
+    name: Kosten
+    min: 0
+    max: 10
+    unit: "€"
+    decimals: 2
+    color: green
+  end:
+    entity: sensor.session_energy
+    name: Energie
+    min: 0
+    max: 50
+    unit: "kWh"
+    color: purple
+```
+
+- `zero`: der Nullpunkt in Prozent der Bar, 1 bis 99, Standard 50. Die Seite `start` wächst von dort zum Anfang der Bar (links, vertikal unten), die Seite `end` zum Ende. Mit `zero: 30` hat die Start-Seite 30 % der Bar, die End-Seite 70 %. `direction: rtl` spiegelt die Bar.
+- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert.
+- `thresholds` je Seite funktionieren wie [Schwellenfarben](#schwellenfarben) (`from`, `color`, `text_color`). Die `thresholds` der Karte werden mit `double` ignoriert.
+- Ein nicht lesbarer Wert ergibt eine leere Bar und den Text "–".
+- Ecken: die äußeren, freien Enden der Balken übernehmen die Ecken der Bar, die Enden am Nullpunkt sind gerade. Ein dünner Strich markiert den Nullpunkt.
+- Klick: Ein Tipp auf eine Seite führt ihre `tap_action` aus. Standard: more-info der Entity dieser Seite.
+
+### Text der Seiten
+
+- `text_position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite.
+- `text_side`: `start` (Standard) oder `end`. Horizontal: über (`start`) oder unter (`end`) der Bar. Vertikal: links (`start`) oder rechts (`end`).
+- `text` einer Seite: Vorlage mit `{name}` und `{value}` (Wert mit Einheit). Standard: der Wert mit Einheit.
+- `text_scale`: Der längere Balken behält die volle Schriftgröße, ein kürzerer bekommt eine Größe im Verhältnis zu seiner Länge, bis herunter zu `text_scale` Prozent der vollen Größe. 10 bis 100, Standard 50. `100` gibt beiden Texten dieselbe Größe.
+- `bar_text` der Karte steht am Nullpunkt, nicht in der Mitte der Bar.
+- Kurze Seiten: Bei `zero` nahe 1 oder 99 wird der Text `inside` auf der kurzen Seite abgeschnitten. Dort `text_position: outside` nutzen.
+- `bar_track_from_fill: true` funktioniert: Jede Hälfte des Tracks nimmt die Farbe ihrer Seite.
+
+Mit `double` nicht unterstützt (mit Warnung ignoriert): Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. Der Griff ist ohne Form erzwungen.
+
 ## Header
 
 `header_position` (`top`, `bottom`, `none`) und `header_icon_position` (`left`, `right`, `none`) und `header_align` (`start`, `center`, `end`) platzieren den Header. `text.header` setzt Größe, Farbe und Icon-Farbe (siehe [Textdarstellung](#textdarstellung)).

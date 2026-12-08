@@ -120,6 +120,17 @@ Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance
 - `--slabton-handle-text-size`: `normalizeStyles` hängt an eine Zahl ohne Einheit `px` an. Wurzelklasse `ht-size` (setzt `render.js` nur, wenn `styles:` die Variable enthält): `handleTextSizeCss` (`src/ui/styles.js`) hebt die 45-%-Kappe auf und verankert bei `handle_shape: none` `.content` über `--slabton-e` am Griff-Kasten, mit `TEXT_END_GAP_PX` (12) abzüglich des Griff-Kasten-Abstands `--slabton-pad` zum Bar-Ende. Eine card-mod-Variable hebt die Kappe, bekommt aber keine Klasse, also keine Verankerung.
 - Tests: `tests/core/config.test.js`, `tests/core/modes/value.test.js`, `tests/ui/card.test.js`, `tests/ui/styles.test.js`, `tests/ui/render.test.js`, `tests/ui/editor.test.js`.
 
+## Doppelte Bar
+
+Details zur [Doppelten Bar](appearance.md#doppelte-bar):
+
+- `double`-Schlüssel: `zero`, `text_position`, `text_side`, `text_scale`, `start`, `end`. Unbekannte Schlüssel werden mit Warnung ignoriert. Eine Seite kennt `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action`, `double_tap_action`.
+- `double.zero`: Zahl 1 bis 99, Standard 50. `double.text_scale`: Zahl 10 bis 100, Standard 50. `text_position`: `inside` oder `outside`, `text_side`: `start` oder `end`. Alles andere warnt und nimmt den Standard.
+- Eine Seite braucht eine `entity`; `max` muss über `min` liegen (sonst gilt der Bereich 0 bis 100, mit Warnung); `attribute` muss ein einfacher Attributname sein (sonst Konfigurationsfehler).
+- Nur in `mode: value`; andere Modi ignorieren `double` mit Warnung. Mit `double` werden die Optionen der einfachen Bar (Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`, `thresholds` der Karte) mit Warnung ignoriert.
+- Die Karte beobachtet beide Seiten-Entities: Eine Änderung einer der beiden zeichnet die Bar neu.
+- Code: `src/core/double.js` (`normalizeDouble`, `measureSide`, `doubleGeometry`), Markup in `src/ui/render.js` (`.d-fill`, `.d-zero`, `.d-text`, `.d-hit`), Regeln in `doubleCss` (`src/ui/styles.js`).
+
 ## Entwicklung
 
 ```bash
