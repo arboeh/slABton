@@ -565,6 +565,9 @@ function textDodgeCss() {
     }`;
 }
 
+/** Radius of the fill inside the bar border: the bar's radius less the border (the radius of `.fill-clip`, the double fills and the rounded value end). */
+const FILL_RADIUS = "calc(var(--slabton-bar-radius) - var(--slabton-border-width))";
+
 /** Where along the bar (0..1 of the value) the centre of the bar text lies: the default middle, near the low-value or the high-value end. */
 const TEXT_EDGE_LOW = 0.1;
 const TEXT_EDGE_HIGH = 0.9;
@@ -648,28 +651,29 @@ function handleTextOutsideCss() {
  * With `bar_track_from_fill` each half of the track takes the color of its side (`--slabton-d-cl` left / top half, `--slabton-d-ch` the other). `.d-zero` marks the zero point (`--slabton-d-zp`). `.d-text` is the
  * value text of a side, over its half of the bar (`--slabton-d-from` .. `--slabton-d-to`): `.d-in` in the bar at its outer end,
  * `.d-out` beside the bar on the side of the stage class `ht-start` / `ht-end` (room: see handleTextOutsideCss). Its size is the
- * bar text size times `--slabton-d-f` (the shorter bar's text is smaller), its color the threshold's `text_color` (`--slabton-d-tc`)
+ * bar text size, its color the threshold's `text_color` (`--slabton-d-tc`)
  * unless an explicit text color is set. `.d-hit` is the touch target of a side. The centered `bar_text` stands on the zero point.
  */
 function doubleCss() {
   const end = `${TEXT_END_GAP_PX}px`;
+  const pad = `${TEXT_EDGE_PAD_PX}px`;
   const size = `var(--slabton-handle-label-size, var(--slabton-bar-text-size, ${DEFAULT_BAR_TEXT_SIZE}px))`;
   const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${OUTSIDE_TEXT_GAP_PX}px)`;
   const textWidth = `calc(${size} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
   const along = "calc((var(--slabton-d-to, 1) - var(--slabton-d-from, 0)) * 100%)";
   const from = "calc(var(--slabton-d-from, 0) * 100%)";
   const base = "var(--slabton-text-color, var(--primary-text-color, #212121))";
-  const round = "calc(var(--slabton-bar-radius) - var(--slabton-border-width))";
+  const round = FILL_RADIUS;
   const mix = (color) => `color-mix(in srgb, ${color} ${TRACK_FROM_FILL_PERCENT}%, var(--card-background-color, #fff))`;
   return `
     .d-fill { position: absolute; background: var(--slabton-d-c, var(--slabton-fill-color, var(--primary-color, #03a9f4))); opacity: var(--slabton-fill-opacity, 1); }
     .d-fill.d-e { background: var(--slabton-d-c, var(--accent-color, #ff9800)); }
     .o-h .d-fill { top: 0; bottom: 0; left: calc(var(--slabton-d-lo, 0) * 100%); right: calc((1 - var(--slabton-d-hi, 0)) * 100%); }
     .o-v .d-fill { left: 0; right: 0; top: calc(var(--slabton-d-lo, 0) * 100%); bottom: calc((1 - var(--slabton-d-hi, 0)) * 100%); }
-    .o-h .d-fill[data-at="lo"] { border-radius: ${round} 0 0 ${round}; }
-    .o-h .d-fill[data-at="hi"] { border-radius: 0 ${round} ${round} 0; }
-    .o-v .d-fill[data-at="lo"] { border-radius: ${round} ${round} 0 0; }
-    .o-v .d-fill[data-at="hi"] { border-radius: 0 0 ${round} ${round}; }
+    .root.fill-round.o-h .d-fill[data-at="lo"] { border-radius: ${round} 0 0 ${round}; }
+    .root.fill-round.o-h .d-fill[data-at="hi"] { border-radius: 0 ${round} ${round} 0; }
+    .root.fill-round.o-v .d-fill[data-at="lo"] { border-radius: ${round} ${round} 0 0; }
+    .root.fill-round.o-v .d-fill[data-at="hi"] { border-radius: 0 0 ${round} ${round}; }
     .anim-slide .d-fill, .anim-shimmer .d-fill { transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), right 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), bottom 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
     @supports (background: color-mix(in srgb, red, blue)) {
       .root.dbl.track-fill.o-h .bar { background: linear-gradient(to right, ${mix("var(--slabton-d-cl)")} calc(var(--slabton-d-zp, 0.5) * 100%), ${mix("var(--slabton-d-ch)")} 0); }
@@ -680,7 +684,7 @@ function doubleCss() {
     .o-v .d-zero { left: 0; right: 0; height: 2px; margin-top: -1px; top: calc(var(--slabton-d-zp, 0.5) * 100%); }
     .d-text {
       position: absolute; box-sizing: border-box; display: flex; line-height: 1; white-space: nowrap; overflow: hidden;
-      pointer-events: none; font-weight: 600; font-size: calc(${size} * var(--slabton-d-f, 1));
+      pointer-events: none; font-weight: 600; font-size: ${size};
     }
     .d-text[hidden] { display: none; }
     .d-text > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -688,15 +692,20 @@ function doubleCss() {
     .d-text.d-out { color: var(--slabton-handle-label-color, var(--slabton-d-tc, ${base})); }
     .o-h .d-text { left: ${from}; width: ${along}; padding: 0 ${end}; align-items: center; }
     .o-h .d-in { top: 0; bottom: 0; }
-    .o-h .d-in[data-at="lo"] { justify-content: flex-start; }
-    .o-h .d-in[data-at="hi"] { justify-content: flex-end; }
-    .o-h .d-out { justify-content: center; }
+    .o-h .d-text[data-ax="start"] { justify-content: flex-start; }
+    .o-h .d-text[data-ax="center"] { justify-content: center; }
+    .o-h .d-text[data-ax="end"] { justify-content: flex-end; }
+    .o-h .d-in[data-cx="start"] { align-items: flex-start; padding-block: ${pad}; }
+    .o-h .d-in[data-cx="end"] { align-items: flex-end; padding-block: ${pad}; }
     .o-h .ht-start .d-out { bottom: 100%; margin-bottom: ${reach}; }
     .o-h .ht-end .d-out { top: 100%; margin-top: ${reach}; }
     .o-v .d-text { top: ${from}; height: ${along}; padding: ${end} 0; align-items: center; }
     .o-v .d-in { left: 0; right: 0; justify-content: center; }
-    .o-v .d-in[data-at="lo"] { align-items: flex-start; }
-    .o-v .d-in[data-at="hi"] { align-items: flex-end; }
+    .o-v .d-text[data-ax="start"] { align-items: flex-start; }
+    .o-v .d-text[data-ax="center"] { align-items: center; }
+    .o-v .d-text[data-ax="end"] { align-items: flex-end; }
+    .o-v .d-in[data-cx="start"] { justify-content: flex-start; padding-left: ${pad}; }
+    .o-v .d-in[data-cx="end"] { justify-content: flex-end; padding-right: ${pad}; }
     .o-v .d-out { max-width: ${textWidth}; }
     .o-v .ht-end .d-out { left: 100%; margin-left: ${reach}; justify-content: flex-start; }
     .o-v .ht-start .d-out { right: 100%; margin-right: ${reach}; justify-content: flex-end; }
@@ -988,6 +997,12 @@ export function buildCss() {
     .root.org.o-h.rev .fill { clip-path: inset(0 var(--slabton-lo) 0 calc(100% - var(--slabton-hi))); }
     .root.org.o-v:not(.rev) .fill { clip-path: inset(calc(100% - var(--slabton-hi)) 0 var(--slabton-lo) 0); }
     .root.org.o-v.rev .fill { clip-path: inset(var(--slabton-lo) 0 calc(100% - var(--slabton-hi)) 0); }
+    /* bar_fill_rounded (root class fill-round): the value end of the fill is round like the bar (the corners at the bar's ends already are,
+       through .fill-clip). Not with bar.origin (its origin end stays straight), segments or stickshift. */
+    .root.fill-round:not(.org).o-h:not(.rev) .fill { clip-path: inset(0 calc(100% - var(--slabton-ext)) 0 0 round ${FILL_RADIUS}); }
+    .root.fill-round:not(.org).o-h.rev .fill { clip-path: inset(0 0 0 calc(100% - var(--slabton-ext)) round ${FILL_RADIUS}); }
+    .root.fill-round:not(.org).o-v:not(.rev) .fill { clip-path: inset(calc(100% - var(--slabton-ext)) 0 0 0 round ${FILL_RADIUS}); }
+    .root.fill-round:not(.org).o-v.rev .fill { clip-path: inset(0 0 calc(100% - var(--slabton-ext)) 0 round ${FILL_RADIUS}); }
 
     /* Text in the bar (bar_text) and the timer's extra info; plain text only. */
     .bar-text, .info {

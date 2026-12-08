@@ -35,16 +35,23 @@ describe("double: config", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.zero/));
   });
 
-  it("reads text_scale in percent, default 50", () => {
-    expect(doubleOf(both()).text_scale).toBe(0.5);
-    expect(doubleOf(both({ block: { text_scale: 20 } })).text_scale).toBe(0.2);
-    expect(doubleOf(both({ block: { text_scale: 100 } })).text_scale).toBe(1);
+  it("reads text_align and text_valign, default auto", () => {
+    expect(doubleOf(both()).text_align).toBe("auto");
+    expect(doubleOf(both()).text_valign).toBe("auto");
+    const double = doubleOf(both({ block: { text_align: "end", text_valign: "start" } }));
+    expect(double.text_align).toBe("end");
+    expect(double.text_valign).toBe("start");
   });
 
-  it.each([0, 5, 101, "x"])("falls back to 50 for text_scale %s with a warning", (text_scale) => {
+  it("rejects an unknown text_align", () => {
+    expect(() => normalizeConfig(base(both({ block: { text_align: "middle" } })))).toThrow(/text_align/);
+  });
+
+  it("ignores text_scale (removed) with a warning and no text_scale in the result", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(doubleOf(both({ block: { text_scale } })).text_scale).toBe(0.5);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.text_scale/));
+    const double = doubleOf(both({ block: { text_scale: 20 } }));
+    expect(double.text_scale).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.text_scale is not a known option/));
   });
 
   it("reads the side options", () => {
@@ -182,26 +189,5 @@ describe("double: doubleGeometry", () => {
     expect(g.start.edge).toBe("hi");
     expect(g.end.edge).toBe("lo");
     expect(g.zero).toBeCloseTo(0.5);
-  });
-
-  it("scales the text with the length, the longest bar keeps full size", () => {
-    const g = doubleGeometry(0.5, 1, 0.2, true, false);
-    expect(g.start.scale).toBe(1);
-    expect(g.end.scale).toBeGreaterThanOrEqual(0.5);
-    expect(g.end.scale).toBeLessThan(1);
-  });
-
-  it("takes the smallest size from the minimum scale, in proportion to the length", () => {
-    const g = doubleGeometry(0.5, 1, 0.5, true, false, 0.2);
-    expect(g.start.scale).toBe(1);
-    expect(g.end.scale).toBeCloseTo(0.2 + 0.8 * (0.25 / 0.5));
-    expect(doubleGeometry(0.5, 1, 0, true, false, 0.2).end.scale).toBeCloseTo(0.2);
-    expect(doubleGeometry(0.5, 1, 0.1, true, false, 1).end.scale).toBe(1);
-  });
-
-  it("gives full size when both bars are empty", () => {
-    const g = doubleGeometry(0.5, 0, 0, true, false);
-    expect(g.start.scale).toBe(1);
-    expect(g.end.scale).toBe(1);
   });
 });

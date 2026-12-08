@@ -74,6 +74,7 @@ Optionen ein:
 | `handle_content` | `icon` (`text` bei `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
 | `handle_text_position` | `inside` | `inside` (im Griff), `outside` (neben der Bar, folgt dem Griff), `outside-fixed` (neben der Bar an fester Stelle). Braucht `handle_content` `text` oder `position` und keine analoge Uhr, sonst ignoriert mit Warnung, siehe [Textplatzierung](appearance.md#textplatzierung) |
 | `handle_text_align` | `end` | `start`, `center`, `end`: Platz des Textes bei `outside-fixed` (Bildschirmseiten wie `bar_text_align`) |
+| `handle_text_side` | `auto` | `auto`, `start` (oben / links), `end` (unten / rechts): Seite der Bar für einen Griff-Text außen; `auto` behält die automatische Wahl. Nur mit `handle_text_position` `outside` oder `outside-fixed` |
 | `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | keine | HA-Aktionen wie `tap_action` für den Griff-Text; nicht gesetzt heißt keine Aktion. Nur mit `handle_text_position` `outside` oder `outside-fixed`, sonst mit Warnung ignoriert. Tippfläche mindestens 44 x 44 px, siehe [Aktionen auf dem Griff-Text](appearance.md#aktionen-auf-dem-griff-text) |
 | `border_width` | 0 | Rand der Bar in px |
 | `border_radius` | automatisch | Eckenradius der Bar in px |
@@ -81,6 +82,7 @@ Optionen ein:
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | Theme | CSS-Farben |
 | `bar_state_color` | `false` | `true` färbt die ganze Bar in der Farbe des aktuellen Zustands (`states[].color`), siehe [Zustandsfarbe](appearance.md#zustandsfarbe) |
+| `bar_fill_rounded` | `false` | `true` rundet das Wert-Ende der Füllung wie die Bar; nicht mit `bar.origin`, `bar.segments`, `stickshift`, siehe [Runde Füllung](appearance.md#runde-fullung) |
 | `bar_track_from_fill` | `false` | `true` gibt der Spur einen Anteil der aktiven Farbe; wird mit `bar_color`, `styles` `bar-color` oder `bar_state_color` mit Warnung ignoriert, siehe [Spur aus der Füllfarbe](appearance.md#spur-aus-der-fullfarbe) |
 | `thresholds` | keiner | Liste aus `{ from, color, text_color }`: Bar-Farbe und Textfarbe nach Wertbereich (Modus `value` oder `bar.entity`, nicht mit `stickshift`), siehe [Schwellenfarben](appearance.md#schwellenfarben) |
 | `styles` | keine | Map mit CSS-Variablen, siehe [Styling](appearance.md#styling) |

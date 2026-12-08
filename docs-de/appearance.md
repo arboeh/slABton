@@ -280,7 +280,7 @@ handle_text_align: start
 - Die Timer-Info (`.info`) teilt sich den Rand der Bar mit dem Bar-Text: sie hat Vorrang, der Bar-Text weicht nicht aus (wie bisher).
 - **Mittiger Text weicht dem Griff aus:** Mit `center` (Standard) steht der Text nicht unter dem Griff. Er rückt auf den längeren freien Teil der Bar, die Seite, die vom Griff abgewandt ist, Die Seite wechselt in der Mitte: Liegt der Griff in einer Hälfte, steht der Text in der anderen; genau in der Mitte rechts bzw. unten. Ist der Text länger als der freie Teil, wird er mit Auslassungszeichen gekürzt. Senkrechte Bars genauso, oben und unten. Eine Karte ohne sichtbaren Griff (`handle_shape: none` mit `handle_content: none`) verschiebt den Text nicht.
 
-**Griff-Text** (`handle_text_position`, `handle_text_align`):
+**Griff-Text** (`handle_text_position`, `handle_text_align`, `handle_text_side`):
 
 | Wert von `handle_text_position` | Wo der Griff-Text steht |
 | --- | --- |
@@ -290,10 +290,11 @@ handle_text_align: start
 
 - `outside` und `outside-fixed` brauchen `handle_content: text` oder `position` und keine analoge Uhr (das Zifferblatt ersetzt den Text). Sonst wird die Option mit Konsolenwarnung ignoriert, und der Text bleibt im Griff.
 - Die Seite wechselt auf die andere, wenn Skalen-Striche, Skalen-Beschriftungen oder die Ziel-Markierung die erste Seite belegen. Sind beide Seiten belegt, überlappen die Beschriftungen; das ist noch nicht gelöst.
+- `handle_text_side` (`auto`, `start`, `end`; Standard `auto`) wählt die Seite selbst: `start` ist oben (horizontal) bzw. links (vertikal), `end` unten bzw. rechts. Die Wahl gilt vor dem automatischen Wechsel, auch wenn Skalen-Striche, Beschriftungen oder die Ziel-Markierung auf dieser Seite stehen. `auto` behält das Verhalten oben. Nur mit `outside` und `outside-fixed`; mit `inside` wird sie mit Konsolenwarnung ignoriert. Nicht für `double` (dort gilt `double.text_side`).
 - Das Griff-Icon ist leer, wenn der Text außen steht; der Griff ist dann nur die Bedienfläche.
 - Schrift und Farbe: `text.handle_label` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
-- Ungültige Werte der drei Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
-- Visueller Editor: Die Felder erscheinen mit `bar_text` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`handle_text_position`; `handle_text_align` nur bei `outside-fixed`).
+- Ungültige Werte der Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
+- Visueller Editor: Die Felder erscheinen mit `bar_text` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`handle_text_position`; `handle_text_align` nur bei `outside-fixed`; `handle_text_side` bei beiden Außen-Werten).
 
 ### Aktionen auf dem Griff-Text
 
@@ -491,6 +492,15 @@ thresholds:
 - Der Anteil ist 20 % (Konstante `TRACK_FROM_FILL_PERCENT` im Code, keine Option). Ohne Unterstützung von `color-mix` bleibt die Spur wie sie ist.
 - Visueller Editor: Schalter „Hintergrund der Bar aus der Füllfarbe“ neben „Ganze Bar in der Zustandsfarbe“. Er ist ausgeblendet, solange eine eigene Bar-Farbe gesetzt ist.
 
+### Runde Füllung
+
+`bar_fill_rounded: true` rundet das Wert-Ende der Füllung wie die Ecken der Bar. Ohne die Option endet die Füllung gerade am Wert, wie bisher.
+
+- Standard `false`. Wirkt horizontal und vertikal, mit `direction: rtl`, mit `border_width` und `border_radius` (der Radius der Füllung ist der Bar-Radius abzüglich des Rands).
+- Mit `double` werden die äußeren Enden beider Balken rund; die Enden am Nullpunkt bleiben gerade.
+- Nicht mit `bar.origin` (das Ende am Ursprung bleibt gerade), `bar.segments` und `stickshift`; dort hat die Option keine Wirkung.
+- Visueller Editor: Schalter „Wert-Ende der Füllung wie die Bar abrunden“ im Abschnitt *Layout*.
+
 ## Doppelte Bar
 
 `double:` zeigt zwei Entities als zwei Balken auf einer Bar. Sie treffen sich an einem verschiebbaren Nullpunkt. Nur Anzeige: kein Griff, kein Ziehen. Nur im Modus `value`.
@@ -523,7 +533,7 @@ double:
 - Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert.
 - `thresholds` je Seite funktionieren wie [Schwellenfarben](#schwellenfarben) (`from`, `color`, `text_color`). Die `thresholds` der Karte werden mit `double` ignoriert.
 - Ein nicht lesbarer Wert ergibt eine leere Bar und den Text "–".
-- Ecken: die äußeren, freien Enden der Balken übernehmen die Ecken der Bar, die Enden am Nullpunkt sind gerade. Ein dünner Strich markiert den Nullpunkt.
+- Ecken: die äußeren, freien Enden der Balken sind standardmäßig gerade; mit `bar_fill_rounded: true` übernehmen sie die Ecken der Bar. Die Enden am Nullpunkt sind immer gerade. Ein dünner Strich markiert den Nullpunkt.
 - Klick: Ein Tipp auf eine Seite führt ihre `tap_action` aus. Standard: more-info der Entity dieser Seite.
 
 ### Text der Seiten
@@ -531,7 +541,8 @@ double:
 - `text_position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite.
 - `text_side`: `start` (Standard) oder `end`. Horizontal: über (`start`) oder unter (`end`) der Bar. Vertikal: links (`start`) oder rechts (`end`).
 - `text` einer Seite: Vorlage mit `{name}` und `{value}` (Wert mit Einheit). Standard: der Wert mit Einheit.
-- `text_scale`: Der längere Balken behält die volle Schriftgröße, ein kürzerer bekommt eine Größe im Verhältnis zu seiner Länge, bis herunter zu `text_scale` Prozent der vollen Größe. 10 bis 100, Standard 50. `100` gibt beiden Texten dieselbe Größe.
+- `text_align` und `text_valign` (`auto`, `start`, `center`, `end`; Standard `auto`) platzieren den Text wie `bar_text_align` und `bar_text_valign`, nach Bildschirmseiten: `text_align` links / rechts, `text_valign` oben / unten. Entlang der Bar bestimmen sie den Platz in der Hälfte der Seite, quer zur Bar (nur `inside`) den Abstand zum Rand. `auto`: `inside` steht am äußeren Ende seiner Hälfte, `outside` in der Mitte seiner Hälfte, quer immer mittig. Beide Seiten teilen sich die Werte.
+- Die Texte beider Seiten haben dieselbe Größe (die Bar-Textgröße). Die frühere Option `text_scale` gibt es nicht mehr; sie wird mit Konsolenwarnung ignoriert.
 - `bar_text` der Karte steht am Nullpunkt, nicht in der Mitte der Bar.
 - Kurze Seiten: Bei `zero` nahe 1 oder 99 wird der Text `inside` auf der kurzen Seite abgeschnitten. Dort `text_position: outside` nutzen.
 - `bar_track_from_fill: true` funktioniert: Jede Hälfte des Tracks nimmt die Farbe ihrer Seite.

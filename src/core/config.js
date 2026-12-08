@@ -8,8 +8,8 @@
 import {
   ACTION, ACTION_TYPES, ANIMATIONS, CLOCK_FACE_NUMBERS, CLOCK_FACE_OPTIONS, CLOCK_LABEL_STEP,
   CLOCK_SCALE_TICKS_12, CLOCK_SCALE_TICKS_24, COVER_DOMAIN, HANDLE_FLEX, COVER_POSITION_UNIT, DEFAULT_ANIMATION, DEFAULT_FACE_TICKS, DEFAULT_SCALE_LABEL_PLACEMENT,
-  DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_ACTION_KEYS,
-  HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
+  DEFAULT_CARD_FRAME, DEFAULT_HANDLE_TEXT_ALIGN, DEFAULT_HANDLE_TEXT_POSITION, DEFAULT_HANDLE_TEXT_SIDE, DEFAULT_TEXT_PLACEMENT, HANDLE_TEXT_ACTION_KEYS,
+  HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, TEXT_PLACEMENTS,
   DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
@@ -26,7 +26,7 @@ import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { clamp, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
 
-export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
+export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
 export const DIRECTIONS = ["ltr", "rtl"];
 /** Shapes of a stickshift point; the handle also knows "none" (no visible handle, only its text or icon). */
@@ -419,6 +419,7 @@ function normalizeLayout(raw, mode) {
       raw.handle_text_position, HANDLE_TEXT_POSITIONS, DEFAULT_HANDLE_TEXT_POSITION, "handle_text_position",
     ),
     handle_text_align: pickEnum(raw.handle_text_align, TEXT_PLACEMENTS, DEFAULT_HANDLE_TEXT_ALIGN, "handle_text_align"),
+    handle_text_side: pickEnum(raw.handle_text_side, HANDLE_TEXT_SIDES, DEFAULT_HANDLE_TEXT_SIDE, "handle_text_side"),
   };
 }
 
@@ -464,11 +465,20 @@ function normalizeLook(raw) {
     animation: pickEnum(raw.animation, ANIMATIONS, DEFAULTS.animation, "animation"),
     bar_state_color: raw.bar_state_color === true,
     bar_track_from_fill: normalizeTrackFromFill(raw),
+    bar_fill_rounded: normalizeFillRounded(raw.bar_fill_rounded),
     card_frame: normalizeCardFrame(raw.card_frame),
     styles: normalizeStyles(raw.styles),
   };
   for (const key of COLOR_KEYS) look[key] = safeCss(raw[key], null);
   return look;
+}
+
+/** `bar_fill_rounded`: the fill's value end is rounded like the bar (true), else straight (default); anything but a boolean warns and gives false. */
+function normalizeFillRounded(value) {
+  if (value == null || value === "" || value === false) return false;
+  if (value === true) return true;
+  warn("bar_fill_rounded must be true or false and was ignored");
+  return false;
 }
 
 /** `styles:` spellings of the bar color variable (`--slabton-bar-color`): an explicit bar color wins over `bar_track_from_fill`. */
@@ -1391,6 +1401,9 @@ export function normalizeConfig(rawConfig) {
 
   const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
   const handleTextPosition = double ? layout.handle_text_position : resolveHandleTextPosition(layout, clock);
+  if (!double && handleTextPosition === DEFAULT_HANDLE_TEXT_POSITION && layout.handle_text_side !== DEFAULT_HANDLE_TEXT_SIDE) {
+    warn('handle_text_side only works with handle_text_position "outside" or "outside-fixed" and was ignored');
+  }
   // `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",

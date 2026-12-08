@@ -123,8 +123,8 @@ Details of [Target marker](appearance.md#target-marker) and [Handle without shap
 
 Details of [Double bar](appearance.md#double-bar):
 
-- `double` keys: `zero`, `text_position`, `text_side`, `text_scale`, `start`, `end`. Unknown keys are ignored with a warning. A side takes `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action`, `double_tap_action`.
-- `double.zero`: number 1 to 99, default 50. `double.text_scale`: number 10 to 100, default 50. `text_position`: `inside` or `outside`, `text_side`: `start` or `end`. Anything else warns and takes the default.
+- `double` keys: `zero`, `text_position`, `text_side`, `text_align`, `text_valign`, `start`, `end`. Unknown keys are ignored with a warning. A side takes `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action`, `double_tap_action`.
+- `double.zero`: number 1 to 99, default 50. `text_position`: `inside` or `outside`, `text_side`: `start` or `end`, `text_align` and `text_valign`: `auto`, `start`, `center` or `end` (default `auto`). Anything else warns and takes the default. `text_scale` is removed and ignored with a warning; `doubleTextPlaces` (`src/ui/render.js`) turns the two placements into `data-ax` (along the bar) and `data-cx` (across) on each text.
 - A side needs an `entity`; `max` must be above `min` (else the range 0 to 100 is used, with a warning); `attribute` must be a plain attribute name (else a configuration error).
 - Only in `mode: value`; other modes ignore `double` with a warning. With `double`, the options of the single bar (scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`, `thresholds` of the card) are ignored with a warning.
 - The card observes both side entities: a change of either redraws the bar.

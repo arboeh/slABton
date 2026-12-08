@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { renderCard, rootClasses, segmentsActive, segmentsRange, updateSwitches, updateView, zoneOf } from "../../src/ui/render.js";
+import { doubleGeometry } from "../../src/core/double.js";
 import { buildCss } from "../../src/ui/styles.js";
 import * as stateMode from "../../src/core/modes/state.js";
 import * as lockMode from "../../src/core/modes/lock.js";
@@ -186,6 +187,33 @@ describe("bar text placement classes", () => {
     expect(rootClasses(normalizeConfig({ ...text, handle_shape: "none", handle_content: "none" }))).toMatch(/\bno-handle\b/);
     expect(rootClasses(normalizeConfig({ ...text, handle_shape: "none", handle_content: "icon" }))).not.toMatch(/\bno-handle\b/);
     expect(rootClasses(normalizeConfig({ ...text, handle_content: "none" }))).not.toMatch(/\bno-handle\b/);
+  });
+
+  it("also marks a card whose handle text stands outside the bar: nothing is left in the handle to dodge", () => {
+    const outside = { ...text, handle_shape: "none", handle_content: "text" };
+    for (const position of ["outside", "outside-fixed"]) {
+      expect(rootClasses(normalizeConfig({ ...outside, handle_text_position: position }))).toMatch(/\bno-handle\b/);
+    }
+    expect(rootClasses(normalizeConfig({ ...outside, handle_text_position: "inside" }))).not.toMatch(/\bno-handle\b/);
+    expect(rootClasses(normalizeConfig({ ...outside, handle_shape: "round", handle_text_position: "outside" }))).not.toMatch(/\bno-handle\b/);
+  });
+
+  it("puts the text outside on the side handle_text_side names, else on the usual one", () => {
+    const outside = { ...text, handle_content: "text", handle_text_position: "outside" };
+    const stage = (extra) => setup({ ...outside, ...extra }).shadow.querySelector(".stage").className;
+    expect(stage({})).toContain("ht-start");
+    expect(stage({ handle_text_side: "end" })).toContain("ht-end");
+    expect(stage({ orientation: "vertical" })).toContain("ht-end");
+    expect(stage({ orientation: "vertical", handle_text_side: "start" })).toContain("ht-start");
+    expect(stage({ handle_text_side: "auto" })).toContain("ht-start");
+  });
+
+  it("marks the root fill-round only for a plain fill (not segments or stickshift), the double bar included", () => {
+    const rounded = { ...text, bar_fill_rounded: true };
+    expect(rootClasses(normalizeConfig(rounded))).toMatch(/\bfill-round\b/);
+    expect(rootClasses(normalizeConfig(text))).not.toMatch(/\bfill-round\b/);
+    expect(rootClasses(normalizeConfig({ ...rounded, bar: { segments: 5 } }))).not.toMatch(/\bfill-round\b/);
+    expect(rootClasses(normalizeConfig({ ...rounded, stickshift: true }))).not.toMatch(/\bfill-round\b/);
   });
 
   it("adds one class per axis that is not centered", () => {
@@ -1732,5 +1760,21 @@ describe("double bar markup", () => {
     expect(shadow.querySelector(".fill")).toBeNull();
     expect(shadow.querySelector(".d-zero")).not.toBeNull();
     expect(refs.double).toBeTruthy();
+  });
+
+  it("places the texts by text_align / text_valign: auto = outer end inside, centered outside, across centered", () => {
+    const places = (extra, block = {}) => {
+      const { shadow, refs, config } = setup({ entity: "sensor.a", mode: "value", double: { ...double, ...block }, ...extra });
+      const sides = [0, 1].map(() => ({ label: "1", text: "1", name: "", color: null, textColor: null }));
+      const geometry = doubleGeometry(0.5, 0.5, 0.5, config.orientation === "horizontal", false);
+      updateView(refs, config, { pos: 0, fillPos: 0, text: "", positionText: "", icon: null, ariaNow: 0, double: { sides, geometry } });
+      return [...shadow.querySelectorAll(".d-text")].map((el) => [el.dataset.ax, el.dataset.cx]);
+    };
+    expect(places({}, { text_position: "inside" })).toEqual([["start", "center"], ["end", "center"]]);
+    expect(places({}, { text_position: "outside" })).toEqual([["center", "center"], ["center", "center"]]);
+    expect(places({}, { text_position: "inside", text_align: "center", text_valign: "end" })).toEqual([["center", "end"], ["center", "end"]]);
+    // Vertical: along the bar is text_valign, across it text_align; the start side sits at the bottom (edge hi).
+    expect(places({ orientation: "vertical" }, { text_position: "inside" })).toEqual([["end", "center"], ["start", "center"]]);
+    expect(places({ orientation: "vertical" }, { text_position: "inside", text_valign: "center", text_align: "start" })).toEqual([["center", "start"], ["center", "start"]]);
   });
 });

@@ -73,6 +73,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `handle_content` | `icon` (`text` in `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
 | `handle_text_position` | `inside` | `inside` (in the handle), `outside` (beside the bar, follows the handle), `outside-fixed` (beside the bar at a fixed place). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning, see [Text placement](appearance.md#text-placement) |
 | `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |
+| `handle_text_side` | `auto` | `auto`, `start` (above / left), `end` (below / right): side of the bar for a handle text outside; `auto` keeps the automatic choice. Only with `handle_text_position` `outside` or `outside-fixed` |
 | `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | none | HA actions like `tap_action` for the handle text; unset means no action. Only with `handle_text_position` `outside` or `outside-fixed`, else ignored with a warning. Touch area at least 44 x 44 px, see [Actions on the handle text](appearance.md#actions-on-the-handle-text) |
 | `border_width` | 0 | Bar border in px |
 | `border_radius` | auto | Bar corner radius in px |
@@ -80,6 +81,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `animation` | `slide` | `none`, `slide`, `fade`, `pulse`, `shimmer` |
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | theme | CSS colors |
 | `bar_state_color` | `false` | `true` colors the whole bar in the color of the current state (`states[].color`), see [State color](appearance.md#state-color) |
+| `bar_fill_rounded` | `false` | `true` rounds the value end of the fill like the bar; not with `bar.origin`, `bar.segments`, `stickshift`, see [Rounded fill](appearance.md#rounded-fill) |
 | `bar_track_from_fill` | `false` | `true` gives the track a share of the active color; ignored with `bar_color`, `styles` `bar-color` or `bar_state_color`, see [Track from the fill color](appearance.md#track-from-the-fill-color) |
 | `thresholds` | none | List of `{ from, color, text_color }`: bar color and text color by value range (value mode or `bar.entity`, not with `stickshift`), see [Threshold colors](appearance.md#threshold-colors) |
 | `styles` | none | Map of CSS variables, see [Styling](appearance.md#styling) |

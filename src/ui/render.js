@@ -237,11 +237,13 @@ export const handleTextFixed = (config) => config.handle_text_position === "outs
 export const handleTextHasHit = (config) => handleTextOutside(config) && Boolean(config.handle_text_actions);
 
 /**
- * Side of the bar (`start` = above / left, `end` = below / right) the handle text outside stands on: the horizontal bar's top, the
- * vertical bar's right side, unless scale ticks, scale labels or the target mark outside already use it, then the other side.
+ * Side of the bar (`start` = above / left, `end` = below / right) the handle text outside stands on: `handle_text_side` when it is set
+ * (`start` / `end`), else the horizontal bar's top, the vertical bar's right side, unless scale ticks, scale labels or the target mark
+ * outside already use it, then the other side.
  */
 export function handleTextSide(config) {
   if (config.double) return config.double.text_side;
+  if (config.handle_text_side === "start" || config.handle_text_side === "end") return config.handle_text_side;
   const preferred = config.orientation === "horizontal" ? "start" : "end";
   const taken = new Set();
   if (ticksOutside(config) || labelsOutside(config)) taken.add(outsideSide(config));
@@ -274,11 +276,13 @@ export function rootClasses(config) {
   if (config.allow_unavailable_actions) classes.push("allow-actions");
   if (config.bar_state_color) classes.push("bar-state");
   if (config.bar_track_from_fill) classes.push("track-fill");
+  // Rounded value end of the fill (the double bar's two fills too): not where the fill is not one bar (segments, stickshift).
+  if (config.bar_fill_rounded && !config.bar_segments && !config.stickshift) classes.push("fill-round");
   // A handle text size from `styles:` lets the text of a handle without a shape stand over the bar (see handleTextSizeCss).
   if (config.styles?.[HANDLE_TEXT_SIZE_VAR] != null) classes.push("ht-size");
   if (config.stickshift) classes.push("sx-on");
-  // Nothing of the handle shows (no shape, no text or icon): the centered bar text has nothing to dodge.
-  if (config.handle_shape === HANDLE_NONE && config.handle_content === "none") classes.push("no-handle");
+  // Nothing of the handle shows (no shape, and no text or icon in it: none, or the text stands outside the bar): the centered bar text has nothing to dodge.
+  if (config.handle_shape === HANDLE_NONE && (config.handle_content === "none" || handleTextOutside(config))) classes.push("no-handle");
   if (config.bar_segments) classes.push("seg-on");
   if (config.double) classes.push("dbl");
   classes.push(...barTextClasses(config));
@@ -639,6 +643,21 @@ function updateTarget(refs, config, view) {
 const cssFraction = (n) => String(Math.round(n * TICK_PRECISION) / TICK_PRECISION);
 
 /**
+ * `double:` the place of a side's text within its half, as `[along the bar, across the bar]` (`start` | `center` | `end`, the screen sides:
+ * left / top, middle, right / bottom). `text_align` is left / right, `text_valign` top / bottom, so along a horizontal bar it is `text_align`,
+ * along a vertical one `text_valign`. `auto`: along the bar an inside text stands at the outer end of its half (`edge`: `lo` = left / top),
+ * an outside text is centered; across the bar always centered.
+ */
+function doubleTextPlaces(config, edge) {
+  const horizontal = config.orientation === "horizontal";
+  const { text_align: align, text_valign: valign, text_position: position } = config.double;
+  const along = horizontal ? align : valign;
+  const across = horizontal ? valign : align;
+  const autoAlong = position === "outside" ? "center" : (edge === "lo" ? "start" : "end");
+  return [along === "auto" ? autoAlong : along, across === "auto" ? "center" : across];
+}
+
+/**
  * `double:` places both bars, the zero mark, the value texts and the touch targets from the view's geometry (physical fractions
  * from the left / top edge, see `doubleGeometry`) and gives each side its color and text color (thresholds). A side without a
  * color keeps the default of its CSS rule.
@@ -663,7 +682,9 @@ function updateDouble(refs, config, view) {
       el.style.setProperty("--slabton-d-to", cssFraction(place.to));
     }
     text.dataset.at = place.edge;
-    text.style.setProperty("--slabton-d-f", cssFraction(place.scale));
+    const [along, across] = doubleTextPlaces(config, place.edge);
+    text.dataset.ax = along;
+    text.dataset.cx = across;
     setOrRemoveVar(text, "--slabton-d-tc", side.textColor);
     text.hidden = stripUnitMarks(side.label) === "";
     setUnitText(text, side.label, true);

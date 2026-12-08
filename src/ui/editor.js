@@ -9,7 +9,7 @@
 import {
   ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES, POINT_SHAPES, TARGET_PLACEMENTS,
   HEADER_ALIGNS, HEADER_ICON_POSITIONS, HEADER_POSITIONS, HOUR_FORMATS, ORIENTATIONS, PRESET_NAMES, fontWeightCss, inferMode,
-  isLegacyCoverConfig, HANDLE_TEXT_POSITIONS, TEXT_PLACEMENTS,
+  isLegacyCoverConfig, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, TEXT_PLACEMENTS,
 } from "../core/config.js";
 import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
@@ -200,11 +200,14 @@ function layoutFields(config, mode) {
     { name: "bar_state_color", selector: bool() },
     // Hidden where an own bar color makes the option useless (it stays when it is already set, so it can be switched off).
     ...(config.bar_track_from_fill || !(config.bar_color || config.bar_state_color) ? [{ name: "bar_track_from_fill", selector: bool() }] : []),
+    { name: "bar_fill_rounded", selector: bool() },
     { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
     ...(showsHandleText(config, mode) ? [{ name: "handle_text_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),
     ...(showsHandleText(config, mode) && config.handle_text_position === "outside-fixed"
       ? [{ name: "handle_text_align", selector: select(TEXT_PLACEMENTS) }] : []),
+    ...(showsHandleText(config, mode) && config.handle_text_position && config.handle_text_position !== "inside"
+      ? [{ name: "handle_text_side", selector: select(HANDLE_TEXT_SIDES) }] : []),
     { name: "animation", selector: select(ANIMATIONS) },
   ];
 }

@@ -65,6 +65,18 @@ describe("text placement fields", () => {
     expect(fieldOf(fixed, "handle_text_align").selector.select.options.map((o) => o.value)).toEqual(["start", "center", "end"]);
   });
 
+  it("shows handle_text_side for a text outside (outside and outside-fixed), not for a text inside", () => {
+    expect(fieldOf({ entity: "sensor.a" }, "handle_text_side")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_text_position: "inside" }, "handle_text_side")).toBeUndefined();
+    for (const position of ["outside", "outside-fixed"]) {
+      expect(fieldOf({ entity: "sensor.a", handle_text_position: position }, "handle_text_side").selector.select.options.map((o) => o.value)).toEqual(["auto", "start", "end"]);
+    }
+  });
+
+  it("offers bar_fill_rounded as a switch", () => {
+    expect(fieldOf({ entity: "sensor.a" }, "bar_fill_rounded").selector).toEqual({ boolean: {} });
+  });
+
   it("puts handle_text_position after handle_content and offers inside and outside", () => {
     const layout = names(buildSchema({ entity: "sensor.a" }));
     expect(layout.indexOf("handle_text_position")).toBe(layout.indexOf("handle_content") + 1);

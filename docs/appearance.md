@@ -279,7 +279,7 @@ handle_text_align: start
 - The timer info (`.info`) shares the edge of the bar with bar text: it has priority and the bar text does not step aside (as before).
 - **Centered text steps aside from the handle:** with `center` (the default) the text does not stand under the handle. It moves to the longer free part of the bar, on the side away from the handle. The side switches at the middle: a handle in one half puts the text in the other half; exactly centred, the text goes right or bottom. A text longer than the free part is cut with an ellipsis. Vertical bars work the same, top and bottom. A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text.
 
-**Handle text** (`handle_text_position`, `handle_text_align`):
+**Handle text** (`handle_text_position`, `handle_text_align`, `handle_text_side`):
 
 | Value of `handle_text_position` | Where the handle text stands |
 | --- | --- |
@@ -289,10 +289,11 @@ handle_text_align: start
 
 - `outside` and `outside-fixed` need `handle_content: text` or `position` and no analog clock (the dial replaces the text). Otherwise the option is ignored with a console warning and the text stays inside.
 - The side is switched to the other one when scale ticks, scale labels or the target marker use the first side. If both sides are taken, the labels overlap; this is not solved yet.
+- `handle_text_side` (`auto`, `start`, `end`; default `auto`) picks the side yourself: `start` is above (horizontal) or left (vertical), `end` below or right. It wins over the automatic switch, even when scale ticks, labels or the target marker stand on that side. `auto` keeps the behavior above. Only with `outside` and `outside-fixed`; with `inside` it is ignored with a console warning. Not for `double` (there `double.text_side` applies).
 - The handle icon is empty when the text stands outside; the handle is then only the control.
 - Font size and color: `text.handle_label` (see the table above), else the bar text size and the card text color.
-- Invalid values of the three options are a configuration error, like other choice options.
-- Visual editor: the fields appear with `bar_text` (bar text placement) and with a handle text (`handle_text_position`; `handle_text_align` only for `outside-fixed`).
+- Invalid values of the options are a configuration error, like other choice options.
+- Visual editor: the fields appear with `bar_text` (bar text placement) and with a handle text (`handle_text_position`; `handle_text_align` only for `outside-fixed`; `handle_text_side` for both outside values).
 
 ### Actions on the handle text
 
@@ -490,6 +491,15 @@ thresholds:
 - The share is 20 % (constant `TRACK_FROM_FILL_PERCENT` in the code, not an option). Without `color-mix` support the track stays as it is.
 - Visual editor: switch "Bar background from the fill color" next to "Whole bar in the state color". It is hidden while an own bar color is set.
 
+### Rounded fill
+
+`bar_fill_rounded: true` rounds the value end of the fill like the bar's corners. Without it the fill ends straight at the value, as before.
+
+- Default `false`. Works horizontally and vertically, with `direction: rtl`, with `border_width` and `border_radius` (the radius of the fill is the bar radius less the border).
+- With `double` the outer ends of both bars become round; the ends at the zero point stay straight.
+- Not with `bar.origin` (the end at the origin stays straight), `bar.segments` and `stickshift`; there the option has no effect.
+- Visual editor: switch "Round the value end of the fill like the bar" in the *Layout* section.
+
 ## Double bar
 
 `double:` shows two entities as two bars on one bar. They meet at a zero point you can move. Display only: no handle, no drag. Value mode only.
@@ -522,7 +532,7 @@ double:
 - Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning.
 - `thresholds` per side work like [Threshold colors](#threshold-colors) (`from`, `color`, `text_color`). The `thresholds` of the card are ignored with `double`.
 - An unreadable value gives an empty bar and the text "–".
-- Corners: the outer, free ends of the bars take the corners of the bar, the ends at the zero point are straight. A thin mark shows the zero point.
+- Corners: the outer, free ends of the bars are straight by default; with `bar_fill_rounded: true` they take the corners of the bar. The ends at the zero point are always straight. A thin mark shows the zero point.
 - Click: a tap on a side runs its `tap_action`. Default: more-info of the entity of that side.
 
 ### Text of the sides
@@ -530,7 +540,8 @@ double:
 - `text_position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side.
 - `text_side`: `start` (default) or `end`. Horizontal: above (`start`) or below (`end`) the bar. Vertical: left (`start`) or right (`end`).
 - `text` of a side: template with `{name}` and `{value}` (value with unit). Default: the value with unit.
-- `text_scale`: the longer bar keeps the full text size, a shorter one gets a size in proportion to its length, down to `text_scale` percent of the full size. 10 to 100, default 50. `100` gives both texts the same size.
+- `text_align` and `text_valign` (`auto`, `start`, `center`, `end`; default `auto`) place the text like `bar_text_align` and `bar_text_valign`, screen sides: `text_align` left / right, `text_valign` top / bottom. Along the bar they set the place within the half of the side, across the bar (`inside` only) the distance from the edge. `auto`: `inside` stands at the outer end of its half, `outside` in the middle of its half, across always centered. Both sides share the values.
+- The texts of both sides have the same size (the bar text size). The former option `text_scale` is gone and is ignored with a console warning.
 - `bar_text` of the card sits at the zero point, not in the middle of the bar.
 - Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `text_position: outside` there.
 - `bar_track_from_fill: true` works: each half of the track takes the color of its side.

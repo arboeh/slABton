@@ -168,6 +168,33 @@ describe("handle text position (handle_text_position)", () => {
     }
     expect(() => normalizeConfig({ ...valueText, handle_text_align: "middle" })).toThrow(/handle_text_align/);
   });
+
+  it("takes the side of a text outside from handle_text_side: auto by default, start or end on request", () => {
+    expect(normalizeConfig(valueText).handle_text_side).toBe("auto");
+    for (const side of ["auto", "start", "end"]) {
+      expect(normalizeConfig({ ...valueText, handle_text_position: "outside", handle_text_side: side }).handle_text_side).toBe(side);
+    }
+    expect(() => normalizeConfig({ ...valueText, handle_text_side: "top" })).toThrow(/handle_text_side/);
+  });
+
+  it("warns that handle_text_side does nothing while the text is inside", () => {
+    const warn = warnSpy();
+    normalizeConfig({ ...valueText, handle_text_side: "end" });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("handle_text_side"));
+    warn.mockClear();
+    normalizeConfig({ ...valueText, handle_text_position: "outside", handle_text_side: "end" });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("takes bar_fill_rounded as a boolean, off by default, and warns about anything else", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig(valueBase).bar_fill_rounded).toBe(false);
+    expect(normalizeConfig({ ...valueBase, bar_fill_rounded: true }).bar_fill_rounded).toBe(true);
+    expect(normalizeConfig({ ...valueBase, bar_fill_rounded: false }).bar_fill_rounded).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    expect(normalizeConfig({ ...valueBase, bar_fill_rounded: "yes" }).bar_fill_rounded).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("bar_fill_rounded"));
+  });
 });
 
 describe("stickshift on a media player (media keys)", () => {

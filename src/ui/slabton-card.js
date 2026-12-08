@@ -345,7 +345,7 @@ export class SlabtonCard extends HTMLElement {
       return { key, ...reading, name, label };
     });
     const geometry = doubleGeometry(
-      config.double.zero, sides[0].frac, sides[1].frac, config.orientation === "horizontal", config.direction === "rtl", config.double.text_scale,
+      config.double.zero, sides[0].frac, sides[1].frac, config.orientation === "horizontal", config.direction === "rtl",
     );
     const ariaText = sides.map((side) => [side.name, stripUnitMarks(side.text)].filter(Boolean).join(" ")).join(", ");
     return {

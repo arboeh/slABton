@@ -124,8 +124,8 @@ Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance
 
 Details zur [Doppelten Bar](appearance.md#doppelte-bar):
 
-- `double`-Schlüssel: `zero`, `text_position`, `text_side`, `text_scale`, `start`, `end`. Unbekannte Schlüssel werden mit Warnung ignoriert. Eine Seite kennt `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action`, `double_tap_action`.
-- `double.zero`: Zahl 1 bis 99, Standard 50. `double.text_scale`: Zahl 10 bis 100, Standard 50. `text_position`: `inside` oder `outside`, `text_side`: `start` oder `end`. Alles andere warnt und nimmt den Standard.
+- `double`-Schlüssel: `zero`, `text_position`, `text_side`, `text_align`, `text_valign`, `start`, `end`. Unbekannte Schlüssel werden mit Warnung ignoriert. Eine Seite kennt `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds`, `text`, `tap_action`, `hold_action`, `double_tap_action`.
+- `double.zero`: Zahl 1 bis 99, Standard 50. `text_position`: `inside` oder `outside`, `text_side`: `start` oder `end`, `text_align` und `text_valign`: `auto`, `start`, `center` oder `end` (Standard `auto`). Alles andere warnt und nimmt den Standard. `text_scale` ist entfernt und wird mit Warnung ignoriert; `doubleTextPlaces` (`src/ui/render.js`) macht aus den beiden Platzierungen `data-ax` (entlang der Bar) und `data-cx` (quer) an jedem Text.
 - Eine Seite braucht eine `entity`; `max` muss über `min` liegen (sonst gilt der Bereich 0 bis 100, mit Warnung); `attribute` muss ein einfacher Attributname sein (sonst Konfigurationsfehler).
 - Nur in `mode: value`; andere Modi ignorieren `double` mit Warnung. Mit `double` werden die Optionen der einfachen Bar (Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`, `thresholds` der Karte) mit Warnung ignoriert.
 - Die Karte beobachtet beide Seiten-Entities: Eine Änderung einer der beiden zeichnet die Bar neu.

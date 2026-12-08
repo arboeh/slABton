@@ -6,8 +6,8 @@
  */
 
 import {
-  DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DEFAULT_DOUBLE_TEXT_SCALE, DOUBLE_OPTIONS, DOUBLE_SIDES,
-  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_TEXT_SCALE, MAX_DOUBLE_ZERO, MIN_DOUBLE_TEXT_SCALE, MIN_DOUBLE_ZERO, MODE,
+  DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DOUBLE_OPTIONS, DOUBLE_SIDES,
+  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_ZERO, MIN_DOUBLE_ZERO, MODE,
 } from "./constants.js";
 import { thresholdEntry } from "./modes/value.js";
 import { axisFraction, clamp, formatValue, isPlainObject, isUnavailable, parseNumericState, pickEnum, str, toNumber, warn } from "./util.js";
@@ -74,12 +74,9 @@ function percentOption(value, key, { min, max, fallback }) {
 /** `double.zero` in percent as a fraction 0..1, within the accepted limits. */
 const normalizeZero = (value) => percentOption(value, "zero", { min: MIN_DOUBLE_ZERO, max: MAX_DOUBLE_ZERO, fallback: DEFAULT_DOUBLE_ZERO });
 
-/** `double.text_scale` in percent as a fraction: the text of the shortest possible bar in relation to the longest one's. */
-const normalizeTextScale = (value) => percentOption(value, "text_scale", { min: MIN_DOUBLE_TEXT_SCALE, max: MAX_DOUBLE_TEXT_SCALE, fallback: DEFAULT_DOUBLE_TEXT_SCALE });
-
 /**
  * The `double:` block, or null when missing or unusable (a missing side, or a mode other than the value mode, warns and gives null).
- * @returns {{ zero: number, text_position: string, text_side: string, text_scale: number, start: object, end: object } | null}
+ * @returns {{ zero: number, text_position: string, text_side: string, text_align: string, text_valign: string, start: object, end: object } | null}
  */
 export function normalizeDouble(raw, mode, deps) {
   if (raw == null || raw === "" || raw === false) return null;
@@ -103,7 +100,8 @@ export function normalizeDouble(raw, mode, deps) {
     zero: normalizeZero(raw.zero),
     text_position: pickEnum(raw.text_position, DOUBLE_TEXT_POSITIONS, "outside", "double.text_position"),
     text_side: pickEnum(raw.text_side, DOUBLE_TEXT_SIDES, "start", "double.text_side"),
-    text_scale: normalizeTextScale(raw.text_scale),
+    text_align: pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_align"),
+    text_valign: pickEnum(raw.text_valign, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_valign"),
     start: sides.start,
     end: sides.end,
   };
@@ -137,20 +135,18 @@ const rename = ({ lo, hi }) => ({ from: lo, to: hi });
 /**
  * Where both bars lie on the bar, in physical fractions 0..1 from the left (vertical: from the top) edge: for each side the filled
  * span (`lo`..`hi`) and its half of the bar (`from`..`to`, where the text and the touch target sit), plus the zero point (`zero`),
- * the share of the text size (`scale`: the longer bar keeps the full size, a shorter bar gets down to `minScale`; two empty bars keep the full size) and `edge`, the physical end of the half its outer end is on.
+ * and `edge`, the physical end of the half its outer end is on.
  * The start side grows from the zero point towards the start of the bar, the end side towards the end.
  */
-export function doubleGeometry(zero, startFrac, endFrac, horizontal, reversed, minScale = DEFAULT_DOUBLE_TEXT_SCALE / 100) {
+export function doubleGeometry(zero, startFrac, endFrac, horizontal, reversed) {
   const at = (logical) => axisFraction(logical, horizontal, reversed);
   const span = (a, b) => ({ lo: Math.min(at(a), at(b)), hi: Math.max(at(a), at(b)) });
   const startLength = startFrac * zero;
   const endLength = endFrac * (1 - zero);
-  const longest = Math.max(startLength, endLength);
-  const scale = (length) => (longest > 0 ? minScale + (1 - minScale) * (length / longest) : 1);
   const edge = (logicalEnd) => (at(logicalEnd) < 0.5 ? "lo" : "hi");
   return {
     zero: at(zero),
-    start: { ...span(zero - startLength, zero), ...rename(span(0, zero)), scale: scale(startLength), edge: edge(0) },
-    end: { ...span(zero, zero + endLength), ...rename(span(zero, 1)), scale: scale(endLength), edge: edge(1) },
+    start: { ...span(zero - startLength, zero), ...rename(span(0, zero)), edge: edge(0) },
+    end: { ...span(zero, zero + endLength), ...rename(span(zero, 1)), edge: edge(1) },
   };
 }

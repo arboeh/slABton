@@ -5,16 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-08
+
 ### Added
 
-- `double:` two entities as two bars on one bar, meeting at a movable zero point (`double.zero`, 1 to 99 %). Value mode, display only. Per side `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds` (with `text_color`), `text` and tap, hold and double tap actions. Value text of each side in the bar or beside it (`text_position`, `text_side`), text size in proportion to the bar length (`text_scale`), `bar_text` at the zero point, horizontal and vertical, rounded outer ends, `bar_track_from_fill` supported. See [Double bar](docs/appearance.md#double-bar).
+- `double:` two entities as two bars on one bar, meeting at a movable zero point (`double.zero`, 1 to 99 %). Value mode, display only. Per side `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds` (with `text_color`), `text` and tap, hold and double tap actions. Value text of each side in the bar or beside it (`text_position`, `text_side`), text placement like a single bar (`text_align`, `text_valign`), `bar_text` at the zero point, horizontal and vertical, outer ends rounded with `bar_fill_rounded`, `bar_track_from_fill` supported. See [Double bar](docs/appearance.md#double-bar).
 - `thresholds`: the bar takes a color by its value range. A list of `{ from, color }` hard steps; each holds from its `from` up to the next one. Value mode or a separate `bar.entity`; ignored with a warning in other modes and with `stickshift`. Docs: *Threshold colors*.
+- `handle_text_side` (`auto`, `start`, `end`): the side of the bar a handle text outside stands on, above / left (`start`) or below / right (`end`). `auto` keeps the automatic choice. Docs: *Text placement*.
+- `bar_fill_rounded: true`: the fill's value end is rounded like the bar's corners, horizontal and vertical, with border and radius. Default `false`. Not with `bar.origin`, `bar.segments` or `stickshift`. With `double` it rounds the outer ends of both bars. Visual editor switch. Docs: *Rounded fill*.
 - `bar_track_from_fill: true`: the track takes a fixed share of the active color, opaque on the card background. Works without `thresholds`. Ignored with a warning together with `bar_color`, `styles: bar-color` or `bar_state_color`. Visual editor switch next to `bar_state_color`. Docs: *Track from the fill color*.
 - `styles: handle-text-size: 24px`: size of the handle text, replaces the button size and lifts the 45 % cap of the handle width. A bare number counts as px. On a handle without shape the text is anchored to the bar ends and grows inward; it keeps 12 px from the bar ends. Docs: *Styling*, *Handle without shape*.
 - `thresholds[].text_color`: colors the text outside the bar (handle text outside) and `bar_text` by the value of the bar. An entry may carry `color`, `text_color` or both; a field the entry leaves out is carried forward from the entry below. Without `text_color` nothing changes; `--slabton-handle-label-color` and `--slabton-bar-text-color` win. `text_color` replaces the automatic contrast color of `bar_text`. Not for the handle text inside the bar, also not on a handle without shape
 
 ### Changed
 
+- Handle text outside with `handle_shape: none`: a centered `bar_text` now stands in the middle of the bar. Before, the bar text still dodged a handle that was not there.
 - `thresholds`: an entry with a `color` that is set but unsafe is dropped as a whole (with a console warning), it no longer carries a color forward.
 - `thresholds` is no longer a reserved name: before it was accepted and ignored with a warning.
 

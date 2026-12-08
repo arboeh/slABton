@@ -1477,17 +1477,28 @@ describe("touch target of the handle text outside the bar (.h-hit)", () => {
   });
 });
 
+describe("rounded fill css", () => {
+  const css = buildCss();
+
+  it("rounds the value end of the fill with the radius inside the border, in all four directions, not with an origin", () => {
+    for (const direction of [".o-h:not(.rev)", ".o-h.rev", ".o-v:not(.rev)", ".o-v.rev"]) {
+      expect(css).toContain(`.root.fill-round:not(.org)${direction} .fill { clip-path: inset(`);
+    }
+    expect(css).toMatch(/\.root\.fill-round:not\(\.org\)\.o-h:not\(\.rev\) \.fill \{[^}]*round calc\(var\(--slabton-bar-radius\) - var\(--slabton-border-width\)\)/);
+  });
+});
+
 describe("double bar css", () => {
   const css = buildCss();
 
-  it("spans each fill by its lo/hi and rounds only its outer end, the zero end stays straight", () => {
+  it("spans each fill by its lo/hi and rounds only its outer end with fill-round, the zero end stays straight", () => {
     expect(css).toContain(".d-fill");
     expect(css).toContain("--slabton-d-lo");
     expect(css).toContain("--slabton-d-hi");
     expect(css).not.toMatch(/\.d-fill \{[^}]*clip-path/);
-    expect(css).toMatch(/\.o-h \.d-fill\[data-at="lo"\] \{ border-radius: [^;]* 0 0 [^;]*; \}/);
-    expect(css).toMatch(/\.o-h \.d-fill\[data-at="hi"\] \{ border-radius: 0 /);
-    expect(css).toMatch(/\.o-v \.d-fill\[data-at="lo"\]/);
+    expect(css).toMatch(/\.root\.fill-round\.o-h \.d-fill\[data-at="lo"\] \{ border-radius: [^;]* 0 0 [^;]*; \}/);
+    expect(css).toMatch(/\.root\.fill-round\.o-h \.d-fill\[data-at="hi"\] \{ border-radius: 0 /);
+    expect(css).toMatch(/\.root\.fill-round\.o-v \.d-fill\[data-at="lo"\]/);
   });
 
   it("tints each half of the track with the color of its side for bar_track_from_fill", () => {
@@ -1501,6 +1512,14 @@ describe("double bar css", () => {
     expect(css).toContain(".d-zero");
     expect(css).toContain("--slabton-d-zp");
     expect(css).toContain(".root.dbl.o-h .bar-text");
+  });
+
+  it("sizes the texts like the bar text (no scale by bar length) and places them by data-ax / data-cx", () => {
+    expect(css).not.toMatch(/--slabton-d-f\b/);
+    expect(css).toContain('.o-h .d-text[data-ax="center"] { justify-content: center; }');
+    expect(css).toContain('.o-v .d-text[data-ax="end"] { align-items: flex-end; }');
+    expect(css).toContain('.o-h .d-in[data-cx="start"]');
+    expect(css).toContain('.o-v .d-in[data-cx="end"]');
   });
 
   it("has outside and inside text, a touch target per side and an ellipsis", () => {

@@ -299,6 +299,12 @@ export const DEFAULT_TEXT_PLACEMENT = "center";
  */
 export const HANDLE_TEXT_POSITIONS = Object.freeze(["inside", "outside", "outside-fixed"]);
 export const DEFAULT_HANDLE_TEXT_POSITION = "inside";
+/**
+ * Side of the bar a handle text outside stands on (`handle_text_side`): `start` is above (horizontal) or left (vertical), `end` below or
+ * right. `auto` (default): the horizontal bar's top, the vertical bar's right side, unless scale ticks, labels or the target mark use it.
+ */
+export const HANDLE_TEXT_SIDES = Object.freeze(["auto", "start", "end"]);
+export const DEFAULT_HANDLE_TEXT_SIDE = "auto";
 /** Place of a handle text at `outside-fixed` along the bar (screen sides like `bar_text_align`): left / top, middle, right / bottom. */
 export const DEFAULT_HANDLE_TEXT_ALIGN = "end";
 /** Default font size (px) of the bar text and of the handle text outside the bar (`text.bar.font_size` overrides). */
@@ -381,7 +387,7 @@ export const MAX_TARGET_SIZE = 60;
  * thresholds and actions. `text_position` puts the value text of a side in the bar or outside beside it, `text_side` picks the side of
  * the bar for the outside text (`start` = above a horizontal bar, left of a vertical one).
  */
-export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_scale", "start", "end"]);
+export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_align", "text_valign", "start", "end"]);
 export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
 export const DOUBLE_SIDE_OPTIONS = Object.freeze([
   "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text",
@@ -389,13 +395,16 @@ export const DOUBLE_SIDE_OPTIONS = Object.freeze([
 ]);
 export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);
 export const DOUBLE_TEXT_SIDES = Object.freeze(["start", "end"]);
+/**
+ * Place of the text of a side within its half of the bar (`text_align` left / center / right, `text_valign` top / center / bottom, screen
+ * sides like `bar_text_align`). `auto` (default): along the bar the text of an inside text stands at the outer end of its half, an outside
+ * text is centered; across the bar it is centered. Across the bar the place only counts for a text inside.
+ */
+export const DOUBLE_TEXT_ALIGNS = Object.freeze(["auto", "start", "center", "end"]);
+export const DEFAULT_DOUBLE_TEXT_ALIGN = "auto";
 export const DEFAULT_DOUBLE_ZERO = 50;
 export const MIN_DOUBLE_ZERO = 1;
 export const MAX_DOUBLE_ZERO = 99;
-/** The text of the shorter side shrinks to this share of the text size; the longer side keeps the full size. */
-export const DEFAULT_DOUBLE_TEXT_SCALE = 50;
-export const MIN_DOUBLE_TEXT_SCALE = 10;
-export const MAX_DOUBLE_TEXT_SCALE = 100;
 /** Range of a side without `min` / `max`. */
 export const DOUBLE_DEFAULT_MIN = 0;
 export const DOUBLE_DEFAULT_MAX = 100;
