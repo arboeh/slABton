@@ -441,6 +441,59 @@ stickshift: true
   },
 );
 
+// Scale label modes and the double bar (two entities on one bar), tried with the mock entities above.
+window.SLABTON_EXAMPLES.push(
+  {
+    id: "scale-modes",
+    label: "Scale labels (ends and zero point)",
+    yaml: `type: custom:slabton-card
+entity: input_number.balance
+mode: value
+name: Scale labels
+bar:
+  origin: center
+scale:
+  ticks: 4
+  # labels: off | ends | zero | ends_zero | all
+  labels: ends_zero
+  labels_placement: outside
+`,
+  },
+  {
+    id: "double-text",
+    label: "Double bar (own text, size, color and gap per side)",
+    yaml: `type: custom:slabton-card
+mode: value
+name: Battery and power
+thickness: 36
+double:
+  zero: 40
+  text_position: outside
+  text_side: start
+  text_baseline: baseline
+  # Air between bar and text in px: the block value counts for a side without its own text_gap.
+  text_gap: 8
+  start:
+    entity: sensor.battery_soc
+    unit: "%"
+    color: "#4caf50"
+    text_align: end
+    text_gap: 4
+  end:
+    entity: sensor.home_power
+    min: 0
+    max: 6000
+    unit: W
+    color: "#ff9800"
+    text_align: start
+    text_gap: 20
+text:
+  double_start: { font_size: 18, color: "#4caf50" }
+  double_end: { font_size: 12, color: "#ff9800" }
+`,
+  },
+);
+
 // Translated example names (fallback: the English `label` above).
 window.SLABTON_EXAMPLE_LABELS = {
   de: {
@@ -452,5 +505,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "soc-bar": "Batterie-Balken (ohne Griff, Ladefluss, Ziel)", "power-bar": "Leistungsbalken (ohne Rahmen, Wert am Ende)",
     "cover-segments": "Jalousie, segmentierte Bar", "charge-mode": "Lademodus (Stickshift mit Skala)",
     balance: "Balance (Füllung ab Mitte)", volume: "Lautstärke (Media Player)", light: "Licht-Helligkeit", "media-keys": "Medientasten (Player)",
+    "scale-modes": "Skala-Beschriftung (Enden und Nullpunkt)", "double-text": "Doppelbalken (Text, Größe, Farbe und Abstand je Seite)",
   },
 };

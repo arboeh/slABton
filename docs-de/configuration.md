@@ -34,6 +34,7 @@ Optionen ein:
 | Player | eine `media_player.*`-Entity | `entity`, `mode: state`, `stickshift: true` (Medientasten, siehe [Medientasten](modes.md#medientasten)) |
 | Licht | eine `light.*`-Entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Batterie | ein Batterie-`sensor.*` (`device_class: battery`), optional: eine Lade-Entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, mit Lade-Entity `bar.charging_entity` |
+| Doppelte Bar | ein numerischer `sensor.*`, `input_number.*` oder `number.*`, optional: eine zweite für die Endseite | `mode: value`, `double: { start: { entity }, end: { entity } }` (ohne zweite Entity zeigen beide Seiten die erste) |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Formular und im Code-Editor änderbar, nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
@@ -47,6 +48,7 @@ Optionen ein:
 - **Lautstärke** und **Licht** listen jede `media_player.*` und `light.*` (die Auswahl filtert nur nach Domain). Ein Player ohne Lautstärke-Funktion und ein Licht, das sich nicht dimmen lässt (nur Farbmodus `onoff`), lassen sich nicht ziehen; der Tipp funktioniert weiter. Siehe [Ein Attribut setzen](#ein-attribut-setzen).
 - **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `min: 0`, `max: 100`, `unit: "%"` selbst (oder `preset: soc`). Die Kachel fragt optional nach einer Lade-Entity, siehe [Ladefluss](appearance.md#ladefluss).
 - **Player** listet jede `media_player.*`. Ihre Tasten folgen den Funktionen des Players: vorheriger und nächster Titel sind Aktionspunkte, Stopp, Pause und Abspielen folgen dem Zustand des Players, siehe [Medientasten](modes.md#medientasten).
+- **Doppelte Bar** schreibt beide Seiten in `double:`; die zweite Frage ist optional. Ohne sie lesen beide Seiten die erste Entity: für eine zweite `double.end.entity` in YAML ändern. Bereich 0 bis 100, sofern `min` und `max` nicht gesetzt sind, siehe [Doppelte Bar](appearance.md#doppelte-bar).
 
 ## Allgemeine Optionen
 

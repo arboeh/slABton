@@ -21,6 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `text.double_start` and `text.double_end`: `font_size`, `color`, `font_weight` and `opacity` for the value text of each side of `double:`, so the two sides can have different sizes. CSS variables `--slabton-double-start-*` and `--slabton-double-end-*`. Docs: *Text appearance*.
 - `text.handle_label` takes `font_weight` and `opacity` (`--slabton-handle-label-weight`, `--slabton-handle-label-opacity`). `opacity`: a number from 0 to 1 or `var(--name)`.
 - `double.text_gap` (px, 0 to 40, default 3; also `--slabton-double-text-gap`): the distance between the bar and a text beside it.
+- `double.start.text_gap` and `double.end.text_gap` (px, 0 to 40): the same distance per side. A side without its own value takes `double.text_gap`; `styles:` (`--slabton-double-start-text-gap`, `--slabton-double-end-text-gap`) wins. The card height follows the larger of the two sides. Docs: *Text of the sides*.
+- Quick start tile **Double bar** (`sensor.*`, `input_number.*`, `number.*`): first entity for the start side, optional second entity for the end side (without it both sides read the first). Visual editor only.
 - `double.text_baseline` (`baseline` default, `center`): both texts beside a horizontal bar on one baseline or centered on one line.
 - `double.start.text_align` and `double.end.text_align`: the place of the text along the bar per side; it replaces `double.text_align` for that side.
 - `double:` needs no `entity` of the card: without one it is a value card. Docs: *Double bar*.

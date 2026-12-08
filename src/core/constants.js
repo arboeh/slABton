@@ -422,7 +422,7 @@ export const MAX_TARGET_SIZE = 60;
 export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_align", "text_valign", "text_gap", "text_baseline", "start", "end"]);
 export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
 export const DOUBLE_SIDE_OPTIONS = Object.freeze([
-  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text", "text_align",
+  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text", "text_align", "text_gap",
   "tap_action", "double_tap_action", "hold_action",
 ]);
 export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);

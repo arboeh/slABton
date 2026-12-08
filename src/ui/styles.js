@@ -10,7 +10,7 @@ import {
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SIZE_VAR, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
   SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS,
   TRACK_FROM_FILL_PERCENT,
-  TEXT_BASELINE_EM,
+  TEXT_BASELINE_EM, DOUBLE_SIDES,
 } from "../core/constants.js";
 
 /** Material 3 state layer: opacity of the overlay in the content color on hover, and on focus and press. */
@@ -36,6 +36,8 @@ const TRACK_TONE = `color-mix(in srgb, var(--slabton-text-color, var(--primary-t
 const HANDLE_CONTRAST_SWITCH_L = 0.65;
 /** Air between the bar and a text beside it: `double.text_gap` (`--slabton-double-text-gap`, also settable in `styles:`), else the default. */
 const DOUBLE_GAP = `var(--slabton-double-text-gap, ${OUTSIDE_TEXT_GAP_PX}px)`;
+/** The same for one side of `double:` (`key` start / end): its own `text_gap` (`--slabton-double-<key>-text-gap`), else the one of the block. */
+const doubleSideGap = (key) => `var(--slabton-double-${key}-text-gap, ${DOUBLE_GAP})`;
 /** Weight and opacity of a text beside the bar (`text.handle_label`; the sides of `double:` start from them). */
 const HANDLE_LABEL_WEIGHT = "var(--slabton-handle-label-weight, 600)";
 const HANDLE_LABEL_OPACITY = "var(--slabton-handle-label-opacity, 1)";
@@ -197,7 +199,10 @@ function outsideHandleTextPx(config) {
   const size = config.text?.handle_label?.font_size ?? stylePx(config, "--slabton-handle-label-size")
     ?? config.text?.bar?.font_size ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
   const sides = config.double ? [config.text?.double_start?.font_size, config.text?.double_end?.font_size] : [];
-  const gap = config.double ? (stylePx(config, "--slabton-double-text-gap") ?? config.double.text_gap) : OUTSIDE_TEXT_GAP_PX;
+  // The gap of a `double:` card is the larger one of its two sides (a side without its own takes the one of the block): the stage padding does the same (`max()`).
+  const blockGap = config.double ? (stylePx(config, "--slabton-double-text-gap") ?? config.double.text_gap) : OUTSIDE_TEXT_GAP_PX;
+  const sideGap = (key) => (config.double ? (stylePx(config, `--slabton-double-${key}-text-gap`) ?? config.double[key]?.text_gap ?? blockGap) : blockGap);
+  const gap = Math.max(...DOUBLE_SIDES.map(sideGap));
   return Math.max(size, ...sides.filter(Number.isFinite)) + gap;
 }
 
@@ -408,7 +413,14 @@ export function buildVars(config) {
   if (config.scale?.color) vars["--slabton-scale-color"] = config.scale.color;
   if (config.target?.size != null) vars["--slabton-target-size"] = `${config.target.size}px`;
   if (config.target?.color) vars["--slabton-target-color"] = config.target.color;
-  if (config.double) vars["--slabton-double-text-gap"] = `${config.double.text_gap}px`;
+  if (config.double) {
+    vars["--slabton-double-text-gap"] = `${config.double.text_gap}px`;
+    // Only a side with its own `text_gap` gets a variable; the CSS falls back to the one of the block.
+    for (const key of DOUBLE_SIDES) {
+      const own = config.double[key]?.text_gap;
+      if (own != null) vars[`--slabton-double-${key}-text-gap`] = `${own}px`;
+    }
+  }
   // `text:` comes after `styles:` so that it wins: text option > styles > default.
   return { ...vars, ...config.styles, ...textVars(config.text, config.double) };
 }
@@ -639,6 +651,8 @@ function handleTextOutsideCss() {
   const room = `max(${size}, var(--slabton-double-start-size, ${size}), var(--slabton-double-end-size, ${size}))`;
   const reach = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${DOUBLE_GAP})`;
   const textWidth = `calc(${room} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
+  // A `double:` card keeps room for the larger of the two side gaps (see `outsideHandleTextPx`, which takes the same maximum).
+  const doubleGap = `max(${doubleSideGap("start")}, ${doubleSideGap("end")})`;
   const margin = "calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)";
   return `
     .h-out {
@@ -664,7 +678,11 @@ function handleTextOutsideCss() {
     .o-h .stage.ht-start { padding-top: ${margin} + ${room} + ${DOUBLE_GAP}); }
     .o-h .stage.ht-end { padding-bottom: ${margin} + ${room} + ${DOUBLE_GAP}); }
     .o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${DOUBLE_GAP}); }
-    .o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${DOUBLE_GAP}); }`;
+    .o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${DOUBLE_GAP}); }
+    .root.dbl.o-h .stage.ht-start { padding-top: ${margin} + ${room} + ${doubleGap}); }
+    .root.dbl.o-h .stage.ht-end { padding-bottom: ${margin} + ${room} + ${doubleGap}); }
+    .root.dbl.o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${doubleGap}); }
+    .root.dbl.o-v .stage.ht-end { padding-right: ${margin} + ${textWidth} + ${doubleGap}); }`;
 }
 
 /**
@@ -752,6 +770,14 @@ function doubleCss() {
     .o-v .d-out { max-width: ${textWidth}; }
     .o-v .ht-end .d-out { left: 100%; margin-left: ${reach}; justify-content: flex-start; }
     .o-v .ht-start .d-out { right: 100%; margin-right: ${reach}; justify-content: flex-end; }
+    ${["start", "end"].map((key) => {
+      const side = key === "start" ? "d-s" : "d-e";
+      const own = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${doubleSideGap(key)})`;
+      return `.o-h .ht-start .d-out.${side} { margin-bottom: ${own}; }
+    .o-h .ht-end .d-out.${side} { margin-top: ${own}; }
+    .o-v .ht-end .d-out.${side} { margin-left: ${own}; }
+    .o-v .ht-start .d-out.${side} { margin-right: ${own}; }`;
+    }).join("\n    ")}
     .d-hit { position: absolute; cursor: pointer; background: transparent; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
     .d-hit:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
     .o-h .d-hit { top: 0; bottom: 0; left: ${from}; width: ${along}; }

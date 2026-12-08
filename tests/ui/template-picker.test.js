@@ -38,7 +38,7 @@ describe("tiles", () => {
     const { picker } = mount();
     const tiles = [...root(picker).querySelectorAll(".tile")];
     expect(tiles.map((el) => el.dataset.template)).toEqual([
-      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery",
+      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery", "double",
     ]);
     for (const el of tiles) {
       expect(el.tagName).toBe("BUTTON");
@@ -66,7 +66,7 @@ describe("tiles", () => {
   it("puts a live preview card with the example state into every tile except none", () => {
     const { picker } = mount();
     const modes = {
-      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
+      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value", double: "value",
     };
     for (const [id, mode] of Object.entries(modes)) {
       const preview = tile(picker, id).querySelector(".preview");
@@ -376,7 +376,7 @@ describe("choosing", () => {
     const { picker } = mount();
     tile(picker, "timer").click();
     root(picker).querySelector(".button:not(.filled)").click();
-    expect(root(picker).querySelectorAll(".tile")).toHaveLength(12);
+    expect(root(picker).querySelectorAll(".tile")).toHaveLength(13);
   });
 
   it.each([
@@ -537,6 +537,47 @@ describe("optional second question (battery)", () => {
     expect(events.at(-1)).toEqual({
       type: "custom:slabton-card", entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS, bar: { charging_entity: CHARGING },
     });
+  });
+});
+
+describe("optional second question (double bar)", () => {
+  function open() {
+    const context = mount();
+    tile(context.picker, "double").click();
+    const form = root(context.picker).querySelector("ha-form");
+    const apply = root(context.picker).querySelector(".button.filled");
+    const change = (value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value }, bubbles: true }));
+    return { ...context, form, apply, change };
+  }
+
+  it("asks for two numeric entities, the second one not required", () => {
+    const { form } = open();
+    const domains = [{ domain: ["sensor", "input_number", "number"] }];
+    expect(form.schema).toEqual([
+      { name: "entity", required: true, selector: { entity: { filter: domains } } },
+      { name: "optional", required: false, selector: { entity: { filter: domains } } },
+    ]);
+    expect(form.computeLabel({ name: "optional" })).toBe(t("en", "editor.template.double_end_entity"));
+  });
+
+  it("applies with one entity: both sides read it", () => {
+    const { applied, apply, change } = open();
+    change({ entity: "sensor.power" });
+    apply.click();
+    expect(applied).toEqual([{ mode: "value", double: { start: { entity: "sensor.power" }, end: { entity: "sensor.power" } } }]);
+  });
+
+  it("applies with two entities: the second one is the end side", () => {
+    const { applied, apply, change } = open();
+    change({ entity: "sensor.power", optional: "input_number.limit" });
+    apply.click();
+    expect(applied).toEqual([{ mode: "value", double: { start: { entity: "sensor.power" }, end: { entity: "input_number.limit" } } }]);
+  });
+
+  it("keeps Apply disabled for an entity of another domain", () => {
+    const { apply, change } = open();
+    change({ entity: "sensor.power", optional: "light.lamp" });
+    expect(apply.disabled).toBe(true);
   });
 });
 

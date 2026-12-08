@@ -33,7 +33,7 @@ function sideRange(raw, key) {
   return { min: DOUBLE_DEFAULT_MIN, max: DOUBLE_DEFAULT_MAX };
 }
 
-/** One side of the block, or null (warns) when it has no entity. */
+/** One side of the block, or null (warns) when it has no entity. `text_gap` is present only when the side sets its own. */
 function normalizeSide(raw, key, deps) {
   if (!isPlainObject(raw)) {
     warn(`${key} must be a map with an entity and was ignored`);
@@ -60,6 +60,8 @@ function normalizeSide(raw, key, deps) {
     color: deps.textColor(raw.color, `${key}.color`),
     // Own place of the text along the bar; null = the one of the block.
     text_align: raw.text_align == null || raw.text_align === "" ? null : pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, `${key}.text_align`),
+    // Own air between bar and text in px; the key is only there when set, a side without it takes `double.text_gap`.
+    ...(raw.text_gap == null || raw.text_gap === "" ? {} : { text_gap: toNumber(raw.text_gap, OUTSIDE_TEXT_GAP_PX, 0, MAX_DOUBLE_TEXT_GAP) }),
     thresholds: deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false }),
     text: deps.normalizeText(raw.text, `${key}.text`, MODE.VALUE),
     ...deps.normalizeTriggers(raw, `${key}.`),

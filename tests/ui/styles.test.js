@@ -699,6 +699,69 @@ const TEXT_VAR_NAMES = [
   "--slabton-handle-label-size", "--slabton-handle-label-color",
 ];
 
+describe("double: text_gap per side", () => {
+  const dbl = ({ block, start, end } = {}) => cfg({
+    mode: "value",
+    double: { start: { entity: "sensor.a", ...start }, end: { entity: "sensor.b", ...end }, ...block },
+  });
+  const BLOCK_GAP = "var(--slabton-double-text-gap, 3px)";
+  const sideGap = (key) => `var(--slabton-double-${key}-text-gap, ${BLOCK_GAP})`;
+
+  it("sets a variable only for a side with its own gap, next to the one of the block", () => {
+    const v = buildVars(dbl({ block: { text_gap: 8 }, start: { text_gap: 20 } }));
+    expect(v["--slabton-double-text-gap"]).toBe("8px");
+    expect(v["--slabton-double-start-text-gap"]).toBe("20px");
+    expect(v["--slabton-double-end-text-gap"]).toBeUndefined();
+  });
+
+  it("sets no side variable when no side has its own gap, and none without double", () => {
+    const v = buildVars(dbl({ block: { text_gap: 8 } }));
+    expect(v["--slabton-double-start-text-gap"]).toBeUndefined();
+    expect(v["--slabton-double-end-text-gap"]).toBeUndefined();
+    expect(buildVars(cfg())["--slabton-double-start-text-gap"]).toBeUndefined();
+  });
+
+  it("copes with a double block that has no sides (a partial config)", () => {
+    const partial = { ...cfg(), handle_text_position: "outside", double: { text_gap: 5 } };
+    expect(() => buildVars(partial)).not.toThrow();
+    expect(() => cardHeightPx(partial)).not.toThrow();
+  });
+
+  it("gives each side its own margin to the bar, falling back to the gap of the block", () => {
+    const css = buildCss();
+    for (const [key, side] of [["start", "d-s"], ["end", "d-e"]]) {
+      const own = `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${sideGap(key)})`;
+      expect(css).toContain(`.o-h .ht-start .d-out.${side} { margin-bottom: ${own}; }`);
+      expect(css).toContain(`.o-h .ht-end .d-out.${side} { margin-top: ${own}; }`);
+      expect(css).toContain(`.o-v .ht-end .d-out.${side} { margin-left: ${own}; }`);
+      expect(css).toContain(`.o-v .ht-start .d-out.${side} { margin-right: ${own}; }`);
+    }
+  });
+
+  it("keeps the room of a double card at the larger side gap, in both orientations and on both sides", () => {
+    const larger = `max(${sideGap("start")}, ${sideGap("end")})`;
+    const rules = buildCss().match(new RegExp(`\\.root\\.dbl\\.o-[hv] \\.stage\\.ht-(?:start|end) \\{[^}]*\\+ ${escapeRe(larger)}\\); \\}`, "g"));
+    expect(rules).toHaveLength(4);
+  });
+
+  it("leaves the room of a card without double on the block gap", () => {
+    const css = buildCss();
+    expect(css).toContain(`.o-h .stage.ht-start { padding-top: calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px) + max(var(--slabton-handle-label-size, var(--slabton-bar-text-size, 13px)), var(--slabton-double-start-size, var(--slabton-handle-label-size, var(--slabton-bar-text-size, 13px))), var(--slabton-double-end-size, var(--slabton-handle-label-size, var(--slabton-bar-text-size, 13px)))) + ${BLOCK_GAP}); }`);
+  });
+
+  it("makes the card as high as the larger side gap needs", () => {
+    const base = cardHeightPx(dbl({ block: { text_gap: 3 } }));
+    expect(cardHeightPx(dbl({ block: { text_gap: 10 } }))).toBe(base + 7);
+    expect(cardHeightPx(dbl({ block: { text_gap: 3 }, end: { text_gap: 20 } }))).toBe(base + 17);
+    expect(cardHeightPx(dbl({ block: { text_gap: 3 }, start: { text_gap: 20 }, end: { text_gap: 4 } }))).toBe(base + 17);
+    expect(cardHeightPx(dbl({ block: { text_gap: 10 }, start: { text_gap: 2 }, end: { text_gap: 1 } }))).toBe(base - 1);
+  });
+
+  it("does not change the height of a card whose sides have no gap of their own", () => {
+    expect(cardHeightPx(dbl({ block: { text_gap: 10 }, start: { text_gap: 10 } }))).toBe(cardHeightPx(dbl({ block: { text_gap: 10 } })));
+  });
+});
+
 describe("header css", () => {
   it("lets a long header title shrink when the header is aligned with the icon on the right", () => {
     const css = buildCss();

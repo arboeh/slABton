@@ -236,6 +236,28 @@ describe("double: text placement options", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("leaves the gap of a side unset by default, so it takes the one of the block", () => {
+    const double = doubleOf(both({ block: { text_gap: 10 } }));
+    expect(double.start).not.toHaveProperty("text_gap");
+    expect(double.end).not.toHaveProperty("text_gap");
+    for (const empty of [null, ""]) expect(doubleOf(both({ start: { text_gap: empty } })).start, String(empty)).not.toHaveProperty("text_gap");
+  });
+
+  it("reads the gap of each side on its own, and keeps the one of the block", () => {
+    const double = doubleOf(both({ block: { text_gap: 10 }, start: { text_gap: 20 }, end: { text_gap: 0 } }));
+    expect(double.text_gap).toBe(10);
+    expect(double.start.text_gap).toBe(20);
+    expect(double.end.text_gap).toBe(0);
+  });
+
+  it("limits the gap of a side to 0..40 without a warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ start: { text_gap: 500 }, end: { text_gap: -4 } }));
+    expect(double.start.text_gap).toBe(40);
+    expect(double.end.text_gap).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown baseline mode and side align", () => {
     expect(() => doubleOf(both({ block: { text_baseline: "top" } }))).toThrow(/text_baseline/);
     expect(() => doubleOf(both({ start: { text_align: "middle" } }))).toThrow(/double\.start\.text_align/);

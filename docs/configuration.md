@@ -33,6 +33,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Player | a `media_player.*` entity | `entity`, `mode: state`, `stickshift: true` (media keys, see [Media keys](modes.md#media-keys)) |
 | Light | a `light.*` entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Battery | a battery `sensor.*` (`device_class: battery`), optional: a charging entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, with a charging entity `bar.charging_entity` |
+| Double bar | a numeric `sensor.*`, `input_number.*` or `number.*`, optional: a second one for the end side | `mode: value`, `double: { start: { entity }, end: { entity } }` (without the second entity both sides read the first) |
 
 - The result is a normal config: every option stays editable in the form and in the code editor, nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
@@ -46,6 +47,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Volume** and **Light** list every `media_player.*` and `light.*` (the picker only filters by domain). A player without the volume feature and a light that cannot be dimmed (only the `onoff` color mode) cannot be dragged; the tap still works. See [Setting an attribute](#setting-an-attribute).
 - **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `min: 0`, `max: 100`, `unit: "%"` yourself (or `preset: soc`). The tile asks for a charging entity as an optional second question, see [Charge flow](appearance.md#charge-flow).
 - **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
+- **Double bar** writes both sides into `double:`; the second question is optional. Without it both sides read the first entity: change `double.end.entity` in YAML for a second one. Range 0 to 100 unless `min` and `max` are set, see [Double bar](appearance.md#double-bar).
 
 ## General options
 

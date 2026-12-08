@@ -80,6 +80,19 @@ describe("charging entity texts", () => {
   });
 });
 
+describe("double bar quick start texts", () => {
+  it("are in both languages, without placeholders", () => {
+    for (const key of ["editor.template.double", "editor.template.double_desc", "editor.template.double_end_entity"]) {
+      expect(typeof en[key], key).toBe("string");
+      expect(typeof de[key], key).toBe("string");
+      expect(tokens(en[key]), key).toEqual([]);
+      expect(tokens(de[key]), key).toEqual([]);
+    }
+    expect(en["editor.template.double"]).toBe("Double bar");
+    expect(de["editor.template.double"]).toBe("Doppelbalken");
+  });
+});
+
 describe("text placement editor texts", () => {
   it("are in both languages, without placeholders", () => {
     for (const key of ["editor.bar_text_align", "editor.bar_text_valign", "editor.handle_text_position", "editor.handle_text_align"]) {

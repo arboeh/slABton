@@ -66,6 +66,9 @@ const entry = (fields) => Object.freeze({
 /** Domains of the battery's charging entity: a battery state sensor (`charging` / `discharging`) or a charging binary sensor (`on`). */
 const CHARGING_DOMAINS = Object.freeze(["sensor", "binary_sensor"]);
 
+/** Domains of the two entities of the double bar: numeric values (the range of a side defaults to 0..100, `min` / `max` go in YAML). */
+const DOUBLE_DOMAINS = Object.freeze(["sensor", "input_number", "number"]);
+
 export const TEMPLATES = Object.freeze([
   entry({
     id: NONE_TEMPLATE_ID,
@@ -231,6 +234,24 @@ export const TEMPLATES = Object.freeze([
       mode: MODE.VALUE,
       ...presetOptions("soc"),
       ...(chargingId ? { bar: { charging_entity: chargingId } } : {}),
+    }),
+  }),
+  entry({
+    id: "double",
+    icon: "mdi:chart-bar",
+    labelKey: "editor.template.double",
+    descriptionKey: "editor.template.double_desc",
+    entity: { domains: DOUBLE_DOMAINS },
+    sample: {
+      entity: "sensor.sample",
+      state: "40",
+      attributes: { friendly_name: "Value", unit_of_measurement: "%" },
+    },
+    // Optional second question: the entity of the end side. Without it both sides read the first entity (the user changes `end` in YAML).
+    optional: { labelKey: "editor.template.double_end_entity", domains: DOUBLE_DOMAINS },
+    build: (entityId, endId) => ({
+      mode: MODE.VALUE,
+      double: { start: { entity: entityId }, end: { entity: endId || entityId } },
     }),
   }),
 ]);

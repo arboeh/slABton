@@ -12,13 +12,13 @@ const withEntity = TEMPLATES.filter((template) => template.build);
 const THERMOMETER_OPTIONS = { min: -10, max: 40, unit: "°C", icon: "mdi:thermometer", decimals: 1 };
 const BATTERY_OPTIONS = { min: 0, max: 100, unit: "%", icon: "mdi:battery", decimals: 0 };
 const SAMPLE_MODES = {
-  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
+  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value", double: "value",
 };
 
 describe("catalog", () => {
   it("has the phase A and B templates in order with unique ids", () => {
     const ids = TEMPLATES.map((template) => template.id);
-    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery"]);
+    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery", "double"]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -54,7 +54,7 @@ describe("build", () => {
 
   it("asks for an entity exactly where the config needs one", () => {
     expect(findTemplate("clock").entity).toBeNull();
-    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "player", "light", "battery"]) {
+    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "player", "light", "battery", "double"]) {
       expect(findTemplate(id).entity.domains.length).toBeGreaterThan(0);
     }
   });
@@ -154,6 +154,31 @@ describe("build", () => {
     expect(normalizeConfig(battery.build("sensor.battery")).bar_charging_entity).toBeNull();
   });
 
+  it("expands the double bar to two sides in the value mode, the second one from the optional entity", () => {
+    const double = findTemplate("double");
+    const same = double.build("sensor.a");
+    expect(same).toEqual({ mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.a" } } });
+    const two = double.build("sensor.a", "input_number.b");
+    expect(two).toEqual({ mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "input_number.b" } } });
+    expect(two).not.toHaveProperty("entity");
+    for (const none of [undefined, null, ""]) expect(double.build("sensor.a", none).double.end.entity, String(none)).toBe("sensor.a");
+    const normalized = normalizeConfig(two);
+    expect(normalized.mode).toBe("value");
+    expect(normalized.double).toMatchObject({ start: { entity: "sensor.a", min: 0, max: 100 }, end: { entity: "input_number.b", min: 0, max: 100 } });
+  });
+
+  it("asks the double bar for numeric entities twice, the second question optional", () => {
+    const double = findTemplate("double");
+    expect(double.entity.domains).toEqual(["sensor", "input_number", "number"]);
+    expect(double.optional).toEqual({ labelKey: "editor.template.double_end_entity", domains: ["sensor", "input_number", "number"] });
+    expect(isEntityFor(double, "sensor.power")).toBe(true);
+    expect(isEntityFor(double, "light.lamp")).toBe(false);
+    expect(isOptionalEntityFor(double, "number.limit")).toBe(true);
+    expect(isOptionalEntityFor(double, "binary_sensor.x")).toBe(false);
+    expect(typeof en[double.optional.labelKey]).toBe("string");
+    expect(typeof de[double.optional.labelKey]).toBe("string");
+  });
+
   it("builds a new bar object for every call", () => {
     const battery = findTemplate("battery");
     const first = battery.build("sensor.a", "binary_sensor.c");
@@ -208,9 +233,9 @@ describe("build", () => {
 describe("optional question", () => {
   const battery = findTemplate("battery");
 
-  it("is asked by the battery only, for sensors and binary sensors, with a label in both languages", () => {
+  it("is asked by the battery (sensors and binary sensors) and the double bar only, with a label in both languages", () => {
     for (const template of TEMPLATES) {
-      if (template.id !== "battery") expect(template.optional, template.id).toBeNull();
+      if (!["battery", "double"].includes(template.id)) expect(template.optional, template.id).toBeNull();
     }
     expect(battery.optional).toEqual({ labelKey: "editor.template.charging_entity", domains: ["sensor", "binary_sensor"] });
     expect(typeof en[battery.optional.labelKey]).toBe("string");
