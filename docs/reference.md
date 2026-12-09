@@ -132,7 +132,14 @@ Details of [Double bar](appearance.md#double-bar):
 - A side needs an `entity`; `max` must be above `min` (else the range 0 to 100 is used, with a warning); `attribute` must be a plain attribute name (else a configuration error).
 - Only in `mode: value`; other modes ignore `double` with a warning. With `double`, the options of the single bar (scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`, `thresholds` of the card) are ignored with a warning.
 - The card observes both side entities: a change of either redraws the bar.
+- Touch area of a side's text: `.d-out > span` in `doubleCss` (`src/ui/styles.js`), bound in `_bindDouble` (`src/ui/slabton-card.js`) with the side's actions. `.d-text` keeps `pointer-events: none`, so the empty strip beside the text takes no tap.
 - Code: `src/core/double.js` (`normalizeDouble`, `measureSide`, `doubleGeometry`), markup in `src/ui/render.js` (`.d-fill`, `.d-zero`, `.d-text`, `.d-hit`), rules in `doubleCss` (`src/ui/styles.js`).
+
+## Handle text gap
+
+- `handle_text_gap` (single bar, `config.js`): number 0 to `MAX_DOUBLE_TEXT_GAP` (40, the name is historical), default `OUTSIDE_TEXT_GAP_PX` (3), clamped. Written as `--slabton-handle-text-gap` only when it differs from 3; a `styles:` entry wins.
+- `outsideHandleTextPx` (`src/ui/styles.js`) reads the same value for the card height.
+- With `double:` the key is ignored with a console warning (`config.js`, the check after the `double` block).
 
 ## Development
 

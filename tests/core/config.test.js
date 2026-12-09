@@ -177,6 +177,20 @@ describe("handle text position (handle_text_position)", () => {
     expect(() => normalizeConfig({ ...valueText, handle_text_side: "top" })).toThrow(/handle_text_side/);
   });
 
+  it("takes the air between bar and handle text from handle_text_gap: 3 by default, clamped to 0 to 40", () => {
+    expect(normalizeConfig(valueText).handle_text_gap).toBe(3);
+    expect(normalizeConfig({ ...valueText, handle_text_gap: 12 }).handle_text_gap).toBe(12);
+    expect(normalizeConfig({ ...valueText, handle_text_gap: 99 }).handle_text_gap).toBe(40);
+    expect(normalizeConfig({ ...valueText, handle_text_gap: -5 }).handle_text_gap).toBe(0);
+  });
+
+  it("warns that handle_text_gap does nothing on a double bar", () => {
+    const warn = warnSpy();
+    normalizeConfig({ entity: "sensor.x", mode: "value", handle_text_gap: 9, double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } });
+    expect(warn.mock.calls.some(([message]) => String(message).includes("handle_text_gap"))).toBe(true);
+    warn.mockRestore();
+  });
+
   it("warns that handle_text_side does nothing while the text is inside", () => {
     const warn = warnSpy();
     normalizeConfig({ ...valueText, handle_text_side: "end" });

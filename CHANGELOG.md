@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-08
+
+### Added
+
+- `double:` text beside the bar is clickable (`text_position: outside`): tap, double tap and hold on a side's value text run that side's actions, as on the bar. Touch area around the text, 44 px high; the bar and the handle keep priority.
+- `handle_text_gap` (px, 0 to 40, default 3; also `styles: --slabton-handle-text-gap`): distance between the bar and a handle text outside it, on a single bar. The card height follows it. Ignored with `double:` (use `double.text_gap`).
+
 ## [1.4.5] - 2026-12-08
 
 ### Added

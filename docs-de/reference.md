@@ -133,7 +133,14 @@ Details zur [Doppelten Bar](appearance.md#doppelte-bar):
 - Eine Seite braucht eine `entity`; `max` muss über `min` liegen (sonst gilt der Bereich 0 bis 100, mit Warnung); `attribute` muss ein einfacher Attributname sein (sonst Konfigurationsfehler).
 - Nur in `mode: value`; andere Modi ignorieren `double` mit Warnung. Mit `double` werden die Optionen der einfachen Bar (Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`, `thresholds` der Karte) mit Warnung ignoriert.
 - Die Karte beobachtet beide Seiten-Entities: Eine Änderung einer der beiden zeichnet die Bar neu.
+- Touch-Fläche des Seiten-Textes: `.d-out > span` in `doubleCss` (`src/ui/styles.js`), gebunden in `_bindDouble` (`src/ui/slabton-card.js`) mit den Aktionen der Seite. `.d-text` behält `pointer-events: none`, der leere Streifen neben dem Text nimmt also keinen Tipp.
 - Code: `src/core/double.js` (`normalizeDouble`, `measureSide`, `doubleGeometry`), Markup in `src/ui/render.js` (`.d-fill`, `.d-zero`, `.d-text`, `.d-hit`), Regeln in `doubleCss` (`src/ui/styles.js`).
+
+## Griff-Text-Abstand
+
+- `handle_text_gap` (einfache Bar, `config.js`): Zahl 0 bis `MAX_DOUBLE_TEXT_GAP` (40, der Name stammt aus der Double-Bar), Standard `OUTSIDE_TEXT_GAP_PX` (3), begrenzt. Wird nur bei einem Wert ungleich 3 als `--slabton-handle-text-gap` geschrieben; ein Eintrag in `styles:` gewinnt.
+- `outsideHandleTextPx` (`src/ui/styles.js`) liest denselben Wert für die Kartenhöhe.
+- Mit `double:` wird der Schlüssel mit Konsolenwarnung ignoriert (`config.js`, die Prüfung nach dem `double`-Block).
 
 ## Entwicklung
 

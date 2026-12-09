@@ -704,7 +704,7 @@ describe("double: text_gap per side", () => {
     mode: "value",
     double: { start: { entity: "sensor.a", ...start }, end: { entity: "sensor.b", ...end }, ...block },
   });
-  const BLOCK_GAP = "var(--slabton-double-text-gap, 3px)";
+  const BLOCK_GAP = "var(--slabton-double-text-gap, var(--slabton-handle-text-gap, 3px))";
   const sideGap = (key) => `var(--slabton-double-${key}-text-gap, ${BLOCK_GAP})`;
 
   it("sets a variable only for a side with its own gap, next to the one of the block", () => {
@@ -1652,6 +1652,47 @@ describe("zero label of the scale", () => {
     expect(cardHeightPx(outside("all"))).toBe(ends);
   });});
 
+describe("handle_text_gap and the touch target of a double text", () => {
+  const css = buildCss();
+  const single = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", handle_content: "text", handle_text_position: "outside", ...extra });
+  const dbl = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } }, ...extra });
+
+  it("writes --slabton-handle-text-gap only for a value other than the default", () => {
+    expect(buildVars(single({ handle_text_gap: 10 }))["--slabton-handle-text-gap"]).toBe("10px");
+    expect(buildVars(single())["--slabton-handle-text-gap"]).toBeUndefined();
+    expect(buildVars(dbl({ handle_text_gap: 10 }))["--slabton-handle-text-gap"]).toBeUndefined();
+  });
+
+  it("lets the card height follow handle_text_gap, and a styles: override win", () => {
+    const base = cardHeightPx(single());
+    expect(cardHeightPx(single({ handle_text_gap: 13 }))).toBe(base + 10);
+    expect(cardHeightPx(single({ handle_text_gap: 13, styles: { "--slabton-handle-text-gap": "3px" } }))).toBe(base);
+  });
+
+  it("makes the text beside a double bar a touch target that reaches TEXT_HIT_MIN_PX", () => {
+    expect(css).toMatch(/\.d-text\.d-out \{ overflow: visible; \}/);
+    expect(css).toMatch(new RegExp(String.raw`\.d-out > span \{[^}]*pointer-events: auto;[^}]*${TEXT_HIT_MIN_PX}px`));
+    // The sideways reach is a share of the width of its half (a text on a half of almost no length gets no ghost target).
+    expect(css).toContain(`--slabton-thit-x: min(${TEXT_HIT_MIN_PX / 2}px, 25%)`);
+    expect(css).toMatch(/\.d-text \{[^}]*pointer-events: none/);
+  });
+
+  it("clips the touch target along the bar at its half, so it cannot cross the zero point", () => {
+    expect(css).toContain(".o-h .d-text.d-out { overflow: clip visible; }");
+    expect(css).toContain(".o-v .d-text.d-out { overflow: visible clip; }");
+  });
+
+  it("gives the vertical bar the same height formula and a fixed reach across (no percentage of an auto width)", () => {
+    expect(css).toContain(`.o-v .d-out > span { --slabton-thit-x: ${TEXT_HIT_MIN_PX / 2}px; }`);
+    expect(css).not.toMatch(/\.o-v \.d-out > span \{[^}]*thit-y/);
+  });
+
+  it("ignores handle_text_gap for a text inside the bar (card height and variable only follow the outside text)", () => {
+    const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
+    expect(cardHeightPx(normalizeConfig({ ...inside, handle_text_gap: 30 }))).toBe(cardHeightPx(normalizeConfig(inside)));
+  });
+});
+
 describe("double bar text placement css", () => {
   const css = buildCss();
   const double = (block = {}, extra = {}) => normalizeConfig({
@@ -1661,8 +1702,8 @@ describe("double bar text placement css", () => {
   it("sets the gap as a variable and uses it for the room and the distance to the bar", () => {
     expect(buildVars(double({ text_gap: 9 }))["--slabton-double-text-gap"]).toBe("9px");
     expect(buildVars(double())["--slabton-double-text-gap"]).toBe("3px");
-    expect(css).toMatch(/\.o-h \.stage\.ht-start \{ padding-top: [^}]*var\(--slabton-double-text-gap, 3px\)/);
-    expect(css).toMatch(/\.o-h \.ht-start \.d-out \{[^}]*margin-bottom: calc\([^}]*var\(--slabton-double-text-gap, 3px\)/);
+    expect(css).toMatch(/\.o-h \.stage\.ht-start \{ padding-top: [^}]*var\(--slabton-double-text-gap, var\(--slabton-handle-text-gap, 3px\)\)/);
+    expect(css).toMatch(/\.o-h \.ht-start \.d-out \{[^}]*margin-bottom: calc\([^}]*var\(--slabton-double-text-gap, var\(--slabton-handle-text-gap, 3px\)\)/);
   });
 
   it("lets styles: override the gap", () => {

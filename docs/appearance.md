@@ -298,6 +298,7 @@ handle_text_align: start
 - `outside` and `outside-fixed` need `handle_content: text` or `position` and no analog clock (the dial replaces the text). Otherwise the option is ignored with a console warning and the text stays inside.
 - The side is switched to the other one when scale ticks, scale labels or the target marker use the first side. If both sides are taken, the labels overlap; this is not solved yet.
 - `handle_text_side` (`auto`, `start`, `end`; default `auto`) picks the side yourself: `start` is above (horizontal) or left (vertical), `end` below or right. It wins over the automatic switch, even when scale ticks, labels or the target marker stand on that side. `auto` keeps the behavior above. Only with `outside` and `outside-fixed`; with `inside` it is ignored with a console warning. Not for `double` (there `double.text_side` applies).
+- `handle_text_gap` (px, 0 to 40, default 3): the air between the bar and a handle text outside it (`outside` and `outside-fixed`). Also `styles: --slabton-handle-text-gap: 8px` (`styles:` wins). The card height follows the value. Not for `double:`, there `double.text_gap` applies (a `handle_text_gap` there is ignored with a warning).
 - The handle icon is empty when the text stands outside; the handle is then only the control.
 - Font size and color: `text.handle_label` (see the table above), else the bar text size and the card text color.
 - Invalid values of the options are a configuration error, like other choice options.
@@ -563,6 +564,7 @@ double:
 - Size, color, weight and opacity of each side: `text.double_start` and `text.double_end` (see [Text appearance](#text-appearance)). Without them both texts take the handle text size beside the bar, or the bar text size inside. The former option `text_scale` is gone and is ignored with a console warning. A `text:` map inside a side is not a style (`double.end.text` is the text template): it is ignored with a warning that points to `text.double_end`.
 - `bar_text` of the card sits at the zero point, not in the middle of the bar.
 - Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `text_position: outside` there.
+- Tap, double tap and hold on the value text beside the bar (`text_position: outside`) run the actions of that side (`tap_action`, `double_tap_action`, `hold_action`), the same as on the side in the bar. The touch area is the text plus a margin around it, 44 px high and up to 44 px wide (narrower on a very short half: the reach to each side is at most a quarter of the half), and stays on the side's half of the bar; empty text has none. The bar and the handle win where they overlap. Keyboard focus stays on the bar, the text is no extra tab stop.
 - `bar_track_from_fill: true` works: each half of the track takes the color of its side.
 
 Not supported with `double` (ignored with a warning): scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. The handle is forced to no shape. A card with `double:` has no handle, so `handle_size` takes no room.

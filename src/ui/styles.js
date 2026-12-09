@@ -34,8 +34,12 @@ const TRACK_TONE = `color-mix(in srgb, var(--slabton-text-color, var(--primary-t
  * fill's own hue (lightness `HANDLE_CONTRAST_DARK_L`, chroma scaled by `HANDLE_CONTRAST_DARK_CHROMA`), not neutral black.
  */
 const HANDLE_CONTRAST_SWITCH_L = 0.65;
-/** Air between the bar and a text beside it: `double.text_gap` (`--slabton-double-text-gap`, also settable in `styles:`), else the default. */
-const DOUBLE_GAP = `var(--slabton-double-text-gap, ${OUTSIDE_TEXT_GAP_PX}px)`;
+/**
+ * Air between the bar and a text beside it: `double.text_gap` (`--slabton-double-text-gap`, also settable in `styles:`), else the
+ * `handle_text_gap` of a single bar (`--slabton-handle-text-gap`), else the default. A `double:` card always writes its own variable, so
+ * the second step never applies to it.
+ */
+const DOUBLE_GAP = `var(--slabton-double-text-gap, var(--slabton-handle-text-gap, ${OUTSIDE_TEXT_GAP_PX}px))`;
 /** The same for one side of `double:` (`key` start / end): its own `text_gap` (`--slabton-double-<key>-text-gap`), else the one of the block. */
 const doubleSideGap = (key) => `var(--slabton-double-${key}-text-gap, ${DOUBLE_GAP})`;
 /** Weight and opacity of a text beside the bar (`text.handle_label`; the sides of `double:` start from them). */
@@ -200,7 +204,9 @@ function outsideHandleTextPx(config) {
     ?? config.text?.bar?.font_size ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
   const sides = config.double ? [config.text?.double_start?.font_size, config.text?.double_end?.font_size] : [];
   // The gap of a `double:` card is the larger one of its two sides (a side without its own takes the one of the block): the stage padding does the same (`max()`).
-  const blockGap = config.double ? (stylePx(config, "--slabton-double-text-gap") ?? config.double.text_gap) : OUTSIDE_TEXT_GAP_PX;
+  const blockGap = config.double
+    ? (stylePx(config, "--slabton-double-text-gap") ?? config.double.text_gap)
+    : (stylePx(config, "--slabton-handle-text-gap") ?? config.handle_text_gap ?? OUTSIDE_TEXT_GAP_PX);
   const sideGap = (key) => (config.double ? (stylePx(config, `--slabton-double-${key}-text-gap`) ?? config.double[key]?.text_gap ?? blockGap) : blockGap);
   const gap = Math.max(...DOUBLE_SIDES.map(sideGap));
   return Math.max(size, ...sides.filter(Number.isFinite)) + gap;
@@ -413,6 +419,9 @@ export function buildVars(config) {
   if (config.scale?.color) vars["--slabton-scale-color"] = config.scale.color;
   if (config.target?.size != null) vars["--slabton-target-size"] = `${config.target.size}px`;
   if (config.target?.color) vars["--slabton-target-color"] = config.target.color;
+  if (!config.double && config.handle_text_gap != null && config.handle_text_gap !== OUTSIDE_TEXT_GAP_PX) {
+    vars["--slabton-handle-text-gap"] = `${config.handle_text_gap}px`;
+  }
   if (config.double) {
     vars["--slabton-double-text-gap"] = `${config.double.text_gap}px`;
     // Only a side with its own `text_gap` gets a variable; the CSS falls back to the one of the block.
@@ -779,6 +788,17 @@ function doubleCss() {
     .o-v .ht-start .d-out.${side} { margin-right: ${own}; }`;
     }).join("\n    ")}
     .d-hit { position: absolute; cursor: pointer; background: transparent; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    .d-text.d-out { overflow: visible; }
+    /* The touch target of the text stays inside the half of its side: along the bar it is clipped at the edges of .d-text (overflow clip,
+       so it cannot cross the zero point onto the other side), across the bar it reaches away from the bar. */
+    .o-h .d-text.d-out { overflow: clip visible; }
+    .o-v .d-text.d-out { overflow: visible clip; }
+    .d-out > span {
+      pointer-events: auto; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+      --slabton-thit-y: max(0px, calc((${TEXT_HIT_MIN_PX}px - 1em) / 2)); --slabton-thit-x: min(${TEXT_HIT_MIN_PX / 2}px, 25%);
+      padding: var(--slabton-thit-y) var(--slabton-thit-x); margin: calc(-1 * var(--slabton-thit-y)) calc(-1 * var(--slabton-thit-x));
+    }
+    .o-v .d-out > span { --slabton-thit-x: ${TEXT_HIT_MIN_PX / 2}px; }
     .d-hit:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
     .o-h .d-hit { top: 0; bottom: 0; left: ${from}; width: ${along}; }
     .o-v .d-hit { left: 0; right: 0; top: ${from}; height: ${along}; }

@@ -19,7 +19,7 @@ import {
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
-  VALUE_SETTABLE_DOMAINS, hasAction, isZeroPoint, settableAttribute,
+  VALUE_SETTABLE_DOMAINS, MAX_DOUBLE_TEXT_GAP, OUTSIDE_TEXT_GAP_PX, hasAction, isZeroPoint, settableAttribute,
 } from "./constants.js";
 import { normalizeDouble } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
@@ -420,6 +420,8 @@ function normalizeLayout(raw, mode) {
     ),
     handle_text_align: pickEnum(raw.handle_text_align, TEXT_PLACEMENTS, DEFAULT_HANDLE_TEXT_ALIGN, "handle_text_align"),
     handle_text_side: pickEnum(raw.handle_text_side, HANDLE_TEXT_SIDES, DEFAULT_HANDLE_TEXT_SIDE, "handle_text_side"),
+    // Air between the bar and a handle text outside it, in px (a `double:` card sets `double.text_gap` instead).
+    handle_text_gap: toNumber(raw.handle_text_gap, OUTSIDE_TEXT_GAP_PX, 0, MAX_DOUBLE_TEXT_GAP),
   };
 }
 
@@ -1492,6 +1494,7 @@ export function normalizeConfig(rawConfig) {
   if (!double && handleTextPosition === DEFAULT_HANDLE_TEXT_POSITION && layout.handle_text_side !== DEFAULT_HANDLE_TEXT_SIDE) {
     warn('handle_text_side only works with handle_text_position "outside" or "outside-fixed" and was ignored');
   }
+  if (double && raw.handle_text_gap != null) warn("handle_text_gap does not work with double: use double.text_gap and was ignored");
   // `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",

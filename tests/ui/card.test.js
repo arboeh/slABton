@@ -2605,6 +2605,31 @@ describe("double bar", () => {
       expect(moreInfo.mock.calls[1][0].detail).toEqual({ entityId: COST });
     });
 
+    it("runs the actions of a side from the text beside the bar as well", () => {
+      const action = { action: "perform-action", perform_action: "script.turn_on", target: { entity_id: "script.x" } };
+      const { el, hass } = make({}, { end: { entity: ENERGY, max: 10, tap_action: action } });
+      const moreInfo = watch(el);
+      const texts = [...el.shadowRoot.querySelectorAll(".d-text.d-out")];
+      expect(texts).toHaveLength(2);
+      tap(texts[1].querySelector("span"));
+      vi.advanceTimersByTime(600);
+      expect(hass.callService).toHaveBeenCalledWith("script", "turn_on", {}, { entity_id: "script.x" });
+      tap(texts[0].querySelector("span"));
+      vi.advanceTimersByTime(600);
+      expect(moreInfo.mock.calls[0][0].detail).toEqual({ entityId: COST });
+    });
+
+    it("binds nothing on a text inside the bar: only the touch target of the side reacts", () => {
+      const { el } = make({ text_position: "inside" });
+      const moreInfo = watch(el);
+      for (const text of el.shadowRoot.querySelectorAll(".d-text.d-in")) tap(text.querySelector("span") ?? text);
+      vi.advanceTimersByTime(600);
+      expect(moreInfo).not.toHaveBeenCalled();
+      tap(hits(el)[0]);
+      vi.advanceTimersByTime(600);
+      expect(moreInfo).toHaveBeenCalledTimes(1);
+    });
+
     it("runs the tap action of the tapped side only", () => {
       const action = { action: "perform-action", perform_action: "script.turn_on", target: { entity_id: "script.x" } };
       const { el, hass } = make({}, { end: { entity: ENERGY, max: 10, tap_action: action } });

@@ -790,20 +790,25 @@ export class SlabtonCard extends HTMLElement {
     if (this._refs.textHit) this._interactions.push(this._bindText(this._refs.textHit, common));
   }
 
-  /** `double:` card: each side has a touch target over its half of the bar with its own tap, double tap and hold action. */
+  /** `double:` card: each side has a touch target over its half of the bar (and one beside the bar for its text) with its own tap, double tap and hold action. */
   _bindDouble(common) {
-    for (const [key, hit] of Object.entries(this._refs.double.hits)) {
+    const { hits, texts } = this._refs.double;
+    const outside = this._config.double.text_position === "outside";
+    for (const [key, hit] of Object.entries(hits)) {
       const side = this._config.double[key];
       const run = (action) => this._runAction(action ?? { action: ACTION.MORE_INFO }, side.entity);
-      this._interactions.push(createInteraction({
-        ...common,
-        handle: hit,
-        hasDoubleTap: () => hasAction(side.double_tap_action),
-        hasHold: () => hasAction(side.hold_action),
-        onTap: () => run(side.tap_action),
-        onDoubleTap: () => run(side.double_tap_action),
-        onHold: () => run(side.hold_action),
-      }));
+      // The text beside the bar (`text_position: outside`) has a touch target that runs the actions of its side too.
+      for (const handle of [hit, outside ? texts[key] : null].filter(Boolean)) {
+        this._interactions.push(createInteraction({
+          ...common,
+          handle,
+          hasDoubleTap: () => hasAction(side.double_tap_action),
+          hasHold: () => hasAction(side.hold_action),
+          onTap: () => run(side.tap_action),
+          onDoubleTap: () => run(side.double_tap_action),
+          onHold: () => run(side.hold_action),
+        }));
+      }
     }
   }
 
