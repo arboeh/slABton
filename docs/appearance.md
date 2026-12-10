@@ -506,6 +506,7 @@ thresholds:
 - Works without `thresholds`.
 - `bar_color`, `styles: bar-color` and `bar_state_color` color the track themselves: with one of them set, the option is ignored with a console warning.
 - The share is 20 % (constant `TRACK_FROM_FILL_PERCENT` in the code, not an option). Without `color-mix` support the track stays as it is.
+- The option sets `--slabton-bar-color` on the card itself. A `--slabton-bar-color` from the host or card-mod is overridden while it is on: for a fixed track use `bar_color` or `styles: bar-color` (both switch the option off).
 - Visual editor: switch "Bar background from the fill color" next to "Whole bar in the state color". It is hidden while an own bar color is set.
 
 ### Rounded fill

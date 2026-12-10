@@ -11,6 +11,46 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("thresholds: an entry without from after the first", () => {
+  const thresholdsOf = (thresholds) => normalizeConfig({ ...valueBase, thresholds }).thresholds;
+
+  it("warns that it starts at the bottom and moves to the front", () => {
+    const warn = warnSpy();
+    const list = thresholdsOf([{ from: 50, color: "red" }, { color: "green" }]);
+    expect(list.map((entry) => entry.color)).toEqual(["green", "red"]);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds\[1\] has no from and starts at the bottom/));
+  });
+
+  it("stays quiet when the entry before it was dropped, so it is the first kept", () => {
+    const warn = warnSpy();
+    const list = thresholdsOf([{ from: 10 }, { color: "green" }]);
+    expect(list.map((entry) => entry.color)).toEqual(["green"]);
+    expect(warn).not.toHaveBeenCalledWith(expect.stringMatching(/starts at the bottom/));
+  });
+
+  it("stays quiet for a first entry without from", () => {
+    const warn = warnSpy();
+    thresholdsOf([{ color: "green" }, { from: 50, color: "red" }]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("handle_text_gap", () => {
+  const gapOf = (value) => normalizeConfig({ ...valueBase, handle_text_gap: value }).handle_text_gap;
+
+  it("takes a number within 0..40 and limits the rest without a warning", () => {
+    const warn = warnSpy();
+    expect([gapOf(10), gapOf(500), gapOf(-4), gapOf(undefined), gapOf("")]).toEqual([10, 40, 0, 3, 3]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns and takes 3 px for a value that is no number", () => {
+    const warn = warnSpy();
+    expect(gapOf("abc")).toBe(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/handle_text_gap must be a number from 0 to 40/));
+  });
+});
+
 describe("target.placement center", () => {
   const targetOf = (target, extra = {}) => normalizeConfig({ ...valueBase, ...extra, target: { entity: "input_number.goal", ...target } }).target;
 
@@ -182,6 +222,16 @@ describe("handle text position (handle_text_position)", () => {
     expect(normalizeConfig({ ...valueText, handle_text_gap: 12 }).handle_text_gap).toBe(12);
     expect(normalizeConfig({ ...valueText, handle_text_gap: 99 }).handle_text_gap).toBe(40);
     expect(normalizeConfig({ ...valueText, handle_text_gap: -5 }).handle_text_gap).toBe(0);
+  });
+
+  it("warns once for an invalid handle_text_gap on a double bar and not at all for an empty one", () => {
+    const warn = warnSpy();
+    const double = { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } };
+    normalizeConfig({ entity: "sensor.x", mode: "value", handle_text_gap: "abc", double });
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("handle_text_gap")).length).toBe(1);
+    warn.mockClear();
+    normalizeConfig({ entity: "sensor.x", mode: "value", handle_text_gap: "", double });
+    expect(warn.mock.calls.some(([message]) => String(message).includes("handle_text_gap"))).toBe(false);
   });
 
   it("warns that handle_text_gap does nothing on a double bar", () => {

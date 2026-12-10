@@ -186,7 +186,7 @@
 
   // Light: brightness_pct sets the brightness (0..255) and switches on; turn_off / toggle change the state.
   function lightService(current, service, data) {
-    if (service === "turn_off") return { ...current, state: "off" };
+    if (service === "turn_off" || data?.brightness_pct === 0) return { ...current, state: "off" };
     if (service === "toggle") return { ...current, state: current.state === "on" ? "off" : "on" };
     const pct = data?.brightness_pct;
     const attributes = pct === undefined ? current.attributes : { ...current.attributes, brightness: Math.round(pct * 2.55) };

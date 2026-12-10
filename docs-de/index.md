@@ -45,6 +45,8 @@ states:
 - Timer: Home-Assistant-`timer.*` oder Countdown auf ein `input_datetime` / `input_date`, Pulsieren bei Ablauf, Zeitzonen
 - Text in der Bar (`bar_text`) mit einfachen Platzhaltern, ohne Templates
 - Bar-Wert aus einer eigenen Entity (`bar:`)
+- Doppelte Bar (`double:`): zwei Entitäten als zwei Balken auf einer Bar, die sich an einem verschiebbaren Nullpunkt treffen (nur Anzeige)
+- Schwellenfarben (`thresholds:`) nach Wertbereich, runde Füllung (`bar_fill_rounded`), Skalenbeschriftung mit Null (`scale.labels`)
 - Skala in der Bar (`scale:`): Striche, Position, Größe, Farbe, Beschriftung; stündliche Striche im Modus Uhr
 - Modus `value` bei `input_number` / `number`: Ziehen oder Pfeiltasten setzen den Wert (`step`, `drag: false`)
 - Schriftgröße und Farbe der Texte (`text:`)

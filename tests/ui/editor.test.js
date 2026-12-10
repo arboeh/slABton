@@ -73,6 +73,19 @@ describe("text placement fields", () => {
     }
   });
 
+  it("shows handle_text_gap for a text outside a single bar, not inside and not with double", () => {
+    expect(fieldOf({ entity: "sensor.a" }, "handle_text_gap")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_text_position: "inside" }, "handle_text_gap")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", handle_text_position: "outside" }, "handle_text_gap").selector.number.max).toBe(40);
+    expect(fieldOf({ double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } }, handle_text_position: "outside" }, "handle_text_gap")).toBeUndefined();
+  });
+
+  it("hides bar_track_from_fill for a bar color set in styles", () => {
+    expect(fieldOf({ entity: "sensor.a" }, "bar_track_from_fill")).toBeDefined();
+    expect(fieldOf({ entity: "sensor.a", styles: { "--slabton-bar-color": "red" } }, "bar_track_from_fill")).toBeUndefined();
+    expect(fieldOf({ entity: "sensor.a", styles: { "bar-color": "red" } }, "bar_track_from_fill")).toBeUndefined();
+  });
+
   it("offers bar_fill_rounded as a switch", () => {
     expect(fieldOf({ entity: "sensor.a" }, "bar_fill_rounded").selector).toEqual({ boolean: {} });
   });

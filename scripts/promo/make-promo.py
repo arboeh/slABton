@@ -1,4 +1,4 @@
-"""Record the slABton promo video (about 45 s) from the real card.
+"""Record the slABton promo video (about 60 s) from the real card.
 
 Usage (after `npm run build`; needs playwright and ffmpeg on PATH):
     python scripts/promo/make-promo.py
@@ -68,6 +68,40 @@ def drag(page: Page, scene: str, fraction: float, duration_ms: int = 600, card: 
     page.mouse.up()
 
 
+def set_value(page: Page, entity_id: str, value: float) -> None:
+    page.evaluate("(a) => call('input_number', 'set_value', { value: a[1] }, { entity_id: a[0] })", [entity_id, value])
+
+
+def timeline_new_scenes(page: Page) -> None:
+    """Double bar, threshold colors with the rounded fill, scale labels with the zero point (1.5.0)."""
+    page.evaluate("show('s-double')")
+    page.wait_for_timeout(900)
+    for battery, power in ((30, 1500), (82, 4200), (55, 5800), (12, 900), (64, 3200)):
+        set_value(page, "sensor.battery_soc", battery)
+        set_value(page, "sensor.home_power", power)
+        page.wait_for_timeout(900)
+    page.wait_for_timeout(300)
+
+    page.evaluate("show('s-thresholds')")
+    page.wait_for_timeout(800)
+    for power in (1200, 2600, 4800, 9400, 3200):
+        set_value(page, "sensor.home_power", power)
+        page.wait_for_timeout(750)
+    for battery in (22, 90, 64):
+        set_value(page, "sensor.battery_soc", battery)
+        page.wait_for_timeout(600)
+    page.wait_for_timeout(300)
+
+    page.evaluate("show('s-labels')")
+    page.wait_for_timeout(800)
+    drag(page, "s-labels", 0.1, 900)
+    page.wait_for_timeout(500)
+    drag(page, "s-labels", 0.95, 1000)
+    page.wait_for_timeout(500)
+    drag(page, "s-labels", 0.65, 800)
+    page.wait_for_timeout(500)
+
+
 def timeline(page: Page) -> None:
     page.evaluate("show('intro')")
     page.wait_for_timeout(1200)
@@ -133,6 +167,8 @@ def timeline(page: Page) -> None:
     page.wait_for_timeout(900)
     page.evaluate("call('input_select', 'select_option', { option: 'charging' }, { entity_id: 'input_select.battery_state' })")
     page.wait_for_timeout(900)
+
+    timeline_new_scenes(page)
 
     page.evaluate("show('s-segments')")  # segmented cover and a bare power bar
     page.wait_for_timeout(700)

@@ -10,12 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 ### Added
 
 - `double:` text beside the bar is clickable (`text_position: outside`): tap, double tap and hold on a side's value text run that side's actions, as on the bar. Touch area around the text, 44 px high; the bar and the handle keep priority.
-- `handle_text_gap` (px, 0 to 40, default 3; also `styles: --slabton-handle-text-gap`): distance between the bar and a handle text outside it, on a single bar. The card height follows it. Ignored with `double:` (use `double.text_gap`).
-
-## [1.4.5] - 2026-12-08
-
-### Added
-
+- `handle_text_gap` (px, 0 to 40, default 3; also `styles: --slabton-handle-text-gap`): distance between the bar and a handle text outside it, on a single bar. The card height follows it. Ignored with `double:` (use `double.text_gap`). A value that is not a number warns in the console; the same holds for `double.text_gap` and `double.<side>.text_gap`.
 - `double:` two entities as two bars on one bar, meeting at a movable zero point (`double.zero`, 1 to 99 %). Value mode, display only. Per side `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds` (with `text_color`), `text` and tap, hold and double tap actions. Value text of each side in the bar or beside it (`text_position`, `text_side`), text placement like a single bar (`text_align`, `text_valign`), `bar_text` at the zero point, horizontal and vertical, outer ends rounded with `bar_fill_rounded`, `bar_track_from_fill` supported. See [Double bar](docs/appearance.md#double-bar).
 - `thresholds`: the bar takes a color by its value range. A list of `{ from, color }` hard steps; each holds from its `from` up to the next one. Value mode or a separate `bar.entity`; ignored with a warning in other modes and with `stickshift`. Docs: *Threshold colors*.
 - `handle_text_side` (`auto`, `start`, `end`): the side of the bar a handle text outside stands on, above / left (`start`) or below / right (`end`). `auto` keeps the automatic choice. Docs: *Text placement*.
@@ -33,12 +28,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `double.text_baseline` (`baseline` default, `center`): both texts beside a horizontal bar on one baseline or centered on one line.
 - `double.start.text_align` and `double.end.text_align`: the place of the text along the bar per side; it replaces `double.text_align` for that side.
 - `double:` needs no `entity` of the card: without one it is a value card. Docs: *Double bar*.
+- Editor: field `handle_text_gap` for a handle text outside a single bar.
 
 ### Changed
 
+- Editor: `bar_track_from_fill` is hidden when `styles: --slabton-bar-color` sets a bar color, as for `bar_color` and `bar_state_color`.
+- Safari before 16: the touch target of a text beside a `double:` bar stays inside the text along the bar (no `overflow: clip` to hold it at the zero point).
 - Handle text outside with `handle_shape: none`: a centered `bar_text` now stands in the middle of the bar. Before, the bar text still dodged a handle that was not there.
 - `thresholds`: an entry with a `color` that is set but unsafe is dropped as a whole (with a console warning), it no longer carries a color forward.
-- `thresholds` is no longer a reserved name: before it was accepted and ignored with a warning.
+- `thresholds` is no longer a reserved name: before it was accepted and ignored with a warning. An entry without `from` after the first one now warns in the console.
 - `scale.labels` default is `off` (`false` and a blank value count as `off`, `true` as `ends`: existing cards keep their look).
 - A negative zero in a scale label is written `0`, not `-0`.
 - A `double:` card has no handle: `handle_size` no longer adds room around the bar and the card is lower than before (about 36 px with the default handle size).

@@ -507,6 +507,7 @@ thresholds:
 - Funktioniert ohne `thresholds`.
 - `bar_color`, `styles: bar-color` und `bar_state_color` färben die Spur selbst: Ist eine davon gesetzt, wird die Option mit Konsolenwarnung ignoriert.
 - Der Anteil ist 20 % (Konstante `TRACK_FROM_FILL_PERCENT` im Code, keine Option). Ohne Unterstützung von `color-mix` bleibt die Spur wie sie ist.
+- Die Option setzt `--slabton-bar-color` an der Karte selbst. Ein `--slabton-bar-color` vom Host oder von card-mod wird dabei überschrieben: für eine feste Spur `bar_color` oder `styles: bar-color` nutzen (beide schalten die Option ab).
 - Visueller Editor: Schalter „Hintergrund der Bar aus der Füllfarbe“ neben „Ganze Bar in der Zustandsfarbe“. Er ist ausgeblendet, solange eine eigene Bar-Farbe gesetzt ist.
 
 ### Runde Füllung

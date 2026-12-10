@@ -73,6 +73,7 @@
   "editor.handle_text_position": "Griff-Text: im Griff, außerhalb neben dem Griff oder außerhalb an fester Stelle",
   "editor.handle_text_align": "Griff-Text, feste Stelle: links, Mitte oder rechts (start / center / end)",
   "editor.handle_text_side": "Griff-Text außen: Seite der Bar (auto, start = oben / links, end = unten / rechts)",
+  "editor.handle_text_gap": "Griff-Text außen: Abstand zur Bar in px",
   "editor.entity_bar": "Entität für den Balkenwert (optional)",
   "editor.bar_attribute": "Attribut für den Balkenwert (optional)",
   "editor.bar_origin": "Füllung beginnt bei: min, center oder Zahl (optional)",

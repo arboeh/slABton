@@ -799,6 +799,11 @@ function doubleCss() {
       padding: var(--slabton-thit-y) var(--slabton-thit-x); margin: calc(-1 * var(--slabton-thit-y)) calc(-1 * var(--slabton-thit-x));
     }
     .o-v .d-out > span { --slabton-thit-x: ${TEXT_HIT_MIN_PX / 2}px; }
+    /* Without overflow clip (Safari before 16) the text cannot be clipped at the zero point: its touch target then stays inside the text along the bar. */
+    @supports not (overflow: clip) {
+      .o-h .d-out > span { --slabton-thit-x: 0px; }
+      .o-v .d-out > span { --slabton-thit-y: 0px; }
+    }
     .d-hit:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
     .o-h .d-hit { top: 0; bottom: 0; left: ${from}; width: ${along}; }
     .o-v .d-hit { left: 0; right: 0; top: ${from}; height: ${along}; }

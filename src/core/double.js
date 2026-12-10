@@ -7,7 +7,7 @@
 
 import {
   DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_TEXT_BASELINE, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DOUBLE_OPTIONS, DOUBLE_SIDES,
-  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_BASELINES, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_TEXT_GAP, MAX_DOUBLE_ZERO,
+  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_BASELINES, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_ZERO, MAX_TEXT_GAP_PX,
   MIN_DOUBLE_ZERO, MODE, OUTSIDE_TEXT_GAP_PX,
 } from "./constants.js";
 import { thresholdEntry } from "./modes/value.js";
@@ -31,6 +31,31 @@ function sideRange(raw, key) {
   if (max > min) return { min, max };
   warn(`${key}.max must be greater than ${key}.min; the range ${DOUBLE_DEFAULT_MIN}..${DOUBLE_DEFAULT_MAX} was used`);
   return { min: DOUBLE_DEFAULT_MIN, max: DOUBLE_DEFAULT_MAX };
+}
+
+/** A gap in px between a bar and its text, limited to 0..MAX_TEXT_GAP_PX; a value that is no number warns and gives null. */
+function gapOrNull(value, key) {
+  const usable = typeof value === "number" || (typeof value === "string" && value.trim() !== "");
+  const n = usable ? Number(value) : NaN;
+  if (Number.isFinite(n)) return clamp(n, 0, MAX_TEXT_GAP_PX);
+  warn(`${key} must be a number from 0 to ${MAX_TEXT_GAP_PX} and was ignored`);
+  return null;
+}
+
+/**
+ * `handle_text_gap` and `double.text_gap`: the air between a bar and its text outside, in px. Missing, empty or unusable (warns)
+ * gives the default.
+ */
+export function textGap(value, key) {
+  if (value == null || value === "") return OUTSIDE_TEXT_GAP_PX;
+  return gapOrNull(value, key) ?? OUTSIDE_TEXT_GAP_PX;
+}
+
+/** `{ text_gap }` of a side that sets its own gap, else `{}` (a side without a usable one takes `double.text_gap`). */
+function sideTextGap(value, key) {
+  if (value == null || value === "") return {};
+  const gap = gapOrNull(value, key);
+  return gap == null ? {} : { text_gap: gap };
 }
 
 /** One side of the block, or null (warns) when it has no entity. `text_gap` is present only when the side sets its own. */
@@ -61,7 +86,7 @@ function normalizeSide(raw, key, deps) {
     // Own place of the text along the bar; null = the one of the block.
     text_align: raw.text_align == null || raw.text_align === "" ? null : pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, `${key}.text_align`),
     // Own air between bar and text in px; the key is only there when set, a side without it takes `double.text_gap`.
-    ...(raw.text_gap == null || raw.text_gap === "" ? {} : { text_gap: toNumber(raw.text_gap, OUTSIDE_TEXT_GAP_PX, 0, MAX_DOUBLE_TEXT_GAP) }),
+    ...sideTextGap(raw.text_gap, `${key}.text_gap`),
     thresholds: deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false }),
     text: deps.normalizeText(raw.text, `${key}.text`, MODE.VALUE),
     ...deps.normalizeTriggers(raw, `${key}.`),
@@ -108,7 +133,7 @@ export function normalizeDouble(raw, mode, deps) {
     text_side: pickEnum(raw.text_side, DOUBLE_TEXT_SIDES, "start", "double.text_side"),
     text_align: pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_align"),
     text_valign: pickEnum(raw.text_valign, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_valign"),
-    text_gap: toNumber(raw.text_gap, OUTSIDE_TEXT_GAP_PX, 0, MAX_DOUBLE_TEXT_GAP),
+    text_gap: textGap(raw.text_gap, "double.text_gap"),
     text_baseline: pickEnum(raw.text_baseline, DOUBLE_TEXT_BASELINES, DEFAULT_DOUBLE_TEXT_BASELINE, "double.text_baseline"),
     start: sides.start,
     end: sides.end,

@@ -96,6 +96,22 @@ states:
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-dark.png">
   <img alt="Medientasten eines Players" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-light.png" width="480">
 </picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-bar-dark.png">
+  <img alt="Doppelbalken: zwei Entitäten auf einer Bar, Nullpunkt verschoben" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-bar-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-dark.png">
+  <img alt="Skala mit Beschriftung an den Enden und am Nullpunkt" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/thresholds-dark.png">
+  <img alt="Bar nach Wertbereich eingefärbt" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/thresholds-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/round-fill-dark.png">
+  <img alt="Runde Füllung" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/round-fill-light.png" width="480">
+</picture>
 
 Die neuen Galerie-Karten sind Presets in der [Live-Demo](https://slabton.de/demo/). Der Batterie-Balken:
 
@@ -127,6 +143,8 @@ target:
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`
 - Aktionen Klick, Doppelklick, Halten und Ziehen; Pfeiltasten bei `input_number` / `number` / `cover`
 - Text in der Bar mit einfachen Platzhaltern (ohne Templates), Skala mit Beschriftung, innen oder außerhalb der Bar
+- Doppelte Bar (`double:`): zwei Entitäten als zwei Balken auf einer Bar, die sich an einem verschiebbaren Nullpunkt treffen (nur Anzeige)
+- Schwellenfarben (`thresholds:`) nach Wertbereich, runde Füllung (`bar_fill_rounded`), Skalenbeschriftung mit Null (`scale.labels`)
 - Covers (`cover.*`): Ziehen setzt die Position, Tippen öffnet oder schließt, Halten stoppt, die Fahrt wird live gezeigt
 - Bar-Wert aus einem Entity-Attribut (`bar.attribute`), zum Beispiel Cover-Position oder Climate-Temperatur
 - Switches zeigen den Zustand ihrer eigenen Entity (Icon und Icon-Farbe je Zustand, `switches.<slot>.states`); der Griff hat je Zone eigene Aktionen und ein Icon (`handle_zones`)

@@ -450,8 +450,12 @@ window.SLABTON_EXAMPLES.push(
 entity: input_number.balance
 mode: value
 name: Scale labels
+decimals: 0
 bar:
   origin: center
+  # Labels need a fixed range.
+  min: -100
+  max: 100
 scale:
   ticks: 4
   # labels: off | ends | zero | ends_zero | all
@@ -476,6 +480,7 @@ double:
   start:
     entity: sensor.battery_soc
     unit: "%"
+    decimals: 0
     color: "#4caf50"
     text_align: end
     text_gap: 4
@@ -484,12 +489,64 @@ double:
     min: 0
     max: 6000
     unit: W
+    decimals: 0
     color: "#ff9800"
     text_align: start
     text_gap: 20
 text:
   double_start: { font_size: 18, color: "#4caf50" }
   double_end: { font_size: 12, color: "#ff9800" }
+`,
+  },
+);
+
+// Gallery presets of 1.5.0: threshold colors, rounded fill (the double bar and the scale labels are above).
+window.SLABTON_EXAMPLES.push(
+  {
+    id: "thresholds",
+    label: "Threshold colors",
+    yaml: `type: custom:slabton-card
+entity: sensor.home_power
+mode: value
+name: Grid power
+icon: mdi:flash
+thickness: 36
+handle_shape: none
+handle_content: none
+decimals: 0
+bar:
+  min: 0
+  max: 12000
+  unit: W
+bar_text: "{value}"
+bar_text_align: center
+bar_text_valign: center
+thresholds:
+  - { from: 0, color: green }
+  - { from: 2000, color: yellow }
+  - { from: 4000, color: orange }
+  - { from: 8000, color: red }
+`,
+  },
+  {
+    id: "round-fill",
+    label: "Rounded fill",
+    yaml: `type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+name: Battery
+icon: mdi:battery
+thickness: 36
+handle_shape: none
+handle_content: none
+border_radius: 18
+fill_color: "#4caf50"
+bar_fill_rounded: true
+decimals: 0
+unit: "%"
+bar_text: "{value}"
+bar_text_align: center
+bar_text_valign: center
 `,
   },
 );
@@ -506,5 +563,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "cover-segments": "Jalousie, segmentierte Bar", "charge-mode": "Lademodus (Stickshift mit Skala)",
     balance: "Balance (Füllung ab Mitte)", volume: "Lautstärke (Media Player)", light: "Licht-Helligkeit", "media-keys": "Medientasten (Player)",
     "scale-modes": "Skala-Beschriftung (Enden und Nullpunkt)", "double-text": "Doppelbalken (Text, Größe, Farbe und Abstand je Seite)",
+    thresholds: "Schwellenfarben", "round-fill": "Runde Füllung",
   },
 };

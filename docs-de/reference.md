@@ -116,7 +116,7 @@ Details zu [Zielmarke](appearance.md#zielmarke) und [Griff ohne Form](appearance
 - `_barTextColor` (`src/ui/slabton-card.js`): die `textColor` des Bar-Werts wie `_barColor`. `render.js` `updateView` setzt `--slabton-threshold-text` an der Wurzel oder entfernt sie. Die Kette in `styles.js`: explizite Variable (`--slabton-handle-label-color`, `--slabton-bar-text-color`), dann `--slabton-threshold-text`, dann `--slabton-text-color`. Nicht beim Griff-Text in der Bar.
 - `thresholdColor(thresholds, value)` (`src/core/modes/value.js`): die Farbe des letzten Eintrags, dessen `from` auf oder unter dem Wert liegt, sonst `null`. `buildView` setzt `color` daraus; eine nicht verfügbare Ansicht hat keine.
 - `_barColor` (`src/ui/slabton-card.js`): die Schwelle des Balkenwertes (`bar.valid`), wenn er lesbar ist, sonst die Ansichtsfarbe. Bar und Füllung lesen `--slabton-active-color` (`render.js` `updateView`). Der Griff nimmt die Schwellenfarbe nur im Modus `value`; sonst bleibt die Zustandsfarbe.
-- `bar_track_from_fill`: `normalizeTrackFromFill` (`src/core/config.js`) schaltet die Option mit Warnung ab, wenn `bar_color`, `styles` `bar-color` oder `bar_state_color` gesetzt ist. Wurzelklasse `track-fill` (`render.js`); `styles.js` setzt `--slabton-bar-color` als `color-mix` mit `TRACK_FROM_FILL_PERCENT` (20) unter `@supports`.
+- `bar_track_from_fill`: `normalizeTrackFromFill` (`src/core/config.js`) schaltet die Option mit Warnung ab, wenn `bar_color`, `styles` `bar-color` oder `bar_state_color` gesetzt ist. Wurzelklasse `track-fill` (`render.js`); `styles.js` setzt `--slabton-bar-color` als `color-mix` mit `TRACK_FROM_FILL_PERCENT` (20) unter `@supports`. Die Karte setzt diese Variable selbst an der Wurzel, ein `--slabton-bar-color` von Host oder card-mod wird also überschrieben, solange die Option aktiv ist (vor 1.5.0 nicht dokumentiert; für eine feste Spur `bar_color` oder `styles: bar-color` nutzen, beide schalten die Option ab).
 - `--slabton-handle-text-size`: `normalizeStyles` hängt an eine Zahl ohne Einheit `px` an. Wurzelklasse `ht-size` (setzt `render.js` nur, wenn `styles:` die Variable enthält): `handleTextSizeCss` (`src/ui/styles.js`) hebt die 45-%-Kappe auf und verankert bei `handle_shape: none` `.content` über `--slabton-e` am Griff-Kasten, mit `TEXT_END_GAP_PX` (12) abzüglich des Griff-Kasten-Abstands `--slabton-pad` zum Bar-Ende. Eine card-mod-Variable hebt die Kappe, bekommt aber keine Klasse, also keine Verankerung.
 - Tests: `tests/core/config.test.js`, `tests/core/modes/value.test.js`, `tests/ui/card.test.js`, `tests/ui/styles.test.js`, `tests/ui/render.test.js`, `tests/ui/editor.test.js`.
 
@@ -138,7 +138,7 @@ Details zur [Doppelten Bar](appearance.md#doppelte-bar):
 
 ## Griff-Text-Abstand
 
-- `handle_text_gap` (einfache Bar, `config.js`): Zahl 0 bis `MAX_DOUBLE_TEXT_GAP` (40, der Name stammt aus der Double-Bar), Standard `OUTSIDE_TEXT_GAP_PX` (3), begrenzt. Wird nur bei einem Wert ungleich 3 als `--slabton-handle-text-gap` geschrieben; ein Eintrag in `styles:` gewinnt.
+- `handle_text_gap` (einfache Bar, `config.js`): Zahl 0 bis `MAX_TEXT_GAP_PX` (40, `constants.js`), Standard `OUTSIDE_TEXT_GAP_PX` (3), begrenzt. Eine Nicht-Zahl warnt und nimmt den Standard. Wird nur bei einem Wert ungleich 3 als `--slabton-handle-text-gap` geschrieben; ein Eintrag in `styles:` gewinnt.
 - `outsideHandleTextPx` (`src/ui/styles.js`) liest denselben Wert für die Kartenhöhe.
 - Mit `double:` wird der Schlüssel mit Konsolenwarnung ignoriert (`config.js`, die Prüfung nach dem `double`-Block).
 

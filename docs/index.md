@@ -45,6 +45,8 @@ states:
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
 - Text in the bar (`bar_text`) with simple placeholders, no templates
 - Bar value from a separate entity (`bar:`)
+- Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only)
+- Threshold colors (`thresholds:`) by value range, rounded fill (`bar_fill_rounded`), tick labels with zero (`scale.labels`)
 - Tick scale in the bar (`scale:`): ticks, position, size, color, labels; hourly ticks in clock mode
 - Value mode on `input_number` / `number`: drag or arrow keys set the value (`step`, `drag: false`)
 - Font size and color of the texts (`text:`)

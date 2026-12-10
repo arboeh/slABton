@@ -9,11 +9,11 @@
 import {
   ARM_SERVICES, CLOCK_DISPLAYS, CLOCK_FACE_NUMBERS, DEFAULTS, DIRECTIONS, HANDLE_CONTENTS, HANDLE_POSITIONS, HANDLE_SHAPES, POINT_SHAPES, TARGET_PLACEMENTS,
   HEADER_ALIGNS, HEADER_ICON_POSITIONS, HEADER_POSITIONS, HOUR_FORMATS, ORIENTATIONS, PRESET_NAMES, fontWeightCss, inferMode,
-  isLegacyCoverConfig, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, TEXT_PLACEMENTS,
+  BAR_COLOR_STYLE_KEYS, isLegacyCoverConfig, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, TEXT_PLACEMENTS,
 } from "../core/config.js";
 import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
-  MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, TARGET_CENTER, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
+  MAX_TEXT_GAP_PX, MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, TARGET_CENTER, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
   SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, DEFAULT_SCALE_LABEL_MODE, SCALE_LABEL_MODES, SCALE_LABELS_OFF, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
@@ -198,8 +198,8 @@ function layoutFields(config, mode) {
     { name: "handle_position", selector: select(HANDLE_POSITIONS) },
     ...(config.handle_position === "fixed" ? [{ name: "fixed_position", selector: number(0, 100) }] : []),
     { name: "bar_state_color", selector: bool() },
-    // Hidden where an own bar color makes the option useless (it stays when it is already set, so it can be switched off).
-    ...(config.bar_track_from_fill || !(config.bar_color || config.bar_state_color) ? [{ name: "bar_track_from_fill", selector: bool() }] : []),
+    // Hidden where an own bar color (`bar_color`, `bar_state_color` or a bar color in `styles:`) makes the option useless (it stays when it is already set, so it can be switched off).
+    ...(config.bar_track_from_fill || !(config.bar_color || config.bar_state_color || BAR_COLOR_STYLE_KEYS.some((key) => String(config.styles?.[key] ?? "").trim() !== "")) ? [{ name: "bar_track_from_fill", selector: bool() }] : []),
     { name: "bar_fill_rounded", selector: bool() },
     { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
@@ -208,6 +208,8 @@ function layoutFields(config, mode) {
       ? [{ name: "handle_text_align", selector: select(TEXT_PLACEMENTS) }] : []),
     ...(showsHandleText(config, mode) && config.handle_text_position && config.handle_text_position !== "inside"
       ? [{ name: "handle_text_side", selector: select(HANDLE_TEXT_SIDES) }] : []),
+    ...(showsHandleText(config, mode) && config.handle_text_position && config.handle_text_position !== "inside" && !config.double
+      ? [{ name: "handle_text_gap", selector: number(0, MAX_TEXT_GAP_PX) }] : []),
     { name: "animation", selector: select(ANIMATIONS) },
   ];
 }

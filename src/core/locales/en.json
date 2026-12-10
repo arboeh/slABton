@@ -73,6 +73,7 @@
   "editor.handle_text_position": "Handle text: inside the handle, outside the bar next to the handle, or outside at a fixed place",
   "editor.handle_text_align": "Handle text, fixed place: left, center or right (start / center / end)",
   "editor.handle_text_side": "Handle text outside: side of the bar (auto, start = above / left, end = below / right)",
+  "editor.handle_text_gap": "Handle text outside: gap to the bar in px",
   "editor.entity_bar": "Entity for the bar value (optional)",
   "editor.bar_attribute": "Attribute for the bar value (optional)",
   "editor.bar_origin": "Fill origin: min, center or a number (optional)",

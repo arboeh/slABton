@@ -441,7 +441,8 @@ export const DEFAULT_DOUBLE_TEXT_ALIGN = "auto";
  */
 export const DOUBLE_TEXT_BASELINES = Object.freeze(["baseline", "center"]);
 export const DEFAULT_DOUBLE_TEXT_BASELINE = "baseline";
-export const MAX_DOUBLE_TEXT_GAP = 40;
+/** Largest air between a bar and its text outside (`handle_text_gap`, `double.text_gap` and the one of a side), in px. */
+export const MAX_TEXT_GAP_PX = 40;
 export const TEXT_BASELINE_EM = 0.84;
 export const DEFAULT_DOUBLE_ZERO = 50;
 export const MIN_DOUBLE_ZERO = 1;

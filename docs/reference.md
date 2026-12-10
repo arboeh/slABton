@@ -115,7 +115,7 @@ Details of [Target marker](appearance.md#target-marker) and [Handle without shap
 - `_barTextColor` (`src/ui/slabton-card.js`): the `textColor` of the bar value like `_barColor`. `render.js` `updateView` sets `--slabton-threshold-text` on the root, or removes it. The chain in `styles.js`: explicit variable (`--slabton-handle-label-color`, `--slabton-bar-text-color`), then `--slabton-threshold-text`, then `--slabton-text-color`. Not in the handle text inside the bar.
 - `thresholdColor(thresholds, value)` (`src/core/modes/value.js`): the color of the last entry whose `from` is at or below the value, else `null`. The `buildView` gets `color` from it; an unavailable view has none.
 - `_barColor` (`src/ui/slabton-card.js`): the threshold of the bar value (`bar.valid`) when it reads, else the view color. The bar and fill read `--slabton-active-color` (`render.js` `updateView`). The handle takes the threshold color in the value mode only; other modes keep the state color.
-- `bar_track_from_fill`: `normalizeTrackFromFill` (`src/core/config.js`) turns it off with a warning when `bar_color`, `styles` `bar-color` or `bar_state_color` is set. Root class `track-fill` (`render.js`); `styles.js` sets `--slabton-bar-color` to `color-mix` with `TRACK_FROM_FILL_PERCENT` (20) under `@supports`.
+- `bar_track_from_fill`: `normalizeTrackFromFill` (`src/core/config.js`) turns it off with a warning when `bar_color`, `styles` `bar-color` or `bar_state_color` is set. Root class `track-fill` (`render.js`); `styles.js` sets `--slabton-bar-color` to `color-mix` with `TRACK_FROM_FILL_PERCENT` (20) under `@supports`. The card sets that variable on its root, so a host or card-mod `--slabton-bar-color` is overridden while the option is on (undocumented before 1.5.0; use `bar_color` or `styles: bar-color` for a fixed track, both switch the option off).
 - `--slabton-handle-text-size`: `normalizeStyles` appends `px` to a bare number. Root class `ht-size` (set by `render.js` only when `styles:` carries the variable): `handleTextSizeCss` (`src/ui/styles.js`) drops the 45 % cap, and with `handle_shape: none` anchors `.content` to the handle box by `--slabton-e`, with `TEXT_END_GAP_PX` (12) less the handle box inset `--slabton-pad` from the bar end. A card-mod variable lifts the cap but gets no class, so no anchoring.
 - Tests: `tests/core/config.test.js`, `tests/core/modes/value.test.js`, `tests/ui/card.test.js`, `tests/ui/styles.test.js`, `tests/ui/render.test.js`, `tests/ui/editor.test.js`.
 
@@ -137,7 +137,7 @@ Details of [Double bar](appearance.md#double-bar):
 
 ## Handle text gap
 
-- `handle_text_gap` (single bar, `config.js`): number 0 to `MAX_DOUBLE_TEXT_GAP` (40, the name is historical), default `OUTSIDE_TEXT_GAP_PX` (3), clamped. Written as `--slabton-handle-text-gap` only when it differs from 3; a `styles:` entry wins.
+- `handle_text_gap` (single bar, `config.js`): number 0 to `MAX_TEXT_GAP_PX` (40, `constants.js`), default `OUTSIDE_TEXT_GAP_PX` (3), clamped. A non-number warns and takes the default. Written as `--slabton-handle-text-gap` only when it differs from 3; a `styles:` entry wins.
 - `outsideHandleTextPx` (`src/ui/styles.js`) reads the same value for the card height.
 - With `double:` the key is ignored with a console warning (`config.js`, the check after the `double` block).
 

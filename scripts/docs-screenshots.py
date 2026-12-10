@@ -203,6 +203,36 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         "bar": {"attribute": "brightness", "unit": "%"},
     },
     "media-keys": {"entity": "media_player.speaker", "name": "Speaker", "stickshift": True},
+    "double-bar": {
+        "mode": "value", "name": "Battery and power", "thickness": 36,
+        "double": {
+            "zero": 40, "text_position": "outside", "text_side": "start", "text_baseline": "baseline", "text_gap": 8,
+            "start": {"entity": "sensor.battery_soc", "unit": "%", "decimals": 0, "color": "#4caf50", "text_align": "end", "text_gap": 4},
+            "end": {"entity": "sensor.home_power", "min": 0, "max": 6000, "unit": "W", "decimals": 0, "color": "#ff9800", "text_align": "start", "text_gap": 20},
+        },
+        "text": {"double_start": {"font_size": 18, "color": "#4caf50"}, "double_end": {"font_size": 12, "color": "#ff9800"}},
+    },
+    "scale-labels": {
+        "entity": "input_number.balance", "mode": "value", "name": "Scale labels", "icon": "mdi:scale-balance", "decimals": 0,
+        "bar": {"origin": "center", "min": -100, "max": 100},
+        "scale": {"ticks": 4, "labels": "ends_zero", "labels_placement": "outside"},
+    },
+    "thresholds": {
+        "entity": "sensor.home_power", "mode": "value", "name": "Grid power", "icon": "mdi:flash",
+        "thickness": 36, "handle_shape": "none", "handle_content": "none", "decimals": 0,
+        "bar": {"min": 0, "max": 12000, "unit": "W"},
+        "bar_text": "{value}", "bar_text_align": "center", "bar_text_valign": "center",
+        "thresholds": [
+            {"from": 0, "color": "green"}, {"from": 2000, "color": "yellow"},
+            {"from": 4000, "color": "orange"}, {"from": 8000, "color": "red"},
+        ],
+    },
+    "round-fill": {
+        "entity": "sensor.battery_soc", "mode": "value", "name": "Battery", "icon": "mdi:battery",
+        "thickness": 36, "handle_shape": "none", "handle_content": "none", "border_radius": 18,
+        "fill_color": "#4caf50", "bar_fill_rounded": True, "decimals": 0, "unit": "%",
+        "bar_text": "{value}", "bar_text_align": "center", "bar_text_valign": "center",
+    },
 }
 ALL_SHOTS: dict[str, dict[str, Any]] = {**SHOTS, **GALLERY_SHOTS}
 

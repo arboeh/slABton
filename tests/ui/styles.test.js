@@ -1684,7 +1684,17 @@ describe("handle_text_gap and the touch target of a double text", () => {
 
   it("gives the vertical bar the same height formula and a fixed reach across (no percentage of an auto width)", () => {
     expect(css).toContain(`.o-v .d-out > span { --slabton-thit-x: ${TEXT_HIT_MIN_PX / 2}px; }`);
-    expect(css).not.toMatch(/\.o-v \.d-out > span \{[^}]*thit-y/);
+    // Outside the @supports fallback no rule sets a vertical reach.
+    const at = css.indexOf("@supports not (overflow: clip)");
+    const end = css.indexOf("\n    }", at);
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(0, at) + css.slice(end)).not.toMatch(/\.o-v \.d-out > span \{[^}]*thit-y/);
+  });
+
+  it("falls back to a target inside the text along the bar where overflow clip is missing (Safari before 16)", () => {
+    expect(css).toContain("@supports not (overflow: clip)");
+    expect(css).toContain(".o-h .d-out > span { --slabton-thit-x: 0px; }");
+    expect(css).toContain(".o-v .d-out > span { --slabton-thit-y: 0px; }");
   });
 
   it("ignores handle_text_gap for a text inside the bar (card height and variable only follow the outside text)", () => {

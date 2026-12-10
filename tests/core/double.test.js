@@ -258,6 +258,21 @@ describe("double: text placement options", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("warns and takes the gap of the block for a side gap that is no number", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ block: { text_gap: 10 }, start: { text_gap: "abc" } }));
+    expect(double.start).not.toHaveProperty("text_gap");
+    expect(double.text_gap).toBe(10);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.text_gap must be a number from 0 to 40/));
+  });
+
+  it("warns and takes 3 px for a block gap that is no number", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(doubleOf(both({ block: { text_gap: "abc" } })).text_gap).toBe(3);
+    for (const odd of [true, false, [], "  "]) expect(doubleOf(both({ block: { text_gap: odd } })).text_gap).toBe(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.text_gap must be a number from 0 to 40/));
+  });
+
   it("rejects an unknown baseline mode and side align", () => {
     expect(() => doubleOf(both({ block: { text_baseline: "top" } }))).toThrow(/text_baseline/);
     expect(() => doubleOf(both({ start: { text_align: "middle" } }))).toThrow(/double\.start\.text_align/);

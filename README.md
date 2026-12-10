@@ -96,6 +96,22 @@ states:
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-dark.png">
   <img alt="Media keys of a player" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/media-keys-light.png" width="480">
 </picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-bar-dark.png">
+  <img alt="Double bar: two entities on one bar, zero point moved" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-bar-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-dark.png">
+  <img alt="Scale with labels at the ends and the zero point" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/thresholds-dark.png">
+  <img alt="Bar colored by value range" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/thresholds-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/round-fill-dark.png">
+  <img alt="Rounded fill" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/round-fill-light.png" width="480">
+</picture>
 
 The new gallery cards are presets in the [live demo](https://slabton.de/demo/). The battery bar:
 
@@ -127,6 +143,8 @@ target:
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar
+- Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only)
+- Threshold colors (`thresholds:`) by value range, rounded fill (`bar_fill_rounded`), tick labels with zero (`scale.labels`)
 - Covers (`cover.*`): drag sets the position, tap opens or closes, hold stops, travel is shown live
 - Bar value from an entity attribute (`bar.attribute`), for example cover position or climate temperature
 - Switches show the state of their own entity (icon and icon color per state, `switches.<slot>.states`); the handle has its own actions and icon per zone (`handle_zones`)
