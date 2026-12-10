@@ -81,8 +81,7 @@ states:
 `stickshift: true` uses the defaults; a map turns it on by its presence (`enabled: false` switches it off again).
 Only the `state` mode supports it; anywhere else it is ignored with a console warning, as it is with
 `bar.attribute` on the main entity, with a single configured state, and `handle_position` other than `flex` is
-set back to `flex`. The visual editor offers the choice **Display style: standard / stickshift** and the options below;
-the actions per state stay YAML-only.
+set back to `flex`. The visual editor has no stickshift option; set it in YAML.
 
 | Option | Default | Description |
 | --- | --- | --- |

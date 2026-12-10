@@ -36,9 +36,9 @@ Optionen ein:
 | Batterie | ein Batterie-`sensor.*` (`device_class: battery`), optional: eine Lade-Entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, mit Lade-Entity `bar.charging_entity` |
 | Doppelte Bar | ein numerischer `sensor.*`, `input_number.*` oder `number.*`, optional: eine zweite für die Endseite | `mode: value`, `double: { start: { entity }, end: { entity } }` (ohne zweite Entity zeigen beide Seiten die erste) |
 
-- Das Ergebnis ist eine normale Config: jede Option bleibt im Formular und im Code-Editor änderbar, nichts verweist auf die Kachel zurück.
+- Das Ergebnis ist eine normale Config: jede Option bleibt im Code-Editor änderbar; das Formular zeigt nur die Kernoptionen (siehe [Visueller Editor](#visueller-editor)). Nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
-- Den Schnellstart gibt es nur im visuellen Editor, nicht in YAML. Die Kacheln Thermometer und Batterie schreiben Bereich, Einheit, Nachkommastellen und Icon aus und nutzen kein `preset:` mehr; `preset:` setzt nur Bereichs-Vorgaben für den Modus `value` und wirkt in YAML weiter. Der visuelle Editor zeigt das Feld "Wertprofil" nur, wenn die Config `preset` schon setzt.
+- Den Schnellstart gibt es nur im visuellen Editor, nicht in YAML. Die Kacheln Thermometer und Batterie schreiben Bereich, Einheit, Nachkommastellen und Icon aus und nutzen kein `preset:` mehr; `preset:` setzt nur Bereichs-Vorgaben für den Modus `value` und wirkt in YAML weiter. Der visuelle Editor hat kein Feld für `preset`; das setzt du in YAML.
 - `min` und `max` einer Kachel sind ausdrückliche Werte. Wechselst du danach die Entity auf eine `input_number` / `number` oder setzt `bar.attribute`, passe `min` und `max` an oder lösche sie, sonst gewinnen sie gegen den Bereich der Entity.
 - Im visuellen Editor steht die Option `mode` in der eingeklappten Sektion **Erweitert**, direkt unter der Entity.
 - Sobald die Karte eine weitere Option hat, erscheint der Schnellstart nicht mehr.
@@ -49,6 +49,16 @@ Optionen ein:
 - **Batterie** listet nur Sensoren mit `device_class: battery`. Ein Heim-Akku, der das nicht meldet, fehlt in der Liste: wähle "Keine" und setze `min: 0`, `max: 100`, `unit: "%"` selbst (oder `preset: soc`). Die Kachel fragt optional nach einer Lade-Entity, siehe [Ladefluss](appearance.md#ladefluss).
 - **Player** listet jede `media_player.*`. Ihre Tasten folgen den Funktionen des Players: vorheriger und nächster Titel sind Aktionspunkte, Stopp, Pause und Abspielen folgen dem Zustand des Players, siehe [Medientasten](modes.md#medientasten).
 - **Doppelte Bar** schreibt beide Seiten in `double:`; die zweite Frage ist optional. Ohne sie lesen beide Seiten die erste Entity: für eine zweite `double.end.entity` in YAML ändern. Bereich 0 bis 100, sofern `min` und `max` nicht gesetzt sind, siehe [Doppelte Bar](appearance.md#doppelte-bar).
+
+## Visueller Editor
+
+Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. Beim Speichern im Formular bleiben YAML-Optionen erhalten, die es nicht zeigt.
+
+- Immer im Formular: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML).
+- Sektion **Erweitert**: `mode`.
+- Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
+- Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
+- Unter dem Formular verlinkt ein Hinweis auf diese Seite.
 
 ## Allgemeine Optionen
 

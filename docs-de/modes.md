@@ -82,8 +82,7 @@ states:
 `stickshift: true` nimmt die Standardwerte; eine Map schaltet ihn durch ihr Vorhandensein ein (`enabled: false`
 schaltet wieder aus). Nur der Modus `state` unterstützt ihn; anderswo wird er mit Konsolenwarnung ignoriert, ebenso
 bei `bar.attribute` auf der Haupt-Entity und bei nur einem konfigurierten Zustand; ein `handle_position` außer `flex`
-wird auf `flex` zurückgesetzt. Der visuelle Editor bietet die Auswahl **Darstellung: Standard / Stickshift** und die
-Optionen unten; die Aktionen je Zustand bleiben YAML-only.
+wird auf `flex` zurückgesetzt. Der visuelle Editor hat dafür keine Auswahl; Stickshift setzt du in YAML.
 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |

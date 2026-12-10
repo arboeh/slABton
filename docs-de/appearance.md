@@ -84,7 +84,7 @@ bar:
 - Mit `bar.segments` leuchten die Segmente zwischen Ursprung und Wert. Bei ungerader Anzahl und `center` ist das mittlere Segment nicht symmetrisch: es leuchtet für Werte unter der Mitte, nicht darüber.
 - Text in der Bar (`value_text.template`) nimmt die Farbe der Füllung nur an, wenn die Mitte der Bar zwischen Ursprung und Wert liegt. Mit `bar_state_color` hat die ganze Bar eine Farbe, der Ursprung ist dort nicht zu sehen.
 - Nur der Modus `value` und eine eigene `bar.entity` haben einen Ursprung. In den anderen Modi und mit `stickshift` wird die Option mit einer Konsolenwarnung ignoriert, ebenso ein unbrauchbarer Wert (es gilt der Standard `min`). `min` und `center` werden in jeder Schreibweise angenommen.
-- Visueller Editor: das Feld "Füllung beginnt bei" im Abschnitt *Bar* nimmt `min`, `center` oder eine Zahl.
+- Nur YAML: der visuelle Editor hat dafür kein Feld.
 
 ## Segmentierte Bar
 
@@ -119,7 +119,7 @@ Die Kachel "Jalousie" schreibt die beiden Farben als CSS-Variablen mit dem Blau 
 - Animationen mit Segmenten: `shimmer` wirkt nicht (er läuft auf der Füllung, die die Segmente ersetzen). `slide` bewegt nur den Griff, die Segmente springen. `fade`, `pulse` und der Ablauf-Puls eines Timers (`timer.pulse`) wirken wie ohne Segmente. Mit Segmenten besser `fade` oder `pulse` (oder `none`) nehmen.
 - Variablen an der Karte (`styles:` kann sie überschreiben): `--slabton-seg-n` (Anzahl), `--slabton-seg-gap`, `--slabton-seg-on-color`, `--slabton-seg-off-color`.
 - Nicht mit `stickshift` kombinierbar, das keine Bar hat: die Option wird mit Warnung ignoriert. Ungültige Werte werden mit einer Konsolenwarnung ignoriert und der Standard gilt; unbekannte Schlüssel werden gemeldet.
-- Visueller Editor: dafür gibt es noch keine Felder, der Code-Editor zeigt den Block.
+- Nur YAML: der visuelle Editor hat keine Segment-Felder.
 
 ## Ladefluss
 
@@ -148,7 +148,7 @@ bar:
 - Unabhängig von `animation`: `animation: none` stoppt den Fluss nicht, die Option allein schaltet ihn ein. Bei `prefers-reduced-motion` ist das Band aus.
 - Das Band läuft nur, solange die Entity lädt oder entlädt; ein ruhender Akku hat keine Animation.
 - Die Schnellstart-Kachel bietet dafür nur `sensor` und `binary_sensor` an; in YAML und im Editor-Feld geht jede Entity, solange ihr Zustand einer der genannten ist (zum Beispiel ein `input_select` mit der Option `charging`).
-- Visueller Editor: Feld „Lade-Entität“ im Abschnitt „Bar“. Demo: „Batterie, Ladefluss“.
+- Nur YAML. Demo: „Batterie, Ladefluss“.
 
 ## Platzhalter
 
@@ -208,7 +208,7 @@ card_frame: false
 - Standard `true`: die Karte sieht aus wie bisher, mit Rand, Schatten und Hintergrund des Themes.
 - Nur der Rahmen entfällt; das Padding bleibt. Ohne Rahmen ist die Karte 2 px niedriger, die Grid-Berechnung berücksichtigt das.
 - Ein Theme, das Rand oder Schatten stärker setzt als die Karte, kann Spuren hinterlassen. Das Ergebnis im eigenen Theme prüfen.
-- Visueller Editor: Schalter im Abschnitt Layout. Er speichert nur `card_frame: false`.
+- Nur YAML: der visuelle Editor hat dafür keinen Schalter.
 
 ## Textdarstellung
 
@@ -290,7 +290,7 @@ value_text:
 - `double:`: der Block `double.value_text:` setzt `position`, `side`, `gap`, `baseline`, `align` und `valign` für beide Seiten. Jede Seite hat `double.start.value_text:` und `double.end.value_text:` mit `align`, `gap` und `template`. Siehe [Text der Seiten](#text-der-seiten).
 - Der Block `text:` gestaltet den Wert-Text: `text.value` (einzelne Bar), `text.start` und `text.end` (`double:`).
 - `value_text.align` steht bei der Position `outside-fixed` für den Platz des Textes neben der Bar, in der Bar für den Platz des Bar-Textes.
-- Visueller Editor: Abschnitt "Wert-Text" mit Feldern für Vorlage, Position, Ausrichtung, Quer-Ausrichtung, Seite und Abstand; die Aktionen bleiben in YAML.
+- Nur YAML: der visuelle Editor hat keine Felder für den Wert-Text.
 
 ## Textplatzierung
 
@@ -330,7 +330,7 @@ value_text:
 - Das Griff-Icon ist leer, wenn der Text außen steht; der Griff ist dann nur die Bedienfläche.
 - Schrift und Farbe: `text.value` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
 - Ungültige Werte der Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
-- Visueller Editor: Die Felder erscheinen mit `value_text.template` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`value_text.position`; `value_text.align` nur bei `outside-fixed`; `value_text.side` bei beiden Außen-Werten).
+- Nur YAML: der visuelle Editor hat keine Felder für den Wert-Text.
 
 ### Aktionen auf dem Griff-Text
 
@@ -402,8 +402,7 @@ scale:
 - Alle Modi: Beschriftungen sind auf ihren Strich zentriert, die erste und die letzte auch. Die äußeren Beschriftungen können über die Enden der Bar in den Kartenabstand ragen. Die Karte schneidet sie 18 px hinter den Bar-Enden (plus Griff-Überstand) ab; eine Beschriftung, die weiter reicht, wird abgeschnitten. Die Beschriftungsgröße zählt in die Kartenhöhe aus `text.scale.font_size`, sonst aus einer `styles:`-Überschreibung (`--slabton-scale-label-size`), sonst 10 px; die Strichlänge aus einer `styles:`-Überschreibung (`--slabton-scale-size`), sonst `size`, sonst 8 px. Nur Werte in `px` ("14px") und `0` zählen, da CSS eine bloße Zahl ungleich 0 nicht als Größe akzeptiert: "14", `em`, `rem`, `%`, `var()` und `calc()` zählen nicht, für die Höhe gilt dann der Standard. `text.scale.font_size` gewinnt bei der Beschriftungsgröße gegen `styles:`. Die Beschriftung selbst erscheint weiter in der eingestellten Größe.
 - Platz für Endbeschriftungen: Mit `scale.labels` hält die Bar an jeder Seite die halbe geschätzte Breite der breiteren Endbeschriftung frei (waagerecht) bzw. die halbe Schriftgröße (senkrecht). Eine Bar ohne `length` wird um diesen Platz kürzer; eine feste `length` bleibt, und die Karte wird größer.
 - Bekannte Grenzen von `scale.labels`: Zustandsnamen brauchen `states` in der Konfiguration (Optionen des Entities werden nicht genutzt). Innen in der Bar können lange Namen oder ein großes `scale.size` auf dünnen Bars überlappen; außen liegende Beschriftung vermeidet das.
-- Visueller Editor: Felder `ticks_placement` und `labels_placement` zeigen bei eingeschalteter Skala `inside`, `inside` wird aber nicht gespeichert.
-- Visueller Editor: Standardwerte werden nicht gespeichert (bei der Analoguhr bleibt `clock.face.ticks: true` draußen; `ticks: false` bleibt erhalten). Unter dem Formular nennen Hinweiszeilen Werte, die die Karte ignoriert oder begrenzt: abgelehnte Farben, ein `step` unter `1e-9`, ein `scale.size` über der Bar-Dicke oder unter 2. Ein `scale.size` über der Bar wird auf die neue Dicke gesetzt, wenn `thickness` verkleinert wird.
+- Visueller Editor: keine Skalen-Felder außer dem Schalter. Eine Hinweiszeile unter dem Formular nennt ein `scale.size` über der Bar-Dicke oder unter 2. Ein `scale.size` über der Bar wird auf die neue Dicke gesetzt, wenn `thickness` verkleinert wird.
 - Visueller Editor: Abschnitt „Skala“ mit Schalter „Skala anzeigen“. Ausschalten entfernt alle Skala-Optionen; Einschalten startet mit den Standardwerten.
 
 ### Beschriftungsmodi
@@ -448,7 +447,7 @@ target:
 - Die Marke hat keine eigene Skala: ihre Beschriftung ist die der Bar, ein Wert außerhalb des Bereichs wird an den Rand gesetzt.
 - Nur `mode: value`. In anderen Modi wird der Block mit Warnung ignoriert; mit `stickshift` gibt es keine Bar und keine Marke.
 - `center`: die Marke steht quer in der Mitte der Bar auf ihrem Wert, als Fadenkreuz mit Ring: der Strich quer zur Bar reicht bis an beide Ränder (waagerecht: oben und unten; senkrecht: links und rechts), der zweite Strich läuft längs der Bar. Größe und Farbe wie sonst.
-- Visueller Editor: Abschnitt „Zielmarke“ (nur im Modus `value`) mit Feldern für Entity, Attribut, Lage und Seite.
+- Nur YAML: der visuelle Editor hat keine Felder für die Zielmarke.
 - Browser-Hinweis: Außen liegende Striche auf derselben Seite wie eine äußere Marke stehen hinter der Marke. Das nutzt den CSS-Selektor `:has()`; Firefox vor Version 121 ignoriert ihn, dann ist der Abstand zwischen Strichen und Bar doppelt.
 - Datenschutz: Der Wert ist Teil des Namens des Griffs für Bedienhilfen und damit für jeden lesbar, der die Karte sieht. Auf geteilten Dashboards keine Entity mit sensiblem Wert als `target.entity` nehmen.
 
@@ -470,7 +469,7 @@ handle_content: text
 - Bedienhilfen erhalten den Kartennamen und den Wert als Bezeichnung eines Bildes, zum Beispiel „Akku: 80 %“. Mit `target:` steht der Zielwert in der Bezeichnung mit.
 - Text und Icon nehmen `button_color`, sonst `text_color`, sonst die Textfarbe des Themes.
 - Nicht kombinierbar mit `stickshift` (dessen Punkte sind die Griffpositionen) oder mit `handle_position: switch`. Beides gibt eine Warnung aus und setzt die Form auf `round` zurück.
-- Visueller Editor: `none` steht in der Liste der Griffform; die Punktform der Stickshift hat es nicht, weil ein Punkt sichtbar bleiben muss.
+- Nur YAML: der visuelle Editor hat kein Feld für die Griffform.
 
 ## Zustandsfarbe
 
@@ -493,7 +492,7 @@ states:
 - Nur der boolesche Wert `true` schaltet ein. Standard `false`: die Karte sieht aus wie vorher.
 - Ein Zustand ohne `color`, ein anderer Modus oder ein nicht verfügbares Entity lässt die Bar bei `bar_color` (oder der Theme-Standardfarbe).
 - Bar und Füllung haben dann dieselbe Farbe, der Füllstand ist nicht mehr erkennbar; nur der Griff zeigt die Position.
-- Visueller Editor: Schalter „Ganze Bar in der Zustandsfarbe“ im Abschnitt „Layout“.
+- Nur YAML: der visuelle Editor hat dafür keinen Schalter.
 
 ## Schwellenfarben
 
@@ -536,7 +535,7 @@ thresholds:
 - `bar_color`, `styles: bar-color` und `bar_state_color` färben die Spur selbst: Ist eine davon gesetzt, wird die Option mit Konsolenwarnung ignoriert.
 - Der Anteil ist 20 % (Konstante `TRACK_FROM_FILL_PERCENT` im Code, keine Option). Ohne Unterstützung von `color-mix` bleibt die Spur wie sie ist.
 - Die Option setzt `--slabton-bar-color` an der Karte selbst. Ein `--slabton-bar-color` vom Host oder von card-mod wird dabei überschrieben: für eine feste Spur `bar_color` oder `styles: bar-color` nutzen (beide schalten die Option ab).
-- Visueller Editor: Schalter „Hintergrund der Bar aus der Füllfarbe“ neben „Ganze Bar in der Zustandsfarbe“. Er ist ausgeblendet, solange eine eigene Bar-Farbe gesetzt ist.
+- Nur YAML: der visuelle Editor hat dafür keinen Schalter.
 
 ### Runde Füllung
 
@@ -545,7 +544,7 @@ thresholds:
 - Standard `false`. Wirkt horizontal und vertikal, mit `direction: rtl`, mit `border_width` und `border_radius` (der Radius der Füllung ist der Bar-Radius abzüglich des Rands).
 - Mit `double` werden die äußeren Enden beider Balken rund; die Enden am Nullpunkt bleiben gerade.
 - Nicht mit `bar.origin` (das Ende am Ursprung bleibt gerade), `bar.segments` und `stickshift`; dort hat die Option keine Wirkung.
-- Visueller Editor: Schalter „Wert-Ende der Füllung wie die Bar abrunden“ im Abschnitt *Layout*.
+- Nur YAML: der visuelle Editor hat dafür keinen Schalter.
 
 ## Doppelte Bar
 

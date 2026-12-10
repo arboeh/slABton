@@ -18,7 +18,7 @@ ignoriert und mit Warnung protokolliert. Mehrere Bars oder Buttons in einer Kart
 - `card_frame` akzeptiert nur Booleans. Andere Werte werden mit Konsolenwarnung ignoriert; es gilt der Standard `true`.
 - Höhe: `cardChromePx(config)` in `src/ui/styles.js` ergibt 26 px mit Rahmen und 24 px mit `card_frame: false`; der seitliche Anteil geht von 13 auf 12 px. Nur `card_frame === false` zählt als ohne Rahmen, Teil-Configs in Tests behalten ihren Rahmen.
 - `ha-card.no-frame` setzt die Variablen `--ha-card-*` sowie `border-width`, `box-shadow` und `background` (siehe [Kartenrahmen](appearance.md#kartenrahmen)).
-- Visueller Editor: der Schalter ist der Formular-Schlüssel `no_frame` (`src/ui/editor.js`). Er speichert nur `card_frame: false`; ein ausdrückliches `card_frame: true` in YAML bleibt.
+- Visueller Editor: dafür gibt es keinen Schalter (`src/ui/editor.js` zeigt nur Kernfelder); `card_frame` ist nur in YAML. Ein ausdrückliches `card_frame: true` in YAML bleibt.
 
 ## Bar-Attribut
 
@@ -145,7 +145,7 @@ Details zur [Doppelten Bar](appearance.md#doppelte-bar):
 - `value_text.align` setzt den Bar-Text (Standard Mitte) und den festen Text neben der Bar (Standard Ende); ungesetzt behalten beide ihren Standard.
 - Wertemengen: `side` `auto` nur bei einer einfachen Bar; `align` und `valign` `auto` nur bei `double`. Bei `double` zählen nur `template`, `align` und `valign`: `position`, `side`, `gap` und die Aktionen warnen und werden ignoriert.
 - Bereiche `text:` `bar`, `button`, `handle_label` speisen `value`: `withLegacyTextAreas` (`src/core/config.js`) behält je Option einen Wert, Reihenfolge `value` > `handle_label` > `button` > `bar`. Verlustbehaftet, wenn mehrere gesetzt sind.
-- Editor (`src/ui/editor.js`, `withValueTextForm`, `withTextAreasForm`): das Formular zeigt die flachen Schlüssel als `value_text` / `text.value`; die nächste Änderung schreibt nur die neuen Schlüssel. `handle_text_*_action` bleiben in YAML.
+- Editor: keine Formularfelder für `value_text` oder `text` (`buildSchema` in `src/ui/editor.js`, nur Kernfelder). Schlüssel bleiben beim Speichern im Formular wie geschrieben.
 - Tests: `tests/core/value-text.test.js`, `tests/core/config.test.js`, `tests/ui/editor.test.js`.
 
 ## Griff-Text-Abstand
@@ -153,6 +153,18 @@ Details zur [Doppelten Bar](appearance.md#doppelte-bar):
 - `value_text.gap` (1.4.x `handle_text_gap`, einfache Bar, `config.js`): Zahl 0 bis `MAX_TEXT_GAP_PX` (40, `constants.js`), Standard `OUTSIDE_TEXT_GAP_PX` (3), begrenzt. Eine Nicht-Zahl warnt und nimmt den Standard. Wird nur bei einem Wert ungleich 3 als `--slabton-handle-text-gap` geschrieben; ein Eintrag in `styles:` gewinnt.
 - `outsideHandleTextPx` (`src/ui/styles.js`) liest denselben Wert für die Kartenhöhe.
 - Mit `double:` wird der Schlüssel mit Konsolenwarnung ignoriert (`config.js`, die Prüfung nach dem `double`-Block).
+
+## Visueller Editor
+
+Details zum [Visuellen Editor](configuration.md#visueller-editor). Code: `src/ui/editor.js`.
+
+- `buildSchema` liefert die Formularfelder, nur Kern: `entity`, `mode` (Sektion Erweitert), `name`, `icon`, `min` / `max` / `unit` (Modus `value`), `thickness`, `fill_color`, `scale` (Schalter, Label `editor.scale_enabled`).
+- `valueFields` lässt `min`, `max` und `unit` weg, wenn der Block `bar:` denselben Schlüssel setzt (`bar:` gewinnt, `config.js`).
+- `cleanConfig` entfernt nur oberste Schlüssel, die das Formular geleert hat (undefiniert, `null`, leerer Text). Verschachtelte Blöcke bleiben wie geschrieben.
+- `formData` und `resolveScale`: der Schalter macht aus einer Map oder `true` ein `true`; an lässt eine vorhandene Map stehen, aus entfernt `scale`. Die Optionen der Map bleiben erhalten.
+- `validationHints`: Hinweise zu `fill_color` (`safeCss`) und `scale.size` (über der Dicke oder unter `MIN_SCALE_SIZE`), nur als Text (`textContent`).
+- Hinweis unter dem Formular: `docsUrl(lang)` (`/de/configuration/` bei Deutsch, sonst die EN-Seite), `target="_blank"`, `rel="noopener noreferrer"`; Texte `editor.more_options` und `editor.more_options_link`, nur bei Sprachwechsel neu geschrieben (`_noteLang`).
+- Tests: `tests/ui/editor.test.js` (Kernfelder, keine Verluste bei YAML-Optionen), `tests/core/locales.test.js` (Schlüssel).
 
 ## Entwicklung
 

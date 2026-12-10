@@ -17,7 +17,7 @@ and logged with a warning. Several bars or buttons in one card (`bars:`) are not
 - `card_frame` accepts booleans only. Other values are ignored with a console warning; the default `true` applies.
 - Height: `cardChromePx(config)` in `src/ui/styles.js` gives 26 px with a frame and 24 px with `card_frame: false`; the side share goes from 13 to 12 px. Only `card_frame === false` counts as no frame, so partial configs in tests keep their frame.
 - `ha-card.no-frame` sets the `--ha-card-*` variables and `border-width`, `box-shadow` and `background` (see [Card frame](appearance.md#card-frame)).
-- Visual editor: the switch is the form key `no_frame` (`src/ui/editor.js`). It stores `card_frame: false` and nothing else; an explicit `card_frame: true` in YAML stays.
+- Visual editor: no switch for it (`src/ui/editor.js` shows core fields only); `card_frame` is YAML only. An explicit `card_frame: true` in YAML stays.
 
 ## Bar attribute
 
@@ -144,7 +144,7 @@ Details of [Double bar](appearance.md#double-bar):
 - `value_text.align` sets the bar text (default center) and the fixed text beside the bar (default end); unset, both keep their default.
 - Enum sets: `side` `auto` only on a single bar; `align` and `valign` `auto` only on `double`. On `double` only `template`, `align` and `valign` count: `position`, `side`, `gap` and the actions warn and are ignored.
 - `text:` areas `bar`, `button`, `handle_label` feed `value`: `withLegacyTextAreas` (`src/core/config.js`) keeps one value per option, order `value` > `handle_label` > `button` > `bar`. Lossy when several are set.
-- Editor (`src/ui/editor.js`, `withValueTextForm`, `withTextAreasForm`): the form shows the flat keys as `value_text` / `text.value`; the next change writes the new keys only. `handle_text_*_action` stay in YAML.
+- Editor: no form fields for `value_text` or `text` (`buildSchema` in `src/ui/editor.js`, core fields only). Keys stay as written when the form saves.
 - Tests: `tests/core/value-text.test.js`, `tests/core/config.test.js`, `tests/ui/editor.test.js`.
 
 ## Handle text gap
@@ -152,6 +152,18 @@ Details of [Double bar](appearance.md#double-bar):
 - `value_text.gap` (1.4.x `handle_text_gap`, single bar, `config.js`): number 0 to `MAX_TEXT_GAP_PX` (40, `constants.js`), default `OUTSIDE_TEXT_GAP_PX` (3), clamped. A non-number warns and takes the default. Written as `--slabton-handle-text-gap` only when it differs from 3; a `styles:` entry wins.
 - `outsideHandleTextPx` (`src/ui/styles.js`) reads the same value for the card height.
 - With `double:` the key is ignored with a console warning (`config.js`, the check after the `double` block).
+
+## Visual editor
+
+Details of [Visual editor](configuration.md#visual-editor). Code: `src/ui/editor.js`.
+
+- `buildSchema` gives the form fields, core only: `entity`, `mode` (section Advanced), `name`, `icon`, `min` / `max` / `unit` (mode `value`), `thickness`, `fill_color`, `scale` (switch, label `editor.scale_enabled`).
+- `valueFields` drops `min`, `max` and `unit` when the `bar:` block sets the same key (`bar:` wins, `config.js`).
+- `cleanConfig` removes only top-level keys the form cleared (undefined, `null`, empty string). Nested blocks stay as written.
+- `formData` and `resolveScale`: the switch maps a scale map or `true` to `true`; on keeps an existing map, off removes `scale`. Map options survive.
+- `validationHints`: notes for `fill_color` (`safeCss`) and `scale.size` (above the thickness or below `MIN_SCALE_SIZE`), as text only (`textContent`).
+- Note under the form: `docsUrl(lang)` (`/de/configuration/` for German, else the EN page), `target="_blank"`, `rel="noopener noreferrer"`; texts `editor.more_options` and `editor.more_options_link`, rewritten only on a language change (`_noteLang`).
+- Tests: `tests/ui/editor.test.js` (core fields, no loss of YAML options), `tests/core/locales.test.js` (keys).
 
 ## Development
 

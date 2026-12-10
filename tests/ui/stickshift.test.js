@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { normalizeConfig } from "../../src/core/config.js";
-import { SlabtonCardEditor, buildSchema, validationHints } from "../../src/ui/editor.js";
+import { SlabtonCardEditor } from "../../src/ui/editor.js";
 import { buildCss, buildVars, handleOverhang, labelRoomAlong } from "../../src/ui/styles.js";
 import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
 
@@ -788,29 +788,6 @@ describe("stickshift media keys card", () => {
 });
 
 describe("stickshift editor", () => {
-  const flat = (items) => items.flatMap((item) => (item.schema ? [item, ...flat(item.schema)] : [item]));
-  const fieldNames = (config) => flat(buildSchema(config)).map((f) => f.name);
-
-  it("offers the style choice in the state mode only", () => {
-    const style = flat(buildSchema({ entity: SELECT })).find((f) => f.name === "style");
-    expect(style.selector.select.options.map((o) => o.value)).toEqual(["standard", "stickshift"]);
-    expect(fieldNames({ entity: "sensor.a" })).not.toContain("style");
-    expect(fieldNames({ entity: "lock.a" })).not.toContain("style");
-  });
-
-  it("shows the stickshift section only while it is on", () => {
-    expect(fieldNames({ entity: SELECT })).not.toContain("stickshift");
-    const names = fieldNames({ entity: SELECT, stickshift: true });
-    expect(names).toEqual(expect.arrayContaining(["stickshift", "shape", "point_size", "point_opacity", "active_color", "gate", "visible", "enabled"]));
-  });
-
-  it("labels every stickshift field with its own key", () => {
-    const section = buildSchema({ entity: SELECT, stickshift: true }).find((f) => f.name === "stickshift");
-    const leaves = flat(section.schema).filter((f) => !f.schema);
-    expect(leaves.length).toBeGreaterThan(5);
-    for (const field of leaves) expect(field.labelKey, field.name).toMatch(/^editor\.sx_/);
-  });
-
   function editor(config) {
     const el = document.createElement("slabton-card-editor");
     el.setConfig(config);
@@ -821,46 +798,18 @@ describe("stickshift editor", () => {
     return { el, events, change };
   }
 
-  it("selecting stickshift stores the block, deselecting removes it", () => {
-    const { events, change } = editor({ entity: SELECT });
-    change({ entity: SELECT, style: "stickshift", stickshift: {} });
-    expect(events.at(-1).stickshift).toBe(true);
-    expect(events.at(-1).style).toBeUndefined();
-    change({ entity: SELECT, style: "standard" });
-    expect(events.at(-1).stickshift).toBeUndefined();
-    expect("stickshift" in events.at(-1)).toBe(false);
-  });
-
-  it("stores options, drops cleared ones and keeps states with their point actions", () => {
-    const states = [{ value: "off" }, { value: "on", tap_action: SCRIPT }];
-    const { events, change } = editor({ entity: SELECT, states, stickshift: true });
-    change({
-      entity: SELECT, states, style: "stickshift",
-      stickshift: { shape: "oval", point_size: undefined, gate: { visible: false, size: "" } },
-    });
-    const config = events.at(-1);
-    expect(config.stickshift).toEqual({ shape: "oval", gate: { visible: false } });
-    expect(config.states).toEqual(states);
-  });
-
-  it("does not drop a stickshift block while another field changes", () => {
+  it("does not drop a stickshift block or states while another field changes", () => {
     const config = { entity: SELECT, stickshift: { shape: "square", gate: { color: "red" } }, states: [{ value: "a", hold_action: SCRIPT }, "b"] };
     const { events, change } = editor(config);
-    change({ entity: SELECT, name: "New", style: "stickshift", states: config.states, stickshift: { shape: "square", gate: { color: "red" } } });
+    change({ ...config, name: "New" });
     expect(events.at(-1)).toEqual({ ...config, name: "New" });
   });
 
   it("keeps a block that was switched off with enabled: false", () => {
-    const { events, change } = editor({ entity: SELECT, stickshift: { enabled: false, shape: "square" } });
-    change({ entity: SELECT, name: "x", style: "standard", stickshift: { enabled: false, shape: "square" } });
+    const config = { entity: SELECT, stickshift: { enabled: false, shape: "square" } };
+    const { events, change } = editor(config);
+    change({ ...config, name: "x" });
     expect(events.at(-1).stickshift).toEqual({ enabled: false, shape: "square" });
-  });
-
-  it("notes unusable stickshift colors", () => {
-    const hints = validationHints({ entity: SELECT, stickshift: { active_color: "red;", gate: { color: "{x}" } } }, "en");
-    expect(hints).toHaveLength(2);
-    expect(hints.join(" ")).toContain("stickshift.active_color");
-    expect(validationHints({ entity: SELECT, stickshift: true }, "en")).toEqual([]);
   });
 });
 

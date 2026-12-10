@@ -160,7 +160,7 @@ target:
 - Charge flow (`bar.charging_entity`): a light band runs over the fill while the battery charges or discharges
 - Target marker (`target:`): a second value as a read-only mark on the bar
 - Actions on the value text (`value_text.tap_action` and co.) when the text stands outside the bar; one `value_text:` block for the value text of a bar and of each side of `double:`
-- English and German texts, visual editor
+- English and German texts, visual editor with the core options (all other options in YAML, see [Configuration](https://slabton.de/configuration/))
 
 ## Installation
 

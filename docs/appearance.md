@@ -83,7 +83,7 @@ bar:
 - With `bar.segments` the segments between the origin and the value light up. With an odd count and `center` the middle segment is not symmetric: it lights for values below the middle, not above.
 - Text in the bar (`value_text.template`) takes the color of the fill only when the middle of the bar lies between the origin and the value. With `bar_state_color` the whole bar has one color, so the origin is not visible there.
 - Only the `value` mode and a separate `bar.entity` have an origin. In the other modes, and with `stickshift`, the option is ignored with a console warning; so is an unusable value (the default `min` applies). `min` and `center` are accepted in any case.
-- Visual editor: the field "Fill origin" in the section *Bar* takes `min`, `center` or a number.
+- YAML only: the visual editor has no field for the origin.
 
 ## Segmented bar
 
@@ -118,7 +118,7 @@ The "Shutter" tile writes the two colors as CSS variables with the blue and grey
 - Animations with segments: `shimmer` has no effect (it runs on the fill, which the segments replace). `slide` moves only the handle, the segments jump. `fade`, `pulse` and the expiry pulse of a timer (`timer.pulse`) work as without segments. Use `fade` or `pulse` (or `none`) with segments.
 - Variables on the card (`styles:` can override them): `--slabton-seg-n` (count), `--slabton-seg-gap`, `--slabton-seg-on-color`, `--slabton-seg-off-color`.
 - Not combinable with `stickshift`, which has no bar: the option is ignored with a warning. Invalid values are ignored with a console warning and the default applies; unknown keys are warned about.
-- Visual editor: no fields for it yet, the code editor shows the block.
+- YAML only: the visual editor has no segment fields.
 
 ## Charge flow
 
@@ -147,7 +147,7 @@ bar:
 - Independent of `animation`: `animation: none` does not stop the flow, the option alone enables it. With `prefers-reduced-motion` the band is off.
 - The band runs only while the entity charges or discharges, so an idle battery costs no animation.
 - The quick start tile offers only `sensor` and `binary_sensor` entities for it; in YAML and in the editor field any entity works, as long as its state is one of the listed ones (for example an `input_select` with the option `charging`).
-- Visual editor: field "Charging entity" in section *Bar*. Demo: "Battery, charge flow".
+- YAML only. Demo: "Battery, charge flow".
 
 ## Placeholders
 
@@ -207,7 +207,7 @@ card_frame: false
 - Default `true`: the card looks as before, with the theme's border, shadow and background.
 - Only the frame goes; the padding stays. Without a frame the card is 2 px lower, and the grid sizing takes that into account.
 - A theme that sets border or shadow with more weight than the card can leave a trace. Check the result in your theme.
-- Visual editor: switch in the layout section. It stores `card_frame: false` and nothing else.
+- YAML only: the visual editor has no switch for it.
 
 ## Text appearance
 
@@ -289,7 +289,7 @@ value_text:
 - `double:`: the block `double.value_text:` sets `position`, `side`, `gap`, `baseline`, `align` and `valign` for both sides. Each side has `double.start.value_text:` and `double.end.value_text:` with `align`, `gap` and `template`. See [Text of the sides](#text-of-the-sides).
 - The `text:` block styles the value text: `text.value` (single bar), `text.start` and `text.end` (`double:`).
 - `value_text.align` in the `outside-fixed` position is the place of the text beside the bar, in the bar it is the place of the bar text.
-- Visual editor: section "Value text" with fields for template, position, align, valign, side and gap; the actions stay in YAML.
+- YAML only: the visual editor has no value text fields.
 
 ## Text placement
 
@@ -329,7 +329,7 @@ value_text:
 - The handle icon is empty when the text stands outside; the handle is then only the control.
 - Font size and color: `text.value` (see the table above), else the bar text size and the card text color.
 - Invalid values of the options are a configuration error, like other choice options.
-- Visual editor: the fields appear with `value_text.template` (bar text placement) and with a handle text (`value_text.position`; `value_text.align` only for `outside-fixed`; `value_text.side` for both outside values).
+- YAML only: the visual editor has no value text fields.
 
 ### Actions on the handle text
 
@@ -401,8 +401,7 @@ scale:
 - All modes: labels are centred on their tick, the first and the last one too. The outer labels can run past the ends of the bar into the card padding. The card clips them 18 px beyond the bar ends (plus the handle overhang); a label that reaches further is cut off. The label size is counted in the card height from `text.scale.font_size`, else from a `styles:` override (`--slabton-scale-label-size`), else 10 px; the tick length from a `styles:` override (`--slabton-scale-size`), else `size`, else 8 px. Only values in `px` ("14px") and `0` count, as CSS does not accept a bare number other than 0 as a size: "14", `em`, `rem`, `%`, `var()` and `calc()` are not counted, the default applies to the height. `text.scale.font_size` wins over `styles:` for the label size. The label itself still shows in the size you set.
 - Room for end labels: with `scale.labels` the bar keeps free on each side half the estimated width of the wider end label (horizontal) or half the font size (vertical). A bar without `length` is shortened by that room; a fixed `length` stays and the card grows instead.
 - Known limits of `scale.labels`: State names need `states` in the config (options of the entity are not used). With labels inside, long names or a large `scale.size` can overlap on thin bars; labels outside avoid that.
-- Visual editor: fields `ticks_placement` and `labels_placement` show `inside` while the scale is on, but `inside` is not stored.
-- Visual editor: default values are not stored (for the analog clock, `clock.face.ticks: true` stays out; `ticks: false` is kept). Under the form, hint lines name values the card ignores or clamps: colors it rejects, a `step` below `1e-9`, a `scale.size` above the bar thickness or below 2. A `scale.size` above the bar is set to the new thickness when `thickness` is lowered.
+- Visual editor: no scale fields besides the switch. A hint line under the form names a `scale.size` above the bar thickness or below 2. A `scale.size` above the bar is set to the new thickness when `thickness` is lowered.
 - Visual editor: section "Scale" with a "Show scale" switch. Switching it off removes all scale options; switching it on again starts with the defaults.
 
 ### Label modes
@@ -447,7 +446,7 @@ target:
 - The target has no scale of its own: its labels are the labels of the bar, and a target outside that range is clamped to the edge.
 - Only `mode: value`. In other modes the block is ignored with a warning; with `stickshift` there is no bar and no mark.
 - `center`: the mark stands across the middle of the bar on its value, at a right angle to the bar. As a crosshair with a ring: the line across the bar reaches both edges (horizontal bar: above and below; vertical bar: left and right), the second line runs along the bar. Size and color as before.
-- Visual editor: section "Target marker" (only in mode `value`), with fields for the entity, the attribute, the placement and the side.
+- YAML only: the visual editor has no target marker fields.
 - Browser note: outside ticks on the same side as an outside mark sit behind the mark. This uses the CSS `:has()` selector; Firefox before version 121 ignores it, and then the gap between ticks and bar is doubled.
 - Privacy: the value is part of the accessible name of the handle, so anyone who sees the card can read it. Do not use an entity with a sensitive value as `target.entity` on shared dashboards.
 
@@ -469,7 +468,7 @@ handle_content: text
 - Screen readers get the card name and the value as the label of an image, for example "Battery: 80 %". With a `target:` the target value is in the label too.
 - The text and the icon take `button_color`, else `text_color`, else the theme text color.
 - Not combinable with a `stickshift` (its points are the handle positions) or with `handle_position: switch`. Either one logs a warning and sets the shape back to `round`.
-- Visual editor: `none` is an entry of the handle shape list; the stickshift point shape does not have it, since a point must stay visible.
+- YAML only: the visual editor has no handle shape field.
 
 ## State color
 
@@ -492,7 +491,7 @@ states:
 - Only the boolean `true` turns it on. Default `false`: the card looks as before.
 - A state without `color`, another mode, or an unavailable entity leaves the bar in `bar_color` (or the theme default).
 - Bar and fill then share the color, so the fill level is no longer visible; only the handle shows the position.
-- Visual editor: switch "Whole bar in the state color" in the Layout section.
+- YAML only: the visual editor has no switch for it.
 
 ## Threshold colors
 
@@ -535,7 +534,7 @@ thresholds:
 - `bar_color`, `styles: bar-color` and `bar_state_color` color the track themselves: with one of them set, the option is ignored with a console warning.
 - The share is 20 % (constant `TRACK_FROM_FILL_PERCENT` in the code, not an option). Without `color-mix` support the track stays as it is.
 - The option sets `--slabton-bar-color` on the card itself. A `--slabton-bar-color` from the host or card-mod is overridden while it is on: for a fixed track use `bar_color` or `styles: bar-color` (both switch the option off).
-- Visual editor: switch "Bar background from the fill color" next to "Whole bar in the state color". It is hidden while an own bar color is set.
+- YAML only: the visual editor has no switch for it.
 
 ### Rounded fill
 
@@ -544,7 +543,7 @@ thresholds:
 - Default `false`. Works horizontally and vertically, with `direction: rtl`, with `border_width` and `border_radius` (the radius of the fill is the bar radius less the border).
 - With `double` the outer ends of both bars become round; the ends at the zero point stay straight.
 - Not with `bar.origin` (the end at the origin stays straight), `bar.segments` and `stickshift`; there the option has no effect.
-- Visual editor: switch "Round the value end of the fill like the bar" in the *Layout* section.
+- YAML only: the visual editor has no switch for it.
 
 ## Double bar
 

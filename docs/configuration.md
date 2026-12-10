@@ -35,9 +35,9 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Battery | a battery `sensor.*` (`device_class: battery`), optional: a charging entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, with a charging entity `bar.charging_entity` |
 | Double bar | a numeric `sensor.*`, `input_number.*` or `number.*`, optional: a second one for the end side | `mode: value`, `double: { start: { entity }, end: { entity } }` (without the second entity both sides read the first) |
 
-- The result is a normal config: every option stays editable in the form and in the code editor, nothing refers back to the tile.
+- The result is a normal config: every option stays editable in the code editor; the form shows the core options only (see [Visual editor](#visual-editor)). Nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
-- The quick start is only in the visual editor, not in YAML. The tiles Thermometer and Battery write range, unit, decimals and icon out; they no longer use `preset:`, which only sets range defaults for the `value` mode and keeps working in YAML. The visual editor shows the field "Value profile" only when the config already sets `preset`.
+- The quick start is only in the visual editor, not in YAML. The tiles Thermometer and Battery write range, unit, decimals and icon out; they no longer use `preset:`, which only sets range defaults for the `value` mode and keeps working in YAML. The visual editor has no field for `preset`; set it in YAML.
 - `min` and `max` of a tile are explicit values. If you change the entity afterwards to an `input_number` / `number` or set `bar.attribute`, adjust or delete `min` and `max`, otherwise they win over the range of the entity.
 - In the visual editor the option `mode` sits in the collapsed section **Advanced**, directly below the entity.
 - Once the card has any other option, the quick start no longer shows.
@@ -48,6 +48,16 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `min: 0`, `max: 100`, `unit: "%"` yourself (or `preset: soc`). The tile asks for a charging entity as an optional second question, see [Charge flow](appearance.md#charge-flow).
 - **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
 - **Double bar** writes both sides into `double:`; the second question is optional. Without it both sides read the first entity: change `double.end.entity` in YAML for a second one. Range 0 to 100 unless `min` and `max` are set, see [Double bar](appearance.md#double-bar).
+
+## Visual editor
+
+The form shows the core options. Every other option is YAML only. Saving in the form keeps the YAML options it does not show.
+
+- Always in the form: `entity`, `name`, `icon`, `thickness`, `fill_color`, and the switch `scale` (on or off; the scale options stay in YAML).
+- Section **Advanced**: `mode`.
+- Mode `value`: `min`, `max`, `unit`. These fields are hidden when the `bar:` block sets the same key; change it there.
+- YAML only: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and `stickshift`, `value_text`, `bar`, `target`, `text`, the actions, the `counter`, `timer` and `clock` blocks, the layout (except `thickness`), the colors (except `fill_color`), and the scale options (except the switch).
+- A note under the form links to this page.
 
 ## General options
 

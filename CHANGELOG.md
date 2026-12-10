@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- Visual editor shows the core options only: `entity`, `mode` (in Advanced), `name`, `icon`, `thickness`, `fill_color`, `min` / `max` / `unit` in the value mode, and one switch for the scale. Everything else stays in YAML; saving in the editor keeps the YAML options it does not show. A note under the form links to the configuration docs. Docs: *Visual editor*.
+
+### Removed
+
+- Visual editor fields and switches (the config keys stay valid, set them in YAML): `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and stickshift, `bar`, `target`, `text`, actions, `counter` / `timer` / `clock` blocks, layout except `thickness`, colors except `fill_color`, scale details, and the editor parts added earlier in 1.5.0 (value text section, rounded fill and track switches, scale labels).
+
 ## [1.5.0] - 2026-12-08
 
 ### Added

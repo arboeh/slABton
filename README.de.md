@@ -160,7 +160,7 @@ target:
 - Ladefluss (`bar.charging_entity`): ein Lichtband läuft über die Füllung, solange der Akku lädt oder entlädt
 - Target-Marke (`target:`): ein zweiter Wert als nur lesbare Marke auf der Bar
 - Aktionen auf dem Wert-Text (`value_text.tap_action` u. a.), wenn der Text außerhalb der Bar steht; ein `value_text:`-Block für den Wert-Text einer Bar und jeder Seite von `double:`
-- Texte auf Deutsch und Englisch, visueller Editor
+- Texte auf Deutsch und Englisch, visueller Editor mit den Kernoptionen (alle anderen Optionen in YAML, siehe [Konfiguration](https://slabton.de/de/configuration/))
 
 ## Installation
 
