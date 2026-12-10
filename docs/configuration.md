@@ -26,7 +26,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Timer | a `timer.*` entity | `entity`, `mode: timer` |
 | Lock | a `lock.*` or `alarm_control_panel.*` entity | `entity`, `mode: lock` |
 | Thermometer | a temperature `sensor.*` | `entity`, `mode: value`, `min: -10`, `max: 40`, `unit: "°C"`, `decimals: 1`, `icon: mdi:thermometer` |
-| Thermostat | a `climate.*` entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; the mode stays `state` |
+| Thermostat | a `climate.*` entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `value_text: { template: "{value}" }`; the mode stays `state` |
 | Shutter | a `cover.*` entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 slats, grey closed, blue open; the colors are `var(--slabton-shutter-closed-color, #757575)` and `var(--slabton-shutter-open-color, #2196f3)`) |
 | Balance / positive-negative | an `input_number.*` or `number.*` entity | `entity`, `mode: value`, `bar.origin: center` (the range comes from `min` and `max` of the entity) |
 | Volume | a `media_player.*` entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
@@ -56,9 +56,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `entity` | required (not for `clock`) | Entity id |
 | `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar) |
-| `bar_text` | none | Text in the bar with [placeholders](appearance.md#placeholders) |
-| `bar_text_align` | `center` | `start`, `center`, `end`: left, middle or right of the bar, see [Text placement](appearance.md#text-placement). Alias `bar_text_halign` (`bar_text_align` wins if both are set) |
-| `bar_text_valign` | `center` | `start`, `center`, `end`: top, middle or bottom, see [Text placement](appearance.md#text-placement) |
+| `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |
 | `icon` | by mode | Header and handle icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -73,10 +71,6 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % for `fixed` |
 | `handle_content` | `icon` (`text` in `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
-| `handle_text_position` | `inside` | `inside` (in the handle), `outside` (beside the bar, follows the handle), `outside-fixed` (beside the bar at a fixed place). Needs `handle_content` `text` or `position` and no analog clock, else ignored with a warning, see [Text placement](appearance.md#text-placement) |
-| `handle_text_align` | `end` | `start`, `center`, `end`: place of the text at `outside-fixed` (screen sides like `bar_text_align`) |
-| `handle_text_side` | `auto` | `auto`, `start` (above / left), `end` (below / right): side of the bar for a handle text outside; `auto` keeps the automatic choice. Only with `handle_text_position` `outside` or `outside-fixed` |
-| `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | none | HA actions like `tap_action` for the handle text; unset means no action. Only with `handle_text_position` `outside` or `outside-fixed`, else ignored with a warning. Touch area at least 44 x 44 px, see [Actions on the handle text](appearance.md#actions-on-the-handle-text) |
 | `border_width` | 0 | Bar border in px |
 | `border_radius` | auto | Bar corner radius in px |
 | `card_frame` | `true` | `false`: card without border, shadow and background (padding stays), see [Card frame](appearance.md#card-frame) |

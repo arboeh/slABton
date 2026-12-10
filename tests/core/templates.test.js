@@ -62,7 +62,7 @@ describe("build", () => {
   it("expands the thermostat to a bar that reads the measured temperature in the state mode", () => {
     const config = findTemplate("thermostat").build("climate.living_room");
     expect(config).toEqual({
-      entity: "climate.living_room", bar: { attribute: "current_temperature", unit: "°C" }, bar_text: "{value}",
+      entity: "climate.living_room", bar: { attribute: "current_temperature", unit: "°C" }, value_text: { template: "{value}" },
     });
     expect(config).not.toHaveProperty("mode");
     const normalized = normalizeConfig(config);

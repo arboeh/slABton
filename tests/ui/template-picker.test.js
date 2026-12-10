@@ -381,7 +381,7 @@ describe("choosing", () => {
 
   it.each([
     ["thermostat", "climate.living_room", [{ domain: ["climate"] }], {
-      entity: "climate.living_room", bar: { attribute: "current_temperature", unit: "°C" }, bar_text: "{value}",
+      entity: "climate.living_room", bar: { attribute: "current_temperature", unit: "°C" }, value_text: { template: "{value}" },
     }],
     ["shutter", "cover.living_room", [{ domain: ["cover"] }], null],
     ["balance", "input_number.balance", [{ domain: ["input_number", "number"] }], {

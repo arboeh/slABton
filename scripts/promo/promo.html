@@ -160,7 +160,7 @@
         { entity: "input_number.balance", mode: "value", name: "Balance", icon: "mdi:scale-balance", thickness: 56, handle_size: 64, bar: { origin: "center" } },
         {
           entity: "sensor.battery_soc", mode: "value", name: "Battery", header_position: "none", thickness: 44, handle_shape: "none",
-          handle_content: "none", bar_text: "{value}", bar_text_align: "center", fill_color: "#4caf50", border_radius: 12, decimals: 0, unit: "%",
+          handle_content: "none", value_text: { template: "{value}", align: "center" }, fill_color: "#4caf50", border_radius: 12, decimals: 0, unit: "%",
           bar: { charging_entity: "input_select.battery_state" }, target: { entity: "sensor.battery_charge_limit", placement: "center" },
         },
       ],
@@ -168,18 +168,18 @@
         {
           mode: "value", name: "Battery and power", thickness: 44,
           double: {
-            zero: 40, text_position: "outside", text_side: "start", text_baseline: "baseline", text_gap: 8,
-            start: { entity: "sensor.battery_soc", unit: "%", decimals: 0, color: "#4caf50", text_align: "end", text_gap: 4 },
-            end: { entity: "sensor.home_power", min: 0, max: 6000, unit: "W", decimals: 0, color: "#ff9800", text_align: "start", text_gap: 20 },
+            zero: 40, value_text: { position: "outside", side: "start", baseline: "baseline", gap: 8 },
+            start: { entity: "sensor.battery_soc", unit: "%", decimals: 0, color: "#4caf50", value_text: { align: "end", gap: 4 } },
+            end: { entity: "sensor.home_power", min: 0, max: 6000, unit: "W", decimals: 0, color: "#ff9800", value_text: { align: "start", gap: 20 } },
           },
-          text: { double_start: { font_size: 18, color: "#4caf50" }, double_end: { font_size: 12, color: "#ff9800" } },
+          text: { start: { font_size: 18, color: "#4caf50" }, end: { font_size: 12, color: "#ff9800" } },
         },
       ],
       thresholds: [
         {
           entity: "sensor.home_power", mode: "value", name: "Grid power", icon: "mdi:flash", thickness: 44, handle_shape: "none",
           handle_content: "none", decimals: 0, bar: { min: 0, max: 12000, unit: "W" },
-          bar_text: "{value}", bar_text_align: "center", bar_text_valign: "center",
+          value_text: { template: "{value}", align: "center", valign: "center" },
           thresholds: [
             { from: 0, color: "green" }, { from: 2000, color: "yellow" }, { from: 4000, color: "orange" }, { from: 8000, color: "red" },
           ],
@@ -187,7 +187,7 @@
         {
           entity: "sensor.battery_soc", mode: "value", name: "Battery", icon: "mdi:battery", thickness: 44, handle_shape: "none",
           handle_content: "none", border_radius: 22, fill_color: "#4caf50", bar_fill_rounded: true, decimals: 0, unit: "%",
-          bar_text: "{value}", bar_text_align: "center", bar_text_valign: "center",
+          value_text: { template: "{value}", align: "center", valign: "center" },
         },
       ],
       labels: [
@@ -199,7 +199,7 @@
           bar: { segments: { count: 25, gap: 2, on_color: "#2196f3", off_color: "#757575" } } },
         { entity: "sensor.home_power", mode: "value", header_position: "none", card_frame: false, thickness: 36, handle_shape: "none",
           handle_content: "none", min: 0, max: 12000, decimals: 0, border_radius: 10, fill_color: "#ff9800",
-          bar_text: "{value}", bar_text_align: "end", bar_text_valign: "center" },
+          value_text: { template: "{value}", align: "end", valign: "center" } },
       ],
       media: [
         { entity: "media_player.speaker", mode: "value", name: "Volume", icon: "mdi:volume-high", thickness: 56, handle_size: 64, bar: { attribute: "volume_level", unit: "%" } },
@@ -207,7 +207,7 @@
         { entity: "media_player.speaker", name: "Speaker", stickshift: true, thickness: 56, handle_size: 76 },
       ],
       more: [
-        { entity: "counter.guests", name: "Guests", bar_text: "{value} of 10", counter: { max: 10 } },
+        { entity: "counter.guests", name: "Guests", value_text: { template: "{value} of 10" }, counter: { max: 10 } },
         { entity: "timer.sauna", name: "Sauna", icon: "mdi:timer-outline" },
         { mode: "clock", name: "Berlin", thickness: 44, handle_size: 96, clock: { display: "analog", time_zone: "Europe/Berlin", seconds: true, face: { numbers: "quarters" } } },
       ],

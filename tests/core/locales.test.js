@@ -93,13 +93,25 @@ describe("double bar quick start texts", () => {
   });
 });
 
-describe("text placement editor texts", () => {
-  it("are in both languages, without placeholders", () => {
-    for (const key of ["editor.bar_text_align", "editor.bar_text_valign", "editor.handle_text_position", "editor.handle_text_align"]) {
+describe("value text editor texts", () => {
+  it("are in both languages, without placeholders (the template text has its own {remaining} example)", () => {
+    for (const key of ["editor.section.value_text", "editor.vt_position", "editor.vt_align", "editor.vt_valign", "editor.vt_side", "editor.vt_gap"]) {
       expect(typeof en[key], key).toBe("string");
       expect(typeof de[key], key).toBe("string");
       expect(tokens(en[key]), key).toEqual([]);
       expect(tokens(de[key]), key).toEqual([]);
+    }
+    expect(tokens(en["editor.vt_template"])).toEqual(["remaining"]);
+    expect(tokens(de["editor.vt_template"])).toEqual(["remaining"]);
+  });
+
+  it("name every text area of the editor, and none of the removed ones", () => {
+    for (const area of ["header", "value", "start", "end", "info", "scale"]) {
+      expect(typeof en[`editor.section.text_${area}`], area).toBe("string");
+      expect(typeof de[`editor.section.text_${area}`], area).toBe("string");
+    }
+    for (const area of ["bar", "button", "handle_label", "double_start", "double_end"]) {
+      expect(en, area).not.toHaveProperty(`editor.section.text_${area}`);
     }
   });
 });

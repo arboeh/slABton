@@ -43,7 +43,7 @@ states:
 - Modes: `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock`
 - Analog clock: dial with hour, minute and second hand in the handle (`clock.display: analog`)
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
-- Text in the bar (`bar_text`) with simple placeholders, no templates
+- Text in the bar (`value_text.template`) with simple placeholders, no templates
 - Bar value from a separate entity (`bar:`)
 - Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only)
 - Threshold colors (`thresholds:`) by value range, rounded fill (`bar_fill_rounded`), tick labels with zero (`scale.labels`)
@@ -68,5 +68,5 @@ states:
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
 - Charge flow (`bar.charging_entity`): a light band runs over the fill while the battery charges or discharges
 - Target marker (`target:`): a second value as a read-only mark on the bar
-- Actions on the handle text (`handle_text_tap_action` and co.) when the text stands outside the bar
+- Actions on the value text (`value_text.tap_action` and co.) when the text stands outside the bar
 - Visual editor

@@ -97,7 +97,7 @@ SHOTS: dict[str, dict[str, Any]] = {
     "lock": {"entity": "lock.front_door", "name": "Front door", "mode": "lock"},
     "value": {"entity": "sensor.living_room_temperature", "mode": "value", "preset": "thermometer", "name": "Living room"},
     "value-scale": {"entity": "sensor.battery_soc", "mode": "value", "preset": "soc", "name": "Battery", "scale": {"ticks": 10, "labels": True}},
-    "counter": {"entity": "counter.guests", "name": "Guests", "bar_text": "{value} of 10", "counter": {"max": 10}},
+    "counter": {"entity": "counter.guests", "name": "Guests", "value_text": {"template": "{value} of 10"}, "counter": {"max": 10}},
     # Timer
     "timer": {"entity": "timer.sauna", "name": "Sauna", "timer": {"info": "{state}"}},
     "timer-paused": {"entity": "timer.tea", "name": "Tea", "timer": {"info": "{state}"}},
@@ -121,7 +121,7 @@ SHOTS: dict[str, dict[str, Any]] = {
     },
     # Bar value, colors, header, text
     "bar-entity": {
-        "entity": "timer.sauna", "name": "Sauna", "bar_text": "{value}",
+        "entity": "timer.sauna", "name": "Sauna", "value_text": {"template": "{value}"},
         "bar": {"entity": "sensor.living_room_temperature", "min": 0, "max": 40, "unit": "°C", "decimals": 1},
     },
     "colors": {
@@ -149,12 +149,12 @@ SHOTS: dict[str, dict[str, Any]] = {
         "text": {"header": {"font_size": 18, "color": "#ff9800", "icon_color": "#2196f3"}},
     },
     "text-appearance": {
-        "entity": "timer.tea", "name": "Tea", "icon": "mdi:timer-outline", "bar_text": "{state}",
+        "entity": "timer.tea", "name": "Tea", "icon": "mdi:timer-outline",
+        "value_text": {"template": "{state}"},
         "thickness": 56, "handle_size": 52,
         "text": {
             "header": {"font_size": 16, "color": "#ff9800", "icon_color": "#2196f3"},
-            "bar": {"font_size": 14},
-            "button": {"font_size": 15},
+            "value": {"font_size": 14},
         },
     },
 }
@@ -164,7 +164,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
     "soc-bar": {
         "entity": "sensor.battery_soc", "mode": "value", "name": "Battery", "header_align": "center",
         "header_icon_position": "none", "thickness": 42, "handle_shape": "none", "handle_content": "none",
-        "bar_text": "{value}", "bar_text_align": "center", "bar_text_valign": "center",
+        "value_text": {"template": "{value}", "align": "center", "valign": "center"},
         "fill_color": "#4caf50", "border_radius": 12, "decimals": 0, "unit": "%",
         "bar": {"charging_entity": "input_select.battery_state"},
         "target": {"entity": "sensor.battery_charge_limit", "placement": "center"},
@@ -173,7 +173,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         "entity": "sensor.home_power", "mode": "value", "header_position": "none", "card_frame": False,
         "thickness": 32, "handle_shape": "none", "handle_content": "none", "min": 0, "max": 12000, "decimals": 0,
         "border_radius": 10, "fill_color": "#ff9800",
-        "bar_text": "{value}", "bar_text_align": "end", "bar_text_valign": "center",
+        "value_text": {"template": "{value}", "align": "end", "valign": "center"},
     },
     "cover-segments": {
         "entity": "cover.living_room", "name": "Living room shutter", "handle_shape": "square",
@@ -206,11 +206,18 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
     "double-bar": {
         "mode": "value", "name": "Battery and power", "thickness": 36,
         "double": {
-            "zero": 40, "text_position": "outside", "text_side": "start", "text_baseline": "baseline", "text_gap": 8,
-            "start": {"entity": "sensor.battery_soc", "unit": "%", "decimals": 0, "color": "#4caf50", "text_align": "end", "text_gap": 4},
-            "end": {"entity": "sensor.home_power", "min": 0, "max": 6000, "unit": "W", "decimals": 0, "color": "#ff9800", "text_align": "start", "text_gap": 20},
+            "zero": 40,
+            "value_text": {"position": "outside", "side": "start", "baseline": "baseline", "gap": 8},
+            "start": {
+                "entity": "sensor.battery_soc", "unit": "%", "decimals": 0, "color": "#4caf50",
+                "value_text": {"align": "end", "gap": 4},
+            },
+            "end": {
+                "entity": "sensor.home_power", "min": 0, "max": 6000, "unit": "W", "decimals": 0, "color": "#ff9800",
+                "value_text": {"align": "start", "gap": 20},
+            },
         },
-        "text": {"double_start": {"font_size": 18, "color": "#4caf50"}, "double_end": {"font_size": 12, "color": "#ff9800"}},
+        "text": {"start": {"font_size": 18, "color": "#4caf50"}, "end": {"font_size": 12, "color": "#ff9800"}},
     },
     "scale-labels": {
         "entity": "input_number.balance", "mode": "value", "name": "Scale labels", "icon": "mdi:scale-balance", "decimals": 0,
@@ -221,7 +228,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         "entity": "sensor.home_power", "mode": "value", "name": "Grid power", "icon": "mdi:flash",
         "thickness": 36, "handle_shape": "none", "handle_content": "none", "decimals": 0,
         "bar": {"min": 0, "max": 12000, "unit": "W"},
-        "bar_text": "{value}", "bar_text_align": "center", "bar_text_valign": "center",
+        "value_text": {"template": "{value}", "align": "center", "valign": "center"},
         "thresholds": [
             {"from": 0, "color": "green"}, {"from": 2000, "color": "yellow"},
             {"from": 4000, "color": "orange"}, {"from": 8000, "color": "red"},
@@ -231,7 +238,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         "entity": "sensor.battery_soc", "mode": "value", "name": "Battery", "icon": "mdi:battery",
         "thickness": 36, "handle_shape": "none", "handle_content": "none", "border_radius": 18,
         "fill_color": "#4caf50", "bar_fill_rounded": True, "decimals": 0, "unit": "%",
-        "bar_text": "{value}", "bar_text_align": "center", "bar_text_valign": "center",
+        "value_text": {"template": "{value}", "align": "center", "valign": "center"},
     },
 }
 ALL_SHOTS: dict[str, dict[str, Any]] = {**SHOTS, **GALLERY_SHOTS}

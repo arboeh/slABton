@@ -30,54 +30,78 @@ describe("text placement fields", () => {
   const flat = (schema) => schema.flatMap((item) => (item.schema ? flat(item.schema) : [item]));
   const fieldOf = (config, name) => flat(buildSchema(config)).find((item) => item.name === name);
 
-  it("shows the bar text placement only with a bar text, right after it", () => {
-    expect(names(buildSchema({ entity: "sensor.a" }))).not.toContain("bar_text_align");
-    expect(names(buildSchema({ entity: "sensor.a", bar_text: "" }))).not.toContain("bar_text_valign");
-    const all = names(buildSchema({ entity: "sensor.a", bar_text: "Hi" }));
-    expect(all.indexOf("bar_text_align")).toBe(all.indexOf("bar_text") + 1);
-    expect(all.indexOf("bar_text_valign")).toBe(all.indexOf("bar_text") + 2);
+  /** The field of the `value_text` section for `option` (by its label key: "position", "align" and "gap" also name other fields). */
+  const vt = (config, option) => flat(buildSchema(config)).find((item) => item.labelKey === `editor.vt_${option}`);
+  const optionsOf = (field) => field.selector.select.options.map((o) => o.value);
+
+  it("has a value_text section with the template field always in it, and no flat text fields any more", () => {
+    const schema = buildSchema({ entity: "sensor.a" });
+    const section = schema.find((item) => item.name === "value_text");
+    expect(section.type).toBe("expandable");
+    expect(section.schema[0]).toMatchObject({ name: "template", labelKey: "editor.vt_template" });
+    for (const name of ["bar_text", "bar_text_align", "bar_text_valign", "handle_text_position", "handle_text_align", "handle_text_side", "handle_text_gap"]) {
+      expect(names(schema), name).not.toContain(name);
+    }
+  });
+
+  it("shows the place of the text in the bar only with a template, right after it", () => {
+    expect(vt({ entity: "sensor.a" }, "valign")).toBeUndefined();
+    expect(vt({ entity: "sensor.a", value_text: { template: "" } }, "valign")).toBeUndefined();
+    const section = buildSchema({ entity: "sensor.a", value_text: { template: "Hi" } }).find((item) => item.name === "value_text");
+    expect(section.schema.map((item) => item.labelKey)).toEqual([
+      "editor.vt_template", "editor.vt_position", "editor.vt_align", "editor.vt_valign",
+    ]);
   });
 
   it("offers start, center and end for both axes", () => {
-    for (const name of ["bar_text_align", "bar_text_valign"]) {
-      const field = fieldOf({ entity: "sensor.a", bar_text: "Hi" }, name);
-      expect(field.selector.select.options.map((o) => o.value), name).toEqual(["start", "center", "end"]);
+    for (const option of ["align", "valign"]) {
+      expect(optionsOf(vt({ entity: "sensor.a", value_text: { template: "Hi" } }, option)), option).toEqual(["start", "center", "end"]);
     }
   });
 
-  it("shows handle_text_position only while the handle shows a text", () => {
+  it("reads the old keys of 1.4.x like the new ones when it decides what to show", () => {
+    expect(vt({ entity: "sensor.a", bar_text: "Hi" }, "valign")).toBeDefined();
+    expect(vt({ entity: "sensor.a", handle_text_position: "outside" }, "side")).toBeDefined();
+  });
+
+  it("shows value_text.position only while the handle shows a text", () => {
     // The value mode shows a text by default, the state mode an icon.
-    expect(fieldOf({ entity: "sensor.a" }, "handle_text_position")).toBeDefined();
-    expect(fieldOf({ entity: "input_select.a" }, "handle_text_position")).toBeUndefined();
-    expect(fieldOf({ entity: "input_select.a", handle_content: "text" }, "handle_text_position")).toBeDefined();
-    expect(fieldOf({ entity: "input_select.a", handle_content: "position" }, "handle_text_position")).toBeDefined();
-    expect(fieldOf({ entity: "sensor.a", handle_content: "icon" }, "handle_text_position")).toBeUndefined();
-    expect(fieldOf({ entity: "sensor.a", handle_content: "none" }, "handle_text_position")).toBeUndefined();
-    expect(fieldOf({ clock: { display: "analog" }, handle_content: "text" }, "handle_text_position")).toBeUndefined();
+    expect(vt({ entity: "sensor.a" }, "position")).toBeDefined();
+    expect(vt({ entity: "input_select.a" }, "position")).toBeUndefined();
+    expect(vt({ entity: "input_select.a", handle_content: "text" }, "position")).toBeDefined();
+    expect(vt({ entity: "input_select.a", handle_content: "position" }, "position")).toBeDefined();
+    expect(vt({ entity: "sensor.a", handle_content: "icon" }, "position")).toBeUndefined();
+    expect(vt({ entity: "sensor.a", handle_content: "none" }, "position")).toBeUndefined();
+    expect(vt({ clock: { display: "analog" }, handle_content: "text" }, "position")).toBeUndefined();
   });
 
-  it("shows handle_text_align only for outside-fixed, right after handle_text_position", () => {
-    expect(fieldOf({ entity: "sensor.a" }, "handle_text_align")).toBeUndefined();
-    expect(fieldOf({ entity: "sensor.a", handle_text_position: "outside" }, "handle_text_align")).toBeUndefined();
-    const fixed = { entity: "sensor.a", handle_text_position: "outside-fixed" };
-    const layout = names(buildSchema(fixed));
-    expect(layout.indexOf("handle_text_align")).toBe(layout.indexOf("handle_text_position") + 1);
-    expect(fieldOf(fixed, "handle_text_align").selector.select.options.map((o) => o.value)).toEqual(["start", "center", "end"]);
+  it("shows the fixed place (align) for outside-fixed only, right after the position", () => {
+    expect(vt({ entity: "sensor.a" }, "align")).toBeUndefined();
+    expect(vt({ entity: "sensor.a", value_text: { position: "outside" } }, "align")).toBeUndefined();
+    const fixed = { entity: "sensor.a", value_text: { position: "outside-fixed" } };
+    const section = buildSchema(fixed).find((item) => item.name === "value_text").schema.map((item) => item.labelKey);
+    expect(section.indexOf("editor.vt_align")).toBe(section.indexOf("editor.vt_position") + 1);
+    expect(optionsOf(vt(fixed, "align"))).toEqual(["start", "center", "end"]);
   });
 
-  it("shows handle_text_side for a text outside (outside and outside-fixed), not for a text inside", () => {
-    expect(fieldOf({ entity: "sensor.a" }, "handle_text_side")).toBeUndefined();
-    expect(fieldOf({ entity: "sensor.a", handle_text_position: "inside" }, "handle_text_side")).toBeUndefined();
+  it("shows the side for a text outside (outside and outside-fixed), not for a text inside", () => {
+    expect(vt({ entity: "sensor.a" }, "side")).toBeUndefined();
+    expect(vt({ entity: "sensor.a", value_text: { position: "inside" } }, "side")).toBeUndefined();
     for (const position of ["outside", "outside-fixed"]) {
-      expect(fieldOf({ entity: "sensor.a", handle_text_position: position }, "handle_text_side").selector.select.options.map((o) => o.value)).toEqual(["auto", "start", "end"]);
+      expect(optionsOf(vt({ entity: "sensor.a", value_text: { position } }, "side"))).toEqual(["auto", "start", "end"]);
     }
   });
 
-  it("shows handle_text_gap for a text outside a single bar, not inside and not with double", () => {
-    expect(fieldOf({ entity: "sensor.a" }, "handle_text_gap")).toBeUndefined();
-    expect(fieldOf({ entity: "sensor.a", handle_text_position: "inside" }, "handle_text_gap")).toBeUndefined();
-    expect(fieldOf({ entity: "sensor.a", handle_text_position: "outside" }, "handle_text_gap").selector.number.max).toBe(40);
-    expect(fieldOf({ double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } }, handle_text_position: "outside" }, "handle_text_gap")).toBeUndefined();
+  it("shows the gap for a text outside a single bar, not inside and not with double", () => {
+    expect(vt({ entity: "sensor.a" }, "gap")).toBeUndefined();
+    expect(vt({ entity: "sensor.a", value_text: { position: "inside" } }, "gap")).toBeUndefined();
+    expect(vt({ entity: "sensor.a", value_text: { position: "outside" } }, "gap").selector.number.max).toBe(40);
+    expect(vt({ double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } }, value_text: { position: "outside" } }, "gap")).toBeUndefined();
+  });
+
+  it("has a text section per area of the new model", () => {
+    const text = buildSchema({ entity: "sensor.a" }).find((item) => item.name === "text");
+    expect(text.schema.map((item) => item.name)).toEqual(["header", "value", "start", "end", "info", "scale"]);
   });
 
   it("hides bar_track_from_fill for a bar color set in styles", () => {
@@ -90,11 +114,73 @@ describe("text placement fields", () => {
     expect(fieldOf({ entity: "sensor.a" }, "bar_fill_rounded").selector).toEqual({ boolean: {} });
   });
 
-  it("puts handle_text_position after handle_content and offers inside and outside", () => {
-    const layout = names(buildSchema({ entity: "sensor.a" }));
-    expect(layout.indexOf("handle_text_position")).toBe(layout.indexOf("handle_content") + 1);
-    const field = fieldOf({ entity: "sensor.a" }, "handle_text_position");
-    expect(field.selector.select.options.map((o) => o.value)).toEqual(["inside", "outside", "outside-fixed"]);
+  it("offers inside, outside and outside-fixed for the position", () => {
+    expect(optionsOf(vt({ entity: "sensor.a" }, "position"))).toEqual(["inside", "outside", "outside-fixed"]);
+  });
+});
+
+describe("value text in the form data", () => {
+  /** An editor that holds `config`; the echo of the form goes through `change`; `el._form.data` is what the form shows. */
+  function editorFor(config) {
+    const el = document.createElement("slabton-card-editor");
+    el.setConfig(config);
+    el._form = {};
+    const events = [];
+    el.addEventListener("config-changed", (e) => events.push(e.detail.config));
+    const change = (value) => el._onChanged({ stopPropagation() {}, detail: { value } });
+    return { el, events, change };
+  }
+
+  it("shows the flat keys of 1.4.x as value_text and takes them out of the form data", () => {
+    const { el, change } = editorFor({ entity: "sensor.a" });
+    change({
+      entity: "sensor.a", bar_text: "Hi", bar_text_valign: "end", handle_text_position: "outside-fixed", handle_text_align: "start",
+      handle_text_side: "end", handle_text_gap: 6,
+    });
+    expect(el._form.data).toEqual({
+      entity: "sensor.a",
+      value_text: { template: "Hi", valign: "end", position: "outside-fixed", align: "start", side: "end", gap: 6 },
+    });
+  });
+
+  it("keeps old align keys that disagree instead of dropping one of them", () => {
+    const { el, change } = editorFor({ entity: "sensor.a" });
+    change({ entity: "sensor.a", bar_text_align: "start", handle_text_align: "end" });
+    expect(el._form.data).toEqual({ entity: "sensor.a", bar_text_align: "start", handle_text_align: "end" });
+    change({ entity: "sensor.a", bar_text_align: "start", handle_text_align: "start" });
+    expect(el._form.data).toEqual({ entity: "sensor.a", value_text: { align: "start" } });
+  });
+
+  it("lets value_text win over an old key and keeps the actions of the text where they are", () => {
+    const { el, change } = editorFor({ entity: "sensor.a" });
+    change({
+      entity: "sensor.a", value_text: { gap: 2 }, handle_text_gap: 9, handle_text_tap_action: { action: "more-info" },
+    });
+    expect(el._form.data.value_text).toEqual({ gap: 2 });
+    expect(el._form.data.handle_text_tap_action).toEqual({ action: "more-info" });
+    expect("handle_text_gap" in el._form.data).toBe(false);
+  });
+
+  it("stores value_text and no old key after a change of the form", () => {
+    const { el, events, change } = editorFor({ entity: "sensor.a", bar_text: "Hi" });
+    change({ entity: "sensor.a", bar_text: "Hi" });
+    change({ ...el._form.data, value_text: { ...el._form.data.value_text, valign: "start" } });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a", value_text: { template: "Hi", valign: "start" } });
+  });
+
+  it("drops the options the form cleared and the block with them", () => {
+    const { events, change } = editorFor({ entity: "sensor.a" });
+    change({ entity: "sensor.a", value_text: { template: "", gap: null } });
+    expect(events.at(-1)).toEqual({ entity: "sensor.a" });
+  });
+
+  it("shows the text areas of 1.4.x as text.value: value first, then handle_label, button, bar", () => {
+    const { el, change } = editorFor({ entity: "sensor.a" });
+    change({
+      entity: "sensor.a",
+      text: { bar: { font_size: 12, color: "blue" }, button: { font_size: 14 }, handle_label: { font_size: 18 }, value: { color: "red" }, info: { color: "grey" } },
+    });
+    expect(el._form.data.text).toEqual({ info: { color: "grey" }, value: { font_size: 18, color: "red" } });
   });
 });
 
@@ -589,10 +675,10 @@ describe("buildSchema", () => {
     expect(fields.find((f) => f.name === "labels").selector.select.options.map((o) => o.value)).toEqual(["off", "ends", "zero", "ends_zero", "all"]);
   });
 
-  it("offers bar_text and the bar block in every mode", () => {
+  it("offers value_text and the bar block in every mode", () => {
     for (const config of [{ entity: "switch.a" }, { entity: "lock.a" }, { entity: "sensor.a" }]) {
       const schema = buildSchema(config);
-      expect(names(schema)).toContain("bar_text");
+      expect(names(schema)).toContain("template");
       expect(schema.find((item) => item.name === "bar").schema.find((f) => f.name === "entity")).toBeDefined();
     }
   });
@@ -636,8 +722,8 @@ describe("buildSchema", () => {
 
   it("translates section titles", () => {
     const titles = (lang) => buildSchema({ entity: "switch.a" }, lang).filter((i) => i.type === "expandable").map((i) => i.title);
-    expect(titles("en")).toEqual(["Advanced", "Bar value", "Layout", "Colors", "Scale", "Appearance", "Actions"]);
-    expect(titles("de")).toEqual(["Erweitert", "Balkenwert", "Layout", "Farben", "Skala", "Darstellung", "Aktionen"]);
+    expect(titles("en")).toEqual(["Advanced", "Value text", "Bar value", "Layout", "Colors", "Scale", "Appearance", "Actions"]);
+    expect(titles("de")).toEqual(["Erweitert", "Wert-Text", "Balkenwert", "Layout", "Farben", "Skala", "Darstellung", "Aktionen"]);
   });
 
   it("offers the scale fields in every mode", () => {
@@ -681,11 +767,11 @@ describe("buildSchema", () => {
   it("offers font size and color per text area, the icon color only in the header", () => {
     const appearance = buildSchema({ entity: "switch.a" }).find((item) => item.name === "text");
     expect(appearance.type).toBe("expandable");
-    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "bar", "info", "button", "scale", "handle_label", "double_start", "double_end"]);
+    expect(appearance.schema.map((item) => item.name)).toEqual(["header", "value", "start", "end", "info", "scale"]);
     const fields = (area) => appearance.schema.find((item) => item.name === area).schema.map((f) => f.name);
     expect(fields("header")).toEqual(["font_size", "color", "font_weight", "icon_color"]);
-    for (const area of ["bar", "info", "button", "scale"]) expect(fields(area)).toEqual(["font_size", "color"]);
-    for (const area of ["handle_label", "double_start", "double_end"]) expect(fields(area)).toEqual(["font_size", "color", "font_weight", "opacity"]);
+    for (const area of ["info", "scale"]) expect(fields(area)).toEqual(["font_size", "color"]);
+    for (const area of ["value", "start", "end"]) expect(fields(area)).toEqual(["font_size", "color", "font_weight", "opacity"]);
   });
 
   it("limits the font size like the config does", () => {
@@ -807,7 +893,7 @@ describe("SlabtonCardEditor", () => {
     expect(form.computeLabel({ name: "entity", labelKey: "editor.entity_bar" })).toBe("Entität für den Balkenwert (optional)");
     expect(form.computeLabel({ name: "unknown", title: "Titel" })).toBe("Titel");
     expect(form.computeLabel({ name: "", title: "Farben" })).toBe("Farben");
-    expect(names(form.schema)).toContain("bar_text");
+    expect(names(form.schema)).toContain("template");
   });
 
   it("labels the appearance sections and fields in both languages", () => {
@@ -827,12 +913,12 @@ describe("SlabtonCardEditor", () => {
     };
     expect(labelsOf("en")).toEqual({
       section: "Appearance",
-      areas: ["Header", "Bar text", "Timer info", "Handle text", "Scale labels", "Handle text outside the bar", "Double bar: text of the start side", "Double bar: text of the end side"],
+      areas: ["Header", "Value text (in the bar, in the handle, beside the bar)", "Double bar: text of the start side", "Double bar: text of the end side", "Timer info", "Scale labels"],
       fields: ["Font size in px", "Color", "Font weight (number, bold or var(...))", "Icon color"],
     });
     expect(labelsOf("de")).toEqual({
       section: "Darstellung",
-      areas: ["Kopfzeile", "Balkentext", "Timer-Info", "Griff-Text", "Skala-Beschriftung", "Griff-Text außerhalb der Bar", "Double-Bar: Text der Start-Seite", "Double-Bar: Text der End-Seite"],
+      areas: ["Kopfzeile", "Wert-Text (im Balken, im Griff, neben der Bar)", "Double-Bar: Text der Start-Seite", "Double-Bar: Text der End-Seite", "Timer-Info", "Skala-Beschriftung"],
       fields: ["Schriftgröße in px", "Farbe", "Schriftstärke (Zahl, bold oder var(...))", "Symbolfarbe"],
     });
   });

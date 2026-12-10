@@ -35,7 +35,7 @@ describe("t", () => {
 
   it("replaces known params only and leaves other tokens", () => {
     expect(t("en", "unit.day.other", { count: 3 })).toBe("3 days");
-    expect(t("en", "editor.bar_text")).toContain("{remaining}");
+    expect(t("en", "editor.vt_template")).toContain("{remaining}");
     expect(t("en", "aria.timer", { state: "Running" })).toBe("Running, {remaining}");
   });
 

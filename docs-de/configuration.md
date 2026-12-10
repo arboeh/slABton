@@ -27,7 +27,7 @@ Optionen ein:
 | Timer | eine `timer.*`-Entity | `entity`, `mode: timer` |
 | Schloss | eine `lock.*`- oder `alarm_control_panel.*`-Entity | `entity`, `mode: lock` |
 | Thermometer | ein Temperatur-`sensor.*` | `entity`, `mode: value`, `min: -10`, `max: 40`, `unit: "°C"`, `decimals: 1`, `icon: mdi:thermometer` |
-| Thermostat | eine `climate.*`-Entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `bar_text: "{value}"`; der Modus bleibt `state` |
+| Thermostat | eine `climate.*`-Entity | `entity`, `bar.attribute: current_temperature`, `bar.unit: "°C"`, `value_text: { template: "{value}" }`; der Modus bleibt `state` |
 | Jalousie | eine `cover.*`-Entity | `entity`, `mode: value`, `orientation: vertical`, `thickness: 64`, `bar.segments` (10 Lamellen, grau geschlossen, blau offen; die Farben sind `var(--slabton-shutter-closed-color, #757575)` und `var(--slabton-shutter-open-color, #2196f3)`) |
 | Balance / Positiv-Negativ | eine `input_number.*`- oder `number.*`-Entity | `entity`, `mode: value`, `bar.origin: center` (der Bereich kommt aus `min` und `max` der Entity) |
 | Lautstärke | eine `media_player.*`-Entity | `entity`, `mode: value`, `bar.attribute: volume_level`, `bar.unit: "%"` |
@@ -57,9 +57,7 @@ Optionen ein:
 | `entity` | Pflicht (nicht bei `clock`) | Entity-ID |
 | `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar) |
-| `bar_text` | keiner | Text in der Bar mit [Platzhaltern](appearance.md#platzhalter) |
-| `bar_text_align` | `center` | `start`, `center`, `end`: links, Mitte oder rechts in der Bar, siehe [Textplatzierung](appearance.md#textplatzierung). Alias `bar_text_halign` (gewinnt `bar_text_align`, wenn beide gesetzt sind) |
-| `bar_text_valign` | `center` | `start`, `center`, `end`: oben, Mitte oder unten, siehe [Textplatzierung](appearance.md#textplatzierung) |
+| `value_text` | keiner | Block für den Wert-Text: `template` (Text mit [Platzhaltern](appearance.md#platzhalter)), `position`, `align`, `valign`, `side`, `gap` und die `tap_action`, `double_tap_action`, `hold_action` eines Textes außerhalb der Bar. Die Seiten von `double:` nutzen denselben Block. Siehe [Wert-Text](appearance.md#wert-text) und [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |
 | `icon` | nach Modus | Header- und Griff-Icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -74,10 +72,6 @@ Optionen ein:
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % bei `fixed` |
 | `handle_content` | `icon` (`text` bei `value`, `counter`, `timer`, `clock`) | `icon`, `position`, `text`, `none` |
-| `handle_text_position` | `inside` | `inside` (im Griff), `outside` (neben der Bar, folgt dem Griff), `outside-fixed` (neben der Bar an fester Stelle). Braucht `handle_content` `text` oder `position` und keine analoge Uhr, sonst ignoriert mit Warnung, siehe [Textplatzierung](appearance.md#textplatzierung) |
-| `handle_text_align` | `end` | `start`, `center`, `end`: Platz des Textes bei `outside-fixed` (Bildschirmseiten wie `bar_text_align`) |
-| `handle_text_side` | `auto` | `auto`, `start` (oben / links), `end` (unten / rechts): Seite der Bar für einen Griff-Text außen; `auto` behält die automatische Wahl. Nur mit `handle_text_position` `outside` oder `outside-fixed` |
-| `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action` | keine | HA-Aktionen wie `tap_action` für den Griff-Text; nicht gesetzt heißt keine Aktion. Nur mit `handle_text_position` `outside` oder `outside-fixed`, sonst mit Warnung ignoriert. Tippfläche mindestens 44 x 44 px, siehe [Aktionen auf dem Griff-Text](appearance.md#aktionen-auf-dem-griff-text) |
 | `border_width` | 0 | Rand der Bar in px |
 | `border_radius` | automatisch | Eckenradius der Bar in px |
 | `card_frame` | `true` | `false`: Karte ohne Rand, Schatten und Hintergrund (Padding bleibt), siehe [Kartenrahmen](appearance.md#kartenrahmen) |

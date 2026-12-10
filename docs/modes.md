@@ -219,7 +219,7 @@ Hold opens more-info. There is no default reset; if you want one, your own `hold
 type: custom:slabton-card
 entity: counter.guests
 name: Guests
-bar_text: "{value} of 10"
+value_text: { template: "{value} of 10" }
 counter:
   max: 10
 ```
@@ -248,7 +248,7 @@ Two sources:
 type: custom:slabton-card
 entity: timer.sauna
 name: Sauna
-bar_text: "{remaining_text} left"
+value_text: { template: "{remaining_text} left" }
 timer:
   info: "ends {target}"
 ```
@@ -260,7 +260,7 @@ type: custom:slabton-card
 entity: input_datetime.shooting_festival
 mode: timer
 name: Shooting festival
-bar_text: "{remaining_text} to go"
+value_text: { template: "{remaining_text} to go" }
 timer:
   time_zone: Europe/Berlin
   span: 60

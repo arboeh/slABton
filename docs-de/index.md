@@ -43,7 +43,7 @@ states:
 - Modi: `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock`
 - Analoguhr: Zifferblatt mit Stunden-, Minuten- und Sekundenzeiger im Griff (`clock.display: analog`)
 - Timer: Home-Assistant-`timer.*` oder Countdown auf ein `input_datetime` / `input_date`, Pulsieren bei Ablauf, Zeitzonen
-- Text in der Bar (`bar_text`) mit einfachen Platzhaltern, ohne Templates
+- Text in der Bar (`value_text.template`) mit einfachen Platzhaltern, ohne Templates
 - Bar-Wert aus einer eigenen Entity (`bar:`)
 - Doppelte Bar (`double:`): zwei Entitäten als zwei Balken auf einer Bar, die sich an einem verschiebbaren Nullpunkt treffen (nur Anzeige)
 - Schwellenfarben (`thresholds:`) nach Wertbereich, runde Füllung (`bar_fill_rounded`), Skalenbeschriftung mit Null (`scale.labels`)
@@ -68,5 +68,5 @@ states:
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
 - Ladefluss (`bar.charging_entity`): ein Lichtband läuft über die Füllung, solange der Akku lädt oder entlädt
 - Target-Marke (`target:`): ein zweiter Wert als nur lesbare Marke auf der Bar
-- Aktionen auf dem Griff-Text (`handle_text_tap_action` u. a.), wenn der Text außerhalb der Bar steht
+- Aktionen auf dem Wert-Text (`value_text.tap_action` u. a.), wenn der Text außerhalb der Bar steht
 - Visueller Editor

@@ -1756,12 +1756,12 @@ describe("double bar markup", () => {
 
   it("marks the baseline mode on the root", () => {
     expect(setupDouble().shadow.querySelector(".root").classList.contains("dbl-baseline")).toBe(true);
-    const centered = setup({ entity: "sensor.a", mode: "value", double: { ...double, text_baseline: "center" } });
+    const centered = setup({ entity: "sensor.a", mode: "value", double: { ...double, value_text: { baseline: "center" } } });
     expect(centered.shadow.querySelector(".root").classList.contains("dbl-center")).toBe(true);
   });
 
   it("gives a side its own text_align and keeps the block's for the other", () => {
-    const { config, refs } = setup({ entity: "sensor.a", mode: "value", double: { ...double, text_align: "center", end: { entity: "sensor.b", text_align: "start" } } });
+    const { config, refs } = setup({ entity: "sensor.a", mode: "value", double: { ...double, value_text: { align: "center" }, end: { entity: "sensor.b", value_text: { align: "start" } } } });
     const sides = ["start", "end"].map((key) => ({ key, frac: 0.5, text: "1", label: "1", color: null, textColor: null, name: "" }));
     const geometry = { zero: 0.5, start: { lo: 0, hi: 0.5, from: 0, to: 0.5, edge: "lo" }, end: { lo: 0.5, hi: 1, from: 0.5, to: 1, edge: "hi" } };
     updateView(refs, config, { pos: 0, fillPos: 0, text: "", positionText: "", icon: null, color: null, ariaNow: 0, ariaText: "", double: { sides, geometry } });
@@ -1785,12 +1785,12 @@ describe("double bar markup", () => {
       updateView(refs, config, { pos: 0, fillPos: 0, text: "", positionText: "", icon: null, ariaNow: 0, double: { sides, geometry } });
       return [...shadow.querySelectorAll(".d-text")].map((el) => [el.dataset.ax, el.dataset.cx]);
     };
-    expect(places({}, { text_position: "inside" })).toEqual([["start", "center"], ["end", "center"]]);
-    expect(places({}, { text_position: "outside" })).toEqual([["center", "center"], ["center", "center"]]);
-    expect(places({}, { text_position: "inside", text_align: "center", text_valign: "end" })).toEqual([["center", "end"], ["center", "end"]]);
-    // Vertical: along the bar is text_valign, across it text_align; the start side sits at the bottom (edge hi).
-    expect(places({ orientation: "vertical" }, { text_position: "inside" })).toEqual([["end", "center"], ["start", "center"]]);
-    expect(places({ orientation: "vertical" }, { text_position: "inside", text_valign: "center", text_align: "start" })).toEqual([["center", "start"], ["center", "start"]]);
+    expect(places({}, { value_text: { position: "inside" } })).toEqual([["start", "center"], ["end", "center"]]);
+    expect(places({}, { value_text: { position: "outside" } })).toEqual([["center", "center"], ["center", "center"]]);
+    expect(places({}, { value_text: { position: "inside", align: "center", valign: "end" } })).toEqual([["center", "end"], ["center", "end"]]);
+    // Vertical: along the bar is value_text.valign, across it value_text.align; the start side sits at the bottom (edge hi).
+    expect(places({ orientation: "vertical" }, { value_text: { position: "inside" } })).toEqual([["end", "center"], ["start", "center"]]);
+    expect(places({ orientation: "vertical" }, { value_text: { position: "inside", valign: "center", align: "start" } })).toEqual([["center", "start"], ["center", "start"]]);
   });
 });
 

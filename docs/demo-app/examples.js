@@ -183,7 +183,8 @@ name: Garage door
     yaml: `type: custom:slabton-card
 entity: counter.guests
 name: Guests
-bar_text: "{value} of 10"
+value_text:
+  template: "{value} of 10"
 counter:
   max: 10
 `,
@@ -322,9 +323,10 @@ header_icon_position: none
 thickness: 42
 handle_shape: none
 handle_content: none
-bar_text: "{value}"
-bar_text_align: center
-bar_text_valign: center
+value_text:
+  template: "{value}"
+  align: center
+  valign: center
 fill_color: "#4caf50"
 border_radius: 12
 decimals: 0
@@ -352,9 +354,10 @@ max: 12000
 decimals: 0
 border_radius: 10
 fill_color: "#ff9800"
-bar_text: "{value}"
-bar_text_align: end
-bar_text_valign: center
+value_text:
+  template: "{value}"
+  align: end
+  valign: center
 `,
   },
   {
@@ -472,18 +475,20 @@ name: Battery and power
 thickness: 36
 double:
   zero: 40
-  text_position: outside
-  text_side: start
-  text_baseline: baseline
-  # Air between bar and text in px: the block value counts for a side without its own text_gap.
-  text_gap: 8
+  value_text:
+    position: outside
+    side: start
+    baseline: baseline
+    # Air between bar and text in px: the block value counts for a side without its own gap.
+    gap: 8
   start:
     entity: sensor.battery_soc
     unit: "%"
     decimals: 0
     color: "#4caf50"
-    text_align: end
-    text_gap: 4
+    value_text:
+      align: end
+      gap: 4
   end:
     entity: sensor.home_power
     min: 0
@@ -491,11 +496,12 @@ double:
     unit: W
     decimals: 0
     color: "#ff9800"
-    text_align: start
-    text_gap: 20
+    value_text:
+      align: start
+      gap: 20
 text:
-  double_start: { font_size: 18, color: "#4caf50" }
-  double_end: { font_size: 12, color: "#ff9800" }
+  start: { font_size: 18, color: "#4caf50" }
+  end: { font_size: 12, color: "#ff9800" }
 `,
   },
 );
@@ -518,9 +524,10 @@ bar:
   min: 0
   max: 12000
   unit: W
-bar_text: "{value}"
-bar_text_align: center
-bar_text_valign: center
+value_text:
+  template: "{value}"
+  align: center
+  valign: center
 thresholds:
   - { from: 0, color: green }
   - { from: 2000, color: yellow }
@@ -544,9 +551,10 @@ fill_color: "#4caf50"
 bar_fill_rounded: true
 decimals: 0
 unit: "%"
-bar_text: "{value}"
-bar_text_align: center
-bar_text_valign: center
+value_text:
+  template: "{value}"
+  align: center
+  valign: center
 `,
   },
 );

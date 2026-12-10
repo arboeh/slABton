@@ -17,7 +17,7 @@ bar:
   max: 100
   unit: "°C"
   decimals: 0
-bar_text: "{value}"
+value_text: { template: "{value}" }
 ```
 
 `bar` kennt `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `charging_entity`. Die flachen Optionen (`min`, `max`, `unit`,
@@ -35,7 +35,7 @@ entity: climate.wohnzimmer
 bar:
   attribute: current_temperature
   unit: "°C"
-bar_text: "{value}"
+value_text: { template: "{value}" }
 ```
 
 - Das Attribut gehört zu `bar.entity`; ohne `bar.entity` gehört es zu `entity`. Der Attributname besteht aus
@@ -82,7 +82,7 @@ bar:
 - Die Füllung läuft vom Ursprung zum Wert, rechts oder links vom Ursprung (gespiegelt mit `direction: rtl`, vertikal nach oben oder unten). Der Griff bleibt auf dem Wert. Am Ursprung ist die Füllung leer. Ziehen, Pfeiltasten, Tippen und die Skala funktionieren wie ohne die Option.
 - Ohne lesbaren Wert (`unavailable`, keine Zahl) ist die Bar leer, nicht bis zum Ursprung gefüllt.
 - Mit `bar.segments` leuchten die Segmente zwischen Ursprung und Wert. Bei ungerader Anzahl und `center` ist das mittlere Segment nicht symmetrisch: es leuchtet für Werte unter der Mitte, nicht darüber.
-- Text in der Bar (`bar_text`) nimmt die Farbe der Füllung nur an, wenn die Mitte der Bar zwischen Ursprung und Wert liegt. Mit `bar_state_color` hat die ganze Bar eine Farbe, der Ursprung ist dort nicht zu sehen.
+- Text in der Bar (`value_text.template`) nimmt die Farbe der Füllung nur an, wenn die Mitte der Bar zwischen Ursprung und Wert liegt. Mit `bar_state_color` hat die ganze Bar eine Farbe, der Ursprung ist dort nicht zu sehen.
 - Nur der Modus `value` und eine eigene `bar.entity` haben einen Ursprung. In den anderen Modi und mit `stickshift` wird die Option mit einer Konsolenwarnung ignoriert, ebenso ein unbrauchbarer Wert (es gilt der Standard `min`). `min` und `center` werden in jeder Schreibweise angenommen.
 - Visueller Editor: das Feld "Füllung beginnt bei" im Abschnitt *Bar* nimmt `min`, `center` oder eine Zahl.
 
@@ -152,7 +152,7 @@ bar:
 
 ## Platzhalter
 
-`bar_text` und `timer.info` nehmen Text mit Platzhaltern in einfachen geschweiften Klammern. Das ist **keine**
+`value_text.template` und `timer.info` nehmen Text mit Platzhaltern in einfachen geschweiften Klammern. Das ist **keine**
 Template-Sprache: kein Jinja, keine Ausdrücke, kein HTML. Der Text erscheint immer als reiner Text. Ein Name,
 den der Modus nicht anbietet, bleibt stehen und erzeugt eine Warnung; ein angebotener Name ohne Wert zeigt `–`.
 
@@ -172,7 +172,7 @@ Texte sind auf 200 Zeichen begrenzt.
 
 ## Einheit neben dem Wert
 
-Ein Wert mit Einheit (`%`, `°C`) zeigt die Einheit kleiner und etwas schwächer als die Zahl. Das gilt überall, wo so ein Wert steht: beim Griff-Text, bei `bar_text` mit `{value}` und bei Zählern. Uhr, Timer und Schloss haben keine Einheit. Eine Einheit, die im Vorlagentext von `bar_text` als reiner Text steht, bleibt wie geschrieben.
+Ein Wert mit Einheit (`%`, `°C`) zeigt die Einheit kleiner und etwas schwächer als die Zahl. Das gilt überall, wo so ein Wert steht: beim Griff-Text, bei `value_text.template` mit `{value}` und bei Zählern. Uhr, Timer und Schloss haben keine Einheit. Eine Einheit, die im Vorlagentext von `value_text.template` als reiner Text steht, bleibt wie geschrieben.
 
 ```yaml
 type: custom:slabton-card
@@ -180,7 +180,7 @@ entity: sensor.wohnzimmer_temperatur
 mode: value
 bar:
   unit: "°C"
-bar_text: "{value}"
+value_text: { template: "{value}" }
 ```
 
 Standardmäßig ist die Einheit 2/3 der Textgröße mit einer Deckkraft von 0,7. Beides setzt du in `styles:`:
@@ -215,20 +215,19 @@ card_frame: false
 ![Eigene Schriftgrößen und Farben](/assets/shots/text-appearance-light.png#only-light)
 ![Eigene Schriftgrößen und Farben](/assets/shots/text-appearance-dark.png#only-dark)
 
-Der Block `text:` setzt Schriftgröße und Farbe von fünf Bereichen. Ohne ihn ändert sich nichts.
+Der Block `text:` setzt Schriftgröße, Farbe und Stärke seiner Bereiche (`header`, `value`, `info`, `scale`, `start`, `end`). Ohne ihn ändert sich nichts.
 
 ```yaml
 type: custom:slabton-card
 entity: timer.sauna
 name: Sauna
-bar_text: "noch {remaining_text}"
+value_text: { template: "noch {remaining_text}" }
 timer:
   info: "Ende {target}"
 text:
   header: { font_size: 16, color: "#ff9800", icon_color: "#2196f3" }
-  bar:    { font_size: 12, color: var(--secondary-text-color) }
+  value:  { font_size: 12, color: var(--secondary-text-color) }
   info:   { font_size: 11, color: grey }
-  button: { font_size: 18, color: white }
 ```
 
 | Bereich | Option | Standard | Wirkt auf |
@@ -237,93 +236,122 @@ text:
 | `header` | `color` | Textfarbe | Nur der Header-Text; das Icon bleibt unverändert |
 | `header` | `font_weight` | 500 | Nur der Header-Text (Titel) |
 | `header` | `icon_color` | Textfarbe | Nur das Header-Icon |
-| `bar` | `font_size` | 13 px | `bar_text` |
-| `bar` | `color` | Textfarbe | `bar_text` |
+| `value` | `font_size` | 13 px in der Bar, 14 px Griff-Text | Wert-Text: `value_text.template` (in der Bar), Griff-Text (`handle_content: text`, `position`), Griff-Text neben der Bar (`--slabton-handle-label-size`) |
+| `value` | `color` | Textfarbe | Dieselben Texte; der Griff-Text färbt außerdem den gesamten Griffinhalt, auch das Griff-Icon |
 | `info` | `font_size` | 13 px | `timer.info` (Zusatztext des Timers) |
 | `info` | `color` | Textfarbe | `timer.info` |
-| `button` | `font_size` | 14 px | Griff-Text (`handle_content: text`, `position`) |
-| `button` | `color` | Textfarbe | Gesamter Griffinhalt, auch das Griff-Icon |
 | `scale` | `font_size` | 10 px | Beschriftung an den Skala-Strichen (`scale.labels`) |
 | `scale` | `color` | Textfarbe | Beschriftung an den Skala-Strichen (`scale.labels`) |
-| `handle_label` | `font_size` | Bar-Textgröße (`bar.font_size`) | Griff-Text neben der Bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
-| `handle_label` | `color` | Kartentextfarbe | Griff-Text neben der Bar; CSS `--slabton-handle-label-color`, nicht die Gegenfarbe des Griffs |
-| `handle_label` | `font_weight` | 600 | Griff-Text neben der Bar; CSS `--slabton-handle-label-weight` |
-| `handle_label` | `opacity` | 1 | Griff-Text neben der Bar; CSS `--slabton-handle-label-opacity` |
-| `double_start`, `double_end` | `font_size` | Griff-Textgröße neben der Bar, Bar-Textgröße innen | Wert-Text einer Seite von [`double:`](#doppelte-bar); CSS `--slabton-double-start-size`, `--slabton-double-end-size` |
-| `double_start`, `double_end` | `color` | `text_color` der `thresholds`, sonst Textfarbe | Wert-Text dieser Seite; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Schlägt `handle_label.color` und `bar.color` |
-| `double_start`, `double_end` | `font_weight` | 600 | Wert-Text dieser Seite; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
-| `double_start`, `double_end` | `opacity` | 1 | Wert-Text dieser Seite; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
+| `value` | `font_weight` | 600 | Nur der Wert-Text neben der Bar (außen); CSS `--slabton-handle-label-weight` |
+| `value` | `opacity` | 1 | Nur der Wert-Text neben der Bar (außen); CSS `--slabton-handle-label-opacity` |
+| `start`, `end` | `font_size` | wie `value` | Wert-Text einer Seite von [`double:`](#doppelte-bar); CSS `--slabton-double-start-size`, `--slabton-double-end-size` |
+| `start`, `end` | `color` | `text_color` der `thresholds`, sonst Textfarbe | Wert-Text dieser Seite; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Schlägt `value.color` |
+| `start`, `end` | `font_weight` | 600 | Wert-Text dieser Seite; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
+| `start`, `end` | `opacity` | 1 | Wert-Text dieser Seite; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
 
 - `font_size`: Zahl von 8 bis 48 (px) oder Dezimaltext wie `"12"`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
-- `font_weight` gibt es in `header`, `handle_label`, `double_start` und `double_end`: eine Zahl von 1 bis 1000 (`700`), ein Schlüsselwort (`normal`, `bold`, `lighter`, `bolder`) oder eine CSS-Variable wie `var(--font-weight-l)`. Andere Werte werden mit Konsolenwarnung ignoriert.
-- `opacity` gibt es in `handle_label`, `double_start` und `double_end`: eine Zahl von 0 bis 1 oder eine CSS-Variable wie `var(--opacity-xs)`. Andere Werte werden mit Konsolenwarnung ignoriert.
-- `double_start` und `double_end` zählen nur bei einer Karte mit `double:`, sonst werden sie ignoriert. Dieselben Werte setzt `styles:` (`--slabton-double-end-size: 22px`), `text:` gewinnt.
+- `font_weight` gibt es in `header`, `value`, `start` und `end`: eine Zahl von 1 bis 1000 (`700`), ein Schlüsselwort (`normal`, `bold`, `lighter`, `bolder`) oder eine CSS-Variable wie `var(--font-weight-l)`. Andere Werte werden mit Konsolenwarnung ignoriert.
+- `opacity` gibt es in `value`, `start` und `end`: eine Zahl von 0 bis 1 oder eine CSS-Variable wie `var(--opacity-xs)`. Andere Werte werden mit Konsolenwarnung ignoriert.
+- `value.font_weight` und `value.opacity` wirken nur auf den Wert-Text neben der Bar, nicht auf den Text in der Bar oder im Griff.
+- `start` und `end` zählen nur bei einer Karte mit `double:`, sonst werden sie ignoriert. Dieselben Werte setzt `styles:` (`--slabton-double-end-size: 22px`), `text:` gewinnt.
 - `icon_color` gibt es nur im Bereich `header`. Andere unbekannte Schlüssel werden mit Warnung ignoriert.
+- Die 1.4.x-Bereiche `bar`, `button` und `handle_label` funktionieren weiter: sie speisen `value`. Sind mehrere gesetzt, gilt die Reihenfolge `value`, `handle_label`, `button`, `bar`; je Option bleibt nur ein Wert, ein niedrigerer Bereich kann also seinen Wert verlieren (ein Konsolenhinweis nennt ihn).
 - Rangfolge: `text:` schlägt `styles:`, `styles:` schlägt den Standardwert. Ungültige Werte stoppen die Karte nicht; die übrigen Werte gelten weiter.
-- `button.font_size` setzt nur den Griff-Text; das Griff-Icon folgt `handle_size`. `button.color` färbt auch das Icon.
+- `value.font_size` setzt auch den Griff-Text, aber nicht das Griff-Icon: es folgt `handle_size`. `value.color` färbt auch das Icon.
 - Große Schrift wird abgeschnitten: Bar-Text, Timer-Info und Griff-Text haben `overflow: hidden`. Das Ergebnis im Dashboard prüfen.
+
+## Wert-Text
+
+Der Wert-Text ist ein Modell für eine einzelne Bar und für jede Seite von `double:`. Er legt fest, wo der Text steht, wie er platziert wird und was er zeigt. Der Block heißt `value_text:`:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.room_temperature
+mode: value
+value_text:
+  template: "{value}"
+  position: outside
+  side: end
+  gap: 6
+```
+
+| Option | Werte | Standard | Beschreibung |
+| --- | --- | --- | --- |
+| `template` | Text mit Platzhaltern | Wert | Text des Wertes; 1.4.x-`bar_text` ist ein Alias |
+| `position` | `inside`, `outside`, `outside-fixed` | `inside` | Im Griff, neben der Bar mit dem Griff mitwandernd, oder neben der Bar an fester Stelle |
+| `align` | `start`, `center`, `end` | `center` (Bar-Text), `end` (fester Text neben der Bar) | Platz entlang der Bar, Bildschirmseiten |
+| `valign` | `start`, `center`, `end` | `center` | Platz quer zur Bar, Bildschirmseiten (horizontale Bar) |
+| `side` | `auto`, `start`, `end` | `auto` | Seite der Bar für einen Text außen (einzelne Bar) |
+| `gap` | 0 bis 40 px | 3 | Luft zwischen Bar und einem Text außen |
+| `tap_action`, `double_tap_action`, `hold_action` | Aktion | keine | Aktionen des Textes außen |
+
+- Einzelne Bar: der Block ist `value_text:`. Die 1.4.x-Schlüssel werden weiter gelesen, mit Konsolenhinweis: `bar_text` → `template`; `bar_text_align` und `bar_text_halign` → `align`; `bar_text_valign` → `valign`; `handle_text_position` → `position`; `handle_text_align` → `align`; `handle_text_side` → `side`; `handle_text_gap` → `gap`; `handle_text_tap_action`, `handle_text_double_tap_action` und `handle_text_hold_action` → `tap_action`, `double_tap_action` und `hold_action`. Ist ein Schlüssel in beiden Formen gesetzt, gewinnt der `value_text`-Schlüssel.
+- `double:`: der Block `double.value_text:` setzt `position`, `side`, `gap`, `baseline`, `align` und `valign` für beide Seiten. Jede Seite hat `double.start.value_text:` und `double.end.value_text:` mit `align`, `gap` und `template`. Siehe [Text der Seiten](#text-der-seiten).
+- Der Block `text:` gestaltet den Wert-Text: `text.value` (einzelne Bar), `text.start` und `text.end` (`double:`).
+- `value_text.align` steht bei der Position `outside-fixed` für den Platz des Textes neben der Bar, in der Bar für den Platz des Bar-Textes.
+- Visueller Editor: Abschnitt "Wert-Text" mit Feldern für Vorlage, Position, Ausrichtung, Quer-Ausrichtung, Seite und Abstand; die Aktionen bleiben in YAML.
 
 ## Textplatzierung
 
-`bar_text` und der Griff-Text können an einem eigenen Platz stehen.
+Der Wert-Text kann an einem eigenen Platz stehen (`value_text:`, siehe [Wert-Text](#wert-text)).
 
 ```yaml
 type: custom:slabton-card
 entity: input_number.speaker_balance
 mode: value
-bar_text: "{value}"
-bar_text_align: end
-bar_text_valign: start
 handle_content: text
-handle_text_position: outside-fixed
-handle_text_align: start
+value_text:
+  template: "{value}"
+  position: outside-fixed
+  align: start
 ```
 
-**Bar-Text** (`bar_text_align`, `bar_text_valign`; Werte `start`, `center`, `end`; Standard `center` für beide):
+**Bar-Text** (`value_text.align`, `value_text.valign`; Werte `start`, `center`, `end`; Standard `center` für beide):
 
-- `bar_text_align` ist die Bildschirmseite: `start` links, `end` rechts. `bar_text_valign` ist ebenfalls die Bildschirmseite: `start` oben, `end` unten. Beides wirkt in horizontalen und vertikalen Bars und wird durch `direction: rtl` nie gespiegelt.
-- `bar_text_halign` ist Alias von `bar_text_align` (für das Paar mit `bar_text_valign`). Sind beide gesetzt, gewinnt `bar_text_align`. Nicht im visuellen Editor.
+- `value_text.align` ist die Bildschirmseite: `start` links, `end` rechts. `value_text.valign` ist ebenfalls die Bildschirmseite: `start` oben, `end` unten. Beides wirkt in horizontalen und vertikalen Bars und wird durch `direction: rtl` nie gespiegelt.
+- `bar_text_align` und `bar_text_halign` (1.4.x) sind Aliase von `value_text.align`, `bar_text_valign` von `value_text.valign`. Sind beide Formen gesetzt, gewinnt der `value_text`-Schlüssel. Nicht im visuellen Editor.
 - Der Text steht am Ende seines Platzes, der Griff kann ihn daher verdecken, wenn der Wert nahe an diesem Ende liegt. Die Textfarbe folgt dem Platz: Text am unteren Ende wechselt früher zur Füllung, am oberen später. Eine explizite `text.bar.color` gewinnt weiter.
 - Die Timer-Info (`.info`) teilt sich den Rand der Bar mit dem Bar-Text: sie hat Vorrang, der Bar-Text weicht nicht aus (wie bisher).
 - **Mittiger Text weicht dem Griff aus:** Mit `center` (Standard) steht der Text nicht unter dem Griff. Er rückt auf den längeren freien Teil der Bar, die Seite, die vom Griff abgewandt ist, Die Seite wechselt in der Mitte: Liegt der Griff in einer Hälfte, steht der Text in der anderen; genau in der Mitte rechts bzw. unten. Ist der Text länger als der freie Teil, wird er mit Auslassungszeichen gekürzt. Senkrechte Bars genauso, oben und unten. Eine Karte ohne sichtbaren Griff (`handle_shape: none` mit `handle_content: none`) verschiebt den Text nicht.
 
-**Griff-Text** (`handle_text_position`, `handle_text_align`, `handle_text_side`):
+**Griff-Text** (`value_text.position`, `value_text.align` bei `outside-fixed`, `value_text.side`):
 
-| Wert von `handle_text_position` | Wo der Griff-Text steht |
+| Wert von `value_text.position` | Wo der Griff-Text steht |
 | --- | --- |
 | `inside` (Standard) | Im Griff, wie bisher |
 | `outside` | Neben der Bar, oben (horizontal) bzw. rechts (vertikal), folgt dem Griff. Vertikal: Platz für etwa 6 Zeichen, ein längerer Text wird mit Auslassungszeichen gekürzt |
-| `outside-fixed` | Neben der Bar, auf derselben Seite, an fester Stelle entlang der Bar; er wandert nicht mit dem Griff. Platz über `handle_text_align` (`start`, `center`, `end`, Standard `end`; Bildschirmseiten wie `bar_text_align`) |
+| `outside-fixed` | Neben der Bar, auf derselben Seite, an fester Stelle entlang der Bar; er wandert nicht mit dem Griff. Platz über `value_text.align` (`start`, `center`, `end`, Standard `end`; Bildschirmseiten wie `bar_text_align`) |
 
 - `outside` und `outside-fixed` brauchen `handle_content: text` oder `position` und keine analoge Uhr (das Zifferblatt ersetzt den Text). Sonst wird die Option mit Konsolenwarnung ignoriert, und der Text bleibt im Griff.
 - Die Seite wechselt auf die andere, wenn Skalen-Striche, Skalen-Beschriftungen oder die Ziel-Markierung die erste Seite belegen. Sind beide Seiten belegt, überlappen die Beschriftungen; das ist noch nicht gelöst.
-- `handle_text_side` (`auto`, `start`, `end`; Standard `auto`) wählt die Seite selbst: `start` ist oben (horizontal) bzw. links (vertikal), `end` unten bzw. rechts. Die Wahl gilt vor dem automatischen Wechsel, auch wenn Skalen-Striche, Beschriftungen oder die Ziel-Markierung auf dieser Seite stehen. `auto` behält das Verhalten oben. Nur mit `outside` und `outside-fixed`; mit `inside` wird sie mit Konsolenwarnung ignoriert. Nicht für `double` (dort gilt `double.text_side`).
-- `handle_text_gap` (px, 0 bis 40, Standard 3): Luft zwischen Bar und einem Griff-Text außen (`outside` und `outside-fixed`). Auch `styles: --slabton-handle-text-gap: 8px` (`styles:` gewinnt). Die Kartenhöhe folgt dem Wert. Nicht für `double:`, dort gilt `double.text_gap` (ein `handle_text_gap` dort wird mit Konsolenwarnung ignoriert).
+- `value_text.side` (`auto`, `start`, `end`; Standard `auto`) wählt die Seite selbst: `start` ist oben (horizontal) bzw. links (vertikal), `end` unten bzw. rechts. Die Wahl gilt vor dem automatischen Wechsel, auch wenn Skalen-Striche, Beschriftungen oder die Ziel-Markierung auf dieser Seite stehen. `auto` behält das Verhalten oben. Nur mit `outside` und `outside-fixed`; mit `inside` wird sie mit Konsolenwarnung ignoriert. Nicht für `double` (dort gilt `double.value_text.side`).
+- `value_text.gap` (px, 0 bis 40, Standard 3; 1.4.x `handle_text_gap`): Luft zwischen Bar und einem Griff-Text außen (`outside` und `outside-fixed`). Auch `styles: --slabton-handle-text-gap: 8px` (`styles:` gewinnt). Die Kartenhöhe folgt dem Wert. Nicht für `double:`, dort gilt `double.value_text.gap` (ein `value_text.gap` auf einer einzelnen Bar wird dort mit Konsolenwarnung ignoriert).
 - Das Griff-Icon ist leer, wenn der Text außen steht; der Griff ist dann nur die Bedienfläche.
-- Schrift und Farbe: `text.handle_label` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
+- Schrift und Farbe: `text.value` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
 - Ungültige Werte der Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
-- Visueller Editor: Die Felder erscheinen mit `bar_text` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`handle_text_position`; `handle_text_align` nur bei `outside-fixed`; `handle_text_side` bei beiden Außen-Werten).
+- Visueller Editor: Die Felder erscheinen mit `value_text.template` (Platzierung des Bar-Textes) bzw. bei einem Griff-Text (`value_text.position`; `value_text.align` nur bei `outside-fixed`; `value_text.side` bei beiden Außen-Werten).
 
 ### Aktionen auf dem Griff-Text
 
-Der Griff-Text neben der Bar kann eigene Aktionen ausführen. Die Schlüssel nehmen dieselbe Aktions-Syntax wie `tap_action`:
+Der Wert-Text außerhalb der Bar kann eigene Aktionen ausführen (`value_text.position: outside` oder `outside-fixed`). Die Schlüssel nehmen dieselbe Aktions-Syntax wie `tap_action`:
 
 ```yaml
 type: custom:slabton-card
 entity: sensor.akku_soc
 preset: soc
 handle_content: text
-handle_text_position: outside
-handle_text_tap_action:
-  action: more-info
-handle_text_hold_action:
-  action: navigate
-  navigation_path: /lovelace/klima
+value_text:
+  position: outside
+  tap_action:
+    action: more-info
+  hold_action:
+    action: navigate
+    navigation_path: /lovelace/klima
 ```
 
-- Schlüssel: `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action`. Nicht gesetzt heißt keine Aktion; anders als bei `tap_action` gibt es keinen Standard je Modus. Die Aktion `none` gilt als nicht gesetzt.
-- Nur mit `handle_text_position: outside` oder `outside-fixed`. Bei `inside` (auch wenn die Position auf `inside` zurückfällt) werden die Schlüssel mit Konsolenwarnung ignoriert, und es entsteht keine Tippfläche.
+- Schlüssel: `value_text.tap_action`, `value_text.double_tap_action`, `value_text.hold_action` (1.4.x: `handle_text_tap_action` und Co., weiter gelesen). Nicht gesetzt heißt keine Aktion; anders als bei `tap_action` gibt es keinen Standard je Modus. Die Aktion `none` gilt als nicht gesetzt.
+- Nur mit `value_text.position: outside` oder `outside-fixed`. Bei `inside` (auch wenn die Position auf `inside` zurückfällt) werden die Schlüssel mit Konsolenwarnung ignoriert, und es entsteht keine Tippfläche.
 - Tippfläche: ein unsichtbares Element an Platz, Seite und Ausrichtung des Textes, mindestens 44 x 44 px, ohne Layoutverschiebung. Es existiert nur, wenn mindestens eine der Aktionen gesetzt ist. Leerer Text blendet sie aus, es gibt also kein Ziel ohne sichtbaren Text.
 - Vorrang: Griff und Bar gewinnen dort, wo sie überlappen. Mit `handle_shape: none` führt ein Tipp auf den Text nur die Text-Aktion aus, nicht die Bar-Aktion.
 - Mit gesetzter Doppeltipp-Aktion wartet ein Tipp 300 ms, wie beim Griff.
@@ -479,7 +507,7 @@ bar:
   min: 0
   max: 12000
   unit: "W"
-bar_text: "{value}"
+value_text: { template: "{value}" }
 thresholds:
   - { from: 0, color: green }
   - { from: 2000, color: yellow }
@@ -492,9 +520,9 @@ thresholds:
 - Ein Wert unter dem niedrigsten `from` oder ohne lesbaren Wert ergibt keine Schwellenfarbe: die Bar behält ihre normale Farbe oder die Zustandsfarbe.
 - Ein lesbarer Wert gewinnt gegen die Zustandsfarbe aus `states`. Der Griff nimmt die Farbe nur im Modus `value`; in den anderen Modi behält er die Zustandsfarbe.
 - `color`: jede CSS-Farbe, die `styles:` akzeptiert. Ein Eintrag mit unsicherer `color` fällt ganz weg, mit Konsolenwarnung.
-- `text_color` (optional): die Textfarbe für denselben Bereich. Sie färbt den Text außerhalb der Bar (`handle_text_position: outside`) und `bar_text` nach dem Wert der Bar. Ein Eintrag braucht `color`, `text_color` oder beides. Ein Feld, das ein Eintrag weglässt, wird vom Eintrag darunter übernommen (je Feld). Unsichere Werte werden mit Konsolenwarnung ignoriert.
+- `text_color` (optional): die Textfarbe für denselben Bereich. Sie färbt den Text außerhalb der Bar (`value_text.position: outside`) und `value_text.template` nach dem Wert der Bar. Ein Eintrag braucht `color`, `text_color` oder beides. Ein Feld, das ein Eintrag weglässt, wird vom Eintrag darunter übernommen (je Feld). Unsichere Werte werden mit Konsolenwarnung ignoriert.
 - Ohne `text_color` ändert sich nichts. Die expliziten Variablen `--slabton-handle-label-color` und `--slabton-bar-text-color` gewinnen gegen `text_color`.
-- `text_color` ersetzt die automatische Kontrastfarbe von `bar_text`: Wähle eine Farbe, die auf der Bar-Farbe lesbar ist, bei jeder Stufe.
+- `text_color` ersetzt die automatische Kontrastfarbe von `value_text.template`: Wähle eine Farbe, die auf der Bar-Farbe lesbar ist, bei jeder Stufe.
 - Nicht betroffen: der Griff-Text in der Bar, auch bei einem Griff ohne Form (`handle_shape: none`).
 - Grenze: 20 Einträge, der Rest wird mit Warnung ignoriert. Es gibt keinen Verlauf: die Farbe springt an der Stufe.
 - Füllung, Griff und Segmente (`on_color`) nehmen die Farbe.
@@ -527,7 +555,8 @@ thresholds:
 type: custom:slabton-card
 entity: sensor.session_cost
 mode: value
-bar_text: "- 0 -"
+value_text:
+  template: "- 0 -"
 double:
   zero: 40
   start:
@@ -548,7 +577,7 @@ double:
 ```
 
 - `zero`: der Nullpunkt in Prozent der Bar, 1 bis 99, Standard 50. Die Seite `start` wächst von dort zum Anfang der Bar (links, vertikal unten), die Seite `end` zum Ende. Mit `zero: 30` hat die Start-Seite 30 % der Bar, die End-Seite 70 %. `direction: rtl` spiegelt die Bar.
-- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `text_align`, `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert. Die Karte braucht mit `double:` keine eigene `entity`; ohne sie ist sie eine Wertkarte, der Tipp öffnet kein More-Info und die Kopfzeile hat kein Icon (`name` geht weiter). Ein ignorierter `double`-Block ohne `entity` ist wieder ein Fehler.
+- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `value_text` (`align`, `gap`, `template`), `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert. Die Karte braucht mit `double:` keine eigene `entity`; ohne sie ist sie eine Wertkarte, der Tipp öffnet kein More-Info und die Kopfzeile hat kein Icon (`name` geht weiter). Ein ignorierter `double`-Block ohne `entity` ist wieder ein Fehler.
 - `thresholds` je Seite funktionieren wie [Schwellenfarben](#schwellenfarben) (`from`, `color`, `text_color`). Die `thresholds` der Karte werden mit `double` ignoriert.
 - Ein nicht lesbarer Wert ergibt eine leere Bar und den Text "–".
 - Ecken: die äußeren, freien Enden der Balken sind standardmäßig gerade; mit `bar_fill_rounded: true` übernehmen sie die Ecken der Bar. Die Enden am Nullpunkt sind immer gerade. Ein dünner Strich markiert den Nullpunkt.
@@ -556,17 +585,17 @@ double:
 
 ### Text der Seiten
 
-- `text_position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite.
-- `text_side`: `start` (Standard) oder `end`. Horizontal: über (`start`) oder unter (`end`) der Bar. Vertikal: links (`start`) oder rechts (`end`).
-- `text_gap` (px, 0 bis 40, Standard 3): Abstand zwischen Bar und einem Text neben der Bar. Auch `styles: --slabton-double-text-gap: 8px` (`styles:` schlägt `text_gap`). Die Kartenhöhe folgt dem Wert.
-- `start.text_gap` und `end.text_gap` (px, 0 bis 40) setzen den Abstand je Seite, innerhalb von `double.start` und `double.end`. Eine Seite ohne eigenen Wert nimmt das `text_gap` des Blocks. `styles: --slabton-double-start-text-gap: 20px` (oder `end`) gewinnt über beides. Kartenhöhe und Platz für die Texte folgen dem größeren der beiden Abstände, damit der Layout nicht springt, wenn nur eine Seite abweicht.
-- `text_baseline` (`baseline` Standard, `center`): waagerechte Bar, Text außen. `baseline` setzt die Grundlinien beider Texte auf eine Linie, `center` zentriert sie auf einer Linie. Das zählt, wenn die beiden Seiten verschieden groß sind. Die Grundlinie ist für die üblichen Schriften geschätzt und kann bei anderen um einen Pixel abweichen. Nicht bei `inside` und nicht bei senkrechter Bar.
-- `text` einer Seite: Vorlage mit `{name}` und `{value}` (Wert mit Einheit). Standard: der Wert mit Einheit.
-- `text_align` und `text_valign` (`auto`, `start`, `center`, `end`; Standard `auto`) platzieren den Text wie `bar_text_align` und `bar_text_valign`, nach Bildschirmseiten: `text_align` links / rechts, `text_valign` oben / unten. Entlang der Bar bestimmen sie den Platz in der Hälfte der Seite, quer zur Bar (nur `inside`) den Abstand zum Rand. `auto`: `inside` steht am äußeren Ende seiner Hälfte, `outside` in der Mitte seiner Hälfte, quer immer mittig. Eine Seite kann ein eigenes `text_align` haben (`double.start.text_align`, `double.end.text_align`), es ersetzt für diese Seite das des Blocks.
-- Größe, Farbe, Stärke und Deckkraft je Seite: `text.double_start` und `text.double_end` (siehe [Textdarstellung](#textdarstellung)). Ohne sie nehmen beide Texte die Griff-Textgröße neben der Bar, innen die Bar-Textgröße. Die frühere Option `text_scale` gibt es nicht mehr; sie wird mit Konsolenwarnung ignoriert. Eine `text:`-Map in einer Seite ist kein Stil (`double.end.text` ist die Textvorlage): Sie wird mit einer Warnung ignoriert, die auf `text.double_end` zeigt.
-- `bar_text` der Karte steht am Nullpunkt, nicht in der Mitte der Bar.
-- Kurze Seiten: Bei `zero` nahe 1 oder 99 wird der Text `inside` auf der kurzen Seite abgeschnitten. Dort `text_position: outside` nutzen.
-- Tipp, Doppeltipp und Halten auf dem Wert-Text neben der Bar (`text_position: outside`) führen die Aktionen dieser Seite aus (`tap_action`, `double_tap_action`, `hold_action`), wie auf der Seite in der Bar. Die Touch-Fläche ist der Text samt Rand, 44 px hoch und bis zu 44 px breit (auf einer sehr kurzen Hälfte schmaler: die Reichweite zu jeder Seite beträgt höchstens ein Viertel der Hälfte), und bleibt in der Hälfte der Seite; leerer Text hat keine. Bar und Griff gewinnen, wo sie sich überlappen. Der Tastaturfokus bleibt auf der Bar, der Text ist kein zusätzlicher Tab-Stopp.
+- `value_text.position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite.
+- `value_text.side`: `start` (Standard) oder `end`. Horizontal: über (`start`) oder unter (`end`) der Bar. Vertikal: links (`start`) oder rechts (`end`).
+- `value_text.gap` (px, 0 bis 40, Standard 3): Abstand zwischen Bar und einem Text neben der Bar. Auch `styles: --slabton-double-text-gap: 8px` (`styles:` schlägt `value_text.gap`). Die Kartenhöhe folgt dem Wert.
+- `double.start.value_text.gap` und `double.end.value_text.gap` (px, 0 bis 40) setzen den Abstand je Seite. Eine Seite ohne eigenen Wert nimmt das `value_text.gap` des Blocks. `styles: --slabton-double-start-text-gap: 20px` (oder `end`) gewinnt über beides. Kartenhöhe und Platz für die Texte folgen dem größeren der beiden Abstände, damit der Layout nicht springt, wenn nur eine Seite abweicht.
+- `value_text.baseline` (`baseline` Standard, `center`): waagerechte Bar, Text außen. `baseline` setzt die Grundlinien beider Texte auf eine Linie, `center` zentriert sie auf einer Linie. Das zählt, wenn die beiden Seiten verschieden groß sind. Die Grundlinie ist für die üblichen Schriften geschätzt und kann bei anderen um einen Pixel abweichen. Nicht bei `inside` und nicht bei senkrechter Bar.
+- `double.start.value_text.template` (und `end`): Vorlage mit `{name}` und `{value}` (Wert mit Einheit). Standard: der Wert mit Einheit.
+- `value_text.align` und `value_text.valign` (`auto`, `start`, `center`, `end`; Standard `auto`) platzieren den Text wie `align` und `valign` der einzelnen Bar, nach Bildschirmseiten: `align` links / rechts, `valign` oben / unten. Entlang der Bar bestimmen sie den Platz in der Hälfte der Seite, quer zur Bar (nur `inside`) den Abstand zum Rand. `auto`: `inside` steht am äußeren Ende seiner Hälfte, `outside` in der Mitte seiner Hälfte, quer immer mittig. Eine Seite kann ein eigenes `align` haben (`double.start.value_text.align`, `double.end.value_text.align`), es ersetzt für diese Seite das des Blocks.
+- Größe, Farbe, Stärke und Deckkraft je Seite: `text.start` und `text.end` (siehe [Textdarstellung](#textdarstellung)). Ohne sie nehmen beide Texte die Griff-Textgröße neben der Bar, innen die Bar-Textgröße. Die frühere Option `text_scale` gibt es nicht mehr; sie wird mit Konsolenwarnung ignoriert. Eine `text:`-Map in einer Seite ist keine Textvorlage mehr: dafür `value_text.template` nutzen; ein `text:`-Schlüssel dort wird mit Warnung ignoriert.
+- `value_text.template` der Karte steht am Nullpunkt, nicht in der Mitte der Bar.
+- Kurze Seiten: Bei `zero` nahe 1 oder 99 wird der Text `inside` auf der kurzen Seite abgeschnitten. Dort `value_text.position: outside` nutzen.
+- Tipp, Doppeltipp und Halten auf dem Wert-Text neben der Bar (`value_text.position: outside`) führen die Aktionen dieser Seite aus (`tap_action`, `double_tap_action`, `hold_action`), wie auf der Seite in der Bar. Die Touch-Fläche ist der Text samt Rand, 44 px hoch und bis zu 44 px breit (auf einer sehr kurzen Hälfte schmaler: die Reichweite zu jeder Seite beträgt höchstens ein Viertel der Hälfte), und bleibt in der Hälfte der Seite; leerer Text hat keine. Bar und Griff gewinnen, wo sie sich überlappen. Der Tastaturfokus bleibt auf der Bar, der Text ist kein zusätzlicher Tab-Stopp.
 - `bar_track_from_fill: true` funktioniert: Jede Hälfte des Tracks nimmt die Farbe ihrer Seite.
 
 Mit `double` nicht unterstützt (mit Warnung ignoriert): Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. Der Griff ist ohne Form erzwungen. Eine Karte mit `double:` hat keinen Griff, `handle_size` braucht dort keinen Platz.
@@ -622,7 +651,7 @@ styles:
 
 - Sie ersetzt `--slabton-button-size` im Griff-Text und hebt die 45-%-Kappe der Griffbreite auf. Das Einpassen nach Länge gilt weiter.
 - Eine Zahl ohne Einheit gilt als px.
-- Nicht für das Griff-Icon, nicht für Text außerhalb der Bar (`handle_text_position: outside`, `--slabton-handle-label-size`) und nicht für Stickshift-Punkte.
+- Nicht für das Griff-Icon, nicht für Text außerhalb der Bar (`value_text.position: outside`, `--slabton-handle-label-size`) und nicht für Stickshift-Punkte.
 - Nur `styles:` ergibt die Verankerung aus [Griff ohne Form](#griff-ohne-form); eine card-mod-Variable hebt nur die Kappe auf.
 
 Skala: `--slabton-scale-size` und `--slabton-scale-color` setzen `scale.size` und `scale.color`; `styles:` kann sie überschreiben.
@@ -636,7 +665,7 @@ Bar und Griff folgen in jedem Modus Material 3; gesetzte Farben gewinnen gegen d
 
 - **Track:** tonale Fläche (Textfarbe mit 12 % über der Kartenfarbe). `bar_color` ersetzt sie.
 - **Füllung:** Zustandsfarbe (ohne Zustandsfarbe die Primärfarbe) in voller Stärke. `fill_color` ersetzt die Farbe; die
-  Variable `--slabton-fill-opacity` (Standard `1`) setzt die Stärke, `0.85` ist die frühere Optik und hält `bar_text` auf dunkler Füllung lesbar.
+  Variable `--slabton-fill-opacity` (Standard `1`) setzt die Stärke, `0.85` ist die frühere Optik und hält `value_text.template` auf dunkler Füllung lesbar.
 - **Griff:** in der Zustandsfarbe gefüllt (ohne Zustandsfarbe die Primärfarbe); Icon und Text werden je nach Helligkeit der Füllung weiß
   oder ein dunkler Ton der Füllfarbe (Umschaltpunkt etwa bei Ton 60 von Material 3). `button_color` überschreibt diese Wahl; `text_color` erreicht den gefüllten Griff nicht, außer `handle_color` ist gesetzt (dann färbt es Text und Zifferblatt des Griffs, nicht das Icon).
   Neben einer Füllung in gleicher Farbe halten ein 2 px Ring in der Kartenfarbe (nicht beim Stickshift) und der Schatten der Stufe 1 den Griff getrennt.
@@ -647,13 +676,13 @@ Bar und Griff folgen in jedem Modus Material 3; gesetzte Farben gewinnen gegen d
   Der Tastaturfokus behält seinen Rahmen. Mit `prefers-reduced-motion` werden die Überlagerungen nicht animiert.
 - **Griff-Text:** Ein langer Wert oder eine lange Zeit schrumpft mit der Länge, bis er in den Griff passt (bis 8 px herunter,
   geschätzt mit 0,7 em je Zeichen), danach wird er mit Auslassungspunkten gekürzt. `text.button.font_size` bleibt die Obergrenze.
-- **Balkentext und Timer-Info:** Wo `bar_text` oder die Timer-`info` auf der Füllung liegen, nehmen sie deren Kontrastfarbe (weiß oder ein dunkler Ton,
+- **Balkentext und Timer-Info:** Wo `value_text.template` oder die Timer-`info` auf der Füllung liegen, nehmen sie deren Kontrastfarbe (weiß oder ein dunkler Ton,
   gewählt wie beim Griff); auf dem Track bleiben sie in der Textfarbe des Themes. Mit `bar_state_color` gilt der ganze Balken als Füllung.
-  `text_color`, `bar_text_color` und `info_color` überschreiben das. Eine vertikale `info` steht außerhalb des Balkens und bleibt unverändert.
+  `text_color`, `bar-text-color` und `info_color` überschreiben das. Eine vertikale `info` steht außerhalb des Balkens und bleibt unverändert.
 - **Schalter:** Sie übernehmen die Form von `handle_shape` (`round`, `oval`, `square`). Ein ovaler Schalter ist nie länger als der Griff.
 
 Browser ohne Relative Colors (vor Chrome 119, Safari 16.4, Firefox 128) nehmen für das Griff-Icon immer die Textfarbe des Themes auf Primär,
-die auf heller Füllung schlecht lesbar sein kann; dort `button_color` setzen. `bar_text` und `info` behalten die Textfarbe des Themes.
+die auf heller Füllung schlecht lesbar sein kann; dort `button_color` setzen. `value_text.template` und `info` behalten die Textfarbe des Themes.
 Ohne `color-mix` (vor Chrome 111, Safari 16.2, Firefox 113) behält der Track den sekundären Hintergrund des Themes.
 
 ## Stickshift

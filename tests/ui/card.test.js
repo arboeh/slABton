@@ -2535,12 +2535,12 @@ describe("double bar", () => {
     expect(texts[0]).toContain("1.12");
     expect(texts[1]).toContain("3.3");
     expect(el.shadowRoot.querySelectorAll(".d-text.d-out")).toHaveLength(2);
-    const inside = make({}, { text_position: "inside" });
+    const inside = make({}, { value_text: { position: "inside" } });
     expect(inside.el.shadowRoot.querySelectorAll(".d-text.d-in")).toHaveLength(2);
   });
 
   it("renders the text template of a side", () => {
-    const { el } = make({}, { start: { entity: COST, max: 10, name: "kosten", text: "{name}: {value}" } });
+    const { el } = make({}, { start: { entity: COST, max: 10, name: "kosten", value_text: { template: "{name}: {value}" } } });
     expect(el.shadowRoot.querySelector(".d-text").textContent).toContain("kosten:");
   });
 
@@ -2620,7 +2620,7 @@ describe("double bar", () => {
     });
 
     it("binds nothing on a text inside the bar: only the touch target of the side reacts", () => {
-      const { el } = make({ text_position: "inside" });
+      const { el } = make({}, { value_text: { position: "inside" } });
       const moreInfo = watch(el);
       for (const text of el.shadowRoot.querySelectorAll(".d-text.d-in")) tap(text.querySelector("span") ?? text);
       vi.advanceTimersByTime(600);

@@ -125,7 +125,7 @@ header_icon_position: none
 thickness: 42
 handle_shape: none
 handle_content: none
-bar_text: "{value}"
+value_text: { template: "{value}" }
 fill_color: "#4caf50"
 border_radius: 12
 decimals: 0
@@ -159,7 +159,7 @@ target:
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
 - Charge flow (`bar.charging_entity`): a light band runs over the fill while the battery charges or discharges
 - Target marker (`target:`): a second value as a read-only mark on the bar
-- Actions on the handle text (`handle_text_tap_action` and co.) when the text stands outside the bar
+- Actions on the value text (`value_text.tap_action` and co.) when the text stands outside the bar; one `value_text:` block for the value text of a bar and of each side of `double:`
 - English and German texts, visual editor
 
 ## Installation

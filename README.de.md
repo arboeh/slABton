@@ -125,7 +125,7 @@ header_icon_position: none
 thickness: 42
 handle_shape: none
 handle_content: none
-bar_text: "{value}"
+value_text: { template: "{value}" }
 fill_color: "#4caf50"
 border_radius: 12
 decimals: 0
@@ -159,7 +159,7 @@ target:
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
 - Ladefluss (`bar.charging_entity`): ein Lichtband läuft über die Füllung, solange der Akku lädt oder entlädt
 - Target-Marke (`target:`): ein zweiter Wert als nur lesbare Marke auf der Bar
-- Aktionen auf dem Griff-Text (`handle_text_tap_action` u. a.), wenn der Text außerhalb der Bar steht
+- Aktionen auf dem Wert-Text (`value_text.tap_action` u. a.), wenn der Text außerhalb der Bar steht; ein `value_text:`-Block für den Wert-Text einer Bar und jeder Seite von `double:`
 - Texte auf Deutsch und Englisch, visueller Editor
 
 ## Installation

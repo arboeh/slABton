@@ -240,8 +240,7 @@ describe("handle text outside css", () => {
   it("makes a horizontal card one line of text plus the gap higher", () => {
     const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
     expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside" }))).toBe(cardHeightPx(cfg(inside)) + 13 + 3);
-    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { bar: { font_size: 20 } } }))).toBe(cardHeightPx(cfg(inside)) + 20 + 3);
-    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { bar: { font_size: 20 }, handle_label: { font_size: 16 } } }))).toBe(cardHeightPx(cfg(inside)) + 16 + 3);
+    expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", text: { value: { font_size: 20 } } }))).toBe(cardHeightPx(cfg(inside)) + 20 + 3);
     expect(cardHeightPx(cfg({ ...inside, handle_text_position: "outside", styles: { "handle-label-size": "18px" } }))).toBe(cardHeightPx(cfg(inside)) + 18 + 3);
   });
 
@@ -700,15 +699,17 @@ const TEXT_VAR_NAMES = [
 ];
 
 describe("double: text_gap per side", () => {
+  /** The gap goes in as `value_text.gap` (the 1.5.0 `text_gap` key is gone); the card keeps it as `text_gap` inside. */
+  const gapOf = ({ text_gap, ...rest } = {}) => (text_gap == null ? rest : { ...rest, value_text: { gap: text_gap } });
   const dbl = ({ block, start, end } = {}) => cfg({
     mode: "value",
-    double: { start: { entity: "sensor.a", ...start }, end: { entity: "sensor.b", ...end }, ...block },
+    double: { start: { entity: "sensor.a", ...gapOf(start) }, end: { entity: "sensor.b", ...gapOf(end) }, ...gapOf(block) },
   });
   const BLOCK_GAP = "var(--slabton-double-text-gap, var(--slabton-handle-text-gap, 3px))";
   const sideGap = (key) => `var(--slabton-double-${key}-text-gap, ${BLOCK_GAP})`;
 
   it("sets a variable only for a side with its own gap, next to the one of the block", () => {
-    const v = buildVars(dbl({ block: { text_gap: 8 }, start: { text_gap: 20 } }));
+    const v = buildVars(dbl({ block: { value_text: { gap: 8 } }, start: { value_text: { gap: 20 } } }));
     expect(v["--slabton-double-text-gap"]).toBe("8px");
     expect(v["--slabton-double-start-text-gap"]).toBe("20px");
     expect(v["--slabton-double-end-text-gap"]).toBeUndefined();
@@ -794,9 +795,8 @@ describe("buildVars text block", () => {
     const v = buildVars(cfg({
       text: {
         header: { font_size: 16, color: "#ff9800", font_weight: "700", icon_color: "#2196f3" },
-        bar: { font_size: 12, color: "var(--secondary-text-color)" },
+        value: { font_size: 12, color: "var(--secondary-text-color)" },
         info: { font_size: 11, color: "grey" },
-        button: { font_size: 18, color: "white" },
         scale: { font_size: 9, color: "#888" },
       },
     }));
@@ -809,17 +809,30 @@ describe("buildVars text block", () => {
       "--slabton-header-icon-color": "#2196f3",
       "--slabton-bar-text-size": "12px",
       "--slabton-bar-text-color": "var(--secondary-text-color)",
+      "--slabton-button-size": "12px",
+      "--slabton-button-color": "var(--secondary-text-color)",
+      "--slabton-handle-label-color": "var(--secondary-text-color)",
       "--slabton-info-size": "11px",
       "--slabton-info-color": "grey",
-      "--slabton-button-size": "18px",
-      "--slabton-button-color": "white",
     });
   });
 
   it("only sets what was configured", () => {
-    const v = buildVars(cfg({ text: { bar: { font_size: 12 } } }));
+    const v = buildVars(cfg({ text: { info: { font_size: 11 } } }));
+    expect(v["--slabton-info-size"]).toBe("11px");
+    for (const name of TEXT_VAR_NAMES.filter((n) => n !== "--slabton-info-size")) expect(v[name], name).toBeUndefined();
+  });
+
+  it("sets the text of the value (bar text, handle text, outside text) by text.value alone", () => {
+    const v = buildVars(cfg({ text: { value: { font_size: 12 } } }));
     expect(v["--slabton-bar-text-size"]).toBe("12px");
-    for (const name of TEXT_VAR_NAMES.filter((n) => n !== "--slabton-bar-text-size")) expect(v[name], name).toBeUndefined();
+    expect(v["--slabton-button-size"]).toBe("12px");
+    expect(v["--slabton-handle-label-size"]).toBe("12px");
+  });
+
+  it("lets text.value win over a styles: override of the handle label size", () => {
+    const v = buildVars(cfg({ styles: { "handle-label-size": "30px" }, text: { value: { font_size: 12 } } }));
+    expect(v["--slabton-handle-label-size"]).toBe("12px");
   });
 
   it("ranks text: above styles: above the default", () => {
@@ -1614,8 +1627,8 @@ describe("double bar css", () => {
   it("makes the card as high as the larger side of a double bar outside", () => {
     const double = { entity: "sensor.x", mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } };
     const small = cardHeightPx(normalizeConfig(double));
-    expect(cardHeightPx(normalizeConfig({ ...double, text: { double_end: { font_size: 30 } } }))).toBe(small + 30 - 13);
-    expect(cardHeightPx(normalizeConfig({ ...double, text: { double_start: { font_size: 10 } } }))).toBe(small);
+    expect(cardHeightPx(normalizeConfig({ ...double, text: { end: { font_size: 30 } } }))).toBe(small + 30 - 13);
+    expect(cardHeightPx(normalizeConfig({ ...double, text: { start: { font_size: 10 } } }))).toBe(small);
   });
 
   it("has outside and inside text, a touch target per side and an ellipsis", () => {
@@ -1652,21 +1665,22 @@ describe("zero label of the scale", () => {
     expect(cardHeightPx(outside("all"))).toBe(ends);
   });});
 
-describe("handle_text_gap and the touch target of a double text", () => {
+describe("value_text.gap and the touch target of a double text", () => {
   const css = buildCss();
-  const single = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", handle_content: "text", handle_text_position: "outside", ...extra });
+  const gap = (value) => ({ value_text: { position: "outside", ...(value == null ? {} : { gap: value }) } });
+  const single = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", handle_content: "text", ...gap(), ...extra });
   const dbl = (extra = {}) => normalizeConfig({ entity: "sensor.x", mode: "value", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } }, ...extra });
 
   it("writes --slabton-handle-text-gap only for a value other than the default", () => {
-    expect(buildVars(single({ handle_text_gap: 10 }))["--slabton-handle-text-gap"]).toBe("10px");
+    expect(buildVars(single(gap(10)))["--slabton-handle-text-gap"]).toBe("10px");
     expect(buildVars(single())["--slabton-handle-text-gap"]).toBeUndefined();
-    expect(buildVars(dbl({ handle_text_gap: 10 }))["--slabton-handle-text-gap"]).toBeUndefined();
+    expect(buildVars(dbl(gap(10)))["--slabton-handle-text-gap"]).toBeUndefined();
   });
 
-  it("lets the card height follow handle_text_gap, and a styles: override win", () => {
+  it("lets the card height follow value_text.gap, and a styles: override win", () => {
     const base = cardHeightPx(single());
-    expect(cardHeightPx(single({ handle_text_gap: 13 }))).toBe(base + 10);
-    expect(cardHeightPx(single({ handle_text_gap: 13, styles: { "--slabton-handle-text-gap": "3px" } }))).toBe(base);
+    expect(cardHeightPx(single(gap(13)))).toBe(base + 10);
+    expect(cardHeightPx(single({ ...gap(13), styles: { "--slabton-handle-text-gap": "3px" } }))).toBe(base);
   });
 
   it("makes the text beside a double bar a touch target that reaches TEXT_HIT_MIN_PX", () => {
@@ -1697,9 +1711,9 @@ describe("handle_text_gap and the touch target of a double text", () => {
     expect(css).toContain(".o-v .d-out > span { --slabton-thit-y: 0px; }");
   });
 
-  it("ignores handle_text_gap for a text inside the bar (card height and variable only follow the outside text)", () => {
+  it("ignores value_text.gap for a text inside the bar (card height and variable only follow the outside text)", () => {
     const inside = { entity: "sensor.x", mode: "value", handle_content: "text" };
-    expect(cardHeightPx(normalizeConfig({ ...inside, handle_text_gap: 30 }))).toBe(cardHeightPx(normalizeConfig(inside)));
+    expect(cardHeightPx(normalizeConfig({ ...inside, value_text: { gap: 30 } }))).toBe(cardHeightPx(normalizeConfig(inside)));
   });
 });
 
@@ -1710,7 +1724,7 @@ describe("double bar text placement css", () => {
   });
 
   it("sets the gap as a variable and uses it for the room and the distance to the bar", () => {
-    expect(buildVars(double({ text_gap: 9 }))["--slabton-double-text-gap"]).toBe("9px");
+    expect(buildVars(double({ value_text: { gap: 9 } }))["--slabton-double-text-gap"]).toBe("9px");
     expect(buildVars(double())["--slabton-double-text-gap"]).toBe("3px");
     expect(css).toMatch(/\.o-h \.stage\.ht-start \{ padding-top: [^}]*var\(--slabton-double-text-gap, var\(--slabton-handle-text-gap, 3px\)\)/);
     expect(css).toMatch(/\.o-h \.ht-start \.d-out \{[^}]*margin-bottom: calc\([^}]*var\(--slabton-double-text-gap, var\(--slabton-handle-text-gap, 3px\)\)/);
@@ -1721,8 +1735,8 @@ describe("double bar text placement css", () => {
   });
 
   it("adds the gap to the height of the card", () => {
-    const small = cardHeightPx(double({ text_gap: 3 }));
-    expect(cardHeightPx(double({ text_gap: 10 }))).toBe(small + 7);
+    const small = cardHeightPx(double({ value_text: { gap: 3 } }));
+    expect(cardHeightPx(double({ value_text: { gap: 10 } }))).toBe(small + 7);
   });
 
   it("needs no room for a handle: a double card is as high as bar plus text", () => {
@@ -1738,7 +1752,7 @@ describe("double bar text placement css", () => {
 });
 
 describe("text sides of double only count on a double card", () => {
-  const text = { double_start: { font_size: 30 }, double_end: { font_size: 20 } };
+  const text = { start: { font_size: 30 }, end: { font_size: 20 } };
   it("sets the variables for a double card", () => {
     const double = normalizeConfig({ entity: "sensor.x", mode: "value", text, double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } });
     expect(buildVars(double)["--slabton-double-start-size"]).toBe("30px");

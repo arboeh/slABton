@@ -7,8 +7,8 @@
 
 import {
   DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_TEXT_BASELINE, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DOUBLE_OPTIONS, DOUBLE_SIDES,
-  DOUBLE_SIDE_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_BASELINES, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES, MAX_DOUBLE_ZERO, MAX_TEXT_GAP_PX,
-  MIN_DOUBLE_ZERO, MODE, OUTSIDE_TEXT_GAP_PX,
+  DOUBLE_SIDE_OPTIONS, DOUBLE_SIDE_VALUE_TEXT_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_BASELINES, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES,
+  DOUBLE_VALUE_TEXT_OPTIONS, MAX_DOUBLE_ZERO, MAX_TEXT_GAP_PX, MIN_DOUBLE_ZERO, MODE, OUTSIDE_TEXT_GAP_PX,
 } from "./constants.js";
 import { thresholdEntry } from "./modes/value.js";
 import { axisFraction, clamp, formatValue, isPlainObject, isUnavailable, parseNumericState, pickEnum, str, toNumber, warn } from "./util.js";
@@ -43,20 +43,39 @@ function gapOrNull(value, key) {
 }
 
 /**
- * `handle_text_gap` and `double.text_gap`: the air between a bar and its text outside, in px. Missing, empty or unusable (warns)
- * gives the default.
+ * `value_text.gap` (of a single bar, of `double:` or of a side): the air between a bar and its text outside, in px. Missing, empty or
+ * unusable (warns) gives the default.
  */
 export function textGap(value, key) {
   if (value == null || value === "") return OUTSIDE_TEXT_GAP_PX;
   return gapOrNull(value, key) ?? OUTSIDE_TEXT_GAP_PX;
 }
 
-/** `{ text_gap }` of a side that sets its own gap, else `{}` (a side without a usable one takes `double.text_gap`). */
+/** `{ text_gap }` of a side that sets its own gap, else `{}` (a side without a usable one takes the gap of `double.value_text`). */
 function sideTextGap(value, key) {
   if (value == null || value === "") return {};
   const gap = gapOrNull(value, key);
   return gap == null ? {} : { text_gap: gap };
 }
+
+/**
+ * A `value_text` block as a map: missing gives `{}`; anything but a map warns and gives `{}`; an option not in `allowed` warns (it stays
+ * in the map, nothing reads it). Shared by `double:`, its sides and (via `deps`) the single bar.
+ */
+export function valueTextBlock(raw, key, allowed) {
+  if (raw == null || raw === "") return {};
+  if (!isPlainObject(raw)) {
+    warn(`${key} must be a map and was ignored`);
+    return {};
+  }
+  for (const option of Object.keys(raw)) {
+    if (!allowed.includes(option)) warn(`${key}.${option} is not a known option and was ignored`);
+  }
+  return raw;
+}
+
+/** An optional enum option of a value text: blank gives null, a value outside `allowed` throws (like every enum of the config). */
+const optionalEnum = (value, allowed, key) => (value == null || value === "" ? null : pickEnum(value, allowed, null, key));
 
 /** One side of the block, or null (warns) when it has no entity. `text_gap` is present only when the side sets its own. */
 function normalizeSide(raw, key, deps) {
@@ -71,7 +90,7 @@ function normalizeSide(raw, key, deps) {
     warn(`${key} needs an entity and was ignored`);
     return null;
   }
-  if (isPlainObject(raw.text)) warn(`${key}.text is the text of the side (a string); size, color, weight and opacity go in text.double_${key.split(".").pop()} of the card and were ignored`);
+  const own = valueTextBlock(raw.value_text, `${key}.value_text`, DOUBLE_SIDE_VALUE_TEXT_OPTIONS);
   const attribute = str(raw.attribute);
   if (attribute != null && !ATTRIBUTE_RE.test(attribute)) throw new Error(`slabton-card: ${key}.attribute is not a valid attribute name`);
   const entity = deps.checkEntity(raw.entity, `${key}.entity`);
@@ -83,12 +102,13 @@ function normalizeSide(raw, key, deps) {
     unit: str(raw.unit),
     decimals: raw.decimals == null || raw.decimals === "" ? null : toNumber(raw.decimals, 0, 0, MAX_DECIMALS),
     color: deps.textColor(raw.color, `${key}.color`),
-    // Own place of the text along the bar; null = the one of the block.
-    text_align: raw.text_align == null || raw.text_align === "" ? null : pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, `${key}.text_align`),
-    // Own air between bar and text in px; the key is only there when set, a side without it takes `double.text_gap`.
-    ...sideTextGap(raw.text_gap, `${key}.text_gap`),
+    // Own place of the text along the bar (`value_text.align`); null = the one of the block.
+    text_align: optionalEnum(own.align, DOUBLE_TEXT_ALIGNS, `${key}.value_text.align`),
+    // Own air between bar and text in px (`value_text.gap`); the key is only there when set, a side without it takes the one of the block.
+    ...sideTextGap(own.gap, `${key}.value_text.gap`),
     thresholds: deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false }),
-    text: deps.normalizeText(raw.text, `${key}.text`, MODE.VALUE),
+    // The text of the side with placeholders (`value_text.template`).
+    text: deps.normalizeText(own.template, `${key}.value_text.template`, MODE.VALUE),
     ...deps.normalizeTriggers(raw, `${key}.`),
   };
 }
@@ -107,6 +127,8 @@ const normalizeZero = (value) => percentOption(value, "zero", { min: MIN_DOUBLE_
 
 /**
  * The `double:` block, or null when missing or unusable (a missing side, or a mode other than the value mode, warns and gives null).
+ * The `value_text` options of the block are kept under the internal names `text_*` (render, styles and the card read those); the
+ * `value_text` of a side gives its `text` (template), `text_align` and `text_gap`.
  * @returns {{ zero: number, text_position: string, text_side: string, text_align: string, text_valign: string, start: object, end: object } | null}
  */
 export function normalizeDouble(raw, mode, deps) {
@@ -127,14 +149,15 @@ export function normalizeDouble(raw, mode, deps) {
     warn("double needs start and end, each with an entity, and was ignored");
     return null;
   }
+  const block = valueTextBlock(raw.value_text, "double.value_text", DOUBLE_VALUE_TEXT_OPTIONS);
   return {
     zero: normalizeZero(raw.zero),
-    text_position: pickEnum(raw.text_position, DOUBLE_TEXT_POSITIONS, "outside", "double.text_position"),
-    text_side: pickEnum(raw.text_side, DOUBLE_TEXT_SIDES, "start", "double.text_side"),
-    text_align: pickEnum(raw.text_align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_align"),
-    text_valign: pickEnum(raw.text_valign, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.text_valign"),
-    text_gap: textGap(raw.text_gap, "double.text_gap"),
-    text_baseline: pickEnum(raw.text_baseline, DOUBLE_TEXT_BASELINES, DEFAULT_DOUBLE_TEXT_BASELINE, "double.text_baseline"),
+    text_position: pickEnum(block.position, DOUBLE_TEXT_POSITIONS, "outside", "double.value_text.position"),
+    text_side: pickEnum(block.side, DOUBLE_TEXT_SIDES, "start", "double.value_text.side"),
+    text_align: pickEnum(block.align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.value_text.align"),
+    text_valign: pickEnum(block.valign, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.value_text.valign"),
+    text_gap: textGap(block.gap, "double.value_text.gap"),
+    text_baseline: pickEnum(block.baseline, DOUBLE_TEXT_BASELINES, DEFAULT_DOUBLE_TEXT_BASELINE, "double.value_text.baseline"),
     start: sides.start,
     end: sides.end,
   };

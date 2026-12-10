@@ -15,7 +15,7 @@ import {
   ANIMATIONS, COVER_DOMAIN, DEFAULT_FACE_TICKS, MAX_FONT_SIZE, MAX_SCALE_TICKS, MAX_THICKNESS, MIN_FONT_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS,
   MAX_TEXT_GAP_PX, MIN_STEP, MIN_THICKNESS, MODE, MODES, SCALE_ALIASES, TARGET_CENTER, defaultHandleContent, SCALE_LABEL_PLACEMENTS, DEFAULT_SCALE_LABEL_PLACEMENT,
   SCALE_TICK_PLACEMENTS, DEFAULT_SCALE_TICK_PLACEMENT, DEFAULT_SCALE_LABEL_MODE, SCALE_LABEL_MODES, SCALE_LABELS_OFF, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
-  STICKSHIFT_MIN_POINT_SIZE, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, scalePositionsFor, settableAttribute,
+  STICKSHIFT_MIN_POINT_SIZE, LEGACY_TEXT_AREAS, TEXT_AREAS, TEXT_OPTIONS, VALUE_SETTABLE_DOMAINS, VALUE_TEXT_AREA, scalePositionsFor, settableAttribute,
 } from "../core/constants.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
@@ -187,7 +187,7 @@ function handleContentOf(config, mode) {
 const showsHandleText = (config, mode) => ["text", "position"].includes(handleContentOf(config, mode)) && !isAnalog(config);
 
 /** Bar and handle geometry fields. */
-function layoutFields(config, mode) {
+function layoutFields(config) {
   return [
     { name: "orientation", selector: select(ORIENTATIONS) },
     { name: "direction", selector: select(DIRECTIONS) },
@@ -203,14 +203,76 @@ function layoutFields(config, mode) {
     { name: "bar_fill_rounded", selector: bool() },
     { name: "no_frame", selector: bool() },
     { name: "handle_content", selector: select(HANDLE_CONTENTS) },
-    ...(showsHandleText(config, mode) ? [{ name: "handle_text_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),
-    ...(showsHandleText(config, mode) && config.handle_text_position === "outside-fixed"
-      ? [{ name: "handle_text_align", selector: select(TEXT_PLACEMENTS) }] : []),
-    ...(showsHandleText(config, mode) && config.handle_text_position && config.handle_text_position !== "inside"
-      ? [{ name: "handle_text_side", selector: select(HANDLE_TEXT_SIDES) }] : []),
-    ...(showsHandleText(config, mode) && config.handle_text_position && config.handle_text_position !== "inside" && !config.double
-      ? [{ name: "handle_text_gap", selector: number(0, MAX_TEXT_GAP_PX) }] : []),
     { name: "animation", selector: select(ANIMATIONS) },
+  ];
+}
+
+/** Keys of 1.4.x the form shows as `value_text` options (the card still reads them): the option and the old keys, the first one set wins. */
+const VALUE_TEXT_FORM_KEYS = Object.freeze({
+  template: ["bar_text"],
+  position: ["handle_text_position"],
+  align: ["bar_text_align", "bar_text_halign", "handle_text_align"],
+  valign: ["bar_text_valign"],
+  side: ["handle_text_side"],
+  gap: ["handle_text_gap"],
+});
+
+/**
+ * Form data of the value text: a config with the old flat keys (`bar_text`, `bar_text_align`, `handle_text_position` ...) shows them as
+ * `value_text`, so the form never has two places for one option; the old keys leave the data (and the stored config with the next change).
+ * The actions of the text (`handle_text_*_action`) stay as they are: the form has no field for them.
+ */
+function withValueTextForm(config) {
+  const merged = isPlainObject(config.value_text) ? { ...config.value_text } : {};
+  const conflicting = [];
+  for (const [option, keys] of Object.entries(VALUE_TEXT_FORM_KEYS)) {
+    if (isSet(merged[option])) continue;
+    const setKeys = keys.filter((name) => isSet(config[name]));
+    // Old keys that disagree (`bar_text_align` and `handle_text_align`) cannot share one field: they stay as they are.
+    if (new Set(setKeys.map((name) => config[name])).size > 1) {
+      conflicting.push(...keys);
+      continue;
+    }
+    if (setKeys.length) merged[option] = config[setKeys[0]];
+  }
+  const rest = omitKeys(config, Object.values(VALUE_TEXT_FORM_KEYS).flat().filter((name) => !conflicting.includes(name)));
+  return Object.keys(merged).length > 0 ? { ...rest, value_text: merged } : rest;
+}
+
+/** The `value_text` options a config has, the old keys of 1.4.x included. */
+const valueTextOf = (config) => withValueTextForm(config).value_text ?? {};
+
+/**
+ * Form data of the text style: the areas of 1.4.x (`handle_label`, `button`, `bar`) show as `text.value` (the area `value` wins, then the
+ * first of those), like the card reads them.
+ */
+function withTextAreasForm(config) {
+  if (!isPlainObject(config.text)) return config;
+  const legacy = LEGACY_TEXT_AREAS.filter((area) => isPlainObject(config.text[area]));
+  if (legacy.length === 0) return config;
+  const own = isPlainObject(config.text[VALUE_TEXT_AREA]) ? config.text[VALUE_TEXT_AREA] : {};
+  const value = Object.assign({}, ...[...legacy].reverse().map((area) => config.text[area]), own);
+  return { ...config, text: { ...omitKeys(config.text, LEGACY_TEXT_AREAS), [VALUE_TEXT_AREA]: value } };
+}
+
+/**
+ * Fields of the `value_text:` block of a single bar: the text in the bar (`template`) and where the value text stands (in the handle,
+ * beside the bar, at a fixed place beside it). A field shows only where it means something: the place of the text in the bar with a
+ * template, the fixed place with `outside-fixed`, side and gap with a text outside. A `double:` card places its texts with
+ * `double.value_text` (YAML), so only the text in the bar is offered there. `labelKey` everywhere: "position", "align", "side" and
+ * "gap" would clash with other labels.
+ */
+function valueTextFields(config, mode) {
+  const block = valueTextOf(config);
+  const handleText = showsHandleText(config, mode) && !config.double;
+  const outside = handleText && isSet(block.position) && block.position !== "inside";
+  return [
+    { name: "template", labelKey: "editor.vt_template", selector: text() },
+    ...(handleText ? [{ name: "position", labelKey: "editor.vt_position", selector: select(HANDLE_TEXT_POSITIONS) }] : []),
+    ...(isSet(block.template) || block.position === "outside-fixed" ? [{ name: "align", labelKey: "editor.vt_align", selector: select(TEXT_PLACEMENTS) }] : []),
+    ...(isSet(block.template) ? [{ name: "valign", labelKey: "editor.vt_valign", selector: select(TEXT_PLACEMENTS) }] : []),
+    ...(outside ? [{ name: "side", labelKey: "editor.vt_side", selector: select(HANDLE_TEXT_SIDES) }] : []),
+    ...(outside ? [{ name: "gap", labelKey: "editor.vt_gap", selector: number(0, MAX_TEXT_GAP_PX) }] : []),
   ];
 }
 
@@ -297,14 +359,10 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
     { name: "header_icon_position", selector: select(HEADER_ICON_POSITIONS) },
     { name: "header_align", selector: select(HEADER_ALIGNS) },
     ...modeFields(mode, lang, config),
-    { name: "bar_text", selector: text() },
-    ...(isSet(config.bar_text) ? [
-      { name: "bar_text_align", selector: select(TEXT_PLACEMENTS) },
-      { name: "bar_text_valign", selector: select(TEXT_PLACEMENTS) },
-    ] : []),
+    section("value_text", t(lang, "editor.section.value_text"), valueTextFields(config, mode)),
     section("bar", t(lang, "editor.section.bar"), barFields(config)),
     ...(mode === MODE.VALUE ? [section("target", t(lang, "editor.section.target"), targetFields(config))] : []),
-    section("", t(lang, "editor.section.layout"), layoutFields(config, mode)),
+    section("", t(lang, "editor.section.layout"), layoutFields(config)),
     section("", t(lang, "editor.section.colors"), [
       { name: "bar_color", selector: text() },
       { name: "fill_color", selector: text() },
@@ -325,7 +383,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
 }
 
 /** Top-level blocks whose cleared fields are dropped at every depth (so no `header: {}` stays behind). */
-const NESTED_CLEAN_KEYS = ["text", "scale", "clock", "bar", "timer", "target"];
+const NESTED_CLEAN_KEYS = ["text", "scale", "clock", "bar", "timer", "target", "value_text"];
 
 const isCleared = (value) => value === undefined || value === null || value === "";
 
@@ -361,7 +419,7 @@ export function cleanConfig(data) {
  */
 function formData(config) {
   const { scale, ...base } = config;
-  const rest = withStickshiftForm(withFaceDefaults(withFrameForm(base)));
+  const rest = withStickshiftForm(withFaceDefaults(withFrameForm(withTextAreasForm(withValueTextForm(base)))));
   const defaults = { ...DEFAULT_PLACEMENTS, labels: SCALE_LABELS_OFF, enabled: true };
   if (scale === true) return { ...rest, scale: defaults };
   if (!isPlainObject(scale)) return rest;

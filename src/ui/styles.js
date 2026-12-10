@@ -10,7 +10,7 @@ import {
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SIZE_VAR, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
   SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS,
   TRACK_FROM_FILL_PERCENT,
-  TEXT_BASELINE_EM, DOUBLE_SIDES,
+  TEXT_BASELINE_EM, DOUBLE_SIDES, DOUBLE_TEXT_AREAS,
 } from "../core/constants.js";
 
 /** Material 3 state layer: opacity of the overlay in the content color on hover, and on focus and press. */
@@ -35,14 +35,14 @@ const TRACK_TONE = `color-mix(in srgb, var(--slabton-text-color, var(--primary-t
  */
 const HANDLE_CONTRAST_SWITCH_L = 0.65;
 /**
- * Air between the bar and a text beside it: `double.text_gap` (`--slabton-double-text-gap`, also settable in `styles:`), else the
- * `handle_text_gap` of a single bar (`--slabton-handle-text-gap`), else the default. A `double:` card always writes its own variable, so
+ * Air between the bar and a text beside it: `double.value_text.gap` (`--slabton-double-text-gap`, also settable in `styles:`), else the
+ * `value_text.gap` of a single bar (`--slabton-handle-text-gap`), else the default. A `double:` card always writes its own variable, so
  * the second step never applies to it.
  */
 const DOUBLE_GAP = `var(--slabton-double-text-gap, var(--slabton-handle-text-gap, ${OUTSIDE_TEXT_GAP_PX}px))`;
-/** The same for one side of `double:` (`key` start / end): its own `text_gap` (`--slabton-double-<key>-text-gap`), else the one of the block. */
+/** The same for one side of `double:` (`key` start / end): its own `value_text.gap` (`--slabton-double-<key>-text-gap`), else the one of the block. */
 const doubleSideGap = (key) => `var(--slabton-double-${key}-text-gap, ${DOUBLE_GAP})`;
-/** Weight and opacity of a text beside the bar (`text.handle_label`; the sides of `double:` start from them). */
+/** Weight and opacity of a text beside the bar (`text.value`; the sides of `double:` start from them). */
 const HANDLE_LABEL_WEIGHT = "var(--slabton-handle-label-weight, 600)";
 const HANDLE_LABEL_OPACITY = "var(--slabton-handle-label-opacity, 1)";
 const HANDLE_CONTRAST_DARK_L = 0.22;
@@ -195,14 +195,14 @@ function outsideTargetPx(config) {
 }
 
 /**
- * Height the handle text outside the bar adds to a horizontal card, in px: one line of the bar text size plus the gap. Zero
- * for a text inside the handle. The font size ranks `text.bar.font_size`, then a `styles:` override in px, then the default.
+ * Height the value text outside the bar adds to a horizontal card, in px: one line of the value text size plus the gap. Zero
+ * for a text inside the handle. The font size ranks `text.value.font_size`, then a `styles:` override in px, then the default.
  */
 function outsideHandleTextPx(config) {
   if (config.handle_text_position === "inside") return 0;
-  const size = config.text?.handle_label?.font_size ?? stylePx(config, "--slabton-handle-label-size")
-    ?? config.text?.bar?.font_size ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
-  const sides = config.double ? [config.text?.double_start?.font_size, config.text?.double_end?.font_size] : [];
+  const size = config.text?.value?.font_size ?? stylePx(config, "--slabton-handle-label-size")
+    ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
+  const sides = config.double ? [config.text?.start?.font_size, config.text?.end?.font_size] : [];
   // The gap of a `double:` card is the larger one of its two sides (a side without its own takes the one of the block): the stage padding does the same (`max()`).
   const blockGap = config.double
     ? (stylePx(config, "--slabton-double-text-gap") ?? config.double.text_gap)
@@ -226,16 +226,16 @@ export function cardHeightPx(config) {
   return length + cardChromePx(config) + 2 * stageRoomAlong(config);
 }
 
-/** Variables for the configured `text:` options only; unset options keep the CSS default. */
+/** Variables for the configured `text:` options only; unset options keep the CSS default. One option may set several variables. */
 function textVars(text, double) {
   const vars = {};
   for (const [area, options] of Object.entries(TEXT_OPTIONS)) {
     // The sides of `double:` only count on a double card (they also widen the room for the text beside the bar).
-    if (!double && area.startsWith("double_")) continue;
+    if (!double && DOUBLE_TEXT_AREAS.includes(area)) continue;
     for (const [option, { css, unit }] of Object.entries(options)) {
       const value = text?.[area]?.[option];
       if (value == null) continue;
-      vars[css] = unit ? `${value}${unit}` : value;
+      for (const name of [].concat(css)) vars[name] = unit ? `${value}${unit}` : value;
     }
   }
   return vars;

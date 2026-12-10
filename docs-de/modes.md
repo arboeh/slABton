@@ -222,7 +222,7 @@ Halten öffnet More-Info. Ein Zurücksetzen gibt es nicht als Standard; wer es w
 type: custom:slabton-card
 entity: counter.gaeste
 name: Gäste
-bar_text: "{value} von 10"
+value_text: { template: "{value} von 10" }
 counter:
   max: 10
 ```
@@ -251,7 +251,7 @@ Zwei Quellen:
 type: custom:slabton-card
 entity: timer.sauna
 name: Sauna
-bar_text: "noch {remaining_text}"
+value_text: { template: "noch {remaining_text}" }
 timer:
   info: "Ende {target}"
 ```
@@ -263,7 +263,7 @@ type: custom:slabton-card
 entity: input_datetime.schuetzenfest
 mode: timer
 name: Schützenfest
-bar_text: "noch {remaining_text} bis Schützenfest"
+value_text: { template: "noch {remaining_text} bis Schützenfest" }
 timer:
   time_zone: Europe/Berlin
   span: 60

@@ -4,6 +4,8 @@ import { doubleGeometry, measureSide } from "../../src/core/double.js";
 import { makeState } from "../helpers/mock-hass.js";
 
 const side = (entity, extra = {}) => ({ entity, ...extra });
+/** The `value_text` block of `double:` as `both()` takes it (`block` is spread into the block of `double:`). */
+const vt = (options) => ({ value_text: options });
 const base = (double, extra = {}) => ({ entity: "sensor.cost", mode: "value", double, ...extra });
 const doubleOf = (double, extra) => normalizeConfig(base(double, extra)).double;
 const both = (extra = {}) => ({ start: side("sensor.cost", extra.start), end: side("sensor.energy", extra.end), ...extra.block });
@@ -35,16 +37,35 @@ describe("double: config", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.zero/));
   });
 
-  it("reads text_align and text_valign, default auto", () => {
+  it("reads value_text.align and value_text.valign, default auto", () => {
     expect(doubleOf(both()).text_align).toBe("auto");
     expect(doubleOf(both()).text_valign).toBe("auto");
-    const double = doubleOf(both({ block: { text_align: "end", text_valign: "start" } }));
+    const double = doubleOf(both({ block: vt({ align: "end", valign: "start" }) }));
     expect(double.text_align).toBe("end");
     expect(double.text_valign).toBe("start");
   });
 
-  it("rejects an unknown text_align", () => {
-    expect(() => normalizeConfig(base(both({ block: { text_align: "middle" } })))).toThrow(/text_align/);
+  it("rejects an unknown value_text.align", () => {
+    expect(() => normalizeConfig(base(both({ block: vt({ align: "middle" }) })))).toThrow(/double\.value_text\.align/);
+  });
+
+  it("warns about the text options of 1.5.0 that value_text replaced and ignores them", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ block: { text_position: "inside", text_gap: 20 }, start: { text_align: "end", text: "{value}" } }));
+    expect(double.text_position).toBe("outside");
+    expect(double.text_gap).toBe(3);
+    expect(double.start.text_align).toBeNull();
+    expect(double.start.text).toBeNull();
+    for (const key of ["double.text_position", "double.text_gap", "double.start.text_align", "double.start.text"]) {
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`${key.replaceAll(".", "\\.")} is not a known option`)));
+    }
+  });
+
+  it("warns about an unknown option of value_text and a value_text that is no map", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    doubleOf(both({ block: vt({ bogus: 1 }), start: { value_text: "x" } }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.value_text\.bogus is not a known option/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.value_text must be a map/));
   });
 
   it("ignores text_scale (removed) with a warning and no text_scale in the result", () => {
@@ -57,7 +78,7 @@ describe("double: config", () => {
   it("reads the side options", () => {
     const double = doubleOf(both({
       start: { name: "cost", min: 1, max: 10, unit: "€", decimals: 2, color: "green", attribute: "total" },
-      block: { text_position: "inside", text_side: "end" },
+      block: vt({ position: "inside", side: "end" }),
     }));
     expect(double.text_position).toBe("inside");
     expect(double.text_side).toBe("end");
@@ -65,11 +86,16 @@ describe("double: config", () => {
     expect(double.start.color).toBeTruthy();
   });
 
-  it("warns where the text style of a side goes when its text is a map", () => {
+  it("reads the template of a side from value_text.template", () => {
+    const double = doubleOf(both({ end: { value_text: { template: "{name}: {value}" } } }));
+    expect(double.end.text).toBe("{name}: {value}");
+    expect(double.start.text).toBeNull();
+  });
+
+  it("warns about a placeholder the value mode does not know in the template of a side", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const double = doubleOf(both({ end: { text: { handle_label: { font_size: 20 } } } }));
-    expect(double.end.text).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.end\.text is the text of the side.*text\.double_end/));
+    doubleOf(both({ end: { value_text: { template: "{remaining}" } } }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.end\.value_text\.template/));
   });
 
   it("falls back to the default range when max is not above min", () => {
@@ -114,9 +140,19 @@ describe("double: config", () => {
     expect(config.handle_position).toBe("start");
   });
 
-  it("puts the text outside or inside by text_position", () => {
+  it("puts the text outside or inside by value_text.position", () => {
     expect(normalizeConfig(base(both())).handle_text_position).toBe("outside");
-    expect(normalizeConfig(base(both({ block: { text_position: "inside" } }))).handle_text_position).toBe("inside");
+    expect(normalizeConfig(base(both({ block: vt({ position: "inside" }) }))).handle_text_position).toBe("inside");
+  });
+
+  it("ignores the single-bar placement of the text on a double card with a hint, but keeps the text in the bar", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = normalizeConfig(base(both(), { value_text: { position: "outside-fixed", gap: 9, template: "{value}" } }));
+    expect(config.handle_text_position).toBe("outside");
+    expect(config.handle_text_gap).toBe(3);
+    expect(config.bar_text).toBe("{value}");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/value_text\.position does not work with double: use double\.value_text\.position/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/value_text\.gap does not work with double/));
   });
 });
 
@@ -222,7 +258,9 @@ describe("double: text placement options", () => {
   });
 
   it("reads the gap, the baseline mode and the align of a side", () => {
-    const double = doubleOf(both({ block: { text_gap: 10, text_baseline: "center" }, end: { text_align: "end" }, start: { text_align: "start" } }));
+    const double = doubleOf(both({
+      block: vt({ gap: 10, baseline: "center" }), end: { value_text: { align: "end" } }, start: { value_text: { align: "start" } },
+    }));
     expect(double.text_gap).toBe(10);
     expect(double.text_baseline).toBe("center");
     expect(double.start.text_align).toBe("start");
@@ -231,20 +269,20 @@ describe("double: text placement options", () => {
 
   it("limits the gap", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(doubleOf(both({ block: { text_gap: 500 } })).text_gap).toBe(40);
-    expect(doubleOf(both({ block: { text_gap: -4 } })).text_gap).toBe(0);
+    expect(doubleOf(both({ block: vt({ gap: 500 }) })).text_gap).toBe(40);
+    expect(doubleOf(both({ block: vt({ gap: -4 }) })).text_gap).toBe(0);
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("leaves the gap of a side unset by default, so it takes the one of the block", () => {
-    const double = doubleOf(both({ block: { text_gap: 10 } }));
+    const double = doubleOf(both({ block: vt({ gap: 10 }) }));
     expect(double.start).not.toHaveProperty("text_gap");
     expect(double.end).not.toHaveProperty("text_gap");
-    for (const empty of [null, ""]) expect(doubleOf(both({ start: { text_gap: empty } })).start, String(empty)).not.toHaveProperty("text_gap");
+    for (const empty of [null, ""]) expect(doubleOf(both({ start: { value_text: { gap: empty } } })).start, String(empty)).not.toHaveProperty("text_gap");
   });
 
   it("reads the gap of each side on its own, and keeps the one of the block", () => {
-    const double = doubleOf(both({ block: { text_gap: 10 }, start: { text_gap: 20 }, end: { text_gap: 0 } }));
+    const double = doubleOf(both({ block: vt({ gap: 10 }), start: { value_text: { gap: 20 } }, end: { value_text: { gap: 0 } } }));
     expect(double.text_gap).toBe(10);
     expect(double.start.text_gap).toBe(20);
     expect(double.end.text_gap).toBe(0);
@@ -252,7 +290,7 @@ describe("double: text placement options", () => {
 
   it("limits the gap of a side to 0..40 without a warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const double = doubleOf(both({ start: { text_gap: 500 }, end: { text_gap: -4 } }));
+    const double = doubleOf(both({ start: { value_text: { gap: 500 } }, end: { value_text: { gap: -4 } } }));
     expect(double.start.text_gap).toBe(40);
     expect(double.end.text_gap).toBe(0);
     expect(warn).not.toHaveBeenCalled();
@@ -260,22 +298,22 @@ describe("double: text placement options", () => {
 
   it("warns and takes the gap of the block for a side gap that is no number", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const double = doubleOf(both({ block: { text_gap: 10 }, start: { text_gap: "abc" } }));
+    const double = doubleOf(both({ block: vt({ gap: 10 }), start: { value_text: { gap: "abc" } } }));
     expect(double.start).not.toHaveProperty("text_gap");
     expect(double.text_gap).toBe(10);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.text_gap must be a number from 0 to 40/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.value_text\.gap must be a number from 0 to 40/));
   });
 
   it("warns and takes 3 px for a block gap that is no number", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(doubleOf(both({ block: { text_gap: "abc" } })).text_gap).toBe(3);
-    for (const odd of [true, false, [], "  "]) expect(doubleOf(both({ block: { text_gap: odd } })).text_gap).toBe(3);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.text_gap must be a number from 0 to 40/));
+    expect(doubleOf(both({ block: vt({ gap: "abc" }) })).text_gap).toBe(3);
+    for (const odd of [true, false, [], "  "]) expect(doubleOf(both({ block: vt({ gap: odd }) })).text_gap).toBe(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.value_text\.gap must be a number from 0 to 40/));
   });
 
   it("rejects an unknown baseline mode and side align", () => {
-    expect(() => doubleOf(both({ block: { text_baseline: "top" } }))).toThrow(/text_baseline/);
-    expect(() => doubleOf(both({ start: { text_align: "middle" } }))).toThrow(/double\.start\.text_align/);
+    expect(() => doubleOf(both({ block: vt({ baseline: "top" }) }))).toThrow(/double\.value_text\.baseline/);
+    expect(() => doubleOf(both({ start: { value_text: { align: "middle" } } }))).toThrow(/double\.start\.value_text\.align/);
   });
 });
 

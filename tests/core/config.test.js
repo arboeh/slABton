@@ -35,8 +35,8 @@ describe("thresholds: an entry without from after the first", () => {
   });
 });
 
-describe("handle_text_gap", () => {
-  const gapOf = (value) => normalizeConfig({ ...valueBase, handle_text_gap: value }).handle_text_gap;
+describe("value_text.gap", () => {
+  const gapOf = (value) => normalizeConfig({ ...valueBase, value_text: { gap: value } }).handle_text_gap;
 
   it("takes a number within 0..40 and limits the rest without a warning", () => {
     const warn = warnSpy();
@@ -47,7 +47,7 @@ describe("handle_text_gap", () => {
   it("warns and takes 3 px for a value that is no number", () => {
     const warn = warnSpy();
     expect(gapOf("abc")).toBe(3);
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/handle_text_gap must be a number from 0 to 40/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/value_text\.gap must be a number from 0 to 40/));
   });
 });
 
@@ -167,19 +167,19 @@ describe("handle text position (handle_text_position)", () => {
 
   it("moves the text outside for handle_content text and position, and for the value mode default", () => {
     const warn = warnSpy();
-    expect(normalizeConfig({ ...valueText, handle_text_position: "outside" }).handle_text_position).toBe("outside");
-    expect(normalizeConfig({ ...valueBase, handle_content: "position", handle_text_position: "outside" }).handle_text_position).toBe("outside");
-    expect(normalizeConfig({ ...valueBase, handle_text_position: "outside" }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueText, value_text: { position: "outside" } }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueBase, handle_content: "position", value_text: { position: "outside" } }).handle_text_position).toBe("outside");
+    expect(normalizeConfig({ ...valueBase, value_text: { position: "outside" } }).handle_text_position).toBe("outside");
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("ignores outside with a warning when the handle shows no text", () => {
     const warn = warnSpy();
     for (const handle_content of ["icon", "none"]) {
-      expect(normalizeConfig({ ...valueBase, handle_content, handle_text_position: "outside" }).handle_text_position).toBe("inside");
+      expect(normalizeConfig({ ...valueBase, handle_content, value_text: { position: "outside" } }).handle_text_position).toBe("inside");
     }
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn.mock.calls[0][0]).toContain("handle_text_position");
+    expect(warn.mock.calls[0][0]).toContain("value_text.position");
   });
 
   it("ignores outside with a warning for the analog clock (the dial replaces the text)", () => {
@@ -195,9 +195,9 @@ describe("handle text position (handle_text_position)", () => {
 
   it("takes outside-fixed like outside: it needs a text in the handle, else it is ignored with a warning", () => {
     const warn = warnSpy();
-    expect(normalizeConfig({ ...valueText, handle_text_position: "outside-fixed" }).handle_text_position).toBe("outside-fixed");
+    expect(normalizeConfig({ ...valueText, value_text: { position: "outside-fixed" } }).handle_text_position).toBe("outside-fixed");
     expect(warn).not.toHaveBeenCalled();
-    expect(normalizeConfig({ ...valueBase, handle_content: "icon", handle_text_position: "outside-fixed" }).handle_text_position).toBe("inside");
+    expect(normalizeConfig({ ...valueBase, handle_content: "icon", value_text: { position: "outside-fixed" } }).handle_text_position).toBe("inside");
     expect(warn.mock.calls[0][0]).toContain("outside-fixed");
   });
 
@@ -227,11 +227,11 @@ describe("handle text position (handle_text_position)", () => {
   it("warns once for an invalid handle_text_gap on a double bar and not at all for an empty one", () => {
     const warn = warnSpy();
     const double = { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } };
-    normalizeConfig({ entity: "sensor.x", mode: "value", handle_text_gap: "abc", double });
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("handle_text_gap")).length).toBe(1);
+    normalizeConfig({ entity: "sensor.x", mode: "value", value_text: { gap: "abc" }, double });
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("value_text.gap")).length).toBe(1);
     warn.mockClear();
-    normalizeConfig({ entity: "sensor.x", mode: "value", handle_text_gap: "", double });
-    expect(warn.mock.calls.some(([message]) => String(message).includes("handle_text_gap"))).toBe(false);
+    normalizeConfig({ entity: "sensor.x", mode: "value", value_text: { gap: "" }, double });
+    expect(warn.mock.calls.some(([message]) => String(message).includes("value_text.gap"))).toBe(false);
   });
 
   it("warns that handle_text_gap does nothing on a double bar", () => {
@@ -243,10 +243,10 @@ describe("handle text position (handle_text_position)", () => {
 
   it("warns that handle_text_side does nothing while the text is inside", () => {
     const warn = warnSpy();
-    normalizeConfig({ ...valueText, handle_text_side: "end" });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("handle_text_side"));
+    normalizeConfig({ ...valueText, value_text: { side: "end" } });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("value_text.side"));
     warn.mockClear();
-    normalizeConfig({ ...valueText, handle_text_position: "outside", handle_text_side: "end" });
+    normalizeConfig({ ...valueText, value_text: { position: "outside", side: "end" } });
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -1478,13 +1478,11 @@ describe("analog clock", () => {
 describe("text block", () => {
   const empty = {
     header: { font_size: null, color: null, font_weight: null, icon_color: null },
-    bar: { font_size: null, color: null },
     info: { font_size: null, color: null },
-    button: { font_size: null, color: null },
     scale: { font_size: null, color: null },
-    handle_label: { font_size: null, color: null, font_weight: null, opacity: null },
-    double_start: { font_size: null, color: null, font_weight: null, opacity: null },
-    double_end: { font_size: null, color: null, font_weight: null, opacity: null },
+    value: { font_size: null, color: null, font_weight: null, opacity: null },
+    start: { font_size: null, color: null, font_weight: null, opacity: null },
+    end: { font_size: null, color: null, font_weight: null, opacity: null },
   };
 
   it("defaults every value to null without text:", () => {
@@ -1497,35 +1495,31 @@ describe("text block", () => {
       ...base,
       text: {
         header: { font_size: 16, color: "#ff9800", font_weight: 700, icon_color: "#2196f3" },
-        bar: { font_size: "12", color: "var(--secondary-text-color)" },
         info: { font_size: 11, color: "grey" },
-        button: { font_size: 18, color: "white" },
         scale: { font_size: 9, color: "#888" },
-        handle_label: { font_size: 11, color: "teal", font_weight: 500, opacity: 0.7 },
-        double_start: { font_size: 20, opacity: "var(--opacity-xs)" },
-        double_end: { font_size: 12, color: "red", font_weight: "bold" },
+        value: { font_size: 11, color: "teal", font_weight: 500, opacity: 0.7 },
+        start: { font_size: 20, opacity: "var(--opacity-xs)" },
+        end: { font_size: 12, color: "red", font_weight: "bold" },
       },
     });
     expect(c.text).toEqual({
       header: { font_size: 16, color: "#ff9800", font_weight: "700", icon_color: "#2196f3" },
-      bar: { font_size: 12, color: "var(--secondary-text-color)" },
       info: { font_size: 11, color: "grey" },
-      button: { font_size: 18, color: "white" },
       scale: { font_size: 9, color: "#888" },
-      handle_label: { font_size: 11, color: "teal", font_weight: "500", opacity: "0.7" },
-      double_start: { font_size: 20, color: null, font_weight: null, opacity: "var(--opacity-xs)" },
-      double_end: { font_size: 12, color: "red", font_weight: "bold", opacity: null },
+      value: { font_size: 11, color: "teal", font_weight: "500", opacity: "0.7" },
+      start: { font_size: 20, color: null, font_weight: null, opacity: "var(--opacity-xs)" },
+      end: { font_size: 12, color: "red", font_weight: "bold", opacity: null },
     });
   });
 
   it.each([[0, "0"], [1, "1"], [0.35, "0.35"], ["0.5", "0.5"], ["var(--opacity-xs)", "var(--opacity-xs)"]])("keeps opacity %j as CSS text", (value, css) => {
-    expect(normalizeConfig({ ...base, text: { handle_label: { opacity: value } } }).text.handle_label.opacity).toBe(css);
+    expect(normalizeConfig({ ...base, text: { value: { opacity: value } } }).text.value.opacity).toBe(css);
   });
 
   it.each([[1.5], [-0.1], ["half"], ["50%"], ["calc(1 - 0.5)"], [{}], [true]])("ignores opacity %j with a warning", (value) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(normalizeConfig({ ...base, text: { double_end: { opacity: value } } }).text.double_end.opacity).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.double_end\.opacity/));
+    expect(normalizeConfig({ ...base, text: { end: { opacity: value } } }).text.end.opacity).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.end\.opacity/));
   });
 
   it("does not mutate the input", () => {
@@ -1536,7 +1530,7 @@ describe("text block", () => {
 
   it("treats cleared values as not set without a warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const c = normalizeConfig({ ...base, text: { header: { font_size: "", color: null }, bar: null } });
+    const c = normalizeConfig({ ...base, text: { header: { font_size: "", color: null }, value: null } });
     expect(c.text).toEqual(empty);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -1549,18 +1543,18 @@ describe("text block", () => {
 
   it("warns about unknown areas and keys and ignores them", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const c = normalizeConfig({ ...base, text: { footer: { color: "red" }, bar: { weight: 700, color: "red" } } });
+    const c = normalizeConfig({ ...base, text: { footer: { color: "red" }, info: { weight: 700, color: "red" } } });
     expect(c.text.footer).toBeUndefined();
-    expect(c.text.bar).toEqual({ font_size: null, color: "red" });
+    expect(c.text.info).toEqual({ font_size: null, color: "red" });
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.footer/));
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.bar\.weight/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.info\.weight/));
   });
 
   it("rejects icon_color outside the header", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const c = normalizeConfig({ ...base, text: { bar: { icon_color: "red" } } });
-    expect(c.text.bar).toEqual({ font_size: null, color: null });
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.bar\.icon_color/));
+    const c = normalizeConfig({ ...base, text: { info: { icon_color: "red" } } });
+    expect(c.text.info).toEqual({ font_size: null, color: null });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.info\.icon_color/));
   });
 
   it.each([["abc"], [0], [-3], [7], [49], [NaN], [{}], [true], ["0x10"], ["1e1"], ["-12"], ["12px"]])("ignores font_size %j with a warning", (value) => {
@@ -1585,14 +1579,14 @@ describe("text block", () => {
 
   it("rejects font_weight outside the header", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(normalizeConfig({ ...base, text: { bar: { font_weight: 700 } } }).text.bar).toEqual({ font_size: null, color: null });
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.bar\.font_weight/));
+    expect(normalizeConfig({ ...base, text: { info: { font_weight: 700 } } }).text.info).toEqual({ font_size: null, color: null });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/text\.info\.font_weight/));
   });
 
   it("accepts the limits 8 and 48", () => {
-    const c = normalizeConfig({ ...base, text: { info: { font_size: 8 }, button: { font_size: 48 } } });
+    const c = normalizeConfig({ ...base, text: { info: { font_size: 8 }, value: { font_size: 48 } } });
     expect(c.text.info.font_size).toBe(8);
-    expect(c.text.button.font_size).toBe(48);
+    expect(c.text.value.font_size).toBe(48);
   });
 
   it.each([["red;}"], ["url(http://x)"], ["javascript:alert(1)"], ["red\"x"], [12]])(
@@ -2189,8 +2183,8 @@ describe("target placement and position (edge tick like the scale)", () => {
 });
 
 describe("actions on the handle text outside the bar", () => {
-  const outside = { ...valueBase, handle_content: "text", handle_text_position: "outside" };
-  const textActionsOf = (extra) => normalizeConfig({ ...outside, ...extra }).handle_text_actions;
+  const outside = { ...valueBase, handle_content: "text", value_text: { position: "outside" } };
+  const textActionsOf = (extra) => normalizeConfig({ ...outside, value_text: { position: "outside", ...extra } }).handle_text_actions;
   const more = { action: "more-info" };
 
   it("is null without one of the three keys and gives no warning", () => {
@@ -2202,8 +2196,8 @@ describe("actions on the handle text outside the bar", () => {
 
   it("keeps the tap, double tap and hold action of the text, only those that are set", () => {
     const actions = textActionsOf({
-      handle_text_tap_action: more,
-      handle_text_hold_action: { action: "navigate", navigation_path: "/lovelace/klima" },
+      tap_action: more,
+      hold_action: { action: "navigate", navigation_path: "/lovelace/klima" },
     });
     expect(actions).toEqual({
       tap: { action: "more-info" },
@@ -2213,57 +2207,57 @@ describe("actions on the handle text outside the bar", () => {
   });
 
   it("takes a double tap action alone", () => {
-    expect(textActionsOf({ handle_text_double_tap_action: { action: "toggle" } })).toEqual({ double_tap: { action: "toggle" } });
+    expect(textActionsOf({ double_tap_action: { action: "toggle" } })).toEqual({ double_tap: { action: "toggle" } });
   });
 
   it("works with outside-fixed, too", () => {
-    expect(textActionsOf({ handle_text_position: "outside-fixed", handle_text_tap_action: more })).toEqual({ tap: more });
+    expect(textActionsOf({ position: "outside-fixed", tap_action: more })).toEqual({ tap: more });
   });
 
   it("counts the action none as not set", () => {
     const warn = warnSpy();
-    expect(textActionsOf({ handle_text_tap_action: { action: "none" } })).toBeNull();
-    expect(textActionsOf({ handle_text_tap_action: { action: "none" }, handle_text_hold_action: more })).toEqual({ hold: more });
+    expect(textActionsOf({ tap_action: { action: "none" } })).toBeNull();
+    expect(textActionsOf({ tap_action: { action: "none" }, hold_action: more })).toEqual({ hold: more });
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("checks an action like tap_action and names the key in the error", () => {
-    expect(() => textActionsOf({ handle_text_tap_action: { action: "fly" } })).toThrow(/handle_text_tap_action\.action "fly"/);
-    expect(() => textActionsOf({ handle_text_hold_action: { action: "navigate", navigation_path: "x" } })).toThrow(/handle_text_hold_action\.navigation_path/);
-    expect(() => textActionsOf({ handle_text_double_tap_action: "toggle" })).toThrow(/handle_text_double_tap_action needs an "action"/);
+    expect(() => textActionsOf({ tap_action: { action: "fly" } })).toThrow(/value_text\.tap_action\.action "fly"/);
+    expect(() => textActionsOf({ hold_action: { action: "navigate", navigation_path: "x" } })).toThrow(/value_text\.hold_action\.navigation_path/);
+    expect(() => textActionsOf({ double_tap_action: "toggle" })).toThrow(/value_text\.double_tap_action needs an "action"/);
   });
 
   it("warns and gives null while the text stays inside the handle", () => {
     const warn = warnSpy();
-    const config = normalizeConfig({ ...valueBase, handle_content: "text", handle_text_tap_action: more, handle_text_hold_action: more });
+    const config = normalizeConfig({ ...valueBase, handle_content: "text", value_text: { tap_action: more, hold_action: more } });
     expect(config.handle_text_actions).toBeNull();
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toMatch(/handle_text_tap_action, handle_text_hold_action/);
+    expect(warn.mock.calls[0][0]).toMatch(/value_text\.tap_action, value_text\.hold_action/);
     expect(warn.mock.calls[0][0]).toMatch(/"outside" or "outside-fixed"/);
   });
 
   it("warns, too, when the text fell back to inside (no text in the handle)", () => {
     const warn = warnSpy();
-    const config = normalizeConfig({ ...valueBase, handle_content: "icon", handle_text_position: "outside", handle_text_tap_action: more });
+    const config = normalizeConfig({ ...valueBase, handle_content: "icon", value_text: { position: "outside", tap_action: more } });
     expect(config.handle_text_position).toBe("inside");
     expect(config.handle_text_actions).toBeNull();
-    expect(warn.mock.calls.some((call) => /handle_text_tap_action/.test(call[0]))).toBe(true);
+    expect(warn.mock.calls.some((call) => /value_text\.tap_action/.test(call[0]))).toBe(true);
   });
 
   it("does not warn about an action none while the text is inside", () => {
     const warn = warnSpy();
-    normalizeConfig({ ...valueBase, handle_content: "text", handle_text_tap_action: { action: "none" } });
+    normalizeConfig({ ...valueBase, handle_content: "text", value_text: { tap_action: { action: "none" } } });
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("does not change the other actions of the card", () => {
-    const config = normalizeConfig({ ...outside, handle_text_tap_action: more });
+    const config = normalizeConfig({ ...outside, value_text: { position: "outside", tap_action: more } });
     expect(config.tap_action).toBeUndefined();
     expect(config.hold_action).toBeUndefined();
   });
 
   it("does not change the input", () => {
-    const raw = { ...outside, handle_text_tap_action: { ...more } };
+    const raw = { ...outside, value_text: { position: "outside", tap_action: { ...more } } };
     const copy = JSON.parse(JSON.stringify(raw));
     normalizeConfig(raw);
     expect(raw).toEqual(copy);

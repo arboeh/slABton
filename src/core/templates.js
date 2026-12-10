@@ -134,7 +134,7 @@ export const TEMPLATES = Object.freeze([
       },
     },
     // No `mode`: the state mode of the domain stays, the bar only reads the measured temperature (see `bar.attribute`).
-    build: (entityId) => ({ entity: entityId, bar: { attribute: "current_temperature", unit: "°C" }, bar_text: "{value}" }),
+    build: (entityId) => ({ entity: entityId, bar: { attribute: "current_temperature", unit: "°C" }, value_text: { template: "{value}" } }),
   }),
   entry({
     id: "shutter",

@@ -19,9 +19,9 @@ import {
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
-  VALUE_SETTABLE_DOMAINS, hasAction, isZeroPoint, settableAttribute,
+  LEGACY_TEXT_AREAS, LEGACY_VALUE_TEXT_KEYS, VALUE_SETTABLE_DOMAINS, VALUE_TEXT_AREA, VALUE_TEXT_OPTIONS, hasAction, isZeroPoint, settableAttribute,
 } from "./constants.js";
-import { normalizeDouble, textGap } from "./double.js";
+import { normalizeDouble, textGap, valueTextBlock } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
@@ -395,8 +395,8 @@ function normalizeLength(value, orientation) {
   return { length: DEFAULTS.length, length_percent: clamp(percent, MIN_LENGTH_PERCENT, MAX_LENGTH_PERCENT) };
 }
 
-/** Bar and handle geometry options. */
-function normalizeLayout(raw, mode) {
+/** Bar and handle geometry options; `valueText` (see `normalizeValueText`) gives the placement of the value text. */
+function normalizeLayout(raw, mode, valueText) {
   const orientation = pickEnum(raw.orientation, ORIENTATIONS, DEFAULTS.orientation, "orientation");
   return {
     header_position: pickEnum(raw.header_position, HEADER_POSITIONS, DEFAULTS.header_position, "header_position"),
@@ -415,14 +415,80 @@ function normalizeLayout(raw, mode) {
     handle_content: pickEnum(
       raw.handle_content, HANDLE_CONTENTS, defaultHandleContent(mode), "handle_content",
     ),
-    handle_text_position: pickEnum(
-      raw.handle_text_position, HANDLE_TEXT_POSITIONS, DEFAULT_HANDLE_TEXT_POSITION, "handle_text_position",
-    ),
-    handle_text_align: pickEnum(raw.handle_text_align, TEXT_PLACEMENTS, DEFAULT_HANDLE_TEXT_ALIGN, "handle_text_align"),
-    handle_text_side: pickEnum(raw.handle_text_side, HANDLE_TEXT_SIDES, DEFAULT_HANDLE_TEXT_SIDE, "handle_text_side"),
-    // Air between the bar and a handle text outside it, in px (a `double:` card sets `double.text_gap` instead).
-    handle_text_gap: textGap(raw.double ? null : raw.handle_text_gap, "handle_text_gap"),
+    handle_text_position: valueText.position,
+    handle_text_align: valueText.handleAlign,
+    handle_text_side: valueText.side,
+    // Air between the bar and a handle text outside it, in px (a `double:` card sets `double.value_text.gap` instead).
+    handle_text_gap: valueText.gap,
   };
+}
+
+/** The picked option of a `value_text` read: the value (undefined when unset) and the config key it was written under (for messages). */
+const pickedOption = (value, key) => ({ value, key });
+
+/** The first of `candidates` (`[key, value]`) that is set, else an unset pick named after the first one. */
+function firstSet(candidates) {
+  const hit = candidates.find(([, value]) => !isBlank(value));
+  return hit ? pickedOption(hit[1], hit[0]) : pickedOption(undefined, candidates[0][0]);
+}
+
+/** Console hint per legacy key (1.4.x) that `value_text` replaced (one per config read). `bar_text` is a plain alias of `value_text.template` and stays quiet. */
+function warnLegacyValueTextKeys(raw) {
+  for (const [key, option] of Object.entries(LEGACY_VALUE_TEXT_KEYS)) {
+    if (!isBlank(raw[key])) warn(`${key} is replaced by value_text.${option} (still read for now)`);
+  }
+}
+
+/** Options of `value_text` that only a single bar has: a `double:` card places its texts with `double.value_text`. */
+const SINGLE_BAR_VALUE_TEXT = Object.freeze(["position", "side", "gap", "tap_action", "double_tap_action", "hold_action"]);
+
+/**
+ * The `value_text:` block of a single bar (the value text and the template text in the bar) with the flat keys of 1.4.x as an alias
+ * (`handle_text_*`, `bar_text`, `bar_text_align|halign|valign`; the new key wins). `align` places both the text in the bar and a
+ * fixed text outside; unset, each keeps its own default (centered, `end`). On a `double:` card only `template`, `align` and `valign`
+ * (the text in the bar) count: the other options warn and are ignored.
+ * @returns the validated options under their internal names, plus the picks of the actions (`actions`, raw values with their keys)
+ */
+function normalizeValueText(raw, mode, isDouble) {
+  const block = valueTextBlock(raw.value_text, "value_text", VALUE_TEXT_OPTIONS);
+  warnLegacyValueTextKeys(raw);
+  const pick = (option, ...legacy) => firstSet([[`value_text.${option}`, block[option]], ...legacy.map((key) => [key, raw[key]])]);
+  const picks = {
+    position: pick("position", "handle_text_position"),
+    handleAlign: pick("align", "handle_text_align"),
+    barAlign: pick("align", "bar_text_align", "bar_text_halign"),
+    valign: pick("valign", "bar_text_valign"),
+    side: pick("side", "handle_text_side"),
+    gap: pick("gap", "handle_text_gap"),
+    template: pick("template", "bar_text"),
+  };
+  const actions = Object.fromEntries(Object.entries(HANDLE_TEXT_ACTION_KEYS).map(([kind, legacyKey]) => [kind, pick(`${kind}_action`, legacyKey)]));
+  if (isDouble) warnSingleBarOnly(picks, actions);
+  const asEnum = (picked, allowed, fallback) => pickEnum(isDouble ? undefined : picked.value, allowed, fallback, picked.key);
+  return {
+    position: asEnum(picks.position, HANDLE_TEXT_POSITIONS, DEFAULT_HANDLE_TEXT_POSITION),
+    handleAlign: asEnum(picks.handleAlign, TEXT_PLACEMENTS, DEFAULT_HANDLE_TEXT_ALIGN),
+    side: asEnum(picks.side, HANDLE_TEXT_SIDES, DEFAULT_HANDLE_TEXT_SIDE),
+    sideKey: picks.side.key,
+    gap: textGap(isDouble ? null : picks.gap.value, picks.gap.key),
+    barAlign: pickEnum(picks.barAlign.value, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, picks.barAlign.key),
+    barValign: pickEnum(picks.valign.value, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, picks.valign.key),
+    template: normalizeText(picks.template.value, picks.template.key, mode),
+    actions: isDouble ? null : actions,
+  };
+}
+
+/** Warn about every single-bar-only option that a `double:` card sets (`picks` by option name, `actions` by gesture). */
+function warnSingleBarOnly(picks, actions) {
+  const named = [
+    ...Object.entries(picks).map(([name, picked]) => [name, picked]),
+    ...Object.entries(actions).map(([kind, picked]) => [`${kind}_action`, picked]),
+  ];
+  for (const [option, picked] of named) {
+    if (!SINGLE_BAR_VALUE_TEXT.includes(option) || isBlank(picked.value)) continue;
+    const instead = option.endsWith("_action") ? "set the actions of a side on double.start / double.end" : `use double.value_text.${option}`;
+    warn(`${picked.key} does not work with double: ${instead} and was ignored`);
+  }
 }
 
 /**
@@ -434,28 +500,30 @@ function resolveHandleTextPosition(layout, clock) {
   if (position === DEFAULT_HANDLE_TEXT_POSITION) return position;
   const hasText = layout.handle_content === "text" || layout.handle_content === "position";
   if (hasText && clock.display !== "analog") return position;
-  warn(`handle_text_position "${position}" needs handle_content "text" or "position" and no analog clock and was ignored`);
+  warn(`value_text.position "${position}" needs handle_content "text" or "position" and no analog clock and was ignored`);
   return DEFAULT_HANDLE_TEXT_POSITION;
 }
 
 /**
- * `handle_text_tap_action`, `handle_text_double_tap_action` and `handle_text_hold_action`: the actions of the handle text outside the
- * bar. Gives `{ tap, double_tap, hold }` with the ones that are set (the action none counts as not set), or null when none is. Without
- * `handle_text_position` "outside" or "outside-fixed" (`position` is the resolved one) there is no text to act on: warns and gives null.
+ * The actions of the value text outside the bar (`value_text.tap_action`, `double_tap_action`, `hold_action`; `actions` are the picks of
+ * `normalizeValueText`). Gives `{ tap, double_tap, hold }` with the ones that are set (the action none counts as not set), or null when
+ * none is. Without `value_text.position` "outside" or "outside-fixed" (`position` is the resolved one) there is no text to act on:
+ * warns and gives null.
  */
-function normalizeHandleTextActions(raw, position) {
+function normalizeHandleTextActions(actions, position) {
+  if (!actions) return null;
   const found = {};
   const keys = [];
-  for (const [kind, key] of Object.entries(HANDLE_TEXT_ACTION_KEYS)) {
-    const action = normalizeAction(raw[key], key);
+  for (const [kind, picked] of Object.entries(actions)) {
+    const action = normalizeAction(picked.value, picked.key);
     if (!hasAction(action)) continue;
     found[kind] = action;
-    keys.push(key);
+    keys.push(picked.key);
   }
   if (!keys.length) return null;
   if (position !== DEFAULT_HANDLE_TEXT_POSITION) return found;
   const verbs = keys.length === 1 ? "only works" : "only work";
-  warn(`${keys.join(", ")} ${verbs} with handle_text_position "outside" or "outside-fixed" and ${keys.length === 1 ? "was" : "were"} ignored`);
+  warn(`${keys.join(", ")} ${verbs} with value_text.position "outside" or "outside-fixed" and ${keys.length === 1 ? "was" : "were"} ignored`);
   return null;
 }
 
@@ -889,8 +957,8 @@ function textReader(key, option) {
   return key === "font_weight" ? textFontWeight : textColor;
 }
 
-function normalizeTextArea(raw, area) {
-  const options = TEXT_OPTIONS[area];
+/** One area of `text:`; `options` are the ones of `area` (a legacy area reads the options of the area that replaced it). */
+function normalizeTextArea(raw, area, options = TEXT_OPTIONS[area]) {
   if (raw != null && !isPlainObject(raw)) throw new Error(`slabton-card: text.${area} must be a map`);
   const source = raw ?? {};
   const keys = Object.keys(options);
@@ -905,14 +973,29 @@ function normalizeTextArea(raw, area) {
   return out;
 }
 
-/** The `text:` block: font size and color per area (header, bar, info, button); null = not set. */
+/**
+ * The value text area with the areas of 1.4.x folded in (`handle_label`, `button`, `bar`: the area `value` wins, then the first of
+ * those that sets the option). Each legacy area that is present gets a console hint.
+ */
+function withLegacyTextAreas(value, source) {
+  const options = TEXT_OPTIONS[VALUE_TEXT_AREA];
+  const legacy = LEGACY_TEXT_AREAS.filter((area) => source[area] != null).map((area) => {
+    warn(`text.${area} is replaced by text.${VALUE_TEXT_AREA} (still read for now)`);
+    return normalizeTextArea(source[area], area, options);
+  });
+  if (!legacy.length) return value;
+  return Object.fromEntries(Object.keys(options).map((key) => [key, [value, ...legacy].map((area) => area[key]).find((entry) => entry != null) ?? null]));
+}
+
+/** The `text:` block: font size, color and the like per area (header, value, start, end, info, scale); null = not set. */
 function normalizeTextStyle(raw) {
   if (raw != null && !isPlainObject(raw)) throw new Error("slabton-card: text must be a map");
   const source = raw ?? {};
   for (const area of Object.keys(source)) {
-    if (!TEXT_AREAS.includes(area)) warn(`text.${area} is not a known area and was ignored`);
+    if (!TEXT_AREAS.includes(area) && !LEGACY_TEXT_AREAS.includes(area)) warn(`text.${area} is not a known area and was ignored`);
   }
-  return Object.fromEntries(TEXT_AREAS.map((area) => [area, normalizeTextArea(source[area], area)]));
+  const areas = Object.fromEntries(TEXT_AREAS.map((area) => [area, normalizeTextArea(source[area], area)]));
+  return { ...areas, [VALUE_TEXT_AREA]: withLegacyTextAreas(areas[VALUE_TEXT_AREA], source) };
 }
 
 /** Segments of the scale: the explicit count, else the clock's hours (12 or 24), else the default. */
@@ -1477,7 +1560,8 @@ export function normalizeConfig(rawConfig) {
   if (mode === MODE.STATE) warnUnreachableStates(states, domain);
   warnUnusedKeys(raw, mode);
   const barOwnAttribute = Boolean(barAttribute && resolvedBarEntity === entity);
-  const rawLayout = normalizeLayout(raw, mode);
+  const valueText = normalizeValueText(raw, mode, double != null);
+  const rawLayout = normalizeLayout(raw, mode, valueText);
   const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: rawLayout });
   const plainLayout = resolveHandleNone(rawLayout, { stickshift: stickshift != null });
   const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
@@ -1495,9 +1579,8 @@ export function normalizeConfig(rawConfig) {
   const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
   const handleTextPosition = double ? layout.handle_text_position : resolveHandleTextPosition(layout, clock);
   if (!double && handleTextPosition === DEFAULT_HANDLE_TEXT_POSITION && layout.handle_text_side !== DEFAULT_HANDLE_TEXT_SIDE) {
-    warn('handle_text_side only works with handle_text_position "outside" or "outside-fixed" and was ignored');
+    warn(`${valueText.sideKey} only works with value_text.position "outside" or "outside-fixed" and was ignored`);
   }
-  if (double && raw.handle_text_gap != null && raw.handle_text_gap !== "") warn("handle_text_gap does not work with double: use double.text_gap and was ignored");
   // `shape` and `control` are reserved (RESERVED_KEYS) and intentionally ignored.
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
@@ -1517,17 +1600,17 @@ export function normalizeConfig(rawConfig) {
     bar_own_attribute: barOwnAttribute,
     // Name of the settable attribute the bar shows and sets (light `brightness`, player `volume_level`), else null.
     settable_attribute: settable ? barAttribute : null,
-    bar_text: normalizeText(raw.bar_text, "bar_text", mode),
-    // `bar_text_halign` is an alias of `bar_text_align` (pairs with `bar_text_valign`); `bar_text_align` wins if both are set.
-    bar_text_align: pickEnum(raw.bar_text_align ?? raw.bar_text_halign, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, "bar_text_align"),
-    bar_text_valign: pickEnum(raw.bar_text_valign, TEXT_PLACEMENTS, DEFAULT_TEXT_PLACEMENT, "bar_text_valign"),
+    // The text in the bar (`value_text.template` / `align` / `valign`; `bar_text` and `bar_text_*` still work).
+    bar_text: valueText.template,
+    bar_text_align: valueText.barAlign,
+    bar_text_valign: valueText.barValign,
     counter,
     timer: mode === MODE.TIMER ? normalizeTimer(raw, domain) : { ...TIMER_DEFAULTS },
     clock,
     ...layout,
     handle_text_position: handleTextPosition,
-    // Own tap, double tap and hold action of the handle text outside the bar (null = none set, the text is a plain label).
-    handle_text_actions: normalizeHandleTextActions(raw, handleTextPosition),
+    // Own tap, double tap and hold action of the value text outside the bar (null = none set, the text is a plain label).
+    handle_text_actions: normalizeHandleTextActions(valueText.actions, handleTextPosition),
     scale,
     target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
     ...normalizeLook(raw),

@@ -17,7 +17,7 @@ bar:
   max: 100
   unit: "°C"
   decimals: 0
-bar_text: "{value}"
+value_text: { template: "{value}" }
 ```
 
 `bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin`, `segments` and `charging_entity`. The flat options (`min`, `max`, `unit`,
@@ -35,7 +35,7 @@ entity: climate.living_room
 bar:
   attribute: current_temperature
   unit: "°C"
-bar_text: "{value}"
+value_text: { template: "{value}" }
 ```
 
 - The attribute belongs to `bar.entity`; without `bar.entity` it belongs to `entity`. The attribute name uses
@@ -81,7 +81,7 @@ bar:
 - The fill runs from the origin to the value, to the right or to the left of the origin (mirrored with `direction: rtl`, upwards or downwards when vertical). The handle stays on the value. At the origin the fill is empty. Drag, arrow keys, tap and the scale work as without the option.
 - Without a readable value (`unavailable`, no number) the bar is empty, not filled up to the origin.
 - With `bar.segments` the segments between the origin and the value light up. With an odd count and `center` the middle segment is not symmetric: it lights for values below the middle, not above.
-- Text in the bar (`bar_text`) takes the color of the fill only when the middle of the bar lies between the origin and the value. With `bar_state_color` the whole bar has one color, so the origin is not visible there.
+- Text in the bar (`value_text.template`) takes the color of the fill only when the middle of the bar lies between the origin and the value. With `bar_state_color` the whole bar has one color, so the origin is not visible there.
 - Only the `value` mode and a separate `bar.entity` have an origin. In the other modes, and with `stickshift`, the option is ignored with a console warning; so is an unusable value (the default `min` applies). `min` and `center` are accepted in any case.
 - Visual editor: the field "Fill origin" in the section *Bar* takes `min`, `center` or a number.
 
@@ -151,7 +151,7 @@ bar:
 
 ## Placeholders
 
-`bar_text` and `timer.info` take text with placeholders in single curly braces. This is **not** a template
+`value_text.template` and `timer.info` take text with placeholders in single curly braces. This is **not** a template
 language: no Jinja, no expressions, no HTML. Text is always shown as plain text. A name the mode does
 not offer stays as written and logs a warning; an offered name without a value shows `–`.
 
@@ -171,7 +171,7 @@ Texts are limited to 200 characters.
 
 ## Unit next to the value
 
-A value with a unit (`%`, `°C`) shows the unit smaller and a little weaker than the number. This holds wherever such a value stands: the handle text, `bar_text` with `{value}`, and counters. Clock, timer and lock have no unit. A unit written as plain text in a `bar_text` template stays as written.
+A value with a unit (`%`, `°C`) shows the unit smaller and a little weaker than the number. This holds wherever such a value stands: the handle text, `value_text.template` with `{value}`, and counters. Clock, timer and lock have no unit. A unit written as plain text in a `value_text.template` template stays as written.
 
 ```yaml
 type: custom:slabton-card
@@ -179,7 +179,7 @@ entity: sensor.room_temperature
 mode: value
 bar:
   unit: "°C"
-bar_text: "{value}"
+value_text: { template: "{value}" }
 ```
 
 By default the unit is 2/3 of the text size with an opacity of 0.7. Set both in `styles:`:
@@ -214,20 +214,19 @@ card_frame: false
 ![custom text sizes and colors](assets/shots/text-appearance-light.png#only-light)
 ![custom text sizes and colors](assets/shots/text-appearance-dark.png#only-dark)
 
-The `text:` block sets font size and color of five areas. Without it nothing changes.
+The `text:` block sets font size, color and weight of its areas (`header`, `value`, `info`, `scale`, `start`, `end`). Without it nothing changes.
 
 ```yaml
 type: custom:slabton-card
 entity: timer.sauna
 name: Sauna
-bar_text: "{remaining_text} left"
+value_text: { template: "{remaining_text} left" }
 timer:
   info: "ends {target}"
 text:
   header: { font_size: 16, color: "#ff9800", icon_color: "#2196f3" }
-  bar:    { font_size: 12, color: var(--secondary-text-color) }
+  value:  { font_size: 12, color: var(--secondary-text-color) }
   info:   { font_size: 11, color: grey }
-  button: { font_size: 18, color: white }
 ```
 
 | Area | Option | Default | Applies to |
@@ -236,93 +235,122 @@ text:
 | `header` | `color` | text color | Header text only; the icon is not affected |
 | `header` | `font_weight` | 500 | Header text only (title) |
 | `header` | `icon_color` | text color | Header icon only |
-| `bar` | `font_size` | 13 px | `bar_text` |
-| `bar` | `color` | text color | `bar_text` |
+| `value` | `font_size` | 13 px in the bar, 14 px handle text | Value text: `value_text.template` (in the bar), handle text (`handle_content: text`, `position`), handle text beside the bar (`--slabton-handle-label-size`) |
+| `value` | `color` | text color | The same texts; the handle text also colors the whole handle content, including the handle icon |
 | `info` | `font_size` | 13 px | `timer.info` (timer extra text) |
 | `info` | `color` | text color | `timer.info` |
-| `button` | `font_size` | 14 px | Handle text (`handle_content: text`, `position`) |
-| `button` | `color` | text color | Whole handle content, including the handle icon |
 | `scale` | `font_size` | 10 px | Labels at the scale ticks (`scale.labels`) |
 | `scale` | `color` | text color | Labels at the scale ticks (`scale.labels`) |
-| `handle_label` | `font_size` | bar text size (`bar.font_size`) | Handle text beside the bar (`handle_text_position: outside`, `outside-fixed`); CSS `--slabton-handle-label-size` |
-| `handle_label` | `color` | card text color | Handle text beside the bar; CSS `--slabton-handle-label-color`, not the on-color of the handle |
-| `handle_label` | `font_weight` | 600 | Handle text beside the bar; CSS `--slabton-handle-label-weight` |
-| `handle_label` | `opacity` | 1 | Handle text beside the bar; CSS `--slabton-handle-label-opacity` |
-| `double_start`, `double_end` | `font_size` | handle text size beside the bar, bar text size inside | Value text of one side of [`double:`](#double-bar); CSS `--slabton-double-start-size`, `--slabton-double-end-size` |
-| `double_start`, `double_end` | `color` | `thresholds` `text_color`, else text color | Value text of that side; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Wins over `handle_label.color` and `bar.color` |
-| `double_start`, `double_end` | `font_weight` | 600 | Value text of that side; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
-| `double_start`, `double_end` | `opacity` | 1 | Value text of that side; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
+| `value` | `font_weight` | 600 | Value text beside the bar only (outside); CSS `--slabton-handle-label-weight` |
+| `value` | `opacity` | 1 | Value text beside the bar only (outside); CSS `--slabton-handle-label-opacity` |
+| `start`, `end` | `font_size` | as `value` | Value text of one side of [`double:`](#double-bar); CSS `--slabton-double-start-size`, `--slabton-double-end-size` |
+| `start`, `end` | `color` | `thresholds` `text_color`, else text color | Value text of that side; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Wins over `value.color` |
+| `start`, `end` | `font_weight` | 600 | Value text of that side; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
+| `start`, `end` | `opacity` | 1 | Value text of that side; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
 
 - `font_size`: number from 8 to 48 (px), or decimal text such as `"12"`. Other values are ignored with a console warning.
 - `color`: any CSS color accepted by `styles:`. Unsafe values are ignored with a console warning.
-- `font_weight` exists in `header`, `handle_label`, `double_start` and `double_end`: a number from 1 to 1000 (`700`), a keyword (`normal`, `bold`, `lighter`, `bolder`) or a CSS variable such as `var(--font-weight-l)`. Other values are ignored with a console warning.
-- `opacity` exists in `handle_label`, `double_start` and `double_end`: a number from 0 to 1 or a CSS variable such as `var(--opacity-xs)`. Other values are ignored with a console warning.
-- `double_start` and `double_end` only count on a card with `double:`; without it they are ignored. The same values can be set with `styles:` (`--slabton-double-end-size: 22px`), `text:` wins.
+- `font_weight` exists in `header`, `value`, `start` and `end`: a number from 1 to 1000 (`700`), a keyword (`normal`, `bold`, `lighter`, `bolder`) or a CSS variable such as `var(--font-weight-l)`. Other values are ignored with a console warning.
+- `opacity` exists in `value`, `start` and `end`: a number from 0 to 1 or a CSS variable such as `var(--opacity-xs)`. Other values are ignored with a console warning.
+- `value.font_weight` and `value.opacity` act on the value text beside the bar only, not on the text in the bar or in the handle.
+- `start` and `end` only count on a card with `double:`; without it they are ignored. The same values can be set with `styles:` (`--slabton-double-end-size: 22px`), `text:` wins.
 - `icon_color` exists only in `header`. Other unknown keys are ignored with a warning.
+- 1.4.x areas `bar`, `button` and `handle_label` still work: they feed `value`. Where several are set, the order is `value`, `handle_label`, `button`, `bar`; only one value per option is kept, so a lower area can lose its value (a console hint names it).
 - Priority: `text:` beats `styles:`, `styles:` beats the default. Invalid values do not stop the card; the other values still apply.
-- `button.font_size` sets only the handle text; the handle icon follows `handle_size`. `button.color` also colors the icon.
+- `value.font_size` also sets the handle text, but not the handle icon: it follows `handle_size`. `value.color` also colors the icon.
 - Large sizes are cut off: bar text, timer info and handle text have `overflow: hidden`. Check the result on the dashboard.
+
+## Value text
+
+The value text is one model for a single bar and for each side of `double:`. It sets where the text stands, how it is placed and what it shows. The block is `value_text:`:
+
+```yaml
+type: custom:slabton-card
+entity: sensor.room_temperature
+mode: value
+value_text:
+  template: "{value}"
+  position: outside
+  side: end
+  gap: 6
+```
+
+| Option | Values | Default | Description |
+| --- | --- | --- | --- |
+| `template` | text with placeholders | value | Text of the value; 1.4.x `bar_text` is an alias |
+| `position` | `inside`, `outside`, `outside-fixed` | `inside` | Inside the handle, beside the bar following the handle, or beside the bar at a fixed place |
+| `align` | `start`, `center`, `end` | `center` (bar text), `end` (fixed text beside the bar) | Place along the bar, screen sides |
+| `valign` | `start`, `center`, `end` | `center` | Place across the bar, screen sides (horizontal bar) |
+| `side` | `auto`, `start`, `end` | `auto` | Side of the bar for a text outside (single bar) |
+| `gap` | 0 to 40 px | 3 | Air between the bar and a text outside |
+| `tap_action`, `double_tap_action`, `hold_action` | action | none | Actions of the text outside the bar |
+
+- Single bar: the block is `value_text:`. The 1.4.x keys are still read, with a console hint: `bar_text` → `template`; `bar_text_align` and `bar_text_halign` → `align`; `bar_text_valign` → `valign`; `handle_text_position` → `position`; `handle_text_align` → `align`; `handle_text_side` → `side`; `handle_text_gap` → `gap`; `handle_text_tap_action`, `handle_text_double_tap_action` and `handle_text_hold_action` → `tap_action`, `double_tap_action` and `hold_action`. A key that is set in both forms: the `value_text` key wins.
+- `double:`: the block `double.value_text:` sets `position`, `side`, `gap`, `baseline`, `align` and `valign` for both sides. Each side has `double.start.value_text:` and `double.end.value_text:` with `align`, `gap` and `template`. See [Text of the sides](#text-of-the-sides).
+- The `text:` block styles the value text: `text.value` (single bar), `text.start` and `text.end` (`double:`).
+- `value_text.align` in the `outside-fixed` position is the place of the text beside the bar, in the bar it is the place of the bar text.
+- Visual editor: section "Value text" with fields for template, position, align, valign, side and gap; the actions stay in YAML.
 
 ## Text placement
 
-`bar_text` and the handle text can stand at a place of their own.
+The value text can stand at a place of its own (`value_text:`, see [Value text](#value-text)).
 
 ```yaml
 type: custom:slabton-card
 entity: input_number.speaker_balance
 mode: value
-bar_text: "{value}"
-bar_text_align: end
-bar_text_valign: start
 handle_content: text
-handle_text_position: outside-fixed
-handle_text_align: start
+value_text:
+  template: "{value}"
+  position: outside-fixed
+  align: start
 ```
 
-**Bar text** (`bar_text_align`, `bar_text_valign`; values `start`, `center`, `end`; default `center` for both):
+**Bar text** (`value_text.align`, `value_text.valign`; values `start`, `center`, `end`; default `center` for both):
 
-- `bar_text_align` is the screen side: `start` left, `end` right. `bar_text_valign` is the screen side too: `start` top, `end` bottom. Both work in horizontal and vertical bars and are never mirrored by `direction: rtl`.
-- `bar_text_halign` is an alias of `bar_text_align` (for the pair with `bar_text_valign`). If both are set, `bar_text_align` wins. Not in the visual editor.
+- `value_text.align` is the screen side: `start` left, `end` right. `value_text.valign` is the screen side too: `start` top, `end` bottom. Both work in horizontal and vertical bars and are never mirrored by `direction: rtl`.
+- `bar_text_align` and `bar_text_halign` (1.4.x) are aliases of `value_text.align`; `bar_text_valign` of `value_text.valign`. If both forms are set, the `value_text` key wins. Not in the visual editor.
 - The text is placed at its end, so the handle may cover it where the value is near that end. The text color follows the place: text at the low end turns to the fill earlier, at the high end later. An explicit `text.bar.color` still wins.
 - The timer info (`.info`) shares the edge of the bar with bar text: it has priority and the bar text does not step aside (as before).
 - **Centered text steps aside from the handle:** with `center` (the default) the text does not stand under the handle. It moves to the longer free part of the bar, on the side away from the handle. The side switches at the middle: a handle in one half puts the text in the other half; exactly centred, the text goes right or bottom. A text longer than the free part is cut with an ellipsis. Vertical bars work the same, top and bottom. A card without a visible handle (`handle_shape: none` with `handle_content: none`) does not move the text.
 
-**Handle text** (`handle_text_position`, `handle_text_align`, `handle_text_side`):
+**Handle text** (`value_text.position`, `value_text.align` for `outside-fixed`, `value_text.side`):
 
-| Value of `handle_text_position` | Where the handle text stands |
+| Value of `value_text.position` | Where the handle text stands |
 | --- | --- |
 | `inside` (default) | In the handle, as before |
 | `outside` | Beside the bar, on the top (horizontal) or right side (vertical), follows the handle. Vertical: about 6 characters of room, a longer text is cut with an ellipsis |
-| `outside-fixed` | Beside the bar, on the same side, at a fixed place along the bar; it does not move with the handle. Place set by `handle_text_align` (`start`, `center`, `end`, default `end`; screen sides like `bar_text_align`) |
+| `outside-fixed` | Beside the bar, on the same side, at a fixed place along the bar; it does not move with the handle. Place set by `value_text.align` (`start`, `center`, `end`, default `end`; screen sides like `bar_text_align`) |
 
 - `outside` and `outside-fixed` need `handle_content: text` or `position` and no analog clock (the dial replaces the text). Otherwise the option is ignored with a console warning and the text stays inside.
 - The side is switched to the other one when scale ticks, scale labels or the target marker use the first side. If both sides are taken, the labels overlap; this is not solved yet.
-- `handle_text_side` (`auto`, `start`, `end`; default `auto`) picks the side yourself: `start` is above (horizontal) or left (vertical), `end` below or right. It wins over the automatic switch, even when scale ticks, labels or the target marker stand on that side. `auto` keeps the behavior above. Only with `outside` and `outside-fixed`; with `inside` it is ignored with a console warning. Not for `double` (there `double.text_side` applies).
-- `handle_text_gap` (px, 0 to 40, default 3): the air between the bar and a handle text outside it (`outside` and `outside-fixed`). Also `styles: --slabton-handle-text-gap: 8px` (`styles:` wins). The card height follows the value. Not for `double:`, there `double.text_gap` applies (a `handle_text_gap` there is ignored with a warning).
+- `value_text.side` (`auto`, `start`, `end`; default `auto`) picks the side yourself: `start` is above (horizontal) or left (vertical), `end` below or right. It wins over the automatic switch, even when scale ticks, labels or the target marker stand on that side. `auto` keeps the behavior above. Only with `outside` and `outside-fixed`; with `inside` it is ignored with a console warning. Not for `double` (there `double.value_text.side` applies).
+- `value_text.gap` (px, 0 to 40, default 3): the air between the bar and a handle text outside it (`outside` and `outside-fixed`). Also `styles: --slabton-handle-text-gap: 8px` (`styles:` wins). The card height follows the value. Not for `double:`, there `double.value_text.gap` applies (a `value_text.gap` on a single bar is ignored there with a warning).
 - The handle icon is empty when the text stands outside; the handle is then only the control.
-- Font size and color: `text.handle_label` (see the table above), else the bar text size and the card text color.
+- Font size and color: `text.value` (see the table above), else the bar text size and the card text color.
 - Invalid values of the options are a configuration error, like other choice options.
-- Visual editor: the fields appear with `bar_text` (bar text placement) and with a handle text (`handle_text_position`; `handle_text_align` only for `outside-fixed`; `handle_text_side` for both outside values).
+- Visual editor: the fields appear with `value_text.template` (bar text placement) and with a handle text (`value_text.position`; `value_text.align` only for `outside-fixed`; `value_text.side` for both outside values).
 
 ### Actions on the handle text
 
-The handle text outside the bar can run actions of its own. The keys take the same action syntax as `tap_action`:
+The value text outside the bar can run actions of its own. The keys take the same action syntax as `tap_action`:
 
 ```yaml
 type: custom:slabton-card
 entity: sensor.battery_soc
 preset: soc
 handle_content: text
-handle_text_position: outside
-handle_text_tap_action:
-  action: more-info
-handle_text_hold_action:
-  action: navigate
-  navigation_path: /lovelace/klima
+value_text:
+  position: outside
+  tap_action:
+    action: more-info
+  hold_action:
+    action: navigate
+    navigation_path: /lovelace/klima
 ```
 
-- Keys: `handle_text_tap_action`, `handle_text_double_tap_action`, `handle_text_hold_action`. Unset means no action; there is no mode default as with `tap_action`. The action `none` counts as unset.
-- Only with `handle_text_position: outside` or `outside-fixed`. With `inside` (also when the position fell back to `inside`) the keys are ignored with a console warning, and no touch area is made.
+- Keys: `value_text.tap_action`, `value_text.double_tap_action`, `value_text.hold_action` (1.4.x: `handle_text_tap_action` and co., still read). Unset means no action; there is no mode default as with `tap_action`. The action `none` counts as unset.
+- Only with `value_text.position: outside` or `outside-fixed`. With `inside` (also when the position fell back to `inside`) the keys are ignored with a console warning, and no touch area is made.
 - Touch area: an invisible element on the text's place, side and alignment, at least 44 x 44 px, without layout shift. It exists only when at least one of the actions is set. Empty text hides it, so there is no target without visible text.
 - Priority: the handle and the bar win where they overlap. With `handle_shape: none` a tap on the text runs only the text action, not the bar action.
 - With a double tap action set, a tap waits 300 ms, as on the handle.
@@ -478,7 +506,7 @@ bar:
   min: 0
   max: 12000
   unit: "W"
-bar_text: "{value}"
+value_text: { template: "{value}" }
 thresholds:
   - { from: 0, color: green }
   - { from: 2000, color: yellow }
@@ -491,9 +519,9 @@ thresholds:
 - A value below the lowest `from`, or no readable value, gives no threshold color: the bar keeps its normal color or the state color.
 - A readable value wins over the state color of `states`. The handle takes the color in `mode: value` only; other modes keep the state color on the handle.
 - `color`: any CSS color that `styles:` accepts. An entry with an unsafe `color` is dropped as a whole, with a console warning.
-- `text_color` (optional): the text color for the same range. It colors the text outside the bar (`handle_text_position: outside`) and `bar_text` by the value of the bar. An entry needs `color`, `text_color` or both. A field an entry leaves out is carried forward from the entry below (per field). Unsafe values are ignored with a console warning.
+- `text_color` (optional): the text color for the same range. It colors the text outside the bar (`value_text.position: outside`) and `value_text.template` by the value of the bar. An entry needs `color`, `text_color` or both. A field an entry leaves out is carried forward from the entry below (per field). Unsafe values are ignored with a console warning.
 - Without `text_color` nothing changes. The explicit variables `--slabton-handle-label-color` and `--slabton-bar-text-color` win over `text_color`.
-- `text_color` replaces the automatic contrast color of `bar_text`: pick a color that reads on the bar color, at every step.
+- `text_color` replaces the automatic contrast color of `value_text.template`: pick a color that reads on the bar color, at every step.
 - Not affected: the handle text inside the bar, also on a handle without shape (`handle_shape: none`).
 - Limit: 20 entries, the rest is ignored with a warning. There is no gradient: the color changes at the step.
 - Fill, handle and segments (`on_color`) take the color.
@@ -526,7 +554,8 @@ thresholds:
 type: custom:slabton-card
 entity: sensor.session_cost
 mode: value
-bar_text: "- 0 -"
+value_text:
+  template: "- 0 -"
 double:
   zero: 40
   start:
@@ -547,7 +576,7 @@ double:
 ```
 
 - `zero`: the zero point in percent of the bar, 1 to 99, default 50. The `start` side grows from there to the start of the bar (left, or bottom when vertical), the `end` side to the end. With `zero: 30` the start side has 30 % of the bar, the end side 70 %. `direction: rtl` mirrors the bar.
-- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `text`, `text_align`, `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning. The card needs no `entity` of its own with `double:`; without one it is a value card, the tap does not open a more-info and the header has no icon (`name` still works). An ignored `double` block without an `entity` is an error again.
+- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `value_text` (`align`, `gap`, `template`), `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning. The card needs no `entity` of its own with `double:`; without one it is a value card, the tap does not open a more-info and the header has no icon (`name` still works). An ignored `double` block without an `entity` is an error again.
 - `thresholds` per side work like [Threshold colors](#threshold-colors) (`from`, `color`, `text_color`). The `thresholds` of the card are ignored with `double`.
 - An unreadable value gives an empty bar and the text "–".
 - Corners: the outer, free ends of the bars are straight by default; with `bar_fill_rounded: true` they take the corners of the bar. The ends at the zero point are always straight. A thin mark shows the zero point.
@@ -555,17 +584,17 @@ double:
 
 ### Text of the sides
 
-- `text_position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side.
-- `text_side`: `start` (default) or `end`. Horizontal: above (`start`) or below (`end`) the bar. Vertical: left (`start`) or right (`end`).
-- `text_gap` (px, 0 to 40, default 3): the distance between the bar and a text beside it. Also `styles: --slabton-double-text-gap: 8px` (`styles:` wins over `text_gap`). The card height follows it.
-- `start.text_gap` and `end.text_gap` (px, 0 to 40) set the distance per side, inside `double.start` and `double.end`. A side without its own value takes the `text_gap` of the block. `styles: --slabton-double-start-text-gap: 20px` (or `end`) wins over both. The card height and the room for the texts follow the larger of the two gaps, so the layout does not jump when only one side differs.
-- `text_baseline` (`baseline` default, `center`): horizontal bar, text outside. `baseline` puts the baselines of both texts on one line, `center` centers them on one line. It matters when the two sides have different sizes. The baseline is an estimate for the usual fonts and can be off by a pixel for others. Not for `inside` and not for a vertical bar.
-- `text` of a side: template with `{name}` and `{value}` (value with unit). Default: the value with unit.
-- `text_align` and `text_valign` (`auto`, `start`, `center`, `end`; default `auto`) place the text like `bar_text_align` and `bar_text_valign`, screen sides: `text_align` left / right, `text_valign` top / bottom. Along the bar they set the place within the half of the side, across the bar (`inside` only) the distance from the edge. `auto`: `inside` stands at the outer end of its half, `outside` in the middle of its half, across always centered. A side can have its own `text_align` (`double.start.text_align`, `double.end.text_align`), it replaces the one of the block for that side.
-- Size, color, weight and opacity of each side: `text.double_start` and `text.double_end` (see [Text appearance](#text-appearance)). Without them both texts take the handle text size beside the bar, or the bar text size inside. The former option `text_scale` is gone and is ignored with a console warning. A `text:` map inside a side is not a style (`double.end.text` is the text template): it is ignored with a warning that points to `text.double_end`.
-- `bar_text` of the card sits at the zero point, not in the middle of the bar.
-- Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `text_position: outside` there.
-- Tap, double tap and hold on the value text beside the bar (`text_position: outside`) run the actions of that side (`tap_action`, `double_tap_action`, `hold_action`), the same as on the side in the bar. The touch area is the text plus a margin around it, 44 px high and up to 44 px wide (narrower on a very short half: the reach to each side is at most a quarter of the half), and stays on the side's half of the bar; empty text has none. The bar and the handle win where they overlap. Keyboard focus stays on the bar, the text is no extra tab stop.
+- `value_text.position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side.
+- `value_text.side`: `start` (default) or `end`. Horizontal: above (`start`) or below (`end`) the bar. Vertical: left (`start`) or right (`end`).
+- `value_text.gap` (px, 0 to 40, default 3): the distance between the bar and a text beside it. Also `styles: --slabton-double-text-gap: 8px` (`styles:` wins over `value_text.gap`). The card height follows it.
+- `double.start.value_text.gap` and `double.end.value_text.gap` (px, 0 to 40) set the distance per side. A side without its own value takes the block's `value_text.gap`. `styles: --slabton-double-start-text-gap: 20px` (or `end`) wins over both. The card height and the room for the texts follow the larger of the two gaps, so the layout does not jump when only one side differs.
+- `value_text.baseline` (`baseline` default, `center`): horizontal bar, text outside. `baseline` puts the baselines of both texts on one line, `center` centers them on one line. It matters when the two sides have different sizes. The baseline is an estimate for the usual fonts and can be off by a pixel for others. Not for `inside` and not for a vertical bar.
+- `double.start.value_text.template` (and `end`): template with `{name}` and `{value}` (value with unit). Default: the value with unit.
+- `value_text.align` and `value_text.valign` (`auto`, `start`, `center`, `end`; default `auto`) place the text like the single bar's `align` and `valign`, screen sides: `align` left / right, `valign` top / bottom. Along the bar they set the place within the half of the side, across the bar (`inside` only) the distance from the edge. `auto`: `inside` stands at the outer end of its half, `outside` in the middle of its half, across always centered. A side can have its own `align` (`double.start.value_text.align`, `double.end.value_text.align`), it replaces the one of the block for that side.
+- Size, color, weight and opacity of each side: `text.start` and `text.end` (see [Text appearance](#text-appearance)). Without them both texts take the handle text size beside the bar, or the bar text size inside. The former option `text_scale` is gone and is ignored with a console warning. A `text:` map inside a side is not a text template any more: use `value_text.template`; the `text:` key there is ignored with a warning.
+- `value_text.template` of the card sits at the zero point, not in the middle of the bar.
+- Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `value_text.position: outside` there.
+- Tap, double tap and hold on the value text beside the bar (`value_text.position: outside`) run the actions of that side (`tap_action`, `double_tap_action`, `hold_action`), the same as on the side in the bar. The touch area is the text plus a margin around it, 44 px high and up to 44 px wide (narrower on a very short half: the reach to each side is at most a quarter of the half), and stays on the side's half of the bar; empty text has none. The bar and the handle win where they overlap. Keyboard focus stays on the bar, the text is no extra tab stop.
 - `bar_track_from_fill: true` works: each half of the track takes the color of its side.
 
 Not supported with `double` (ignored with a warning): scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. The handle is forced to no shape. A card with `double:` has no handle, so `handle_size` takes no room.
@@ -621,7 +650,7 @@ styles:
 
 - It replaces `--slabton-button-size` in the handle text and drops the 45 % cap of the handle width. The fit by length still applies.
 - A bare number counts as px.
-- Not for the handle icon, for text outside the bar (`handle_text_position: outside`, `--slabton-handle-label-size`) or for stickshift points.
+- Not for the handle icon, for text outside the bar (`value_text.position: outside`, `--slabton-handle-label-size`) or for stickshift points.
 - Only `styles:` gives the anchoring of [Handle without shape](#handle-without-shape); a card-mod variable only lifts the cap.
 
 Scale: `--slabton-scale-size` and `--slabton-scale-color` are set by `scale.size` and `scale.color`; `styles:` can override them.
@@ -635,7 +664,7 @@ Bar and handle follow Material 3 in every mode; set colors win over these defaul
 
 - **Track:** a tonal surface (text color at 12 % over the card color). `bar_color` replaces it.
 - **Fill:** the state color (primary color without one) at full strength. `fill_color` replaces the color; the
-  variable `--slabton-fill-opacity` (default `1`) sets the strength, `0.85` is the former look and keeps `bar_text` readable on a dark fill.
+  variable `--slabton-fill-opacity` (default `1`) sets the strength, `0.85` is the former look and keeps `value_text.template` readable on a dark fill.
 - **Handle:** filled with the state color (primary color without one); icon and text turn white or a dark tint of the fill's hue by its
   lightness (the switch is at about Material 3's tone 60). `button_color` overrides that pick; `text_color` does not reach the filled handle unless `handle_color` is set (then it colors the handle's text and the clock dial, not the icon).
   Next to a fill of the same color a 2 px ring in the card color (not with a stickshift) and the level 1 shadow keep the handle apart.
@@ -646,13 +675,13 @@ Bar and handle follow Material 3 in every mode; set colors win over these defaul
   The keyboard focus keeps its outline. With `prefers-reduced-motion` the overlays do not animate.
 - **Handle text:** a long value or time shrinks with its length to fit the handle (down to 8 px, estimated at 0.7 em per
   character), then it is cut with an ellipsis. `text.button.font_size` stays the upper limit.
-- **Bar text and timer info:** where `bar_text` or the timer `info` lie on the fill, they take the fill's on-color (white or a dark tint,
+- **Bar text and timer info:** where `value_text.template` or the timer `info` lie on the fill, they take the fill's on-color (white or a dark tint,
   chosen like the handle's); on the track they keep the theme's text color. With `bar_state_color` the whole bar counts as fill.
-  `text_color`, `bar_text_color` and `info_color` override this. A vertical `info` stands outside the bar and is not changed.
+  `text_color`, `bar-text-color` and `info_color` override this. A vertical `info` stands outside the bar and is not changed.
 - **Switches:** they take the shape of `handle_shape` (`round`, `oval`, `square`). An oval switch is never longer than the handle.
 
 Browsers without relative colors (before Chrome 119, Safari 16.4, Firefox 128) always use the theme's text color on
-primary for the handle icon, which can be hard to read on a light fill, so set `button_color` there; `bar_text` and `info` keep
+primary for the handle icon, which can be hard to read on a light fill, so set `button_color` there; `value_text.template` and `info` keep
 the theme's text color. Without `color-mix` (before Chrome 111, Safari 16.2, Firefox 113) the track keeps the theme's secondary background.
 
 ## Stickshift

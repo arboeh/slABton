@@ -249,10 +249,18 @@ export const GRID_MAX_COLUMNS = 12;
 /** Overshoot of the content over the masonry size that still counts as fitting (rounding, theme differences), in px. */
 export const GRID_FIT_TOLERANCE_PX = 2;
 
+const cssList = (...names) => Object.freeze(names);
+/** Font options of the value text of one side of `double:` (in or beside the bar). */
+const doubleSideText = (key) => Object.freeze({
+  font_size: Object.freeze({ css: `--slabton-double-${key}-size`, unit: "px" }),
+  color: Object.freeze({ css: `--slabton-double-${key}-color` }),
+  font_weight: Object.freeze({ css: `--slabton-double-${key}-weight` }),
+  opacity: Object.freeze({ css: `--slabton-double-${key}-opacity` }),
+});
 /**
- * The `text:` block: every area with its options and the CSS variable each one
- * sets. Options with a `unit` are sizes; their values are limited to
- * MIN/MAX_FONT_SIZE. Single source for config, styles and editor.
+ * The `text:` block: every area with its options and the CSS variable(s) each one
+ * sets (`css`: one name, or a list when one option styles several elements). Options with a `unit` are sizes; their
+ * values are limited to MIN/MAX_FONT_SIZE. Single source for config, styles and editor.
  */
 export const TEXT_OPTIONS = Object.freeze({
   header: Object.freeze({
@@ -261,44 +269,60 @@ export const TEXT_OPTIONS = Object.freeze({
     font_weight: Object.freeze({ css: "--slabton-header-weight" }),
     icon_color: Object.freeze({ css: "--slabton-header-icon-color" }),
   }),
-  bar: Object.freeze({
-    font_size: Object.freeze({ css: "--slabton-bar-text-size", unit: "px" }),
-    color: Object.freeze({ css: "--slabton-bar-text-color" }),
+  // The value text wherever it stands: in the bar, in the handle, beside the bar. Unset: the card text color.
+  value: Object.freeze({
+    font_size: Object.freeze({ css: cssList("--slabton-bar-text-size", "--slabton-button-size", "--slabton-handle-label-size"), unit: "px" }),
+    color: Object.freeze({ css: cssList("--slabton-bar-text-color", "--slabton-button-color", "--slabton-handle-label-color") }),
+    font_weight: Object.freeze({ css: "--slabton-handle-label-weight" }),
+    opacity: Object.freeze({ css: "--slabton-handle-label-opacity" }),
   }),
+  // Value text of the sides of `double:`; unset: the value text.
+  start: doubleSideText("start"),
+  end: doubleSideText("end"),
   info: Object.freeze({
     font_size: Object.freeze({ css: "--slabton-info-size", unit: "px" }),
     color: Object.freeze({ css: "--slabton-info-color" }),
-  }),
-  button: Object.freeze({
-    font_size: Object.freeze({ css: "--slabton-button-size", unit: "px" }),
-    color: Object.freeze({ css: "--slabton-button-color" }),
   }),
   scale: Object.freeze({
     font_size: Object.freeze({ css: "--slabton-scale-label-size", unit: "px" }),
     color: Object.freeze({ css: "--slabton-scale-label-color" }),
   }),
-  // Handle text outside the bar (`handle_text_position: outside | outside-fixed`); unset: the bar text size, the card text color.
-  handle_label: Object.freeze({
-    font_size: Object.freeze({ css: "--slabton-handle-label-size", unit: "px" }),
-    color: Object.freeze({ css: "--slabton-handle-label-color" }),
-    font_weight: Object.freeze({ css: "--slabton-handle-label-weight" }),
-    opacity: Object.freeze({ css: "--slabton-handle-label-opacity" }),
-  }),
-  // Value text of one side of `double:` (in or beside the bar); unset: the bar text (inside) or the handle text outside (beside).
-  double_start: Object.freeze({
-    font_size: Object.freeze({ css: "--slabton-double-start-size", unit: "px" }),
-    color: Object.freeze({ css: "--slabton-double-start-color" }),
-    font_weight: Object.freeze({ css: "--slabton-double-start-weight" }),
-    opacity: Object.freeze({ css: "--slabton-double-start-opacity" }),
-  }),
-  double_end: Object.freeze({
-    font_size: Object.freeze({ css: "--slabton-double-end-size", unit: "px" }),
-    color: Object.freeze({ css: "--slabton-double-end-color" }),
-    font_weight: Object.freeze({ css: "--slabton-double-end-weight" }),
-    opacity: Object.freeze({ css: "--slabton-double-end-opacity" }),
-  }),
 });
 export const TEXT_AREAS = Object.freeze(Object.keys(TEXT_OPTIONS));
+/** Areas of the two sides of `double:` (they only count on a double card). */
+export const DOUBLE_TEXT_AREAS = Object.freeze(["start", "end"]);
+/**
+ * Areas of 1.4.x that `value` replaced: still read (the first one that sets an option wins after `value` itself),
+ * with a console hint. The areas `double_start` / `double_end` of 1.5.0 are gone (they are `start` / `end` now).
+ */
+export const LEGACY_TEXT_AREAS = Object.freeze(["handle_label", "button", "bar"]);
+export const VALUE_TEXT_AREA = "value";
+
+/**
+ * The `value_text:` block of a single bar: where the value text stands and how it is placed. `position`: in the handle (`inside`),
+ * beside the bar next to the handle (`outside`) or beside it at a fixed place (`outside-fixed`); `align` / `valign`: place along / across
+ * the bar (screen sides); `side`: side of the bar for a text outside; `gap`: air to the bar in px; `template`: the text in the bar with
+ * placeholders; `*_action`: actions of the text outside the bar.
+ */
+export const VALUE_TEXT_OPTIONS = Object.freeze([
+  "position", "align", "valign", "side", "gap", "template", "tap_action", "double_tap_action", "hold_action",
+]);
+/** `double.value_text:` (the block of both sides) and `double.<side>.value_text:` (own place and text of one side). */
+export const DOUBLE_VALUE_TEXT_OPTIONS = Object.freeze(["position", "align", "valign", "side", "gap", "baseline"]);
+export const DOUBLE_SIDE_VALUE_TEXT_OPTIONS = Object.freeze(["align", "gap", "template"]);
+/** Keys of 1.4.x (flat) that `value_text` replaced: the old key and the `value_text` option it stands for (still read, with a console hint). */
+export const LEGACY_VALUE_TEXT_KEYS = Object.freeze({
+  handle_text_position: "position",
+  handle_text_align: "align",
+  handle_text_side: "side",
+  handle_text_gap: "gap",
+  handle_text_tap_action: "tap_action",
+  handle_text_double_tap_action: "double_tap_action",
+  handle_text_hold_action: "hold_action",
+  bar_text_align: "align",
+  bar_text_halign: "align",
+  bar_text_valign: "valign",
+});
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 48;
 
@@ -416,32 +440,32 @@ export const MAX_TARGET_SIZE = 60;
 /**
  * `double:` block (value mode): two entities as two bars on one bar, `start` (left, vertical: bottom) and `end` (right, vertical: top),
  * that meet at a movable zero point (`zero`, percent of the bar from its start side). Display only; each side has its own range,
- * thresholds and actions. `text_position` puts the value text of a side in the bar or outside beside it, `text_side` picks the side of
- * the bar for the outside text (`start` = above a horizontal bar, left of a vertical one).
+ * thresholds and actions. `value_text.position` puts the value text of a side in the bar or outside beside it, `value_text.side` picks
+ * the side of the bar for the outside text (`start` = above a horizontal bar, left of a vertical one).
  */
-export const DOUBLE_OPTIONS = Object.freeze(["zero", "text_position", "text_side", "text_align", "text_valign", "text_gap", "text_baseline", "start", "end"]);
+export const DOUBLE_OPTIONS = Object.freeze(["zero", "value_text", "start", "end"]);
 export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
 export const DOUBLE_SIDE_OPTIONS = Object.freeze([
-  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "text", "text_align", "text_gap",
+  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "value_text",
   "tap_action", "double_tap_action", "hold_action",
 ]);
 export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);
 export const DOUBLE_TEXT_SIDES = Object.freeze(["start", "end"]);
 /**
- * Place of the text of a side within its half of the bar (`text_align` left / center / right, `text_valign` top / center / bottom, screen
- * sides like `bar_text_align`). `auto` (default): along the bar the text of an inside text stands at the outer end of its half, an outside
+ * Place of the text of a side within its half of the bar (`value_text.align` left / center / right, `value_text.valign` top / center / bottom,
+ * screen sides). `auto` (default): along the bar the text of an inside text stands at the outer end of its half, an outside
  * text is centered; across the bar it is centered. Across the bar the place only counts for a text inside.
  */
 export const DOUBLE_TEXT_ALIGNS = Object.freeze(["auto", "start", "center", "end"]);
 export const DEFAULT_DOUBLE_TEXT_ALIGN = "auto";
 /**
  * Outside a horizontal bar the two texts stand on a common line: `baseline` (default) puts their baselines on one line, `center` centers
- * them on it. `text_gap` is the air between bar and text in px. The baseline of a text with `line-height: 1` lies about 0.84 em below its
+ * them on it. `value_text.gap` is the air between bar and text in px. The baseline of a text with `line-height: 1` lies about 0.84 em below its
  * top (an estimate, the fonts differ a little).
  */
 export const DOUBLE_TEXT_BASELINES = Object.freeze(["baseline", "center"]);
 export const DEFAULT_DOUBLE_TEXT_BASELINE = "baseline";
-/** Largest air between a bar and its text outside (`handle_text_gap`, `double.text_gap` and the one of a side), in px. */
+/** Largest air between a bar and its text outside (`value_text.gap` of a single bar, of `double:` and of a side), in px. */
 export const MAX_TEXT_GAP_PX = 40;
 export const TEXT_BASELINE_EM = 0.84;
 export const DEFAULT_DOUBLE_ZERO = 50;
