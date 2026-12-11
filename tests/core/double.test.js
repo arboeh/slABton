@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
-import { doubleGeometry, measureSide } from "../../src/core/double.js";
+import { doubleGeometry, doubleLabelSides, measureSide } from "../../src/core/double.js";
 import { makeState } from "../helpers/mock-hass.js";
 
 const side = (entity, extra = {}) => ({ entity, ...extra });
@@ -314,6 +314,114 @@ describe("double: text placement options", () => {
   it("rejects an unknown baseline mode and side align", () => {
     expect(() => doubleOf(both({ block: vt({ baseline: "top" }) }))).toThrow(/double\.value_text\.baseline/);
     expect(() => doubleOf(both({ start: { value_text: { align: "middle" } } }))).toThrow(/double\.start\.value_text\.align/);
+  });
+});
+
+describe("double: label_text (a second text of a side beside the bar)", () => {
+  const lt = (options) => ({ label_text: options });
+
+  it("is off by default: no label, no label options, the value text stays beside the bar", () => {
+    const double = doubleOf(both());
+    expect(double.start).not.toHaveProperty("label");
+    expect(double.end).not.toHaveProperty("label");
+    expect(double).not.toHaveProperty("label_gap");
+    expect(double.text_position).toBe("outside");
+    expect(doubleLabelSides(double)).toEqual([]);
+  });
+
+  it("gives only the side with label_text a label, with the name as default text, and puts the value text into the bar", () => {
+    const double = doubleOf(both({ start: lt({}) }));
+    expect(double.start.label).toEqual({ text: "{name}", side: "start", align: null, gap: null });
+    expect(double.end).not.toHaveProperty("label");
+    expect(double.text_position).toBe("inside");
+  });
+
+  it("gives both sides a label with double.label_text and reads its block options", () => {
+    const double = doubleOf(both({ block: lt({ side: "end", align: "start", gap: 7 }) }));
+    expect(double.start.label).toMatchObject({ text: "{name}", side: "end" });
+    expect(double.end.label).toMatchObject({ text: "{name}", side: "end" });
+    expect([double.label_align, double.label_gap]).toEqual(["start", 7]);
+  });
+
+  it("takes auto and the default gap for the block options it does not get", () => {
+    const double = doubleOf(both({ block: lt({}) }));
+    expect([double.label_align, double.label_gap]).toEqual(["auto", 3]);
+  });
+
+  it("reads template, side, align and gap of a side, which win over the block", () => {
+    const double = doubleOf(both({
+      block: lt({ side: "start", gap: 5 }),
+      start: lt({ template: "{name}: {value}", side: "end", align: "end", gap: 12 }),
+    }));
+    expect(double.start.label).toEqual({ text: "{name}: {value}", side: "end", align: "end", gap: 12 });
+    expect(double.end.label).toEqual({ text: "{name}", side: "start", align: null, gap: null });
+  });
+
+  it("keeps an explicit value_text.position, and then puts the labels on the other side of the bar", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ start: lt({}), block: vt({ position: "outside" }) }));
+    expect(double.text_position).toBe("outside");
+    expect(double.start.label.side).toBe("end");
+    expect(warn).not.toHaveBeenCalled();
+    expect(doubleOf(both({ start: lt({}), block: vt({ position: "outside", side: "end" }) })).start.label.side).toBe("start");
+  });
+
+  it("warns when a label and the value text beside the bar stand on the same side of the same half", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    doubleOf(both({ start: lt({ side: "start" }), block: vt({ position: "outside" }) }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start: the label and the value text both stand beside the bar/));
+    warn.mockClear();
+    doubleOf(both({ start: lt({ side: "start" }), block: vt({ position: "inside" }) }));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("lists the sides of the bar that have a label, without repeats", () => {
+    expect(doubleLabelSides(doubleOf(both({ start: lt({ side: "end" }), end: lt({ side: "end" }) })))).toEqual(["end"]);
+    expect(doubleLabelSides(doubleOf(both({ start: lt({ side: "end" }), end: lt({ side: "start" }) })))).toEqual(["start", "end"]);
+    expect(doubleLabelSides(doubleOf(both({ end: lt({}) })))).toEqual(["start"]);
+  });
+
+  it("limits the gap of a label to 0..40 and warns about one that is no number", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ start: lt({ gap: 500 }), end: lt({ gap: -4 }) }));
+    expect(double.start.label.gap).toBe(40);
+    expect(double.end.label.gap).toBe(0);
+    expect(warn).not.toHaveBeenCalled();
+    expect(doubleOf(both({ start: lt({ gap: "abc" }) })).start.label.gap).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.label_text\.gap must be a number from 0 to 40/));
+  });
+
+  it("warns about label_text.valign and ignores it (a label has no place across the bar)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(doubleOf(both({ block: lt({ valign: "end" }) })).label_align).toBe("auto");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.label_text\.valign/));
+    warn.mockRestore();
+  });
+
+  it("rejects an unknown side or align", () => {
+    expect(() => doubleOf(both({ block: lt({ side: "middle" }) }))).toThrow(/double\.label_text\.side/);
+    expect(() => doubleOf(both({ start: lt({ align: "middle" }) }))).toThrow(/double\.start\.label_text\.align/);
+  });
+
+  it("warns about an unknown option and a label_text that is no map", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    doubleOf(both({ block: lt({ bogus: 1 }), end: lt({ bogus: 1 }) }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.label_text\.bogus is not a known option/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.end\.label_text\.bogus is not a known option/));
+    const double = doubleOf(both({ start: { label_text: "x" } }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.label_text must be a map/));
+    expect(double.start).not.toHaveProperty("label");
+  });
+
+  it("warns about a placeholder the value mode does not know in the template of a label", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    doubleOf(both({ start: lt({ template: "{remaining}" }) }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.label_text\.template/));
+  });
+
+  it("leaves the text of the value text inside the bar of the card", () => {
+    expect(normalizeConfig(base(both({ start: lt({}) }))).handle_text_position).toBe("inside");
+    expect(normalizeConfig(base(both({ start: lt({}), block: vt({ position: "outside" }) }))).handle_text_position).toBe("outside");
   });
 });
 

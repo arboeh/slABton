@@ -1483,6 +1483,8 @@ describe("text block", () => {
     value: { font_size: null, color: null, font_weight: null, opacity: null },
     start: { font_size: null, color: null, font_weight: null, opacity: null },
     end: { font_size: null, color: null, font_weight: null, opacity: null },
+    label_start: { font_size: null, color: null, font_weight: null, opacity: null },
+    label_end: { font_size: null, color: null, font_weight: null, opacity: null },
   };
 
   it("defaults every value to null without text:", () => {
@@ -1509,6 +1511,8 @@ describe("text block", () => {
       value: { font_size: 11, color: "teal", font_weight: "500", opacity: "0.7" },
       start: { font_size: 20, color: null, font_weight: null, opacity: "var(--opacity-xs)" },
       end: { font_size: 12, color: "red", font_weight: "bold", opacity: null },
+      label_start: { font_size: null, color: null, font_weight: null, opacity: null },
+      label_end: { font_size: null, color: null, font_weight: null, opacity: null },
     });
   });
 

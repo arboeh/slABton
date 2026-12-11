@@ -247,13 +247,14 @@ text:
 | `start`, `end` | `color` | `thresholds` `text_color`, else text color | Value text of that side; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Wins over `value.color` |
 | `start`, `end` | `font_weight` | 600 | Value text of that side; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
 | `start`, `end` | `opacity` | 1 | Value text of that side; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
+| `label_start`, `label_end` | `font_size`, `color`, `font_weight`, `opacity` | as the value text beside the bar | Label of that side (see [Label beside the bar](#label-beside-the-bar)); CSS `--slabton-double-label-start-*`, `--slabton-double-label-end-*` |
 
 - `font_size`: number from 8 to 48 (px), or decimal text such as `"12"`. Other values are ignored with a console warning.
 - `color`: any CSS color accepted by `styles:`. Unsafe values are ignored with a console warning.
 - `font_weight` exists in `header`, `value`, `start` and `end`: a number from 1 to 1000 (`700`), a keyword (`normal`, `bold`, `lighter`, `bolder`) or a CSS variable such as `var(--font-weight-l)`. Other values are ignored with a console warning.
 - `opacity` exists in `value`, `start` and `end`: a number from 0 to 1 or a CSS variable such as `var(--opacity-xs)`. Other values are ignored with a console warning.
 - `value.font_weight` and `value.opacity` act on the value text beside the bar only, not on the text in the bar or in the handle.
-- `start` and `end` only count on a card with `double:`; without it they are ignored. The same values can be set with `styles:` (`--slabton-double-end-size: 22px`), `text:` wins.
+- `start`, `end`, `label_start` and `label_end` only count on a card with `double:`; without it they are ignored. The same values can be set with `styles:` (`--slabton-double-end-size: 22px`), `text:` wins.
 - `icon_color` exists only in `header`. Other unknown keys are ignored with a warning.
 - 1.4.x areas `bar`, `button` and `handle_label` still work: they feed `value`. Where several are set, the order is `value`, `handle_label`, `button`, `bar`; only one value per option is kept, so a lower area can lose its value (a console hint names it).
 - Priority: `text:` beats `styles:`, `styles:` beats the default. Invalid values do not stop the card; the other values still apply.
@@ -583,7 +584,7 @@ double:
 
 ### Text of the sides
 
-- `value_text.position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side.
+- `value_text.position`: `outside` (default) puts the text beside the bar, `inside` puts it in the bar at the outer end of the side. With a [label](#label-beside-the-bar) on the card the default is `inside`, unless you set it.
 - `value_text.side`: `start` (default) or `end`. Horizontal: above (`start`) or below (`end`) the bar. Vertical: left (`start`) or right (`end`).
 - `value_text.gap` (px, 0 to 40, default 3): the distance between the bar and a text beside it. Also `styles: --slabton-double-text-gap: 8px` (`styles:` wins over `value_text.gap`). The card height follows it.
 - `double.start.value_text.gap` and `double.end.value_text.gap` (px, 0 to 40) set the distance per side. A side without its own value takes the block's `value_text.gap`. `styles: --slabton-double-start-text-gap: 20px` (or `end`) wins over both. The card height and the room for the texts follow the larger of the two gaps, so the layout does not jump when only one side differs.
@@ -595,6 +596,46 @@ double:
 - Short sides: with `zero` near 1 or 99 the text `inside` is cut off on the short side. Use `value_text.position: outside` there.
 - Tap, double tap and hold on the value text beside the bar (`value_text.position: outside`) run the actions of that side (`tap_action`, `double_tap_action`, `hold_action`), the same as on the side in the bar. The touch area is the text plus a margin around it, 44 px high and up to 44 px wide (narrower on a very short half: the reach to each side is at most a quarter of the half), and stays on the side's half of the bar; empty text has none. The bar and the handle win where they overlap. Keyboard focus stays on the bar, the text is no extra tab stop.
 - `bar_track_from_fill: true` works: each half of the track takes the color of its side.
+
+### Label beside the bar
+
+A side can show a second text beside the bar, for example its name, while its value text stands in the bar (`value_text.position: inside`). The label is set per side with `label_text:`. A `label_text:` map on the `double:` block too enables it on both sides; a side then takes the block's options.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.session_cost
+mode: value
+double:
+  zero: 40
+  start:
+    entity: sensor.session_cost
+    name: cost
+    max: 10
+    unit: "€"
+    decimals: 2
+    label_text: { template: "{name}" }
+  end:
+    entity: sensor.session_energy
+    name: energy
+    max: 50
+    unit: "kWh"
+    label_text: { template: "{name}" }
+```
+
+| Option | Where | Default | Description |
+| --- | --- | --- | --- |
+| `template` | side only | `{name}` | Text of the label. Placeholders `{name}` and `{value}` (value with unit), as in `value_text.template` |
+| `side` | block or side | see below | Side of the bar: `start` above (horizontal) or left (vertical), `end` below or right |
+| `align` | block or side | `auto` | Place along the bar, within the half of its side |
+| `gap` | block or side | 3 | Air between the bar and the label, px 0 to 40 |
+
+- Default `side`: with the value text beside the bar, the label takes the other side; with the value text in the bar, the label takes the side of `value_text.side`. A side's own `side`, `align` and `gap` win over the block's; otherwise the block's value applies, then the default.
+- A label and a value text beside the bar on the same side of the same half overlap: a warning is logged. Set `label_text.side` or `value_text.position`.
+- Font of a label: `text.label_start` and `text.label_end` (`font_size`, `color`, `font_weight`, `opacity`). Without them the label takes the size and color of the value text beside the bar.
+- `value_text.baseline` lines up the value texts beside the bar only, not the labels.
+- A label has no `valign`. Its tap, double tap and hold run the actions of its side, as the value text beside the bar does; the touch area is the same. It is not a tab stop.
+- Old configs without `label_text` look and behave as before.
+- YAML only: the visual editor has no field for it.
 
 Not supported with `double` (ignored with a warning): scale, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. The handle is forced to no shape. A card with `double:` has no handle, so `handle_size` takes no room.
 
