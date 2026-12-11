@@ -51,6 +51,9 @@ jobs:
 
       # Zensical has no i18n plugin: English at the root, German built into site/de/.
       - run: zensical build --clean --strict -f zensical.toml
+      # Zensical 0.1.6 checks absolute image paths (/assets/...) against docs_dir, so the
+      # German build needs the shared assets next to its pages. The copy is not committed.
+      - run: cp -r docs/assets docs-de/assets
       - run: zensical build --strict -f zensical-de.toml
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
