@@ -113,8 +113,8 @@ describe("value_text: the flat keys of 1.4.x", () => {
 });
 
 describe("text: the areas", () => {
-  it("has the areas header, value, start, end, info and scale, and none of the old ones", () => {
-    expect(Object.keys(cardOf({}).text)).toEqual(["header", "value", "start", "end", "info", "scale"]);
+  it("has the areas header, value, start, end, label_start, label_end, info and scale, and none of the old ones", () => {
+    expect(Object.keys(cardOf({}).text)).toEqual(["header", "value", "start", "end", "label_start", "label_end", "info", "scale"]);
   });
 
   it("reads text.value", () => {

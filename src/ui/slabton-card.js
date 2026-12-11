@@ -345,7 +345,9 @@ export class SlabtonCard extends HTMLElement {
       const name = side.name ?? state?.attributes?.friendly_name ?? "";
       const values = { name, state: state?.state ?? "", value: reading.text };
       const label = side.text ? renderTemplate(side.text, values, MODE.VALUE) : reading.text;
-      return { key, ...reading, name, label };
+      // The second text beside the bar (`label_text`); a template that cannot be used shows the name.
+      const labelText = side.label?.text ? renderTemplate(side.label.text, values, MODE.VALUE) : name;
+      return { key, ...reading, name, label, ...(side.label ? { labelText } : {}) };
     });
     const geometry = doubleGeometry(
       config.double.zero, sides[0].frac, sides[1].frac, config.orientation === "horizontal", config.direction === "rtl",
@@ -792,13 +794,14 @@ export class SlabtonCard extends HTMLElement {
 
   /** `double:` card: each side has a touch target over its half of the bar (and one beside the bar for its text) with its own tap, double tap and hold action. */
   _bindDouble(common) {
-    const { hits, texts } = this._refs.double;
+    const { hits, texts, labels } = this._refs.double;
     const outside = this._config.double.text_position === "outside";
     for (const [key, hit] of Object.entries(hits)) {
       const side = this._config.double[key];
       const run = (action) => this._runAction(action ?? { action: ACTION.MORE_INFO }, side.entity);
-      // The text beside the bar (`text_position: outside`) has a touch target that runs the actions of its side too.
-      for (const handle of [hit, outside ? texts[key] : null].filter(Boolean)) {
+      // The text beside the bar (`text_position: outside`) and the label (`label_text`, always beside the bar) have a touch target that
+      // runs the actions of their side too.
+      for (const handle of [hit, outside ? texts[key] : null, labels?.[key]].filter(Boolean)) {
         this._interactions.push(createInteraction({
           ...common,
           handle,

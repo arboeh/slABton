@@ -10,7 +10,7 @@ import {
   GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_CHAR_WIDTH_EM, HANDLE_EDGE_GAP_PX, HANDLE_TEXT_SIZE_VAR, HANDLE_TEXT_SPACE_PX, MIN_FONT_SIZE, OVAL_RATIO, PILL_RADIUS,
   SCALE_LABEL_GAP_PX, SQUARE_BAR_RADIUS_RATIO, SQUARE_HANDLE_RADIUS_RATIO, STICKSHIFT_DEFAULT_OPACITY, TEXT_HIT_MIN_PX, TEXT_OPTIONS,
   TRACK_FROM_FILL_PERCENT,
-  TEXT_BASELINE_EM, DOUBLE_SIDES, DOUBLE_TEXT_AREAS,
+  TEXT_BASELINE_EM, DOUBLE_SIDES, DOUBLE_TEXT_AREAS, DOUBLE_TEXT_SIDES,
 } from "../core/constants.js";
 
 /** Material 3 state layer: opacity of the overlay in the content color on hover, and on focus and press. */
@@ -199,6 +199,32 @@ function outsideTargetPx(config) {
  * for a text inside the handle. The font size ranks `text.value.font_size`, then a `styles:` override in px, then the default.
  */
 function outsideHandleTextPx(config) {
+  const value = valueTextOutsidePx(config);
+  const labels = config.double ? labelTextOutsidePx(config) : null;
+  if (!labels) return value;
+  // A bar side that has both the value text and a label gets the taller of the two (they share the stage padding); the other side its own.
+  return DOUBLE_TEXT_SIDES.reduce((sum, side) => sum + Math.max(side === config.double.text_side ? value : 0, labels[side]), 0);
+}
+
+/**
+ * Height the labels of `double:` (`label_text`, always beside the bar) add to a horizontal card, in px, per bar side (`start` above,
+ * `end` below): one line of the larger label font size plus the larger of the two label gaps (the stage padding does the same, see
+ * `doubleLabelCss`). Null without a label.
+ */
+function labelTextOutsidePx(config) {
+  const used = DOUBLE_SIDES.map((key) => config.double[key]?.label?.side).filter(Boolean);
+  if (!used.length) return null;
+  const base = config.text?.value?.font_size ?? stylePx(config, "--slabton-handle-label-size")
+    ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
+  const sizes = DOUBLE_SIDES.map((key) => config.text?.[`label_${key}`]?.font_size).filter(Number.isFinite);
+  const blockGap = stylePx(config, "--slabton-double-label-gap") ?? config.double.label_gap ?? OUTSIDE_TEXT_GAP_PX;
+  const gap = Math.max(...DOUBLE_SIDES.map((key) => stylePx(config, `--slabton-double-label-${key}-gap`) ?? config.double[key]?.label?.gap ?? blockGap));
+  const height = Math.max(base, ...sizes) + gap;
+  return { start: used.includes("start") ? height : 0, end: used.includes("end") ? height : 0 };
+}
+
+/** Height the value text outside the bar adds to a horizontal card (see `outsideHandleTextPx`), in px; zero for a text inside. */
+function valueTextOutsidePx(config) {
   if (config.handle_text_position === "inside") return 0;
   const size = config.text?.value?.font_size ?? stylePx(config, "--slabton-handle-label-size")
     ?? stylePx(config, "--slabton-bar-text-size") ?? DEFAULT_BAR_TEXT_SIZE;
@@ -428,6 +454,14 @@ export function buildVars(config) {
     for (const key of DOUBLE_SIDES) {
       const own = config.double[key]?.text_gap;
       if (own != null) vars[`--slabton-double-${key}-text-gap`] = `${own}px`;
+    }
+    // The gaps of the labels (`label_text.gap`): the block's exists only on a card with a label, a side's only when it sets its own.
+    if (config.double.label_gap != null) {
+      vars["--slabton-double-label-gap"] = `${config.double.label_gap}px`;
+      for (const key of DOUBLE_SIDES) {
+        const own = config.double[key]?.label?.gap;
+        if (own != null) vars[`--slabton-double-label-${key}-gap`] = `${own}px`;
+      }
     }
   }
   // `text:` comes after `styles:` so that it wins: text option > styles > default.
@@ -812,6 +846,63 @@ function doubleCss() {
 }
 
 /**
+ * `double:` labels (`.d-lbl`, `label_text`): a second text per side that always stands beside the bar, on the bar side of its class `lb-start`
+ * (above a horizontal bar, left of a vertical one) or `lb-end`, over the half of its side like the value text (`.d-text`). It copies the
+ * rules of the value text beside the bar (`.d-out`, see `doubleCss`) but takes the side from its own class, not from the stage, so
+ * the value text and the labels can stand on different sides of the bar; the room is stage padding on the side of the stage class
+ * `dl-start` / `dl-end`. Its font is `text.label_start` / `text.label_end` (`--slabton-double-label-<side>-*`), its gap `label_text.gap`
+ * (`--slabton-double-label-gap`, per side `--slabton-double-label-<side>-gap`), else the value text's size and the default gap.
+ */
+function doubleLabelCss() {
+  const size = `var(--slabton-handle-label-size, var(--slabton-bar-text-size, ${DEFAULT_BAR_TEXT_SIZE}px))`;
+  const base = "var(--slabton-text-color, var(--primary-text-color, #212121))";
+  const blockGap = `var(--slabton-double-label-gap, ${OUTSIDE_TEXT_GAP_PX}px)`;
+  const sideGap = (key) => `var(--slabton-double-label-${key}-gap, ${blockGap})`;
+  const room = `max(${size}, var(--slabton-double-label-start-size, ${size}), var(--slabton-double-label-end-size, ${size}))`;
+  const textWidth = `calc(${room} * ${HANDLE_CHAR_WIDTH_EM} * ${OUTSIDE_TEXT_CHARS})`;
+  const reach = (key) => `calc(var(--slabton-border-width) + var(--slabton-cross-extra, 0px) + ${sideGap(key)})`;
+  const maxGap = `max(${sideGap("start")}, ${sideGap("end")})`;
+  const margin = "calc(var(--slabton-cross-extra, 0px) + var(--slabton-gap-cross, 0px)";
+  const sideRules = DOUBLE_SIDES.map((key) => {
+    const side = key === "start" ? "d-s" : "d-e";
+    return `
+    .d-text.d-lbl.${side} {
+      font-size: var(--slabton-double-label-${key}-size, ${size});
+      color: var(--slabton-double-label-${key}-color, var(--slabton-handle-label-color, var(--slabton-d-tc, ${base})));
+      font-weight: var(--slabton-double-label-${key}-weight, ${HANDLE_LABEL_WEIGHT});
+      opacity: var(--slabton-double-label-${key}-opacity, ${HANDLE_LABEL_OPACITY});
+    }
+    .o-h .d-lbl.lb-start.${side} { margin-bottom: ${reach(key)}; }
+    .o-h .d-lbl.lb-end.${side} { margin-top: ${reach(key)}; }
+    .o-v .d-lbl.lb-end.${side} { margin-left: ${reach(key)}; }
+    .o-v .d-lbl.lb-start.${side} { margin-right: ${reach(key)}; }`;
+  }).join("");
+  return `${sideRules}
+    /* Like the text beside the bar: not clipped across the bar (its touch target reaches away from it), clipped along the bar at the edges of its half. */
+    .d-text.d-lbl { overflow: visible; }
+    .o-h .d-text.d-lbl { overflow: clip visible; height: ${room}; }
+    .o-h .d-lbl.lb-start { bottom: 100%; }
+    .o-h .d-lbl.lb-end { top: 100%; }
+    .o-v .d-text.d-lbl { overflow: visible clip; max-width: ${textWidth}; }
+    .o-v .d-lbl.lb-end { left: 100%; justify-content: flex-start; }
+    .o-v .d-lbl.lb-start { right: 100%; justify-content: flex-end; }
+    .d-lbl > span {
+      pointer-events: auto; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+      --slabton-thit-y: max(0px, calc((${TEXT_HIT_MIN_PX}px - 1em) / 2)); --slabton-thit-x: min(${TEXT_HIT_MIN_PX / 2}px, 25%);
+      padding: var(--slabton-thit-y) var(--slabton-thit-x); margin: calc(-1 * var(--slabton-thit-y)) calc(-1 * var(--slabton-thit-x));
+    }
+    .o-v .d-lbl > span { --slabton-thit-x: ${TEXT_HIT_MIN_PX / 2}px; }
+    @supports not (overflow: clip) {
+      .o-h .d-lbl > span { --slabton-thit-x: 0px; }
+      .o-v .d-lbl > span { --slabton-thit-y: 0px; }
+    }
+    .root.dbl.o-h .stage.dl-start { padding-top: ${margin} + ${room} + ${maxGap}); }
+    .root.dbl.o-h .stage.dl-end { padding-bottom: ${margin} + ${room} + ${maxGap}); }
+    .root.dbl.o-v .stage.dl-start { padding-left: ${margin} + ${textWidth} + ${maxGap}); }
+    .root.dbl.o-v .stage.dl-end { padding-right: ${margin} + ${textWidth} + ${maxGap}); }`;
+}
+
+/**
  * Touch target of a handle text outside the bar that has an action (`.h-hit`, an invisible copy of the text with the classes of the text):
  * it takes the place, side and centering of the text from the rules above (same anchor to the bar) and grows to `TEXT_HIT_MIN_PX` in both
  * directions, away from the bar on the cross axis (the anchor stays at the bar side) and symmetric along it. So the visible text and the
@@ -1182,6 +1273,7 @@ export function buildCss() {
     .h-text { padding: 0 min(4px, calc(var(--slabton-hw) / 10)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     ${handleTextOutsideCss()}
     ${doubleCss()}
+    ${doubleLabelCss()}
     ${dialCss()}
     .handle:focus-visible, .sw:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 

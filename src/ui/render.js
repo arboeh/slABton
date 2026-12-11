@@ -6,6 +6,7 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
+import { doubleLabelSides } from "../core/double.js";
 import {
   CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, DOUBLE_SIDES, HANDLE_TEXT_SIZE_VAR, LABEL_MIN_GAP_PX, MODE, READ_ONLY_MODES, SCALE_BOUND, TARGET_CENTER, UNAVAILABLE_ICON, ZERO_COLLISION_TICKS,
   isZeroPoint,
@@ -416,19 +417,27 @@ const DOUBLE_DEFAULT_COLOR = { start: "var(--slabton-fill-color, var(--primary-c
 /** `double:` the two bars of the fill layer (they replace the single fill). */
 const doubleFillsHtml = () => DOUBLE_KEYS.map((key) => `<div class="d-fill ${DOUBLE_SIDE_CLASS[key]}"></div>`).join("");
 
-/** `double:` the zero mark, the value text of each side (in the bar or beside it) and its touch target. */
+/**
+ * `double:` the zero mark, the value text of each side (in the bar or beside it), the label of each side that has one (`label_text`,
+ * always beside the bar, on the bar side `lb-start` / `lb-end`) and the touch target of each side.
+ */
 function doubleMarksHtml(config) {
   const place = config.double.text_position === "outside" ? "d-out" : "d-in";
   const texts = DOUBLE_KEYS.map((key) => `<span class="d-text ${place} ${DOUBLE_SIDE_CLASS[key]}" hidden></span>`).join("");
+  const labels = DOUBLE_KEYS.filter((key) => config.double[key].label)
+    .map((key) => `<span class="d-text d-lbl lb-${config.double[key].label.side} ${DOUBLE_SIDE_CLASS[key]}" hidden></span>`).join("");
   const hits = DOUBLE_KEYS.map((key) => `<span class="d-hit ${DOUBLE_SIDE_CLASS[key]}" role="button" tabindex="0"></span>`).join("");
-  return `<div class="d-zero" aria-hidden="true"></div>${texts}${hits}`;
+  return `<div class="d-zero" aria-hidden="true"></div>${texts}${labels}${hits}`;
 }
 
-/** Element references of the `double:` layers, or null without the option. */
+/** Stage classes for the room the labels need beside the bar (`dl-start` above / left, `dl-end` below / right), with a leading space, or "". */
+const doubleLabelStageClass = (config) => (config.double ? doubleLabelSides(config.double).map((side) => ` dl-${side}`).join("") : "");
+
+/** Element references of the `double:` layers, or null without the option (`labels`: a side without a label has null). */
 function doubleRefs(q, config) {
   if (!config.double) return null;
   const pick = (kind) => Object.fromEntries(DOUBLE_KEYS.map((key) => [key, q(`.${kind}.${DOUBLE_SIDE_CLASS[key]}`)]));
-  return { fills: pick("d-fill"), texts: pick("d-text"), hits: pick("d-hit") };
+  return { fills: pick("d-fill"), texts: pick("d-text:not(.d-lbl)"), labels: pick("d-lbl"), hits: pick("d-hit") };
 }
 
 /** Build the card DOM inside `shadow` and return element references. */
@@ -450,7 +459,7 @@ export function renderCard(shadow, config, css) {
   const targetClass = targetOut ? ` tg-out tg-${config.target.position}` : "";
   const textOut = handleTextOutside(config);
   const textClass = textOut ? ` ht-out ht-${handleTextSide(config)}` : "";
-  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}${targetClass}${textClass}`;
+  const stageClass = `stage${hasInfo ? " has-info" : ""}${labelClass}${tickClass}${targetClass}${textClass}${doubleLabelStageClass(config)}`;
   // Handle text outside: a label beside the bar, not a child of the handle. It sits on the carrier and follows the handle, or
   // (outside-fixed) on the bar at its place along it.
   const fixedText = handleTextFixed(config);
@@ -742,6 +751,29 @@ function doubleTextPlaces(config, edge, sideAlign) {
 }
 
 /**
+ * `double:` the place of a label within its half, as `[along the bar, across the bar]` (see `doubleTextPlaces`): a label always stands
+ * beside the bar, so `auto` centers it and there is no choice across the bar. `align` runs along the bar in both orientations; the
+ * label's own `align` replaces the one of the block.
+ */
+function doubleLabelPlaces(config, label) {
+  const along = label.align ?? config.double.label_align;
+  return [along === "auto" ? "center" : along, "center"];
+}
+
+/** `double:` the label of a side: its half of the bar, place, text color and text (hidden while empty). */
+function updateDoubleLabel(el, config, key, side, place) {
+  el.style.setProperty("--slabton-d-from", cssFraction(place.from));
+  el.style.setProperty("--slabton-d-to", cssFraction(place.to));
+  el.dataset.at = place.edge;
+  const [along, across] = doubleLabelPlaces(config, config.double[key].label);
+  el.dataset.ax = along;
+  el.dataset.cx = across;
+  setOrRemoveVar(el, "--slabton-d-tc", side.textColor);
+  el.hidden = stripUnitMarks(side.labelText ?? "") === "";
+  setUnitText(el, side.labelText, true);
+}
+
+/**
  * `double:` places both bars, the zero mark, the value texts and the touch targets from the view's geometry (physical fractions
  * from the left / top edge, see `doubleGeometry`) and gives each side its color and text color (thresholds). A side without a
  * color keeps the default of its CSS rule.
@@ -772,6 +804,7 @@ function updateDouble(refs, config, view) {
     setOrRemoveVar(text, "--slabton-d-tc", side.textColor);
     text.hidden = stripUnitMarks(side.label) === "";
     setUnitText(text, side.label, true);
+    if (parts.labels?.[key]) updateDoubleLabel(parts.labels[key], config, key, side, place);
     parts.hits[key].setAttribute("aria-label", [side.name, stripUnitMarks(side.text)].filter(Boolean).join(": "));
   });
 }

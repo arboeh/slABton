@@ -279,6 +279,9 @@ export const TEXT_OPTIONS = Object.freeze({
   // Value text of the sides of `double:`; unset: the value text.
   start: doubleSideText("start"),
   end: doubleSideText("end"),
+  // The label text (`label_text`, always beside the bar) of the sides of `double:`; unset: the value text.
+  label_start: doubleSideText("label-start"),
+  label_end: doubleSideText("label-end"),
   info: Object.freeze({
     font_size: Object.freeze({ css: "--slabton-info-size", unit: "px" }),
     color: Object.freeze({ css: "--slabton-info-color" }),
@@ -290,7 +293,7 @@ export const TEXT_OPTIONS = Object.freeze({
 });
 export const TEXT_AREAS = Object.freeze(Object.keys(TEXT_OPTIONS));
 /** Areas of the two sides of `double:` (they only count on a double card). */
-export const DOUBLE_TEXT_AREAS = Object.freeze(["start", "end"]);
+export const DOUBLE_TEXT_AREAS = Object.freeze(["start", "end", "label_start", "label_end"]);
 /**
  * Areas of 1.4.x that `value` replaced: still read (the first one that sets an option wins after `value` itself),
  * with a console hint. The areas `double_start` / `double_end` of 1.5.0 are gone (they are `start` / `end` now).
@@ -310,6 +313,16 @@ export const VALUE_TEXT_OPTIONS = Object.freeze([
 /** `double.value_text:` (the block of both sides) and `double.<side>.value_text:` (own place and text of one side). */
 export const DOUBLE_VALUE_TEXT_OPTIONS = Object.freeze(["position", "align", "valign", "side", "gap", "baseline"]);
 export const DOUBLE_SIDE_VALUE_TEXT_OPTIONS = Object.freeze(["align", "gap", "template"]);
+/**
+ * `double.label_text:` (the block of both sides) and `double.<side>.label_text:` (own text and place of one side): a second text of a
+ * side that always stands beside the bar (name, other value), next to the value text in the bar. `side`: side of the bar (`start` =
+ * above a horizontal bar, left of a vertical one); `align` / `valign`: place along / across the bar within the half of the side; `gap`: air
+ * to the bar in px; `template`: the text (default `{name}`).
+ */
+export const DOUBLE_LABEL_TEXT_OPTIONS = Object.freeze(["side", "align", "gap"]);
+export const DOUBLE_SIDE_LABEL_TEXT_OPTIONS = Object.freeze(["template", "side", "align", "gap"]);
+/** Text of a label without `label_text.template`: the name of the side. */
+export const DEFAULT_DOUBLE_LABEL_TEMPLATE = "{name}";
 /** Keys of 1.4.x (flat) that `value_text` replaced: the old key and the `value_text` option it stands for (still read, with a console hint). */
 export const LEGACY_VALUE_TEXT_KEYS = Object.freeze({
   handle_text_position: "position",
@@ -443,10 +456,10 @@ export const MAX_TARGET_SIZE = 60;
  * thresholds and actions. `value_text.position` puts the value text of a side in the bar or outside beside it, `value_text.side` picks
  * the side of the bar for the outside text (`start` = above a horizontal bar, left of a vertical one).
  */
-export const DOUBLE_OPTIONS = Object.freeze(["zero", "value_text", "start", "end"]);
+export const DOUBLE_OPTIONS = Object.freeze(["zero", "value_text", "label_text", "start", "end"]);
 export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
 export const DOUBLE_SIDE_OPTIONS = Object.freeze([
-  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "value_text",
+  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "value_text", "label_text",
   "tap_action", "double_tap_action", "hold_action",
 ]);
 export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);
