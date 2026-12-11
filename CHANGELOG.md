@@ -5,19 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
-### Added
-
-- `double:` label beside the bar: a side can show a second text beside the bar while its value text stays in the bar (or the other way round). Per side `label_text:` with `template` (default `{name}`, placeholders `{name}`, `{value}`), `side`, `align` and `gap`; a `label_text:` map on the `double:` block enables it on both sides. `value_text.position` defaults to `inside` on a card with a label. Font: `text.label_start` and `text.label_end`. Taps on a label run the actions of its side. YAML only. Docs: *Label beside the bar*.
-
-### Changed
-
-- Visual editor shows the core options only: `entity`, `mode` (in Advanced), `name`, `icon`, `thickness`, `fill_color`, `min` / `max` / `unit` in the value mode, and one switch for the scale. Everything else stays in YAML; saving in the editor keeps the YAML options it does not show. A note under the form links to the configuration docs. Docs: *Visual editor*.
-
-### Removed
-
-- Visual editor fields and switches (the config keys stay valid, set them in YAML): `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and stickshift, `bar`, `target`, `text`, actions, `counter` / `timer` / `clock` blocks, layout except `thickness`, colors except `fill_color`, scale details, and the editor parts added earlier in 1.5.0 (value text section, rounded fill and track switches, scale labels).
-
-## [1.5.0] - 2026-12-08
+## [1.5.0] - 2026-12-11
 
 ### Added
 
@@ -27,25 +15,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `double:` two entities as two bars on one bar, meeting at a movable zero point (`double.zero`, 1 to 99 %). Value mode, display only. Per side `entity`, `attribute`, `name`, `min`, `max`, `unit`, `decimals`, `color`, `thresholds` (with `text_color`), `text` and tap, hold and double tap actions. Value text of each side in the bar or beside it (`value_text.position`, `value_text.side`), text placement like a single bar (`value_text.align`, `value_text.valign`), `bar_text` at the zero point, horizontal and vertical, outer ends rounded with `bar_fill_rounded`, `bar_track_from_fill` supported. See [Double bar](docs/appearance.md#double-bar).
 - `thresholds`: the bar takes a color by its value range. A list of `{ from, color }` hard steps; each holds from its `from` up to the next one. Value mode or a separate `bar.entity`; ignored with a warning in other modes and with `stickshift`. Docs: *Threshold colors*.
 - `value_text.side` (`auto`, `start`, `end`): the side of the bar a value text outside stands on, above / left (`start`) or below / right (`end`). `auto` keeps the automatic choice. Docs: *Text placement*.
-- `bar_fill_rounded: true`: the fill's value end is rounded like the bar's corners, horizontal and vertical, with border and radius. Default `false`. Not with `bar.origin`, `bar.segments` or `stickshift`. With `double` it rounds the outer ends of both bars. Visual editor switch. Docs: *Rounded fill*.
-- `bar_track_from_fill: true`: the track takes a fixed share of the active color, opaque on the card background. Works without `thresholds`. Ignored with a warning together with `bar_color`, `styles: bar-color` or `bar_state_color`. Visual editor switch next to `bar_state_color`. Docs: *Track from the fill color*.
+- `bar_fill_rounded: true`: the fill's value end is rounded like the bar's corners, horizontal and vertical, with border and radius. Default `false`. Not with `bar.origin`, `bar.segments` or `stickshift`. With `double` it rounds the outer ends of both bars. Docs: *Rounded fill*.
+- `bar_track_from_fill: true`: the track takes a fixed share of the active color, opaque on the card background. Works without `thresholds`. Ignored with a warning together with `bar_color`, `styles: bar-color` or `bar_state_color`. Docs: *Track from the fill color*.
 - `styles: handle-text-size: 24px`: size of the handle text, replaces the button size and lifts the 45 % cap of the handle width. A bare number counts as px. On a handle without shape the text is anchored to the bar ends and grows inward; it keeps 12 px from the bar ends. Docs: *Styling*, *Handle without shape*.
 - `thresholds[].text_color`: colors the text outside the bar (handle text outside) and `bar_text` by the value of the bar. An entry may carry `color`, `text_color` or both; a field the entry leaves out is carried forward from the entry below. Without `text_color` nothing changes; `--slabton-handle-label-color` and `--slabton-bar-text-color` win. `text_color` replaces the automatic contrast color of `bar_text`. Not for the handle text inside the bar, also not on a handle without shape
-- `scale.labels` takes a mode: `off`, `ends` (minimum and maximum, as `true` before), `zero` (a label `0` at the value 0), `ends_zero` and `all` (a label at every tick, thinned by the card to the room the bar has, the ends and the zero label stay; it measures again when the card is resized). `zero` and `ends_zero` need `min < 0 < max`, otherwise the zero label is left out with a warning. Visual editor: a selection with the five modes. Docs: *Scale*, *Label modes*.
+- `scale.labels` takes a mode: `off`, `ends` (minimum and maximum, as `true` before), `zero` (a label `0` at the value 0), `ends_zero` and `all` (a label at every tick, thinned by the card to the room the bar has, the ends and the zero label stay; it measures again when the card is resized). `zero` and `ends_zero` need `min < 0 < max`, otherwise the zero label is left out with a warning. Docs: *Scale*, *Label modes*.
 - Extra tick at 0 when a zero label is shown and 0 does not lie on a tick of the scale, inside or outside the bar, also with a range from `bar.entity`.
 - `text.start` and `text.end`: `font_size`, `color`, `font_weight` and `opacity` for the value text of each side of `double:`, so the two sides can have different sizes. CSS variables `--slabton-double-start-*` and `--slabton-double-end-*`. Docs: *Text appearance*.
 - `text.value` takes `font_weight` and `opacity` for the value text beside the bar (`--slabton-handle-label-weight`, `--slabton-handle-label-opacity`). `opacity`: a number from 0 to 1 or `var(--name)`.
 - `double.value_text.gap` (px, 0 to 40, default 3; also `--slabton-double-text-gap`): the distance between the bar and a text beside it.
 - `double.start.value_text.gap` and `double.end.value_text.gap` (px, 0 to 40): the same distance per side. A side without its own value takes `double.value_text.gap`; `styles:` (`--slabton-double-start-text-gap`, `--slabton-double-end-text-gap`) wins. The card height follows the larger of the two sides. Docs: *Text of the sides*.
-- Quick start tile **Double bar** (`sensor.*`, `input_number.*`, `number.*`): first entity for the start side, optional second entity for the end side (without it both sides read the first). Visual editor only.
 - `double.value_text.baseline` (`baseline` default, `center`): both texts beside a horizontal bar on one baseline or centered on one line.
 - `double.start.value_text.align` and `double.end.value_text.align`: the place of the text along the bar per side; it replaces `double.value_text.align` for that side.
 - `double:` needs no `entity` of the card: without one it is a value card. Docs: *Double bar*.
-- Editor: section Value text (template, position, align, valign, side, gap) for the value text of a single bar and of `double:`.
+- `double:` label beside the bar: a side can show a second text beside the bar while its value text stays in the bar (or the other way round). Per side `label_text:` with `template` (default `{name}`, placeholders `{name}`, `{value}`), `side`, `align` and `gap`; a `label_text:` map on the `double:` block enables it on both sides. `value_text.position` defaults to `inside` on a card with a label. Font: `text.label_start` and `text.label_end`. Taps on a label run the actions of its side. YAML only. Docs: *Label beside the bar*.
 
 ### Changed
 
-- Editor: `bar_track_from_fill` is hidden when `styles: --slabton-bar-color` sets a bar color, as for `bar_color` and `bar_state_color`.
 - Safari before 16: the touch target of a text beside a `double:` bar stays inside the text along the bar (no `overflow: clip` to hold it at the zero point).
 - Handle text outside with `handle_shape: none`: a centered `bar_text` now stands in the middle of the bar. Before, the bar text still dodged a handle that was not there.
 - `thresholds`: an entry with a `color` that is set but unsafe is dropped as a whole (with a console warning), it no longer carries a color forward.
@@ -55,6 +41,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - A `double:` card has no handle: `handle_size` no longer adds room around the bar and the card is lower than before (about 36 px with the default handle size).
 - A `text:` map inside a `double` side is no longer the text template (use `value_text.template` there); it is ignored with a warning.
 - Value text keys unified into `value_text:` (single bar and `double:`) and `text.value`, `text.start`, `text.end`. The 1.4.x keys (`bar_text_align`, `handle_text_*`, `text.bar`, `text.button`, `text.handle_label`) still work and give a console hint; `value` keeps one value per option, so a set `button` or `bar` value can be dropped when `value` or `handle_label` also sets it.
+- Visual editor shows the core options only: `entity`, `mode` (in Advanced), `name`, `icon`, `thickness`, `fill_color`, `min` / `max` / `unit` in the value mode, and one switch for the scale. Everything else stays in YAML; saving in the editor keeps the YAML options it does not show. A note under the form links to the configuration docs. Docs: *Visual editor*.
+
+### Removed
+
+- Visual editor fields and switches (the config keys stay valid, set them in YAML): `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and stickshift, `bar`, `target`, `text`, actions, `counter` / `timer` / `clock` blocks, layout except `thickness`, colors except `fill_color`, scale details.
 
 ## [1.4.0] - 2026-12-06
 
