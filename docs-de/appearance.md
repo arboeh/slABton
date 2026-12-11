@@ -248,13 +248,14 @@ text:
 | `start`, `end` | `color` | `text_color` der `thresholds`, sonst Textfarbe | Wert-Text dieser Seite; CSS `--slabton-double-start-color`, `--slabton-double-end-color`. Schlägt `value.color` |
 | `start`, `end` | `font_weight` | 600 | Wert-Text dieser Seite; CSS `--slabton-double-start-weight`, `--slabton-double-end-weight` |
 | `start`, `end` | `opacity` | 1 | Wert-Text dieser Seite; CSS `--slabton-double-start-opacity`, `--slabton-double-end-opacity` |
+| `label_start`, `label_end` | `font_size`, `color`, `font_weight`, `opacity` | wie der Wert-Text neben der Bar | Beschriftung dieser Seite (siehe [Beschriftung neben der Bar](#beschriftung-neben-der-bar)); CSS `--slabton-double-label-start-*`, `--slabton-double-label-end-*` |
 
 - `font_size`: Zahl von 8 bis 48 (px) oder Dezimaltext wie `"12"`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `color`: jede CSS-Farbe, die `styles:` akzeptiert. Unsichere Werte werden mit Konsolenwarnung ignoriert.
 - `font_weight` gibt es in `header`, `value`, `start` und `end`: eine Zahl von 1 bis 1000 (`700`), ein Schlüsselwort (`normal`, `bold`, `lighter`, `bolder`) oder eine CSS-Variable wie `var(--font-weight-l)`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `opacity` gibt es in `value`, `start` und `end`: eine Zahl von 0 bis 1 oder eine CSS-Variable wie `var(--opacity-xs)`. Andere Werte werden mit Konsolenwarnung ignoriert.
 - `value.font_weight` und `value.opacity` wirken nur auf den Wert-Text neben der Bar, nicht auf den Text in der Bar oder im Griff.
-- `start` und `end` zählen nur bei einer Karte mit `double:`, sonst werden sie ignoriert. Dieselben Werte setzt `styles:` (`--slabton-double-end-size: 22px`), `text:` gewinnt.
+- `start`, `end`, `label_start` und `label_end` zählen nur bei einer Karte mit `double:`, sonst werden sie ignoriert. Dieselben Werte setzt `styles:` (`--slabton-double-end-size: 22px`), `text:` gewinnt.
 - `icon_color` gibt es nur im Bereich `header`. Andere unbekannte Schlüssel werden mit Warnung ignoriert.
 - Die 1.4.x-Bereiche `bar`, `button` und `handle_label` funktionieren weiter: sie speisen `value`. Sind mehrere gesetzt, gilt die Reihenfolge `value`, `handle_label`, `button`, `bar`; je Option bleibt nur ein Wert, ein niedrigerer Bereich kann also seinen Wert verlieren (ein Konsolenhinweis nennt ihn).
 - Rangfolge: `text:` schlägt `styles:`, `styles:` schlägt den Standardwert. Ungültige Werte stoppen die Karte nicht; die übrigen Werte gelten weiter.
@@ -584,7 +585,7 @@ double:
 
 ### Text der Seiten
 
-- `value_text.position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite.
+- `value_text.position`: `outside` (Standard) setzt den Text neben die Bar, `inside` in die Bar ans äußere Ende der Seite. Gibt es auf der Karte eine [Beschriftung](#beschriftung-neben-der-bar), ist der Standard `inside`, sofern nicht gesetzt.
 - `value_text.side`: `start` (Standard) oder `end`. Horizontal: über (`start`) oder unter (`end`) der Bar. Vertikal: links (`start`) oder rechts (`end`).
 - `value_text.gap` (px, 0 bis 40, Standard 3): Abstand zwischen Bar und einem Text neben der Bar. Auch `styles: --slabton-double-text-gap: 8px` (`styles:` schlägt `value_text.gap`). Die Kartenhöhe folgt dem Wert.
 - `double.start.value_text.gap` und `double.end.value_text.gap` (px, 0 bis 40) setzen den Abstand je Seite. Eine Seite ohne eigenen Wert nimmt das `value_text.gap` des Blocks. `styles: --slabton-double-start-text-gap: 20px` (oder `end`) gewinnt über beides. Kartenhöhe und Platz für die Texte folgen dem größeren der beiden Abstände, damit der Layout nicht springt, wenn nur eine Seite abweicht.
@@ -596,6 +597,46 @@ double:
 - Kurze Seiten: Bei `zero` nahe 1 oder 99 wird der Text `inside` auf der kurzen Seite abgeschnitten. Dort `value_text.position: outside` nutzen.
 - Tipp, Doppeltipp und Halten auf dem Wert-Text neben der Bar (`value_text.position: outside`) führen die Aktionen dieser Seite aus (`tap_action`, `double_tap_action`, `hold_action`), wie auf der Seite in der Bar. Die Touch-Fläche ist der Text samt Rand, 44 px hoch und bis zu 44 px breit (auf einer sehr kurzen Hälfte schmaler: die Reichweite zu jeder Seite beträgt höchstens ein Viertel der Hälfte), und bleibt in der Hälfte der Seite; leerer Text hat keine. Bar und Griff gewinnen, wo sie sich überlappen. Der Tastaturfokus bleibt auf der Bar, der Text ist kein zusätzlicher Tab-Stopp.
 - `bar_track_from_fill: true` funktioniert: Jede Hälfte des Tracks nimmt die Farbe ihrer Seite.
+
+### Beschriftung neben der Bar
+
+Eine Seite kann einen zweiten Text neben der Bar zeigen, zum Beispiel ihren Namen, während der Wert-Text in der Bar steht (`value_text.position: inside`). Die Beschriftung setzt man je Seite mit `label_text:`. Eine `label_text:`-Map am Block `double:` schaltet sie für beide Seiten ein; eine Seite übernimmt dann die Optionen des Blocks.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.session_cost
+mode: value
+double:
+  zero: 40
+  start:
+    entity: sensor.session_cost
+    name: Kosten
+    max: 10
+    unit: "€"
+    decimals: 2
+    label_text: { template: "{name}" }
+  end:
+    entity: sensor.session_energy
+    name: Energie
+    max: 50
+    unit: "kWh"
+    label_text: { template: "{name}" }
+```
+
+| Option | Wo | Standard | Beschreibung |
+| --- | --- | --- | --- |
+| `template` | nur Seite | `{name}` | Text der Beschriftung. Platzhalter `{name}` und `{value}` (Wert mit Einheit), wie bei `value_text.template` |
+| `side` | Block oder Seite | siehe unten | Seite der Bar: `start` oben (waagerecht) oder links (senkrecht), `end` unten oder rechts |
+| `align` | Block oder Seite | `auto` | Platz entlang der Bar, innerhalb der Hälfte ihrer Seite |
+| `gap` | Block oder Seite | 3 | Abstand zwischen Bar und Beschriftung, px 0 bis 40 |
+
+- Standard für `side`: Steht der Wert-Text neben der Bar, nimmt die Beschriftung die andere Seite; steht der Wert-Text in der Bar, nimmt sie die Seite von `value_text.side`. Eigene `side`, `align` und `gap` einer Seite gewinnen über die des Blocks; sonst gilt der Wert des Blocks, dann der Standard.
+- Beschriftung und Wert-Text neben der Bar auf derselben Seite derselben Hälfte überlappen: Dafür gibt es eine Warnung. `label_text.side` oder `value_text.position` setzen.
+- Schrift der Beschriftung: `text.label_start` und `text.label_end` (`font_size`, `color`, `font_weight`, `opacity`). Ohne sie nimmt die Beschriftung Größe und Farbe des Wert-Textes neben der Bar.
+- `value_text.baseline` richtet nur die Wert-Texte neben der Bar aus, nicht die Beschriftungen.
+- Eine Beschriftung hat kein `valign`. Tipp, Doppeltipp und Halten führen die Aktionen ihrer Seite aus, wie der Wert-Text neben der Bar; die Touch-Fläche ist dieselbe. Sie ist kein Tab-Stopp.
+- Alte Configs ohne `label_text` sehen aus und verhalten sich wie vorher.
+- Nur YAML: der visuelle Editor hat dafür kein Feld.
 
 Mit `double` nicht unterstützt (mit Warnung ignoriert): Skala, `target`, `stickshift`, `states`, `switches`, `handle_zones`, `bar.entity`, `bar.attribute`, `bar.origin`, `bar.segments`, `bar.charging_entity`. Der Griff ist ohne Form erzwungen. Eine Karte mit `double:` hat keinen Griff, `handle_size` braucht dort keinen Platz.
 

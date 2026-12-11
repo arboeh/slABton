@@ -37,6 +37,100 @@ describe("track from the fill color and handle text size (css)", () => {
   });
 });
 
+describe("double: labels (css, variables and height)", () => {
+  const dbl = (double, extra = {}) => cfg({ entity: "sensor.cost", mode: "value", double, ...extra });
+  const plain = { start: { entity: "sensor.cost" }, end: { entity: "sensor.energy" } };
+  const labelled = (own = {}, block = {}) => ({
+    start: { entity: "sensor.cost", label_text: own.start ?? {} },
+    end: { entity: "sensor.energy", label_text: own.end ?? {} },
+    ...block,
+  });
+  const css = buildCss();
+
+  it("puts a label on the bar side of its own class and keeps its room on the stage classes dl-start / dl-end", () => {
+    expect(css).toContain(".o-h .d-lbl.lb-start { bottom: 100%; }");
+    expect(css).toContain(".o-h .d-lbl.lb-end { top: 100%; }");
+    expect(css).toContain(".o-v .d-lbl.lb-end { left: 100%; justify-content: flex-start; }");
+    expect(css).toContain(".o-v .d-lbl.lb-start { right: 100%; justify-content: flex-end; }");
+    expect(css).toMatch(/\.root\.dbl\.o-h \.stage\.dl-start \{ padding-top: calc\(/);
+    expect(css).toMatch(/\.root\.dbl\.o-h \.stage\.dl-end \{ padding-bottom: calc\(/);
+    expect(css).toMatch(/\.root\.dbl\.o-v \.stage\.dl-start \{ padding-left: calc\(/);
+    expect(css).toMatch(/\.root\.dbl\.o-v \.stage\.dl-end \{ padding-right: calc\(/);
+  });
+
+  it("takes the font of each side from --slabton-double-label-<side>-*, with the value text as fallback", () => {
+    expect(css).toContain("font-size: var(--slabton-double-label-start-size, var(--slabton-handle-label-size,");
+    expect(css).toContain("color: var(--slabton-double-label-end-color, var(--slabton-handle-label-color, var(--slabton-d-tc,");
+    expect(css).toContain("font-weight: var(--slabton-double-label-start-weight, var(--slabton-handle-label-weight, 600));");
+  });
+
+  it("gives the label the touch target of the text beside the bar and does not clip it across the bar", () => {
+    expect(css).toContain(".d-lbl > span {");
+    expect(css).toContain(".o-h .d-text.d-lbl { overflow: clip visible;");
+    expect(css).toContain(".o-v .d-text.d-lbl { overflow: visible clip;");
+    expect(css).toContain(`--slabton-thit-x: min(${TEXT_HIT_MIN_PX / 2}px, 25%);`);
+  });
+
+  it("leaves the rules of the value text beside the bar as they were", () => {
+    expect(css).toContain(".o-h .ht-start .d-out { bottom: 100%; margin-bottom:");
+    expect(css).toContain(".d-text.d-out.d-s {");
+  });
+
+  it("sets the label gap variables only for a card with labels, a side's only when it sets its own", () => {
+    expect(buildVars(dbl(plain))).not.toHaveProperty("--slabton-double-label-gap");
+    const vars = buildVars(dbl(labelled({ start: { gap: 9 } }, { label_text: { gap: 5 } })));
+    expect(vars["--slabton-double-label-gap"]).toBe("5px");
+    expect(vars["--slabton-double-label-start-gap"]).toBe("9px");
+    expect(vars).not.toHaveProperty("--slabton-double-label-end-gap");
+    expect(buildVars(dbl(labelled()))["--slabton-double-label-gap"]).toBe("3px");
+  });
+
+  it("carries the font of text.label_start and text.label_end to the host", () => {
+    const vars = buildVars(dbl(labelled(), { text: { label_start: { font_size: 18 }, label_end: { color: "red" } } }));
+    expect(vars["--slabton-double-label-start-size"]).toBe("18px");
+    expect(vars["--slabton-double-label-end-color"]).toBe("red");
+  });
+
+  it("ignores text.label_start and text.label_end on a card without double", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(buildVars(cfg({ text: { label_start: { font_size: 18 } } }))).not.toHaveProperty("--slabton-double-label-start-size");
+  });
+
+  describe("height of a horizontal card", () => {
+    const outside = { value_text: { position: "outside" } };
+
+    it("takes a label inside the bar's value text height: one line of the text size plus the gap", () => {
+      // The value text is in the bar then, the label is the only text beside it.
+      expect(cardHeightPx(dbl(labelled()))).toBe(cardHeightPx(dbl(plain)));
+    });
+
+    it("adds the labels on the other side of the bar to the height of the value text beside it", () => {
+      expect(cardHeightPx(dbl(labelled({}, outside)))).toBe(cardHeightPx(dbl(plain)) + 16);
+    });
+
+    it("shares one row between the value text and a label on the same side of the bar (the taller wins)", () => {
+      const sameSide = labelled({ start: { side: "start" } }, { ...outside, end: { entity: "sensor.energy" } });
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(cardHeightPx(dbl(sameSide, { text: { label_start: { font_size: 20 } } }))).toBe(cardHeightPx(dbl(plain)) + 7);
+    });
+
+    it("follows the larger label font and the larger label gap", () => {
+      const base = cardHeightPx(dbl(labelled()));
+      expect(cardHeightPx(dbl(labelled(), { text: { label_end: { font_size: 20 } } }))).toBe(base + 7);
+      expect(cardHeightPx(dbl(labelled({}, { label_text: { gap: 10 } })))).toBe(base + 7);
+      expect(cardHeightPx(dbl(labelled({ start: { gap: 10 } })))).toBe(base + 7);
+    });
+
+    it("counts both sides of the bar when the labels stand on both", () => {
+      expect(cardHeightPx(dbl(labelled({ end: { side: "end" } })))).toBe(cardHeightPx(dbl(labelled())) + 16);
+    });
+
+    it("does not make a vertical card higher", () => {
+      expect(cardHeightPx(dbl(labelled(), { orientation: "vertical" }))).toBe(cardHeightPx(dbl(plain, { orientation: "vertical" })));
+    });
+  });
+});
+
 describe("card frame sizes (card_frame)", () => {
   it("counts the border of ha-card only with a frame: padding 2 x 12 plus border 2 x 1", () => {
     expect(cardChromePx(cfg())).toBe(26);

@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- `double:` label beside the bar: a side can show a second text beside the bar while its value text stays in the bar (or the other way round). Per side `label_text:` with `template` (default `{name}`, placeholders `{name}`, `{value}`), `side`, `align` and `gap`; a `label_text:` map on the `double:` block enables it on both sides. `value_text.position` defaults to `inside` on a card with a label. Font: `text.label_start` and `text.label_end`. Taps on a label run the actions of its side. YAML only. Docs: *Label beside the bar*.
+
 ### Changed
 
 - Visual editor shows the core options only: `entity`, `mode` (in Advanced), `name`, `icon`, `thickness`, `fill_color`, `min` / `max` / `unit` in the value mode, and one switch for the scale. Everything else stays in YAML; saving in the editor keeps the YAML options it does not show. A note under the form links to the configuration docs. Docs: *Visual editor*.

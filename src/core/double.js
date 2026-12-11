@@ -6,7 +6,8 @@
  */
 
 import {
-  DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_TEXT_BASELINE, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN, DOUBLE_OPTIONS, DOUBLE_SIDES,
+  DEFAULT_DOUBLE_LABEL_TEMPLATE, DEFAULT_DOUBLE_TEXT_ALIGN, DEFAULT_DOUBLE_TEXT_BASELINE, DEFAULT_DOUBLE_ZERO, DOUBLE_DEFAULT_MAX, DOUBLE_DEFAULT_MIN,
+  DOUBLE_LABEL_TEXT_OPTIONS, DOUBLE_OPTIONS, DOUBLE_SIDES, DOUBLE_SIDE_LABEL_TEXT_OPTIONS,
   DOUBLE_SIDE_OPTIONS, DOUBLE_SIDE_VALUE_TEXT_OPTIONS, DOUBLE_TEXT_ALIGNS, DOUBLE_TEXT_BASELINES, DOUBLE_TEXT_POSITIONS, DOUBLE_TEXT_SIDES,
   DOUBLE_VALUE_TEXT_OPTIONS, MAX_DOUBLE_ZERO, MAX_TEXT_GAP_PX, MIN_DOUBLE_ZERO, MODE, OUTSIDE_TEXT_GAP_PX,
 } from "./constants.js";
@@ -77,8 +78,29 @@ export function valueTextBlock(raw, key, allowed) {
 /** An optional enum option of a value text: blank gives null, a value outside `allowed` throws (like every enum of the config). */
 const optionalEnum = (value, allowed, key) => (value == null || value === "" ? null : pickEnum(value, allowed, null, key));
 
+/**
+ * The label of a side (`label_text`: a second text that always stands beside the bar), or null when neither the side nor the block
+ * `double.label_text` asks for one. `side`, `align` and `gap` are null where the side sets none (the block's, or the default, apply).
+ * @param {boolean} blockHasLabel - `double.label_text` is a map: every side gets a label
+ */
+function normalizeSideLabel(raw, key, deps, blockHasLabel) {
+  const own = valueTextBlock(raw.label_text, `${key}.label_text`, DOUBLE_SIDE_LABEL_TEXT_OPTIONS);
+  if (!isPlainObject(raw.label_text) && !blockHasLabel) return null;
+  const template = own.template == null || own.template === "" ? DEFAULT_DOUBLE_LABEL_TEMPLATE : own.template;
+  const gap = own.gap == null || own.gap === "" ? null : gapOrNull(own.gap, `${key}.label_text.gap`);
+  return {
+    text: deps.normalizeText(template, `${key}.label_text.template`, MODE.VALUE),
+    side: optionalEnum(own.side, DOUBLE_TEXT_SIDES, `${key}.label_text.side`),
+    align: optionalEnum(own.align, DOUBLE_TEXT_ALIGNS, `${key}.label_text.align`),
+    gap,
+  };
+}
+
+/** `{ label }` for a label, else `{}` (a side without a label has no `label` key, like before). */
+const labelEntry = (label) => (label ? { label } : {});
+
 /** One side of the block, or null (warns) when it has no entity. `text_gap` is present only when the side sets its own. */
-function normalizeSide(raw, key, deps) {
+function normalizeSide(raw, key, deps, blockHasLabel) {
   if (!isPlainObject(raw)) {
     warn(`${key} must be a map with an entity and was ignored`);
     return null;
@@ -109,6 +131,8 @@ function normalizeSide(raw, key, deps) {
     thresholds: deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false }),
     // The text of the side with placeholders (`value_text.template`).
     text: deps.normalizeText(own.template, `${key}.value_text.template`, MODE.VALUE),
+    // The second text of the side beside the bar (`label_text`); the key is only there when the side has one.
+    ...labelEntry(normalizeSideLabel(raw, key, deps, blockHasLabel)),
     ...deps.normalizeTriggers(raw, `${key}.`),
   };
 }
@@ -129,7 +153,9 @@ const normalizeZero = (value) => percentOption(value, "zero", { min: MIN_DOUBLE_
  * The `double:` block, or null when missing or unusable (a missing side, or a mode other than the value mode, warns and gives null).
  * The `value_text` options of the block are kept under the internal names `text_*` (render, styles and the card read those); the
  * `value_text` of a side gives its `text` (template), `text_align` and `text_gap`.
- * @returns {{ zero: number, text_position: string, text_side: string, text_align: string, text_valign: string, start: object, end: object } | null}
+ * The `label_text` options of the block are kept as `label_align`, `label_gap`; the label of a side (`side.label`, null
+ * without one) holds its `text`, its bar side `side` (always set) and its own `align` / `gap` (null: the block's apply).
+ * @returns {{ zero: number, text_position: string, text_side: string, text_align: string, text_valign: string, label_align: string, label_gap: number, start: object, end: object } | null}
  */
 export function normalizeDouble(raw, mode, deps) {
   if (raw == null || raw === "" || raw === false) return null;
@@ -144,23 +170,59 @@ export function normalizeDouble(raw, mode, deps) {
   for (const option of Object.keys(raw)) {
     if (!DOUBLE_OPTIONS.includes(option)) warn(`double.${option} is not a known option and was ignored`);
   }
-  const sides = Object.fromEntries(DOUBLE_SIDES.map((side) => [side, normalizeSide(raw[side], `double.${side}`, deps)]));
+  const labelBlock = valueTextBlock(raw.label_text, "double.label_text", DOUBLE_LABEL_TEXT_OPTIONS);
+  const blockHasLabel = isPlainObject(raw.label_text);
+  const sides = Object.fromEntries(DOUBLE_SIDES.map((side) => [side, normalizeSide(raw[side], `double.${side}`, deps, blockHasLabel)]));
   if (!sides.start || !sides.end) {
     warn("double needs start and end, each with an entity, and was ignored");
     return null;
   }
   const block = valueTextBlock(raw.value_text, "double.value_text", DOUBLE_VALUE_TEXT_OPTIONS);
+  const hasLabel = DOUBLE_SIDES.some((side) => sides[side].label);
+  // With a label the value text goes into the bar unless `value_text.position` says otherwise (the label is the text beside the bar).
+  const textPosition = pickEnum(block.position, DOUBLE_TEXT_POSITIONS, hasLabel ? "inside" : "outside", "double.value_text.position");
+  const textSide = pickEnum(block.side, DOUBLE_TEXT_SIDES, "start", "double.value_text.side");
+  // A label beside the bar defaults to the side of the bar the value text does not use.
+  const labelSide = pickEnum(labelBlock.side, DOUBLE_TEXT_SIDES, textPosition === "outside" ? oppositeSide(textSide) : textSide, "double.label_text.side");
+  const resolved = Object.fromEntries(DOUBLE_SIDES.map((key) => [key, withLabelSide(sides[key], labelSide, key, textPosition === "outside" ? textSide : null)]));
   return {
     zero: normalizeZero(raw.zero),
-    text_position: pickEnum(block.position, DOUBLE_TEXT_POSITIONS, "outside", "double.value_text.position"),
-    text_side: pickEnum(block.side, DOUBLE_TEXT_SIDES, "start", "double.value_text.side"),
+    text_position: textPosition,
+    text_side: textSide,
     text_align: pickEnum(block.align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.value_text.align"),
     text_valign: pickEnum(block.valign, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.value_text.valign"),
     text_gap: textGap(block.gap, "double.value_text.gap"),
     text_baseline: pickEnum(block.baseline, DOUBLE_TEXT_BASELINES, DEFAULT_DOUBLE_TEXT_BASELINE, "double.value_text.baseline"),
-    start: sides.start,
-    end: sides.end,
+    // The block's label options exist only on a card with a label: a card without one is unchanged.
+    ...(hasLabel ? {
+      label_align: pickEnum(labelBlock.align, DOUBLE_TEXT_ALIGNS, DEFAULT_DOUBLE_TEXT_ALIGN, "double.label_text.align"),
+      label_gap: textGap(labelBlock.gap, "double.label_text.gap"),
+    } : {}),
+    start: resolved.start,
+    end: resolved.end,
   };
+}
+
+/** The other side of the bar. */
+const oppositeSide = (side) => (side === "start" ? "end" : "start");
+
+/**
+ * `side` with the bar side of its label filled in (its own `label_text.side`, else the block's). A label on the side of the bar where
+ * the value text beside the bar of the same half stands (`valueOutside`) would cover it: warns.
+ */
+function withLabelSide(side, blockSide, key, valueOutside) {
+  if (!side.label) return side;
+  const labelSide = side.label.side ?? blockSide;
+  if (valueOutside === labelSide) {
+    warn(`double.${key}: the label and the value text both stand beside the bar on its "${labelSide}" side and overlap (set label_text.side or value_text.position)`);
+  }
+  return { ...side, label: { ...side.label, side: labelSide } };
+}
+
+/** Sides of the bar (`start` above / left, `end` below / right) that a label stands on: no repeats, in the order start, end. */
+export function doubleLabelSides(double) {
+  const used = DOUBLE_SIDES.map((key) => double[key].label?.side);
+  return DOUBLE_TEXT_SIDES.filter((side) => used.includes(side));
 }
 
 /**

@@ -1912,6 +1912,88 @@ describe("scale label modes: the zero label", () => {
   });
 });
 
+describe("double: labels (label_text)", () => {
+  const dbl = (double, extra = {}) => setup({ entity: "sensor.cost", mode: "value", double, ...extra });
+  const plain = { start: { entity: "sensor.cost" }, end: { entity: "sensor.energy" } };
+  const labelled = (own = {}, block = {}) => ({
+    start: { entity: "sensor.cost", label_text: own.start ?? {} },
+    end: { entity: "sensor.energy", label_text: own.end ?? {} },
+    ...block,
+  });
+  /** A view of a double card: both sides read, the bars at 40 % and 60 % of their halves. */
+  const viewOf = (labels, horizontal = true, textColors = [null, null]) => ({
+    pos: 0, fillPos: 0, text: "", positionText: "", ariaText: "",
+    double: {
+      sides: ["start", "end"].map((key, i) => ({ key, label: String(i + 1), name: "", text: "", color: null, textColor: textColors[i], labelText: labels[i] })),
+      geometry: doubleGeometry(0.5, 0.4, 0.6, horizontal, false),
+    },
+  });
+
+  it("builds no label and no reference without label_text", () => {
+    const { shadow, refs } = dbl(plain);
+    expect(shadow.querySelectorAll(".d-lbl")).toHaveLength(0);
+    expect(refs.double.labels).toEqual({ start: null, end: null });
+    expect(refs.double.texts.start.classList.contains("d-lbl")).toBe(false);
+  });
+
+  it("builds a label for each side that has one, next to the value text and not as its reference", () => {
+    const { shadow, refs } = dbl({ start: { entity: "sensor.cost", label_text: {} }, end: { entity: "sensor.energy" } });
+    expect(shadow.querySelectorAll(".d-lbl")).toHaveLength(1);
+    expect(refs.double.labels.end).toBeNull();
+    const label = refs.double.labels.start;
+    expect(label.className).toBe("d-text d-lbl lb-start d-s");
+    expect(refs.double.texts.start).not.toBe(label);
+    expect(refs.double.texts.start.classList.contains("d-in")).toBe(true);
+    expect(refs.double.texts.start.hidden).toBe(true);
+  });
+
+  it("marks the stage with the sides of the bar the labels stand on", () => {
+    const stage = (double) => dbl(double).shadow.querySelector(".stage").className.split(" ");
+    expect(stage(plain)).not.toContain("dl-start");
+    expect(stage(labelled())).toEqual(expect.arrayContaining(["dl-start"]));
+    expect(stage(labelled())).not.toContain("dl-end");
+    expect(stage(labelled({ end: { side: "end" } }))).toEqual(expect.arrayContaining(["dl-start", "dl-end"]));
+  });
+
+  it("writes text, half of the bar, edge and place of each label on update", () => {
+    const { config, refs } = dbl(labelled());
+    updateView(refs, config, viewOf(["Cost", "Energy"]));
+    const [start, end] = [refs.double.labels.start, refs.double.labels.end];
+    expect([start.textContent, end.textContent]).toEqual(["Cost", "Energy"]);
+    expect([start.hidden, end.hidden]).toEqual([false, false]);
+    expect([start.dataset.at, end.dataset.at]).toEqual(["lo", "hi"]);
+    expect([start.style.getPropertyValue("--slabton-d-from"), start.style.getPropertyValue("--slabton-d-to")]).toEqual(["0", "0.5"]);
+    expect([end.style.getPropertyValue("--slabton-d-from"), end.style.getPropertyValue("--slabton-d-to")]).toEqual(["0.5", "1"]);
+    // A label beside the bar is centered along the half and across the bar by default.
+    expect([start.dataset.ax, start.dataset.cx]).toEqual(["center", "center"]);
+  });
+
+  it("hides a label without text and clears its text color", () => {
+    const { config, refs } = dbl(labelled());
+    updateView(refs, config, viewOf(["Cost", "Energy"], true, ["red", null]));
+    expect(refs.double.labels.start.style.getPropertyValue("--slabton-d-tc")).toBe("red");
+    expect(refs.double.labels.end.style.getPropertyValue("--slabton-d-tc")).toBe("");
+    updateView(refs, config, viewOf(["", "Energy"]));
+    expect(refs.double.labels.start.hidden).toBe(true);
+    expect(refs.double.labels.start.style.getPropertyValue("--slabton-d-tc")).toBe("");
+  });
+
+  it("takes the own align of a side before the block's, along a horizontal bar", () => {
+    const { config, refs } = dbl(labelled({ start: { align: "start" } }, { label_text: { align: "end" } }));
+    updateView(refs, config, viewOf(["Cost", "Energy"]));
+    expect(refs.double.labels.start.dataset.ax).toBe("start");
+    expect(refs.double.labels.end.dataset.ax).toBe("end");
+    expect(refs.double.labels.end.dataset.cx).toBe("center");
+  });
+
+  it("lets align run along a vertical bar too", () => {
+    const { config, refs } = dbl(labelled({}, { label_text: { align: "end" } }), { orientation: "vertical" });
+    updateView(refs, config, viewOf(["Cost", "Energy"], false));
+    expect(refs.double.labels.start.dataset.ax).toBe("end");
+    expect(refs.double.labels.start.dataset.cx).toBe("center");
+  });
+});
+
 describe("thinning the labels of the mode all", () => {
   const scaleAll = { entity: "sensor.x", mode: "value", min: -100, max: 100, scale: { ticks: 10, labels: "all" } };
   const WIDTH = 200;

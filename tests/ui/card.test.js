@@ -1999,6 +1999,81 @@ describe("bar.origin", () => {
   });
 });
 
+describe("double: label_text (whole card)", () => {
+  const COST = "sensor.cost";
+  const ENERGY = "sensor.energy";
+  const states = () => ({
+    [COST]: makeState(COST, "20", { friendly_name: "Cost" }),
+    [ENERGY]: makeState(ENERGY, "60", { friendly_name: "Energy" }),
+  });
+  const card = (double, extra = {}) => create({ entity: COST, mode: "value", double, ...extra }, states());
+  const labelled = { start: { entity: COST, label_text: {} }, end: { entity: ENERGY, label_text: { template: "{name}: {value}" } } };
+  const moreInfo = (el) => {
+    const seen = [];
+    el.addEventListener("hass-more-info", (event) => seen.push(event.detail.entityId));
+    return seen;
+  };
+
+  it("builds no label element without label_text", () => {
+    const { el } = card({ start: { entity: COST }, end: { entity: ENERGY } });
+    expect(q(el, ".d-lbl")).toBeNull();
+    expect(q(el, ".stage").classList.contains("dl-start")).toBe(false);
+    expect(q(el, ".stage").classList.contains("dl-end")).toBe(false);
+  });
+
+  it("shows the value text in the bar and a label beside it for each side", () => {
+    const { el } = card(labelled);
+    expect(q(el, ".d-text.d-in.d-s").textContent).toContain("20");
+    expect(q(el, ".d-text.d-in.d-e").textContent).toContain("60");
+    expect(q(el, ".d-text.d-out")).toBeNull();
+    expect(q(el, ".d-lbl.d-s").textContent).toBe("Cost");
+    expect(q(el, ".d-lbl.d-e").textContent).toContain("Energy");
+    expect(q(el, ".d-lbl.d-e").textContent).toContain("60");
+    expect(q(el, ".d-lbl.d-s").hidden).toBe(false);
+  });
+
+  it("puts the label on the bar side of its class and the room on the stage", () => {
+    const { el } = card({ start: { entity: COST, label_text: { side: "end" } }, end: { entity: ENERGY, label_text: {} } });
+    expect(q(el, ".d-lbl.d-s").classList.contains("lb-end")).toBe(true);
+    expect(q(el, ".d-lbl.d-e").classList.contains("lb-start")).toBe(true);
+    expect(q(el, ".stage").classList.contains("dl-start")).toBe(true);
+    expect(q(el, ".stage").classList.contains("dl-end")).toBe(true);
+  });
+
+  it("keeps the value text beside the bar with an explicit value_text.position and puts the labels on the other side", () => {
+    const { el } = card({ ...labelled, value_text: { position: "outside" } });
+    expect(q(el, ".d-text.d-out.d-s").textContent).toContain("20");
+    expect(q(el, ".d-lbl.d-s").classList.contains("lb-end")).toBe(true);
+    expect(q(el, ".stage").classList.contains("ht-start")).toBe(true);
+    expect(q(el, ".stage").classList.contains("dl-end")).toBe(true);
+  });
+
+  it("places the label over the half of its side and follows the entity", () => {
+    const { el, hass } = card(labelled);
+    const label = q(el, ".d-lbl.d-e");
+    expect(label.style.getPropertyValue("--slabton-d-from")).toBe("0.5");
+    expect(label.style.getPropertyValue("--slabton-d-to")).toBe("1");
+    el.hass = withState(hass, ENERGY, "10");
+    expect(label.textContent).toContain("10");
+  });
+
+  it("runs the actions of its side when the label is tapped (more-info of the side's entity by default)", () => {
+    const { el } = card(labelled);
+    const seen = moreInfo(el);
+    tap(q(el, ".d-lbl.d-e"));
+    tap(q(el, ".d-lbl.d-s"));
+    expect(seen).toEqual([ENERGY, COST]);
+  });
+
+  it("takes the label font of text.label_start and text.label_end", () => {
+    const { el } = card(labelled, { text: { label_start: { font_size: 20 }, label_end: { font_size: 11, color: "red" } } });
+    const host = (name) => el.style.getPropertyValue(name);
+    expect(host("--slabton-double-label-start-size")).toBe("20px");
+    expect(host("--slabton-double-label-end-size")).toBe("11px");
+    expect(host("--slabton-double-label-end-color")).toBe("red");
+  });
+});
+
 describe("settable attribute (light brightness, player volume)", () => {
   const LAMP = "light.lamp";
   const TV = "media_player.tv";
