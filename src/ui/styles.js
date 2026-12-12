@@ -761,11 +761,28 @@ function doubleCss() {
   const base = "var(--slabton-text-color, var(--primary-text-color, #212121))";
   const round = FILL_RADIUS;
   const mix = (color) => `color-mix(in srgb, ${color} ${TRACK_FROM_FILL_PERCENT}%, var(--card-background-color, #fff))`;
+  // Clip of a whole-bar fill to the span of its side (`--slabton-d-lo` .. `--slabton-d-hi`), optionally with rounded corners (`radii`).
+  const spanClip = (horizontal, radii = "") => {
+    const lo = "calc(var(--slabton-d-lo, 0) * 100%)";
+    const hi = "calc((1 - var(--slabton-d-hi, 0)) * 100%)";
+    const inset = horizontal ? `0 ${hi} 0 ${lo}` : `${lo} 0 ${hi} 0`;
+    return `inset(${inset}${radii ? ` round ${radii}` : ""})`;
+  };
   return `
     .d-fill { position: absolute; background: var(--slabton-d-c, var(--slabton-fill-color, var(--primary-color, #03a9f4))); opacity: var(--slabton-fill-opacity, 1); }
     .d-fill.d-e { background: var(--slabton-d-c, var(--accent-color, #ff9800)); }
     .o-h .d-fill { top: 0; bottom: 0; left: calc(var(--slabton-d-lo, 0) * 100%); right: calc((1 - var(--slabton-d-hi, 0)) * 100%); }
     .o-v .d-fill { left: 0; right: 0; top: calc(var(--slabton-d-lo, 0) * 100%); bottom: calc((1 - var(--slabton-d-hi, 0)) * 100%); }
+    /* A side with a gradient (.d-grad): its fill is the whole bar cut to its span (clip-path), so the gradient of render.js lies in the
+       coordinates of the bar and the color hangs on the value; the rounded outer end is cut by the clip, too. */
+    .d-fill.d-grad { background: var(--slabton-d-grad, var(--slabton-d-c, var(--slabton-fill-color, var(--primary-color, #03a9f4)))); }
+    .o-h .d-fill.d-grad { left: 0; right: 0; clip-path: ${spanClip(true)}; }
+    .o-v .d-fill.d-grad { top: 0; bottom: 0; clip-path: ${spanClip(false)}; }
+    .root.fill-round.o-h .d-fill.d-grad[data-at="lo"] { border-radius: 0; clip-path: ${spanClip(true, `${round} 0 0 ${round}`)}; }
+    .root.fill-round.o-h .d-fill.d-grad[data-at="hi"] { border-radius: 0; clip-path: ${spanClip(true, `0 ${round} ${round} 0`)}; }
+    .root.fill-round.o-v .d-fill.d-grad[data-at="lo"] { border-radius: 0; clip-path: ${spanClip(false, `${round} ${round} 0 0`)}; }
+    .root.fill-round.o-v .d-fill.d-grad[data-at="hi"] { border-radius: 0; clip-path: ${spanClip(false, `0 0 ${round} ${round}`)}; }
+    .anim-slide .d-fill.d-grad, .anim-shimmer .d-fill.d-grad { transition: clip-path 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
     .root.fill-round.o-h .d-fill[data-at="lo"] { border-radius: ${round} 0 0 ${round}; }
     .root.fill-round.o-h .d-fill[data-at="hi"] { border-radius: 0 ${round} ${round} 0; }
     .root.fill-round.o-v .d-fill[data-at="lo"] { border-radius: ${round} ${round} 0 0; }
@@ -1067,8 +1084,14 @@ function segmentsCss() {
   const paint = (offColor) => `linear-gradient(${dir}, ${on} 0, ${on} ${edge}, ${offColor} ${edge}, ${offColor} 100%)`;
   // bar.origin: only the segments between the origin (--slabton-seg-from) and the value (--slabton-seg-k) are on.
   const paintFrom = (offColor) => `linear-gradient(${dir}, ${offColor} 0, ${offColor} ${edgeFrom}, ${on} ${edgeFrom}, ${on} ${edge}, ${offColor} ${edge}, ${offColor} 100%)`;
+  // bar.gradient: the off-color covers what is not active, the gradient of render.js (one color per segment) shows through the active part.
+  const gradient = `var(--slabton-seg-grad, linear-gradient(${on}, ${on}))`;
+  const paintGradient = (offColor) => `linear-gradient(${dir}, transparent 0, transparent ${edge}, ${offColor} ${edge}, ${offColor} 100%), ${gradient}`;
+  const paintGradientFrom = (offColor) => `linear-gradient(${dir}, ${offColor} 0, ${offColor} ${edgeFrom}, transparent ${edgeFrom}, transparent ${edge}, ${offColor} ${edge}, ${offColor} 100%), ${gradient}`;
   return `
     .segs {
+      /* The pitch of the segments and the full gap (the stops use half of it), for the hard stops of the gradient (render.js writes them as calc() over these). */
+      --slabton-seg-gapx: ${gap}; --slabton-seg-pitch: ${pitch};
       position: absolute; inset: 0; overflow: hidden; pointer-events: none;
       border-radius: calc(var(--slabton-bar-radius) - var(--slabton-border-width));
       background: ${paint(off)};
@@ -1078,6 +1101,12 @@ function segmentsCss() {
     @supports (background: color-mix(in srgb, red, blue)) {
       .segs { background: ${paint(offTone)}; }
       .root.org .segs { background: ${paintFrom(offTone)}; }
+    }
+    .root.grad .segs { background: ${paintGradient(off)}; }
+    .root.grad.org .segs { background: ${paintGradientFrom(off)}; }
+    @supports (background: color-mix(in srgb, red, blue)) {
+      .root.grad .segs { background: ${paintGradient(offTone)}; }
+      .root.grad.org .segs { background: ${paintGradientFrom(offTone)}; }
     }
     .o-h:not(.rev) .segs { --slabton-seg-dir: to right; }
     .o-h.rev .segs { --slabton-seg-dir: to left; }
@@ -1160,6 +1189,8 @@ export function buildCss() {
       background: var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)));
       opacity: var(--slabton-fill-opacity, 1);
     }
+    /* bar.gradient (root class grad): the fill is one gradient over the whole bar (set by render.js), the clip below shows the part up to the value. */
+    .root.grad .fill { background: var(--slabton-grad, var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)))); }
     .o-h:not(.rev) .fill { clip-path: inset(0 calc(100% - var(--slabton-ext)) 0 0); }
     .o-h.rev .fill { clip-path: inset(0 0 0 calc(100% - var(--slabton-ext))); }
     .o-v:not(.rev) .fill { clip-path: inset(calc(100% - var(--slabton-ext)) 0 0 0); }

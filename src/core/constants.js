@@ -227,6 +227,9 @@ export const CARD_BORDER_PX = 1;
 export const DEFAULT_CARD_FRAME = true;
 /** Most entries of `thresholds` (a color per value range of the bar). */
 export const MAX_THRESHOLDS = 20;
+/** `bar.gradient` (a color at a value of the bar): the most points it keeps and the fewest that make a gradient. */
+export const MAX_GRADIENT_STOPS = 20;
+export const MIN_GRADIENT_STOPS = 2;
 /**
  * CSS variable (`styles:`, size with unit, e.g. "24px") for the size of the handle text. Set: it replaces the button size, the 45 %
  * cap of the handle width is gone, and a handle without a shape lets the text stand over the bar.
@@ -459,7 +462,7 @@ export const MAX_TARGET_SIZE = 60;
 export const DOUBLE_OPTIONS = Object.freeze(["zero", "value_text", "label_text", "start", "end"]);
 export const DOUBLE_SIDES = Object.freeze(["start", "end"]);
 export const DOUBLE_SIDE_OPTIONS = Object.freeze([
-  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "value_text", "label_text",
+  "entity", "attribute", "name", "min", "max", "unit", "decimals", "color", "thresholds", "gradient", "value_text", "label_text",
   "tap_action", "double_tap_action", "hold_action",
 ]);
 export const DOUBLE_TEXT_POSITIONS = Object.freeze(["inside", "outside"]);

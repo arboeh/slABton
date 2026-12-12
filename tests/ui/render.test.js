@@ -1994,6 +1994,91 @@ describe("double: labels (label_text)", () => {
   });
 });
 
+describe("bar.gradient (fill, segments and the sides of double)", () => {
+  const stops = [{ value: 0, color: "green" }, { value: 100, color: "red" }];
+  const card = (extra = {}) => setup({ entity: "sensor.x", mode: "value", min: 0, max: 100, ...extra, bar: { gradient: stops, ...extra.bar } });
+  const varOf = (el, name) => el.style.getPropertyValue(name);
+
+  it("marks the root with grad only with a gradient", () => {
+    expect(rootClasses(normalizeConfig({ entity: "sensor.x", mode: "value" })).split(" ")).not.toContain("grad");
+    expect(card().shadow.querySelector(".root").classList.contains("grad")).toBe(true);
+  });
+
+  it("lays the gradient over the whole scale: the value only moves the clip, never the colors", () => {
+    const { config, refs } = card();
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "30")));
+    expect(varOf(refs.root, "--slabton-grad")).toBe("linear-gradient(to right, green 0%, red 100%)");
+    expect(varOf(refs.root, "--slabton-p")).toBe("0.3");
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "100")));
+    expect(varOf(refs.root, "--slabton-grad")).toBe("linear-gradient(to right, green 0%, red 100%)");
+    expect(varOf(refs.root, "--slabton-p")).toBe("1");
+  });
+
+  it("runs in the direction the values rise: vertical from the bottom, rtl from the right", () => {
+    const vertical = card({ orientation: "vertical" });
+    updateView(vertical.refs, vertical.config, valueMode.view(vertical.config, makeState("sensor.x", "30")));
+    expect(varOf(vertical.refs.root, "--slabton-grad")).toBe("linear-gradient(to top, green 0%, red 100%)");
+    const rtl = card({ direction: "rtl" });
+    updateView(rtl.refs, rtl.config, valueMode.view(rtl.config, makeState("sensor.x", "30")));
+    expect(varOf(rtl.refs.root, "--slabton-grad")).toBe("linear-gradient(to left, green 0%, red 100%)");
+  });
+
+  it("places the points on the range of the bar entity when the view brings one, else on min / max", () => {
+    const { config, refs } = card();
+    const view = valueMode.view(config, makeState("sensor.x", "30"));
+    updateView(refs, config, { ...view, scaleRange: { min: 0, max: 200, decimals: 0 } });
+    expect(varOf(refs.root, "--slabton-grad")).toBe("linear-gradient(to right, green 0%, red 50%)");
+    updateView(refs, config, view);
+    expect(varOf(refs.root, "--slabton-grad")).toBe("linear-gradient(to right, green 0%, red 100%)");
+  });
+
+  it("writes nothing without a gradient", () => {
+    const { config, refs } = setup({ entity: "sensor.x", mode: "value", min: 0, max: 100, bar: { segments: 4 } });
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "30")));
+    expect(varOf(refs.root, "--slabton-grad")).toBe("");
+    expect(varOf(refs.segs, "--slabton-seg-grad")).toBe("");
+  });
+
+  it("gives the segment layer one color per segment", () => {
+    const { config, refs } = card({ bar: { segments: 4 } });
+    updateView(refs, config, valueMode.view(config, makeState("sensor.x", "30")));
+    const css = varOf(refs.segs, "--slabton-seg-grad");
+    expect(css.startsWith("linear-gradient(to right, color-mix(in srgb, green 87.5%, red) 0, ")).toBe(true);
+    expect(css.endsWith("color-mix(in srgb, green 12.5%, red) 100%)")).toBe(true);
+    expect(css.match(/color-mix/g)).toHaveLength(8);
+  });
+
+  describe("double", () => {
+    const double = { start: { entity: "sensor.cost", gradient: stops }, end: { entity: "sensor.energy" } };
+    const viewOf = (horizontal = true) => ({
+      pos: 0, fillPos: 0, text: "", positionText: "", ariaText: "",
+      double: {
+        sides: ["start", "end"].map((key) => ({ key, label: "", name: "", text: "", color: null, textColor: null })),
+        geometry: doubleGeometry(0.5, 0.4, 0.6, horizontal, false),
+      },
+    });
+
+    it("marks only the side with a gradient", () => {
+      const { refs } = setup({ entity: "sensor.cost", mode: "value", double });
+      expect(refs.double.fills.start.classList.contains("d-grad")).toBe(true);
+      expect(refs.double.fills.end.classList.contains("d-grad")).toBe(false);
+    });
+
+    it("lays the gradient over the half of its side, from the zero point to its outer end", () => {
+      const { config, refs } = setup({ entity: "sensor.cost", mode: "value", double });
+      updateView(refs, config, viewOf());
+      expect(varOf(refs.double.fills.start, "--slabton-d-grad")).toBe("linear-gradient(to left, green 50%, red 100%)");
+      expect(varOf(refs.double.fills.end, "--slabton-d-grad")).toBe("");
+    });
+
+    it("runs along a vertical bar", () => {
+      const { config, refs } = setup({ entity: "sensor.cost", mode: "value", orientation: "vertical", double });
+      updateView(refs, config, viewOf(false));
+      expect(varOf(refs.double.fills.start, "--slabton-d-grad")).toBe("linear-gradient(to bottom, green 50%, red 100%)");
+    });
+  });
+});
+
 describe("thinning the labels of the mode all", () => {
   const scaleAll = { entity: "sensor.x", mode: "value", min: -100, max: 100, scale: { ticks: 10, labels: "all" } };
   const WIDTH = 200;

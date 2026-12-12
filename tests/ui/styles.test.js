@@ -37,6 +37,48 @@ describe("track from the fill color and handle text size (css)", () => {
   });
 });
 
+describe("bar.gradient (css)", () => {
+  const css = buildCss();
+  const clipH = "inset(0 calc((1 - var(--slabton-d-hi, 0)) * 100%) 0 calc(var(--slabton-d-lo, 0) * 100%)";
+  const clipV = "inset(calc(var(--slabton-d-lo, 0) * 100%) 0 calc((1 - var(--slabton-d-hi, 0)) * 100%) 0";
+  const round = "calc(var(--slabton-bar-radius) - var(--slabton-border-width))";
+
+  it("paints the fill of a grad root from the gradient, the old color stays the fallback", () => {
+    expect(css).toContain(".root.grad .fill { background: var(--slabton-grad, var(--slabton-active-color, var(--slabton-fill-color, var(--primary-color, #03a9f4)))); }");
+  });
+
+  it("hands the pitch of the segments and the gap to the gradient of render.js as variables", () => {
+    expect(css).toContain("--slabton-seg-gapx: min(var(--slabton-seg-gap, 3px), calc(50% / (var(--slabton-seg-n, 10) - 1)));");
+    expect(css).toContain("--slabton-seg-pitch: calc(");
+  });
+
+  it("lays the off color over the gradient of the segments, with and without an origin, again behind @supports", () => {
+    const plain = ".root.grad .segs { background: linear-gradient(var(--slabton-seg-dir, to right), transparent 0, transparent calc(";
+    const origin = ".root.grad.org .segs { background: linear-gradient(var(--slabton-seg-dir, to right), var(--slabton-seg-off-color, ";
+    expect(css).toContain(plain);
+    expect(css).toContain(origin);
+    expect(css).toContain("var(--slabton-seg-grad, linear-gradient(");
+    expect(css.indexOf(plain, css.indexOf(plain) + 1)).toBeGreaterThan(css.indexOf(plain));
+  });
+
+  it("cuts the fill of a side with a gradient to its span, so the gradient lies in the coordinates of the bar", () => {
+    expect(css).toContain(`.o-h .d-fill.d-grad { left: 0; right: 0; clip-path: ${clipH}); }`);
+    expect(css).toContain(`.o-v .d-fill.d-grad { top: 0; bottom: 0; clip-path: ${clipV}); }`);
+    expect(css).toContain(".d-fill.d-grad { background: var(--slabton-d-grad, var(--slabton-d-c, var(--slabton-fill-color, var(--primary-color, #03a9f4)))); }");
+  });
+
+  it("rounds the outer end of such a side by the clip, not by border-radius", () => {
+    expect(css).toContain(`.root.fill-round.o-h .d-fill.d-grad[data-at="lo"] { border-radius: 0; clip-path: ${clipH} round ${round} 0 0 ${round}); }`);
+    expect(css).toContain(`.root.fill-round.o-h .d-fill.d-grad[data-at="hi"] { border-radius: 0; clip-path: ${clipH} round 0 ${round} ${round} 0); }`);
+    expect(css).toContain(`.root.fill-round.o-v .d-fill.d-grad[data-at="lo"] { border-radius: 0; clip-path: ${clipV} round ${round} ${round} 0 0); }`);
+    expect(css).toContain(`.root.fill-round.o-v .d-fill.d-grad[data-at="hi"] { border-radius: 0; clip-path: ${clipV} round 0 0 ${round} ${round}); }`);
+  });
+
+  it("lets the clip of such a side slide with the slide and shimmer animation", () => {
+    expect(css).toContain(".anim-slide .d-fill.d-grad, .anim-shimmer .d-fill.d-grad { transition: clip-path 0.35s");
+  });
+});
+
 describe("double: labels (css, variables and height)", () => {
   const dbl = (double, extra = {}) => cfg({ entity: "sensor.cost", mode: "value", double, ...extra });
   const plain = { start: { entity: "sensor.cost" }, end: { entity: "sensor.energy" } };

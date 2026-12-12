@@ -13,7 +13,7 @@ import {
   DEFAULT_SCALE_LABEL_MODE, DEFAULT_SCALE_POSITION, DEFAULT_SCALE_TICK_PLACEMENT, SCALE_BOUND, SCALE_LABEL_MODES,
   DEFAULT_SCALE_TICKS, DEFAULT_SEGMENT_COUNT, DEFAULT_SEGMENT_GAP_PX, DEFAULT_SWITCH_ICON, DOT_ID_RE, IGNORED_HA_ACTIONS,
   BAR_ORIGIN_CENTER, BAR_ORIGIN_MIN, MAX_SEGMENT_COUNT, MAX_SEGMENT_GAP_PX, MIN_SEGMENT_COUNT, MIN_SEGMENT_GAP_PX, SEGMENT_OPTIONS,
-  MODE, MODES, MAX_FONT_SIZE, ZERO_COLLISION_TICKS, MAX_SCALE_TICKS, MAX_THRESHOLDS, HANDLE_TEXT_SIZE_VAR,
+  MODE, MODES, MAX_FONT_SIZE, ZERO_COLLISION_TICKS, MAX_SCALE_TICKS, MAX_THRESHOLDS, MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS, HANDLE_TEXT_SIZE_VAR,
   MAX_THICKNESS, MIN_ANALOG_HANDLE_SIZE, MIN_DIAL_NUMBERS_SIZE, MIN_DIAL_QUARTERS_SIZE, MIN_FONT_SIZE, MIN_LABEL_THICKNESS,
   MAX_TARGET_SIZE, MIN_SCALE_SIZE, MIN_SCALE_TICKS, MIN_STEP, MIN_TARGET_SIZE, TARGET_CENTER, TARGET_OPTIONS, TARGET_PLACEMENTS, MIN_THICKNESS, OFF_VALUES, OVAL_RATIO, SCALE_ALIASES, defaultHandleContent,
   SCALE_AXIS_POSITIONS, SCALE_LABEL_PLACEMENTS, SCALE_OPTIONS, SCALE_TICK_PLACEMENTS, STICKSHIFT_DEFAULT_GATE_SIZE,
@@ -807,6 +807,86 @@ function normalizeThresholds(raw, { mode, barEntity, stickshift }) {
   return kept.length ? kept : null;
 }
 
+/** One `gradient` point as `{ value, color }`, or null (warns about an unusable point: it needs a number and a safe color). */
+function normalizeGradientStop(item, key, index) {
+  const label = `${key}[${index}]`;
+  if (!isPlainObject(item)) {
+    warn(`${label} must be a map with value and color and was ignored`);
+    return null;
+  }
+  const value = thresholdFrom(item.value);
+  if (value == null || Number.isNaN(value)) {
+    warn(`${label}.value must be a number and the point was ignored`);
+    return null;
+  }
+  const color = textColor(item.color, `${label}.color`);
+  if (color == null) {
+    if (isBlank(item.color)) warn(`${label} needs a color and was ignored`);
+    return null;
+  }
+  return Object.freeze({ value, color });
+}
+
+/**
+ * `gradient` (of `bar:` or of a side of `double:`, `key` names it): a list of `{ value, color }` points the fill runs through. The color
+ * hangs on the value, over the whole range of the bar: a bar filled to 30 % shows the first 30 % of the gradient. Returned sorted by
+ * `value`; null when unset, empty, blocked (`blocker`: the reason text, null = allowed) or without two usable points.
+ */
+function normalizeGradient(raw, key, blocker) {
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) {
+    warn(`${key} must be a list of { value, color } and was ignored`);
+    return null;
+  }
+  if (!raw.length) return null;
+  if (blocker) {
+    warn(`${key} ${blocker} and was ignored`);
+    return null;
+  }
+  if (raw.length > MAX_GRADIENT_STOPS) warn(`${key} keeps the first ${MAX_GRADIENT_STOPS} points, the rest was ignored`);
+  const kept = raw.slice(0, MAX_GRADIENT_STOPS).map((item, index) => normalizeGradientStop(item, key, index)).filter(Boolean);
+  if (kept.length < MIN_GRADIENT_STOPS) {
+    warn(`${key} needs at least ${MIN_GRADIENT_STOPS} points with a value and a color and was ignored`);
+    return null;
+  }
+  return kept.sort((a, b) => a.value - b.value);
+}
+
+/** `bar.gradient`: only a value bar has a fill to paint (value mode or a separate bar entity); a stickshift has none. */
+function normalizeBarGradient(raw, { mode, barEntity, stickshift }) {
+  let blocker = null;
+  if (stickshift) blocker = "cannot be combined with stickshift";
+  else if (mode !== MODE.VALUE && !barEntity) blocker = "needs the value mode or bar.entity";
+  return normalizeGradient(raw, "bar.gradient", blocker);
+}
+
+/**
+ * With a `bar.gradient` the segments take their color from it (`on_color` is dropped, with a warning); without one the segments stay.
+ * @returns the segments to use
+ */
+function withGradientSegments(segments, gradient) {
+  if (!gradient || !segments?.on_color) return segments;
+  warn("bar.segments.on_color is not used while bar.gradient paints the segments and was ignored");
+  return { ...segments, on_color: null };
+}
+
+/**
+ * Look options a `bar.gradient` cannot live with: `bar_state_color` and `bar_track_from_fill` color the bar from one color, the gradient
+ * paints the fill itself (warns and drops both). `thresholds` stay (they still color handle and text), the warning says so.
+ * @returns the look to use
+ */
+function withGradientLook(look, { gradient, thresholds }) {
+  if (!gradient) return look;
+  const out = { ...look };
+  for (const key of ["bar_state_color", "bar_track_from_fill"]) {
+    if (!out[key]) continue;
+    warn(`${key} cannot be combined with bar.gradient and was ignored`);
+    out[key] = false;
+  }
+  if (thresholds) warn("thresholds only color the handle and the text while bar.gradient paints the bar");
+  return out;
+}
+
 /**
  * `bar.charging_entity`: the entity (`domain.object_id`) that tells whether the battery charges, for the flow on the fill.
  * Like `bar.origin` only a value bar has it (value mode or a separate bar entity); a stickshift has no fill. Anything
@@ -1498,11 +1578,11 @@ const isDragCapable = (mode, domain, settable) => (
 );
 
 /** Helpers `double.js` takes from here (this file imports it, so it cannot import them back). */
-const DOUBLE_DEPS = Object.freeze({ checkEntity, normalizeThresholds, normalizeText, normalizeTriggers, textColor });
+const DOUBLE_DEPS = Object.freeze({ checkEntity, normalizeGradient, normalizeThresholds, normalizeText, normalizeTriggers, textColor });
 
 /** Options a `double:` card cannot use (it has two bars of its own): warned about and dropped from the config. */
 const DOUBLE_CONFLICT_KEYS = Object.freeze(["scale", "target", "thresholds", "stickshift", "states", "switches", "handle_zones"]);
-const DOUBLE_CONFLICT_BAR_KEYS = Object.freeze(["entity", "attribute", "origin", "segments", "charging_entity"]);
+const DOUBLE_CONFLICT_BAR_KEYS = Object.freeze(["entity", "attribute", "origin", "segments", "charging_entity", "gradient"]);
 
 function withoutDoubleConflicts(raw) {
   const kept = { ...raw };
@@ -1564,7 +1644,8 @@ export function normalizeConfig(rawConfig) {
   const rawLayout = normalizeLayout(raw, mode, valueText);
   const stickshift = normalizeStickshift(raw.stickshift, mode, { states, barOwnAttribute, layout: rawLayout });
   const plainLayout = resolveHandleNone(rawLayout, { stickshift: stickshift != null });
-  const barSegments = normalizeBarSegments(raw.bar?.segments, stickshift != null);
+  const barGradient = normalizeBarGradient(raw.bar?.gradient, { mode, barEntity, stickshift: stickshift != null });
+  const barSegments = withGradientSegments(normalizeBarSegments(raw.bar?.segments, stickshift != null), barGradient);
   const barOrigin = normalizeBarOrigin(raw.bar?.origin, { mode, barEntity, stickshift: stickshift != null });
   const thresholds = normalizeThresholds(raw.thresholds, { mode, barEntity, stickshift: stickshift != null });
   const barChargingEntity = normalizeChargingEntity(raw.bar?.charging_entity, { mode, barEntity, stickshift: stickshift != null });
@@ -1594,6 +1675,8 @@ export function normalizeConfig(rawConfig) {
     bar_origin: barOrigin,
     // Color of the bar by value range, sorted `{ from, color }` (null = none).
     thresholds,
+    // Color points the fill runs through, sorted `{ value, color }` (null = none); the color hangs on the value over the range of the bar.
+    bar_gradient: barGradient,
     // Entity whose state runs the charge / discharge flow on the fill (null = no flow).
     bar_charging_entity: barChargingEntity,
     // The bar measures an attribute of the main entity itself (no separate `bar.entity`).
@@ -1613,7 +1696,7 @@ export function normalizeConfig(rawConfig) {
     handle_text_actions: normalizeHandleTextActions(valueText.actions, handleTextPosition),
     scale,
     target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
-    ...normalizeLook(raw),
+    ...withGradientLook(normalizeLook(raw), { gradient: barGradient, thresholds }),
     ...normalizeTriggers(raw),
     states,
     hold_reverse: raw.hold_reverse === true,

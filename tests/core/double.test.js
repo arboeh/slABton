@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
-import { doubleGeometry, doubleLabelSides, measureSide } from "../../src/core/double.js";
+import {
+  doubleGeometry, doubleGradientLine, doubleLabelSides, gradientCss, measureSide, scaleDirection, segmentGradientCss,
+} from "../../src/core/double.js";
 import { makeState } from "../helpers/mock-hass.js";
 
 const side = (entity, extra = {}) => ({ entity, ...extra });
@@ -11,6 +13,128 @@ const doubleOf = (double, extra) => normalizeConfig(base(double, extra)).double;
 const both = (extra = {}) => ({ start: side("sensor.cost", extra.start), end: side("sensor.energy", extra.end), ...extra.block });
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("gradient: css over the range of a bar", () => {
+  const green = { value: 0, color: "green" };
+  const red = { value: 100, color: "red" };
+  const stops = [green, red];
+
+  it("puts each point at its share of the range, the color hanging on the value", () => {
+    expect(gradientCss(stops, { min: 0, max: 100 }, { direction: "to right" })).toBe("linear-gradient(to right, green 0%, red 100%)");
+    const mid = [green, { value: 25, color: "yellow" }, red];
+    expect(gradientCss(mid, { min: 0, max: 100 }, { direction: "to top" })).toBe("linear-gradient(to top, green 0%, yellow 25%, red 100%)");
+    expect(gradientCss(stops, { min: -100, max: 100 }, { direction: "to right" })).toBe("linear-gradient(to right, green 50%, red 100%)");
+  });
+
+  it("sets a point outside the range on the nearest end", () => {
+    expect(gradientCss([{ value: -50, color: "blue" }, { value: 500, color: "red" }], { min: 0, max: 100 }, { direction: "to left" }))
+      .toBe("linear-gradient(to left, blue 0%, red 100%)");
+  });
+
+  it("maps the range onto a part of the line (a side of double)", () => {
+    expect(gradientCss(stops, { min: 0, max: 100 }, { direction: "to right", base: 0.5, span: 0.5 })).toBe("linear-gradient(to right, green 50%, red 100%)");
+  });
+
+  it("gives null without points or without a usable range", () => {
+    expect(gradientCss(null, { min: 0, max: 100 }, { direction: "to right" })).toBeNull();
+    expect(gradientCss([], { min: 0, max: 100 }, { direction: "to right" })).toBeNull();
+    expect(gradientCss(stops, { min: 5, max: 5 }, { direction: "to right" })).toBeNull();
+    expect(gradientCss(stops, { min: undefined, max: 5 }, { direction: "to right" })).toBeNull();
+  });
+
+  it("runs in the direction the values rise", () => {
+    expect(scaleDirection(true, false)).toBe("to right");
+    expect(scaleDirection(true, true)).toBe("to left");
+    expect(scaleDirection(false, false)).toBe("to top");
+    expect(scaleDirection(false, true)).toBe("to bottom");
+  });
+});
+
+describe("gradient: one color per segment", () => {
+  const edge = (index) => `calc(${index} * var(--slabton-seg-pitch) - var(--slabton-seg-gapx) / 2)`;
+
+  it("takes the color at the middle of each segment and cuts at the gaps", () => {
+    const css = segmentGradientCss([{ value: 0, color: "green" }, { value: 100, color: "red" }], { min: 0, max: 100 }, { direction: "to right", count: 2 });
+    const first = "color-mix(in srgb, green 75%, red)";
+    const second = "color-mix(in srgb, green 25%, red)";
+    expect(css).toBe(`linear-gradient(to right, ${first} 0, ${first} ${edge(1)}, ${second} ${edge(1)}, ${second} 100%)`);
+  });
+
+  it("uses a point's own color where a segment's middle lies on it, and the end colors outside the points", () => {
+    const stops = [{ value: 20, color: "blue" }, { value: 50, color: "yellow" }, { value: 80, color: "red" }];
+    const css = segmentGradientCss(stops, { min: 0, max: 100 }, { direction: "to top", count: 3 });
+    expect(css).toContain("blue 0, blue ");
+    expect(css).toContain(" yellow calc(");
+    expect(css).toContain("red calc(2 * var(--slabton-seg-pitch)");
+    expect(css.endsWith("red 100%)")).toBe(true);
+  });
+
+  it("gives null without points, a usable range or segments", () => {
+    const stops = [{ value: 0, color: "green" }, { value: 100, color: "red" }];
+    expect(segmentGradientCss(null, { min: 0, max: 100 }, { direction: "to right", count: 4 })).toBeNull();
+    expect(segmentGradientCss(stops, { min: 1, max: 1 }, { direction: "to right", count: 4 })).toBeNull();
+    expect(segmentGradientCss(stops, { min: 0, max: 100 }, { direction: "to right", count: 0 })).toBeNull();
+  });
+});
+
+describe("gradient: the two sides of double", () => {
+  const stops = [{ value: 0, color: "green" }, { value: 100, color: "red" }];
+  const range = { min: 0, max: 100 };
+
+  it("runs from the zero point to the outer end of each half, in the coordinates of the whole bar", () => {
+    const geometry = doubleGeometry(0.5, 0.4, 0.6, true, false);
+    const start = doubleGradientLine(geometry.start, true);
+    const end = doubleGradientLine(geometry.end, true);
+    expect(start).toEqual({ direction: "to left", base: 0.5, span: 0.5 });
+    expect(end).toEqual({ direction: "to right", base: 0.5, span: 0.5 });
+    expect(gradientCss(stops, range, start)).toBe("linear-gradient(to left, green 50%, red 100%)");
+    expect(gradientCss(stops, range, end)).toBe("linear-gradient(to right, green 50%, red 100%)");
+  });
+
+  it("follows a zero point that is not in the middle and a vertical bar", () => {
+    const geometry = doubleGeometry(0.25, 0.5, 0.5, false, false);
+    // Vertical, not reversed: the start side grows from the zero point towards the bottom of the bar (physical fractions from the top).
+    expect(doubleGradientLine(geometry.start, false)).toEqual({ direction: "to bottom", base: 0.75, span: 0.25 });
+    // The end side grows towards the top: its line starts at the bottom, a quarter of the bar away from the zero point.
+    expect(doubleGradientLine(geometry.end, false)).toEqual({ direction: "to top", base: 0.25, span: 0.75 });
+  });
+
+  it("mirrors with direction rtl", () => {
+    const geometry = doubleGeometry(0.5, 0.4, 0.6, true, true);
+    expect(doubleGradientLine(geometry.start, true).direction).toBe("to right");
+    expect(doubleGradientLine(geometry.end, true).direction).toBe("to left");
+  });
+});
+
+describe("double: gradient of a side (config)", () => {
+  const points = [{ value: 100, color: "red" }, { value: 0, color: "green" }];
+
+  it("is null without the option and sorted by value with it", () => {
+    expect(doubleOf(both()).start.gradient).toBeNull();
+    expect(doubleOf(both({ start: { gradient: points } })).start.gradient.map((point) => point.color)).toEqual(["green", "red"]);
+    expect(doubleOf(both({ start: { gradient: points } })).end.gradient).toBeNull();
+  });
+
+  it("warns about an unusable list like the one of a single bar", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(doubleOf(both({ end: { gradient: [{ value: 0, color: "green" }] } })).end.gradient).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.end\.gradient needs at least 2 points/));
+  });
+
+  it("is a known option of a side", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    doubleOf(both({ start: { gradient: points } }));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("takes over the bar from thresholds and color, and says so", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = doubleOf(both({ start: { gradient: points, color: "blue", thresholds: [{ from: 0, color: "red", text_color: "white" }] } }));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.thresholds only colors the text while double\.start\.gradient paints the bar/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.color is not used while double\.start\.gradient paints the bar/));
+    expect(double.start.thresholds).toHaveLength(1);
+  });
+});
 
 describe("double: config", () => {
   it("is null without the option", () => {

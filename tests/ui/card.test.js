@@ -2821,3 +2821,24 @@ describe("thinning the scale labels on resize", () => {
     expect(observers).toHaveLength(0);
   });
 });
+
+describe("bar.gradient: range of the entity", () => {
+  const NUM = "input_number.grad";
+  const stops = [{ value: 0, color: "green" }, { value: 100, color: "red" }];
+  const gradOf = (el) => q(el, ".root").style.getPropertyValue("--slabton-grad");
+
+  it("takes min / max from the entity attributes when the config has none", () => {
+    const states = { [NUM]: makeState(NUM, "50", { min: 0, max: 200 }) };
+    const own = create({ entity: NUM, mode: "value", bar: { gradient: stops } }, states).el;
+    const set = create({ entity: NUM, mode: "value", min: 0, max: 200, bar: { gradient: stops } }, states).el;
+    expect(gradOf(own)).not.toBe("");
+    expect(gradOf(own)).toBe(gradOf(set));
+  });
+
+  it("lets a min / max of the config win over the entity attributes", () => {
+    const states = { [NUM]: makeState(NUM, "50", { min: 0, max: 200 }) };
+    const cfg = create({ entity: NUM, mode: "value", min: 0, max: 100, bar: { gradient: stops } }, states).el;
+    const plain = create({ entity: NUM, mode: "value", bar: { gradient: stops } }, { [NUM]: makeState(NUM, "50", {}) }).el;
+    expect(gradOf(cfg)).toBe(gradOf(plain));
+  });
+});

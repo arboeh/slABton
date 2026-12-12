@@ -449,6 +449,7 @@ export class SlabtonCard extends HTMLElement {
       modeFillPos: view.fillPos,
       scaleLabels: this._boundScaleLabels(barState),
       scaleRange: this._boundScaleRange(barState),
+      gradientRange: this._gradientRange(stateObj, barState),
       // A travelling cover pulses like an expired timer, but only with `animation: pulse` (opt-in).
       expired: ctx.expired || Boolean(view.moving && config.animation === ANIMATION_PULSE),
       barText: config.bar_text ? renderTemplate(config.bar_text, values, config.mode) : null,
@@ -508,6 +509,19 @@ export class SlabtonCard extends HTMLElement {
     if (!labels?.some((label) => label.bound === SCALE_BOUND.TICK || label.bound === SCALE_BOUND.ZERO)) return null;
     const range = this._boundRange(barState);
     return range ? { ...range, decimals: this._config.decimals } : null;
+  }
+
+  /**
+   * `{min, max}` for `bar.gradient`: the range of the entity the bar measures (a separate bar entity, else the card's own),
+   * so an entity with `min` / `max` attributes (`input_number`) fits without them in the config. Null without a gradient or a usable state.
+   */
+  _gradientRange(stateObj, barState) {
+    const config = this._config;
+    if (!config.bar_gradient) return null;
+    const source = config.bar_entity ? barState : stateObj;
+    if (!source || isUnavailable(source)) return null;
+    const entityId = config.bar_entity ?? config.entity;
+    return valueMode.range(config, { entity_id: entityId, ...source }, config.bar_attribute ?? undefined);
   }
 
   /** `{min, max}` of the bar entity when a scale label follows it and its state is usable, else null. */

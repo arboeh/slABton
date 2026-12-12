@@ -99,6 +99,16 @@ function normalizeSideLabel(raw, key, deps, blockHasLabel) {
 /** `{ label }` for a label, else `{}` (a side without a label has no `label` key, like before). */
 const labelEntry = (label) => (label ? { label } : {});
 
+/**
+ * A side with a `gradient` paints its bar from the gradient: its `color` has nothing left to color, and its `thresholds` only reach the
+ * text (their `text_color`). Both stay in the config, the warning says what the gradient takes over.
+ */
+function warnGradientConflicts(key, { gradient, thresholds, color }) {
+  if (!gradient) return;
+  if (thresholds) warn(`${key}.thresholds only colors the text while ${key}.gradient paints the bar`);
+  if (color) warn(`${key}.color is not used while ${key}.gradient paints the bar`);
+}
+
 /** One side of the block, or null (warns) when it has no entity. `text_gap` is present only when the side sets its own. */
 function normalizeSide(raw, key, deps, blockHasLabel) {
   if (!isPlainObject(raw)) {
@@ -116,6 +126,10 @@ function normalizeSide(raw, key, deps, blockHasLabel) {
   const attribute = str(raw.attribute);
   if (attribute != null && !ATTRIBUTE_RE.test(attribute)) throw new Error(`slabton-card: ${key}.attribute is not a valid attribute name`);
   const entity = deps.checkEntity(raw.entity, `${key}.entity`);
+  const thresholds = deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false });
+  const gradient = deps.normalizeGradient(raw.gradient, `${key}.gradient`, null);
+  const color = deps.textColor(raw.color, `${key}.color`);
+  warnGradientConflicts(key, { gradient, thresholds, color });
   return {
     entity,
     attribute,
@@ -123,12 +137,14 @@ function normalizeSide(raw, key, deps, blockHasLabel) {
     ...sideRange(raw, key),
     unit: str(raw.unit),
     decimals: raw.decimals == null || raw.decimals === "" ? null : toNumber(raw.decimals, 0, 0, MAX_DECIMALS),
-    color: deps.textColor(raw.color, `${key}.color`),
+    color,
     // Own place of the text along the bar (`value_text.align`); null = the one of the block.
     text_align: optionalEnum(own.align, DOUBLE_TEXT_ALIGNS, `${key}.value_text.align`),
     // Own air between bar and text in px (`value_text.gap`); the key is only there when set, a side without it takes the one of the block.
     ...sideTextGap(own.gap, `${key}.value_text.gap`),
-    thresholds: deps.normalizeThresholds(raw.thresholds, { mode: MODE.VALUE, barEntity: entity, stickshift: false }),
+    thresholds,
+    // Color points over the range of the side (`{ value, color }`, sorted), null without one: the bar of the side runs through them.
+    gradient,
     // The text of the side with placeholders (`value_text.template`).
     text: deps.normalizeText(own.template, `${key}.value_text.template`, MODE.VALUE),
     // The second text of the side beside the bar (`label_text`); the key is only there when the side has one.
@@ -245,6 +261,85 @@ export function measureSide(side, stateObj, cardDecimals = 0) {
     color: hit?.color ?? side.color ?? null,
     textColor: hit?.textColor ?? null,
   };
+}
+
+// --- gradient ------------------------------------------------------------------------------------------------
+// `bar.gradient` and the `gradient` of a side: color points `{ value, color }` over the range of the bar. The color belongs to the
+// value, not to the fill: a bar filled to 30 % shows the first 30 % of the gradient. Shared by the single bar, its segments and the sides.
+
+/** Position of `value` on `min`..`max` as a fraction 0..1 (a value outside the range sits on the nearest end). */
+const rangeFraction = (value, min, max) => clamp((value - min) / (max - min), 0, 1);
+
+/** A fraction as a CSS percent with four decimals. */
+const percentText = (fraction) => `${Math.round(fraction * 1e6) / 1e4}%`;
+
+/** True when `range` is a usable `{ min, max }`. */
+const hasRange = ({ min, max }) => Number.isFinite(min) && Number.isFinite(max) && max > min;
+
+/**
+ * CSS `linear-gradient` of `stops` over `range`: each point at the share of the range its value lies on, mapped onto the part of the
+ * gradient line that starts at `base` and is `span` long (both as fractions of the line, the whole bar by default). Null without
+ * points or without a usable range.
+ * @param {{ value: number, color: string }[]} stops - sorted by value
+ * @param {{ min: number, max: number }} range
+ * @param {{ direction: string, base?: number, span?: number }} line - CSS direction ("to right") and the part of the line the range covers
+ */
+export function gradientCss(stops, range, { direction, base = 0, span = 1 }) {
+  if (!stops?.length || !hasRange(range)) return null;
+  const points = stops.map(({ value, color }) => `${color} ${percentText(base + rangeFraction(value, range.min, range.max) * span)}`);
+  return `linear-gradient(${direction}, ${points.join(", ")})`;
+}
+
+/** `color-mix()` text that blends the colors of two points at `fraction` (0 = the first, 1 = the second). */
+const blendColors = (first, second, fraction) => (
+  fraction <= 0 ? first : `color-mix(in srgb, ${first} ${Math.round((1 - fraction) * 1e4) / 100}%, ${second})`
+);
+
+/** Color the gradient has at `value` (a CSS color or a blend of two): the first / last color outside the points. */
+function colorAt(stops, value) {
+  const upper = stops.findIndex((stop) => stop.value > value);
+  if (upper === 0) return stops[0].color;
+  if (upper === -1) return stops[stops.length - 1].color;
+  const [below, above] = [stops[upper - 1], stops[upper]];
+  return blendColors(below.color, above.color, (value - below.value) / (above.value - below.value));
+}
+
+/**
+ * Hard-stop gradient of a segmented bar: every segment in one color, the gradient's color at the middle of the segment. The stops
+ * stand in the middle of the gaps (`--slabton-seg-pitch` and `--slabton-seg-gapx` are set by the segment layer's CSS, which also
+ * masks the gaps). Null without points, without a usable range or without segments.
+ * @param {{ direction: string, count: number }} line - CSS direction and number of segments
+ */
+export function segmentGradientCss(stops, range, { direction, count }) {
+  if (!stops?.length || !hasRange(range) || !(count > 0)) return null;
+  const colors = Array.from({ length: count }, (_, index) => colorAt(stops, range.min + ((index + 0.5) / count) * (range.max - range.min)));
+  const edge = (index) => `calc(${index + 1} * var(--slabton-seg-pitch) - var(--slabton-seg-gapx) / 2)`;
+  const parts = colors.map((color, index) => {
+    const from = index === 0 ? "0" : edge(index - 1);
+    const to = index === count - 1 ? "100%" : edge(index);
+    return `${color} ${from}, ${color} ${to}`;
+  });
+  return `linear-gradient(${direction}, ${parts.join(", ")})`;
+}
+
+/**
+ * CSS direction in which the values of a bar rise: left to right (`reversed`: right to left), vertical from the bottom (`reversed`:
+ * from the top), like the fill grows.
+ */
+export function scaleDirection(horizontal, reversed) {
+  if (horizontal) return reversed ? "to left" : "to right";
+  return reversed ? "to bottom" : "to top";
+}
+
+/**
+ * Gradient line of one side of `double:`: it runs away from the zero point to the outer end of the half of the bar the side owns.
+ * `place` is the side's part of `doubleGeometry` (physical fractions from the left / top edge, `edge`: the end the outer end lies on).
+ */
+export function doubleGradientLine(place, horizontal) {
+  const towardsHigh = place.edge === "hi";
+  // [towards the left / top edge, towards the right / bottom edge]
+  const [low, high] = horizontal ? ["to left", "to right"] : ["to top", "to bottom"];
+  return { direction: towardsHigh ? high : low, base: towardsHigh ? place.from : 1 - place.to, span: place.to - place.from };
 }
 
 /** `{ lo, hi }` of a half of the bar as `{ from, to }`. */

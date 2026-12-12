@@ -6,7 +6,7 @@
 
 import { animationClass, chargeClass, playsOnChange, restartAnimation } from "./animations.js";
 import { HANDLE_NONE, SWITCH_SLOTS } from "../core/config.js";
-import { doubleLabelSides } from "../core/double.js";
+import { doubleGradientLine, doubleLabelSides, gradientCss, scaleDirection, segmentGradientCss } from "../core/double.js";
 import {
   CHARGE_FLOW, DEFAULT_TEXT_PLACEMENT, DOUBLE_SIDES, HANDLE_TEXT_SIZE_VAR, LABEL_MIN_GAP_PX, MODE, READ_ONLY_MODES, SCALE_BOUND, TARGET_CENTER, UNAVAILABLE_ICON, ZERO_COLLISION_TICKS,
   isZeroPoint,
@@ -359,6 +359,8 @@ export function rootClasses(config) {
   if (config.allow_unavailable_actions) classes.push("allow-actions");
   if (config.bar_state_color) classes.push("bar-state");
   if (config.bar_track_from_fill) classes.push("track-fill");
+  // The fill (or the segments) run through the color points of `bar.gradient`; the points are set by `updateGradient`.
+  if (config.bar_gradient) classes.push("grad");
   // Rounded value end of the fill (the double bar's two fills too): not where the fill is not one bar (segments, stickshift).
   if (config.bar_fill_rounded && !config.bar_segments && !config.stickshift) classes.push("fill-round");
   // A handle text size from `styles:` lets the text of a handle without a shape stand over the bar (see handleTextSizeCss).
@@ -413,9 +415,14 @@ const DOUBLE_SIDE_CLASS = { start: "d-s", end: "d-e" };
 
 /** Color of a side without its own (the default of its `.d-fill` rule), for the track of `bar_track_from_fill`. */
 const DOUBLE_DEFAULT_COLOR = { start: "var(--slabton-fill-color, var(--primary-color, #03a9f4))", end: "var(--accent-color, #ff9800)" };
-/** `double:` the two bars of the fill layer (they replace the single fill). */
-/** `double:` the two bars of the fill layer (they replace the single fill). */
-const doubleFillsHtml = () => DOUBLE_KEYS.map((key) => `<div class="d-fill ${DOUBLE_SIDE_CLASS[key]}"></div>`).join("");
+/**
+ * `double:` the two bars of the fill layer (they replace the single fill). A side with a `gradient` gets the class `d-grad`: its bar is
+ * the whole bar cut to its span, so the gradient can lie over the range of its half (see `updateDouble`).
+ */
+const doubleFillsHtml = (config) => DOUBLE_KEYS.map((key) => {
+  const gradient = config.double[key].gradient ? " d-grad" : "";
+  return `<div class="d-fill ${DOUBLE_SIDE_CLASS[key]}${gradient}"></div>`;
+}).join("");
 
 /**
  * `double:` the zero mark, the value text of each side (in the bar or beside it), the label of each side that has one (`label_text`,
@@ -484,7 +491,7 @@ export function renderCard(shadow, config, css) {
           ${horizontal ? "" : info}
           ${outsideBefore}
           <div class="bar">
-            <div class="fill-clip">${config.double ? doubleFillsHtml() : '<div class="fill"></div>'}</div>
+            <div class="fill-clip">${config.double ? doubleFillsHtml(config) : '<div class="fill"></div>'}</div>
             ${segmentsHtml(config)}
             ${scaleHtml(config)}
             ${targetHtml(config)}
@@ -532,6 +539,7 @@ export function renderCard(shadow, config, css) {
     rail: q(".rail"),
     handle: q(".handle"),
     bar: q(".bar"),
+    segs: q(".segs"),
     content: q(".content"),
     icon: q(".h-icon"),
     text: q(".h-text"),
@@ -774,6 +782,17 @@ function updateDoubleLabel(el, config, key, side, place) {
 }
 
 /**
+ * `double:` the gradient of one side (`gradient` of the side, class `d-grad` on its fill): over the range of the side, from the zero point
+ * to the outer end of its half, in the coordinates of the whole bar (its fill is the whole bar cut to its span).
+ */
+function updateDoubleGradient(fill, config, key, place) {
+  const side = config.double[key];
+  if (!side.gradient) return;
+  const line = doubleGradientLine(place, config.orientation === "horizontal");
+  setOrRemoveVar(fill, "--slabton-d-grad", gradientCss(side.gradient, { min: side.min, max: side.max }, line));
+}
+
+/**
  * `double:` places both bars, the zero mark, the value texts and the touch targets from the view's geometry (physical fractions
  * from the left / top edge, see `doubleGeometry`) and gives each side its color and text color (thresholds). A side without a
  * color keeps the default of its CSS rule.
@@ -790,6 +809,7 @@ function updateDouble(refs, config, view) {
     fill.style.setProperty("--slabton-d-lo", cssFraction(place.lo));
     fill.style.setProperty("--slabton-d-hi", cssFraction(place.hi));
     setOrRemoveVar(fill, "--slabton-d-c", side.color);
+    updateDoubleGradient(fill, config, key, place);
     fill.dataset.at = place.edge;
     refs.root.style.setProperty(place.edge === "lo" ? "--slabton-d-cl" : "--slabton-d-ch", side.color ?? DOUBLE_DEFAULT_COLOR[key]);
     const text = parts.texts[key];
@@ -887,6 +907,20 @@ function updateChargeFlow(root, config, view, fillPos, originPos) {
 }
 
 /**
+ * `bar.gradient`: the gradient of the fill (`--slabton-grad` on the root) and, with segments, the hard-stop one of the segment layer
+ * (`--slabton-seg-grad`). It lies over the range of the bar, so the color hangs on the value; the clip of the fill does the rest. The
+ * range is the one the bar entity brings (`view.gradientRange`, else `view.scaleRange`), else the configured `min` / `max`.
+ */
+function updateGradient(refs, config, view) {
+  const stops = config.bar_gradient;
+  if (!stops) return;
+  const range = view.gradientRange ?? view.scaleRange ?? { min: config.min, max: config.max };
+  const direction = scaleDirection(config.orientation === "horizontal", config.direction === "rtl");
+  setOrRemoveVar(refs.root, "--slabton-grad", gradientCss(stops, range, { direction }));
+  if (refs.segs) setOrRemoveVar(refs.segs, "--slabton-seg-grad", segmentGradientCss(stops, range, { direction, count: config.bar_segments.count }));
+}
+
+/**
  * Apply a view model to the DOM.
  * @param {object} refs - result of renderCard
  * @param {object} config - resolved config
@@ -926,6 +960,7 @@ export function updateView(refs, config, view, options = {}) {
   root.classList.toggle("blocked", Boolean(view.blocked ?? view.unavailable));
   root.classList.toggle("expired", Boolean(view.expired));
   updateChargeFlow(root, config, view, fillPos, originPos);
+  updateGradient(refs, config, view);
   setUnavailableTitle(root, view);
 
   if (refs.barText) {

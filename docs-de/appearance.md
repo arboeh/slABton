@@ -20,7 +20,7 @@ bar:
 value_text: { template: "{value}" }
 ```
 
-`bar` kennt `entity`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `charging_entity`. Die flachen Optionen (`min`, `max`, `unit`,
+`bar` kennt `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin`, `segments`, `charging_entity`, `gradient`. Die flachen Optionen (`min`, `max`, `unit`,
 `decimals`, `preset` auf oberster Ebene) bleiben Alias für `bar.*`; sind beide gesetzt, gewinnt `bar:` und
 es gibt eine Warnung. Ohne `bar.entity` folgt die Bar wie bisher `entity`. `{value}` ist dann der Bar-Wert.
 
@@ -524,7 +524,7 @@ thresholds:
 - Ohne `text_color` ändert sich nichts. Die expliziten Variablen `--slabton-handle-label-color` und `--slabton-bar-text-color` gewinnen gegen `text_color`.
 - `text_color` ersetzt die automatische Kontrastfarbe von `value_text.template`: Wähle eine Farbe, die auf der Bar-Farbe lesbar ist, bei jeder Stufe.
 - Nicht betroffen: der Griff-Text in der Bar, auch bei einem Griff ohne Form (`handle_shape: none`).
-- Grenze: 20 Einträge, der Rest wird mit Warnung ignoriert. Es gibt keinen Verlauf: die Farbe springt an der Stufe.
+- Grenze: 20 Einträge, der Rest wird mit Warnung ignoriert. Die Farbe springt an der Stufe; für einen weichen Übergang nimm den [Verlauf](#verlauf).
 - Füllung, Griff und Segmente (`on_color`) nehmen die Farbe.
 
 ### Spur aus der Füllfarbe
@@ -546,6 +546,38 @@ thresholds:
 - Mit `double` werden die äußeren Enden beider Balken rund; die Enden am Nullpunkt bleiben gerade.
 - Nicht mit `bar.origin` (das Ende am Ursprung bleibt gerade), `bar.segments` und `stickshift`; dort hat die Option keine Wirkung.
 - Nur YAML: der visuelle Editor hat dafür keinen Schalter.
+
+## Verlauf
+
+`bar.gradient` lässt die Füllung durch eigene Farben laufen: grün bei niedrigen Werten, gelb in der Mitte, rot oben. Die Farbe hängt am **Wert**, nicht an der Füllung: Der Verlauf liegt über der ganzen Skala von `min` bis `max`. Eine Bar, die zu 30 % gefüllt ist, zeigt nur die ersten 30 % davon, ein bestimmter Wert hat also immer dieselbe Farbe.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.netz_leistung
+mode: value
+bar:
+  min: 0
+  max: 12000
+  unit: "W"
+  gradient:
+    - { value: 0, color: green }
+    - { value: 6000, color: yellow }
+    - { value: 12000, color: red }
+value_text: { template: "{value}" }
+```
+
+- `gradient` ist eine Liste von Punkten `{ value, color }`: mindestens zwei, höchstens 20. `value` ist eine Zahl in der Einheit der Bar (negative Werte gehen), `color` jede CSS-Farbe, die `styles:` akzeptiert. Die Punkte werden nach `value` sortiert. Zwischen zwei Punkten läuft die Farbe weich ineinander; unter dem ersten und über dem letzten Punkt behält die Füllung deren Farbe. Ein Punkt außerhalb von `min` bis `max` liegt am näheren Ende der Skala.
+- Unbrauchbare Punkte (keine Zahl, keine sichere Farbe) fallen mit Konsolenwarnung weg; bleiben weniger als zwei brauchbare Punkte, ist die Option aus. Mehr als 20 Punkte werden mit Warnung ignoriert.
+- Nicht dasselbe wie [Schwellenfarben](#schwellenfarben): `thresholds` sind harte Stufen und färben auch Griff und Text. Der Verlauf färbt nur die Füllung. Beides geht zusammen: Dann färben `thresholds` Griff und Text (`text_color`), der Verlauf malt die Füllung, und eine Konsolenwarnung sagt das.
+- Bereich: `min` und `max` der Bar (`bar.min`, `bar.max` oder die flache Form). Mit einer eigenen `bar.entity`, die einen eigenen Bereich mitbringt, und einer Skalenbeschriftung, die ihm folgt, zählt dieser Bereich. Setze `min` und `max` in der Karte, wenn der Bereich der Entity vom Standard 0 bis 100 abweicht.
+- Richtung: Die Farben steigen mit den Werten, von links nach rechts (`direction: rtl` gespiegelt), vertikal von unten. Mit `bar.origin` beginnt der Verlauf trotzdem bei `min`; die Füllung zeigt nur den Teil zwischen Ursprung und Wert.
+- [Segmente](#segmentierte-bar): Jedes Segment nimmt die Farbe des Verlaufs an seiner Mitte, die Segmente sind also einfarbig und die Farben springen von Segment zu Segment. `bar.segments.on_color` gilt dann nicht (Konsolenwarnung).
+- [Doppelte Bar](#doppelte-bar): Jede Seite hat einen eigenen `gradient` (`double.start.gradient`, `double.end.gradient`) über dem Bereich dieser Seite (`min`, `max`). Er beginnt am Nullpunkt mit `min` und endet am äußeren Ende der Hälfte der Seite. `bar.gradient` an einer `double:`-Karte wird mit Warnung ignoriert; `double.<seite>.color` gilt mit einem Verlauf nicht.
+- `bar_state_color` und `bar_track_from_fill` färben die Bar aus einer Farbe und fallen mit Konsolenwarnung weg; `bar_color` (die Spur) geht.
+- Text in der Bar behält seine automatische Kontrastfarbe der einfachen Füllfarbe; setze `text_color` oder `--slabton-bar-text-color` für einen Text, der über dem ganzen Verlauf lesbar ist.
+- Nicht mit `stickshift` (keine Füllung) und nicht in Modi ohne Wert-Bar (Modus `value` oder `bar.entity`): Die Option wird mit Konsolenwarnung ignoriert.
+- `bar_fill_rounded`, der Ladefluss und die Animationen `slide` und `shimmer` gehen mit einem Verlauf.
+- Nur YAML: der visuelle Editor hat dafür kein Feld.
 
 ## Doppelte Bar
 
@@ -577,8 +609,8 @@ double:
 ```
 
 - `zero`: der Nullpunkt in Prozent der Bar, 1 bis 99, Standard 50. Die Seite `start` wächst von dort zum Anfang der Bar (links, vertikal unten), die Seite `end` zum Ende. Mit `zero: 30` hat die Start-Seite 30 % der Bar, die End-Seite 70 %. `direction: rtl` spiegelt die Bar.
-- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `value_text` (`align`, `gap`, `template`), `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert. Die Karte braucht mit `double:` keine eigene `entity`; ohne sie ist sie eine Wertkarte, der Tipp öffnet kein More-Info und die Kopfzeile hat kein Icon (`name` geht weiter). Ein ignorierter `double`-Block ohne `entity` ist wieder ein Fehler.
-- `thresholds` je Seite funktionieren wie [Schwellenfarben](#schwellenfarben) (`from`, `color`, `text_color`). Die `thresholds` der Karte werden mit `double` ignoriert.
+- Jede Seite kennt `entity` (Pflicht), `attribute`, `name`, `min` (Standard 0), `max` (Standard 100), `unit`, `decimals`, `color`, `thresholds`, `gradient`, `value_text` (`align`, `gap`, `template`), `tap_action`, `hold_action` und `double_tap_action`. Beide Seiten sind Pflicht, sonst wird `double` mit Warnung ignoriert. Die Karte braucht mit `double:` keine eigene `entity`; ohne sie ist sie eine Wertkarte, der Tipp öffnet kein More-Info und die Kopfzeile hat kein Icon (`name` geht weiter). Ein ignorierter `double`-Block ohne `entity` ist wieder ein Fehler.
+- `thresholds` je Seite funktionieren wie [Schwellenfarben](#schwellenfarben) (`from`, `color`, `text_color`). Die `thresholds` der Karte werden mit `double` ignoriert. Eine Seite kann auch durch einen Farb-[Verlauf](#verlauf) laufen (`double.start.gradient`).
 - Ein nicht lesbarer Wert ergibt eine leere Bar und den Text "–".
 - Ecken: die äußeren, freien Enden der Balken sind standardmäßig gerade; mit `bar_fill_rounded: true` übernehmen sie die Ecken der Bar. Die Enden am Nullpunkt sind immer gerade. Ein dünner Strich markiert den Nullpunkt.
 - Klick: Ein Tipp auf eine Seite führt ihre `tap_action` aus. Standard: more-info der Entity dieser Seite.

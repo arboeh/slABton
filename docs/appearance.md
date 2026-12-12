@@ -20,7 +20,7 @@ bar:
 value_text: { template: "{value}" }
 ```
 
-`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin`, `segments` and `charging_entity`. The flat options (`min`, `max`, `unit`,
+`bar` accepts `entity`, `attribute`, `min`, `max`, `unit`, `decimals`, `preset`, `step`, `origin`, `segments`, `charging_entity` and `gradient`. The flat options (`min`, `max`, `unit`,
 `decimals`, `preset` at the top level) stay as an alias of `bar.*`; if both are set, `bar:` wins and a
 warning is logged. Without `bar.entity` the bar follows `entity` as before. `{value}` is then the bar value.
 
@@ -523,7 +523,7 @@ thresholds:
 - Without `text_color` nothing changes. The explicit variables `--slabton-handle-label-color` and `--slabton-bar-text-color` win over `text_color`.
 - `text_color` replaces the automatic contrast color of `value_text.template`: pick a color that reads on the bar color, at every step.
 - Not affected: the handle text inside the bar, also on a handle without shape (`handle_shape: none`).
-- Limit: 20 entries, the rest is ignored with a warning. There is no gradient: the color changes at the step.
+- Limit: 20 entries, the rest is ignored with a warning. The color changes at the step; for a smooth blend use the [Gradient](#gradient).
 - Fill, handle and segments (`on_color`) take the color.
 
 ### Track from the fill color
@@ -545,6 +545,38 @@ thresholds:
 - With `double` the outer ends of both bars become round; the ends at the zero point stay straight.
 - Not with `bar.origin` (the end at the origin stays straight), `bar.segments` and `stickshift`; there the option has no effect.
 - YAML only: the visual editor has no switch for it.
+
+## Gradient
+
+`bar.gradient` lets the fill run through your own colors: green at low values, yellow in the middle, red at the top. The color hangs on the **value**, not on the fill: the gradient lies over the whole scale from `min` to `max`. A bar filled to 30 % shows only the first 30 % of it, so a given value always has the same color.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.grid_power
+mode: value
+bar:
+  min: 0
+  max: 12000
+  unit: "W"
+  gradient:
+    - { value: 0, color: green }
+    - { value: 6000, color: yellow }
+    - { value: 12000, color: red }
+value_text: { template: "{value}" }
+```
+
+- `gradient` is a list of points `{ value, color }`: at least two, at most 20. `value` is a number in the unit of the bar (negative values work), `color` any CSS color that `styles:` accepts. The points are sorted by `value`. Between two points the color blends smoothly; below the first and above the last point the fill keeps their color. A point outside `min` to `max` sits at the nearer end of the scale.
+- Unusable points (no number, no safe color) are dropped with a console warning; fewer than two usable points leave the option off. Further than 20 points are ignored with a warning.
+- Not the same as [Threshold colors](#threshold-colors): `thresholds` are hard steps and also color the handle and the text. The gradient colors the fill only. Both can be set: then `thresholds` color the handle and the text (`text_color`), the gradient paints the fill, and a console warning says so.
+- Range: `min` and `max` of the bar (`bar.min`, `bar.max`, or the flat form). With a separate `bar.entity` that brings its own range and a scale label that follows it, that range counts. Set `min` and `max` in the card when the range of the entity differs from the default 0 to 100.
+- Direction: the colors rise with the values, left to right (`direction: rtl` mirrored), vertical from the bottom. With `bar.origin` the gradient still starts at `min`; the fill only shows the part between the origin and the value.
+- [Segments](#segmented-bar): each segment takes the color of the gradient at its middle, so the segments are solid and the colors step from segment to segment. `bar.segments.on_color` is not used then (console warning).
+- [Double bar](#double-bar): each side has its own `gradient` (`double.start.gradient`, `double.end.gradient`), over the range of that side (`min`, `max`). It starts at the zero point with `min` and ends at the outer end of the half of the side. `bar.gradient` on a `double:` card is ignored with a warning; `double.<side>.color` is not used with a gradient.
+- `bar_state_color` and `bar_track_from_fill` color the bar from one color and are dropped with a console warning; `bar_color` (the track) works.
+- Text in the bar keeps its automatic contrast color of the single fill color; set `text_color` or `--slabton-bar-text-color` for a text that reads over the whole gradient.
+- Not with `stickshift` (no fill) or in modes without a value bar (value mode or `bar.entity`): the option is ignored with a console warning.
+- `bar_fill_rounded`, the charge flow and the animations `slide` and `shimmer` work with a gradient.
+- YAML only: the visual editor has no field for it.
 
 ## Double bar
 
@@ -576,8 +608,8 @@ double:
 ```
 
 - `zero`: the zero point in percent of the bar, 1 to 99, default 50. The `start` side grows from there to the start of the bar (left, or bottom when vertical), the `end` side to the end. With `zero: 30` the start side has 30 % of the bar, the end side 70 %. `direction: rtl` mirrors the bar.
-- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `value_text` (`align`, `gap`, `template`), `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning. The card needs no `entity` of its own with `double:`; without one it is a value card, the tap does not open a more-info and the header has no icon (`name` still works). An ignored `double` block without an `entity` is an error again.
-- `thresholds` per side work like [Threshold colors](#threshold-colors) (`from`, `color`, `text_color`). The `thresholds` of the card are ignored with `double`.
+- Each side takes `entity` (required), `attribute`, `name`, `min` (default 0), `max` (default 100), `unit`, `decimals`, `color`, `thresholds`, `gradient`, `value_text` (`align`, `gap`, `template`), `tap_action`, `hold_action` and `double_tap_action`. Both sides are required, otherwise `double` is ignored with a warning. The card needs no `entity` of its own with `double:`; without one it is a value card, the tap does not open a more-info and the header has no icon (`name` still works). An ignored `double` block without an `entity` is an error again.
+- `thresholds` per side work like [Threshold colors](#threshold-colors) (`from`, `color`, `text_color`). The `thresholds` of the card are ignored with `double`. A side can also run through a color [Gradient](#gradient) (`double.start.gradient`).
 - An unreadable value gives an empty bar and the text "–".
 - Corners: the outer, free ends of the bars are straight by default; with `bar_fill_rounded: true` they take the corners of the bar. The ends at the zero point are always straight. A thin mark shows the zero point.
 - Click: a tap on a side runs its `tap_action`. Default: more-info of the entity of that side.

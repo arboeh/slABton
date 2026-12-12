@@ -200,6 +200,15 @@ describe("YAML-only options survive the form (nothing is lost)", () => {
     expect(edit({ name: "New" })).toEqual({ ...FULL_CONFIG, name: "New" });
   });
 
+  it("keeps bar.gradient and double.<side>.gradient when a core field changes", () => {
+    const gradient = [{ value: 0, color: "green" }, { value: 100, color: "red" }];
+    const double = { min: 0, max: 30, start: { entity: "sensor.b", gradient }, end: { entity: "sensor.c", gradient } };
+    const { edit } = setup({ ...FULL_CONFIG, bar: { min: 0, max: 100, gradient }, double });
+    const stored = edit({ name: "New" });
+    expect(stored.bar).toEqual({ min: 0, max: 100, gradient });
+    expect(stored.double).toEqual(double);
+  });
+
   it("keeps the scale map with all its options while the switch stays on", () => {
     const { form, edit } = setup({ ...FULL_CONFIG });
     expect(form.data.scale).toBe(true);

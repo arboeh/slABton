@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULTS, MAX_TEXT_LENGTH, RESERVED_KEYS, inferMode, normalizeConfig } from "../../src/core/config.js";
-import { MAX_THRESHOLDS } from "../../src/core/constants.js";
+import { MAX_GRADIENT_STOPS, MAX_THRESHOLDS } from "../../src/core/constants.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -32,6 +32,103 @@ describe("thresholds: an entry without from after the first", () => {
     const warn = warnSpy();
     thresholdsOf([{ color: "green" }, { from: 50, color: "red" }]);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("bar.gradient", () => {
+  const green = { value: 0, color: "green" };
+  const red = { value: 100, color: "red" };
+  const gradientOf = (gradient, extra = {}) => normalizeConfig({ ...valueBase, ...extra, bar: { ...extra.bar, gradient } }).bar_gradient;
+
+  it("is null without the option, for an empty list and for a bar that is not a list", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig(valueBase).bar_gradient).toBeNull();
+    expect(gradientOf([])).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+    expect(gradientOf({ value: 0, color: "red" })).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient must be a list of \{ value, color \}/));
+  });
+
+  it("keeps value and color of each point, sorted by value", () => {
+    const warn = warnSpy();
+    expect(gradientOf([red, { value: "50", color: "yellow" }, green])).toEqual([green, { value: 50, color: "yellow" }, red]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("reads a signed decimal text and a negative value", () => {
+    expect(gradientOf([{ value: "-10.5", color: "blue" }, red]).map((point) => point.value)).toEqual([-10.5, 100]);
+  });
+
+  it("drops a point without a usable value or color, with a warning", () => {
+    const warn = warnSpy();
+    const list = gradientOf([green, { value: "x", color: "blue" }, { value: 20 }, "red", { value: 30, color: "url(javascript:1)" }, red]);
+    expect(list).toEqual([green, red]);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient\[1\]\.value must be a number/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient\[2\] needs a color/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient\[3\] must be a map/));
+  });
+
+  it("needs two usable points", () => {
+    const warn = warnSpy();
+    expect(gradientOf([green])).toBeNull();
+    expect(gradientOf([green, { value: "x", color: "red" }])).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient needs at least 2 points/));
+  });
+
+  it(`keeps the first ${MAX_GRADIENT_STOPS} points`, () => {
+    const warn = warnSpy();
+    const many = Array.from({ length: MAX_GRADIENT_STOPS + 3 }, (_, index) => ({ value: index, color: "red" }));
+    expect(gradientOf(many)).toHaveLength(MAX_GRADIENT_STOPS);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient keeps the first 20 points/));
+  });
+
+  it("works on a card that measures a separate bar entity, but not on a plain state card", () => {
+    const warn = warnSpy();
+    const stateCard = { ...base };
+    expect(normalizeConfig({ ...stateCard, bar: { entity: "sensor.x", gradient: [green, red] } }).bar_gradient).toEqual([green, red]);
+    expect(normalizeConfig({ ...stateCard, bar: { gradient: [green, red] } }).bar_gradient).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient needs the value mode or bar\.entity/));
+  });
+
+  it("cannot be combined with a stickshift", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, states: ["a", "b"], stickshift: true, bar: { gradient: [green, red] } });
+    expect(config.bar_gradient).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient cannot be combined with stickshift/));
+  });
+
+  it("drops bar_state_color and bar_track_from_fill, which color the bar from one color", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, bar_state_color: true, bar: { gradient: [green, red] } });
+    expect(config.bar_state_color).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar_state_color cannot be combined with bar\.gradient/));
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true, bar: { gradient: [green, red] } }).bar_track_from_fill).toBe(false);
+    expect(normalizeConfig({ ...valueBase, bar_track_from_fill: true }).bar_track_from_fill).toBe(true);
+  });
+
+  it("keeps thresholds for handle and text and says so", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, thresholds: [{ from: 0, color: "blue" }], bar: { gradient: [green, red] } });
+    expect(config.thresholds).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds only color the handle and the text while bar\.gradient/));
+  });
+
+  it("takes the color of the segments from the gradient and drops on_color", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...valueBase, bar: { segments: { count: 5, on_color: "orange" }, gradient: [green, red] } });
+    expect(config.bar_segments).toMatchObject({ count: 5, on_color: null });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.segments\.on_color is not used while bar\.gradient/));
+    expect(normalizeConfig({ ...valueBase, bar: { segments: { on_color: "orange" } } }).bar_segments.on_color).toBe("orange");
+  });
+
+  it("does not exist on a double card (each side brings its own) and warns", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({
+      entity: "sensor.cost", mode: "value", bar: { gradient: [green, red] },
+      double: { start: { entity: "sensor.cost" }, end: { entity: "sensor.energy" } },
+    });
+    expect(config.bar_gradient).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient cannot be combined with double/));
   });
 });
 
