@@ -125,7 +125,7 @@ describe("charge flow CSS", () => {
   });
 
   it("anchors the band at the start edge the fill grows from: left, right (rtl), bottom (vertical), top (vertical rtl)", () => {
-    const rule = (selector) => new RegExp(`${selector.replace(/[.()]/g, "\\$&")} \\.fill::before[^{]*\\{([^}]*)\\}`);
+    const rule = (selector) => new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\.fill::before[^{]*\\{([^}]*)\\}`);
     expect(rule(".o-h.chg").exec(css)[1]).toMatch(/left: var\(--slabton-fa\); width: var\(--slabton-fl\)/);
     expect(rule(".o-h.rev.chg").exec(css)[1]).toMatch(/left: auto; right: var\(--slabton-fa\)/);
     expect(rule(".o-v.chg").exec(css)[1]).toMatch(/bottom: var\(--slabton-fa\); height: var\(--slabton-fl\)/);
