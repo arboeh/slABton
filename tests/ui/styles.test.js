@@ -872,6 +872,17 @@ describe("header css", () => {
     expect(css).toContain("--mdc-icon-size: var(--slabton-header-icon-size, 20px)");
   });
 
+  it("adds only the extra header gap on top of the root gap, default 8px adds nothing", () => {
+    const css = buildCss();
+    expect(css).toContain("margin-bottom: calc(var(--slabton-header-gap, 8px) - 8px)");
+    expect(css).toMatch(/\.root \{[^}]*gap: 8px/);
+  });
+
+  it("takes the header gap from styles: like any other variable", () => {
+    expect(buildVars(cfg({ styles: { "header-gap": "18px" } }))["--slabton-header-gap"]).toBe("18px");
+    expect(buildVars(cfg({}))["--slabton-header-gap"]).toBeUndefined();
+  });
+
   it("takes opacity and icon size from styles: like any other variable", () => {
     const v = buildVars(cfg({ styles: { "header-opacity": "0.7", "header-icon-size": "28px" } }));
     expect(v["--slabton-header-opacity"]).toBe("0.7");

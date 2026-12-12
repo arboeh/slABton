@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-12
+
+### Added
+
+- `styles: --slabton-header-gap` (default 8px): distance between the header (`name`/`icon`) and the card content. Only that distance changes. Docs: *Appearance*.
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

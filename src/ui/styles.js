@@ -1117,7 +1117,7 @@ export function buildCss() {
          like for .rail and .scale. The start side of the value range (fill, origin) is the left (rtl: right), vertical the bottom (rtl: top). */
       --slabton-ext: calc(var(--slabton-p, 0) * 100%);
     }
-    .header { display: flex; align-items: center; gap: 8px; font-size: var(--slabton-header-size, 14px); font-weight: var(--slabton-header-weight, 500); opacity: var(--slabton-header-opacity, 1); }
+    .header { display: flex; align-items: center; gap: 8px; font-size: var(--slabton-header-size, 14px); font-weight: var(--slabton-header-weight, 500); opacity: var(--slabton-header-opacity, 1); margin-bottom: calc(var(--slabton-header-gap, 8px) - 8px); }
     .header ha-icon { --mdc-icon-size: var(--slabton-header-icon-size, 20px); flex: none; color: var(--slabton-header-icon-color, inherit); }
     .header.icon-right { flex-direction: row-reverse; }
     .header.icon-right .title { flex: 1; min-width: 0; }
