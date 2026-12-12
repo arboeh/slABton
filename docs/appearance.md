@@ -677,7 +677,7 @@ The [`text:` block](appearance.md#text-appearance) sets these variables. `styles
 `--slabton-bar-text-size`, `--slabton-bar-text-color`, `--slabton-info-size`, `--slabton-info-color`,
 `--slabton-button-size`, `--slabton-button-color`. Size defaults: header 14 px, bar 13 px, info 13 px, button 14 px.
 
-Header only as `styles:` variables (no `text:` option): `--slabton-header-opacity` (default 1) and `--slabton-header-icon-size` (default 20px).
+Header only as `styles:` variables (no `text:` option): `--slabton-header-opacity` (default 1) `--slabton-header-icon-size` (default 20px) and `--slabton-header-gap` (default 8px): distance between the header and the card content. It changes only that distance, not the gaps inside the content. `card_mod` does not reach into the card, so set it under `styles:`.
 
 Unit next to the value: `--slabton-unit-size` (default `0.667`, factor of the text size) and `--slabton-unit-opacity` (default `0.7`), see [Unit next to the value](#unit-next-to-the-value).
 

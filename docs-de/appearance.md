@@ -678,7 +678,7 @@ Der Block [`text:`](appearance.md#textdarstellung) setzt diese Variablen. `style
 `--slabton-bar-text-size`, `--slabton-bar-text-color`, `--slabton-info-size`, `--slabton-info-color`,
 `--slabton-button-size`, `--slabton-button-color`. Standardgrößen: Header 14 px, Bar 13 px, Info 13 px, Griff 14 px.
 
-Nur Header, nur als `styles:`-Variablen (keine `text:`-Option): `--slabton-header-opacity` (Standard 1) und `--slabton-header-icon-size` (Standard 20px).
+Nur Header, nur als `styles:`-Variablen (keine `text:`-Option): `--slabton-header-opacity` (Standard 1) `--slabton-header-icon-size` (Standard 20px) und `--slabton-header-gap` (Standard 8px): Abstand zwischen Header und Karteninhalt. Sie ändert nur diesen Abstand, nicht die Abstände im Inhalt. `card_mod` greift nicht in die Karte, daher unter `styles:` setzen.
 
 Einheit neben dem Wert: `--slabton-unit-size` (Standard `0.667`, Faktor der Textgröße) und `--slabton-unit-opacity` (Standard `0.7`), siehe [Einheit neben dem Wert](#einheit-neben-dem-wert).
 
