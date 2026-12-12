@@ -155,7 +155,7 @@ describe("charge flow CSS", () => {
   });
 
   it("keeps the band of the segments inside the active segments: fixed box, only the paint moves", () => {
-    const segRule = (selector) => new RegExp(`${selector.replace(/[.()]/g, "\\$&")} \\.segs::before[^{]*\\{([^}]*)\\}`).exec(css)[1];
+    const segRule = (selector) => new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\.segs::before[^{]*\\{([^}]*)\\}`).exec(css)[1];
     for (const rule of [segRule(".o-h.chg"), segRule(".o-v.chg")]) {
       expect(rule).not.toContain("transform");
       expect(rule).toContain("no-repeat");
