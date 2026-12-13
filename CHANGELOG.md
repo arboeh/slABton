@@ -8,6 +8,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 ### Added
 
 - `bar.gradient`: the fill of a bar runs through your own color points, a list of `{ value, color }` (at least two, up to 20, sorted by value). The color hangs on the value, not on the fill: the gradient lies over the whole scale from `min` to `max`, so a bar filled to 30 % shows the first 30 % of it. Independent of `thresholds` (hard steps). Works on a horizontal and a vertical bar (also `direction: rtl`), on `bar.segments` (one color per segment, taken at its middle) and per side on `double:` (`double.start.gradient`, `double.end.gradient`, over the half of the side from the zero point outwards). Ignored with a warning with `stickshift`, in other modes without `bar.entity`, and as `bar.gradient` on a `double:` card. With a gradient `bar_state_color` and `bar_track_from_fill` are dropped with a warning, `bar.segments.on_color` and `double.<side>.color` are not used, and `thresholds` color only the handle and the text. YAML only. The points use `min` / `max` of the card; without them the range of the bar entity (e.g. an `input_number`). Docs: *Gradient*.
+- `thickness` and `handle_size` take a theme variable: `var(--name)` or `var(--name, 40px)`. The px of the fallback is the number the checks use, the variable goes to the CSS. Docs: *Configuration*.
+
+### Changed
+
+- A gradient point whose color CSS rejects (such as `red 50%`) is dropped with a warning; a gradient left with fewer than two points is dropped too. A threshold with such a color keeps its entry, with a warning, and paints nothing.
+- `bar_track_from_fill` on a `double:` card warns when a side has a `gradient`: the track follows that side's `color`.
+- Visual editor: `thickness` is a text field while it holds a `var(--name)`; the bar-thickness checks step aside then.
+
+### Fixed
+
+- Handle text outside a horizontal bar (`value_text.position: outside`) is no longer cut off at 0 % and 100 % with a large font: it stays inside the bar ends and slides with the handle.
+- Safari before 16: the stage no longer widens the page when the overflow clip is missing; it is cut with `overflow: hidden` instead (not around handle text beside the bar).
 
 ## [1.5.1] - 2026-12-12
 

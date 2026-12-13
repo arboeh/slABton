@@ -50,6 +50,12 @@ describe("animations", () => {
     expect(css).toContain(".anim-pulse .handle.changed");
   });
 
+  it("slides the clamped handle text along with the carrier (no jump) and stops that while dragging", () => {
+    const css = animationCss();
+    expect(css).toContain(".anim-slide .h-out:not(.h-fixed), .anim-shimmer .h-out:not(.h-fixed) { transition: transform 0.35s");
+    expect(css).toContain(".dragging .carrier, .dragging .fill, .dragging .h-out { transition: none !important; }");
+  });
+
   it("pulses the expired timer on the bar, which stays with bar.segments (only its background goes)", () => {
     expect(animationCss()).toMatch(/\.root\.expired \.bar \{/);
     expect(animationCss()).not.toMatch(/\.seg-on/);

@@ -47,6 +47,12 @@ function hasSettableAttribute(config) {
 const RANGE_LIMIT = 1e9;
 const rangeSelector = (config) => (hasSettableAttribute(config) ? number(0, 100) : number(-RANGE_LIMIT, RANGE_LIMIT));
 
+/**
+ * True for a size written as a CSS variable (`var(--bar-height)`), set in the code editor: the number box of the form cannot hold
+ * it, so that field becomes a text field while the value is one, and the checks against the bar thickness (unknown then) step aside.
+ */
+const isVarSize = (value) => typeof value === "string" && /^\s*var\(/.test(value);
+
 /** Mode the config resolves to: the explicit one, else the one the entity's domain suggests. */
 const modeOf = (config) => (MODES.includes(config.mode) ? config.mode : inferMode(domainOf(config), { legacyCover: isLegacyCoverConfig(config) }));
 
@@ -72,7 +78,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
     { name: "name", selector: text() },
     { name: "icon", selector: { icon: {} } },
     ...valueFields(config, mode),
-    { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
+    { name: "thickness", selector: isVarSize(config.thickness) ? text() : number(MIN_THICKNESS, MAX_THICKNESS) },
     { name: "fill_color", selector: text() },
     // Form-only switch: `labelKey`, because the stored `scale` is a map or `true`, see `formData` and `resolveScale`.
     { name: "scale", labelKey: "editor.scale_enabled", selector: bool() },
@@ -103,11 +109,13 @@ function resolveScale(formScale, previous) {
 }
 
 /** Bar thickness the config resolves to (the longest tick): same limits and default as `normalizeConfig`. */
-const thicknessOf = (config) => toNumber(config.thickness, DEFAULTS.thickness, MIN_THICKNESS, MAX_THICKNESS);
+const thicknessOf = (config) => (isVarSize(config.thickness)
+  ? null
+  : toNumber(config.thickness, DEFAULTS.thickness, MIN_THICKNESS, MAX_THICKNESS));
 
 /** `scale.size` after the bar thickness changed from `from` to `to`: a tick longer than the bar is shortened to it. */
 function scaleForThickness(scale, from, to) {
-  if (from === to || !isPlainObject(scale)) return scale;
+  if (from == null || to == null || from === to || !isPlainObject(scale)) return scale;
   const size = toNumber(scale.size, null, -Infinity, Infinity);
   return size != null && size > to ? { ...scale, size: to } : scale;
 }
@@ -122,9 +130,10 @@ export function validationHints(config, lang = DEFAULT_LANGUAGE) {
   if (isSet(config.fill_color) && safeCss(config.fill_color, null) === null) {
     hints.push(t(lang, "editor.hint_color", { field: "fill_color" }));
   }
+  // A thickness written as a variable has no number to compare with: only the check against the minimum size stays.
   const thickness = thicknessOf(config);
   const size = isPlainObject(config.scale) ? toNumber(config.scale.size, null, -Infinity, Infinity) : null;
-  if (size != null && size > thickness) hints.push(t(lang, "editor.hint_scale_size", { size, thickness }));
+  if (size != null && thickness != null && size > thickness) hints.push(t(lang, "editor.hint_scale_size", { size, thickness }));
   else if (size != null && size < MIN_SCALE_SIZE) hints.push(t(lang, "editor.hint_scale_size_min", { size, min: MIN_SCALE_SIZE }));
   return hints;
 }

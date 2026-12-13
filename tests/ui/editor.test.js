@@ -20,6 +20,33 @@ describe("range fields and the bar block", () => {
   });
 });
 
+describe("thickness written as a CSS variable", () => {
+  const thicknessField = (config) => flat(buildSchema(config)).find((item) => item.name === "thickness");
+
+  it("shows a number box for a number and a text field for a variable, so the variable survives the form", () => {
+    expect(thicknessField({ entity: "sensor.a", thickness: 30 }).selector).toHaveProperty("number");
+    expect(thicknessField({ entity: "sensor.a" }).selector).toHaveProperty("number");
+    expect(thicknessField({ entity: "sensor.a", thickness: "var(--bar-h)" }).selector).toHaveProperty("text");
+  });
+
+  it("leaves scale.size alone when the thickness changes to or from a variable (no number to compare)", () => {
+    const { edit } = setup({ entity: "sensor.a", thickness: 80, scale: { size: 70 } });
+    expect(edit({ thickness: "var(--bar-h)" }).scale.size).toBe(70);
+    const back = setup({ entity: "sensor.a", thickness: "var(--bar-h)", scale: { size: 70 } });
+    expect(back.edit({ thickness: 30 }).scale.size).toBe(70);
+  });
+
+  it("makes no claim about a scale tick longer than the bar while the thickness is unknown", () => {
+    const config = { entity: "sensor.a", thickness: "var(--bar-h)", scale: { size: 60 } };
+    expect(validationHints(config)).toEqual([]);
+  });
+
+  it("still notes a scale tick below the minimum while the thickness is unknown", () => {
+    const config = { entity: "sensor.a", thickness: "var(--bar-h)", scale: { size: 1 } };
+    expect(validationHints(config)).toHaveLength(1);
+  });
+});
+
 /** Every option the form has no field for any more (YAML-only): the editor must hand all of them back untouched. */
 const FULL_CONFIG = Object.freeze({
   type: "custom:slabton-card",
