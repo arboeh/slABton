@@ -5,8 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
 ### Added
 
+- Quick start tiles in the visual editor: `Gradient` and `Thresholds` (a `sensor.*`, range 0 to 100, set `min` / `max` in YAML for another range) and `Power` (a `sensor.*` with `device_class: power`, energy preset 0 to 5000 W, slim bar with the value at its end). Docs: *Quick start in the visual editor*.
+- Demo and gallery: new presets *Gradient* (temperature, battery with segments, with a handle), *Size from a theme variable* (`var()`), *Text outside with a large font* (at 0 % and 100 %) and *Threshold colors with text color*; seven new gallery pictures in the README and in *Appearance*.
 - `bar.gradient`: the fill of a bar runs through your own color points, a list of `{ value, color }` (at least two, up to 20, sorted by value). The color hangs on the value, not on the fill: the gradient lies over the whole scale from `min` to `max`, so a bar filled to 30 % shows the first 30 % of it. Independent of `thresholds` (hard steps). Works on a horizontal and a vertical bar (also `direction: rtl`), on `bar.segments` (one color per segment, taken at its middle) and per side on `double:` (`double.start.gradient`, `double.end.gradient`, over the half of the side from the zero point outwards). Ignored with a warning with `stickshift`, in other modes without `bar.entity`, and as `bar.gradient` on a `double:` card. With a gradient `bar_state_color` and `bar_track_from_fill` are dropped with a warning, `bar.segments.on_color` and `double.<side>.color` are not used, and `thresholds` color only the handle and the text. YAML only. The points use `min` / `max` of the card; without them the range of the bar entity (e.g. an `input_number`). Docs: *Gradient*.
 - `thickness` and `handle_size` take a theme variable: `var(--name)` or `var(--name, 40px)`. The px of the fallback is the number the checks use, the variable goes to the CSS. Docs: *Configuration*.
 

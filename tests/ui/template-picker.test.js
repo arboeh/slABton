@@ -38,7 +38,8 @@ describe("tiles", () => {
     const { picker } = mount();
     const tiles = [...root(picker).querySelectorAll(".tile")];
     expect(tiles.map((el) => el.dataset.template)).toEqual([
-      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery", "double",
+      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery",
+      "gradient", "thresholds", "power", "double",
     ]);
     for (const el of tiles) {
       expect(el.tagName).toBe("BUTTON");
@@ -66,7 +67,8 @@ describe("tiles", () => {
   it("puts a live preview card with the example state into every tile except none", () => {
     const { picker } = mount();
     const modes = {
-      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value", double: "value",
+      clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
+      gradient: "value", thresholds: "value", power: "value", double: "value",
     };
     for (const [id, mode] of Object.entries(modes)) {
       const preview = tile(picker, id).querySelector(".preview");
@@ -99,6 +101,20 @@ describe("tiles", () => {
     expect(rootOf("balance").style.getPropertyValue("--slabton-p")).toBe("0.65");
     expect(rootOf("balance").style.getPropertyValue("--slabton-o")).toBe("0.5");
     expect(rootOf("balance").classList.contains("org")).toBe(true);
+  });
+
+  it("shows the example value in the previews of the gradient, thresholds and power tiles", () => {
+    const { picker } = mount();
+    const card = (id) => tile(picker, id).querySelector("slabton-card");
+    const fraction = (id) => Number(card(id).shadowRoot.querySelector(".root").style.getPropertyValue("--slabton-p"));
+    // Gradient at 62 of 0..100 with its three points; thresholds at 72 with three steps; power at 1850 of 0..5000 W.
+    expect(card("gradient")._config.bar_gradient).toHaveLength(3);
+    expect(fraction("gradient")).toBeCloseTo(0.62, 3);
+    expect(card("thresholds")._config.thresholds).toHaveLength(3);
+    expect(fraction("thresholds")).toBeCloseTo(0.72, 3);
+    expect(fraction("power")).toBeCloseTo(0.37, 3);
+    expect(card("power").shadowRoot.querySelector(".bar-text").textContent).toContain("1850");
+    expect(card("power")._config.handle_shape).toBe("none");
   });
 
   it("keeps the previews out of reach: inert, hidden from assistive technology, no services", () => {
@@ -376,7 +392,7 @@ describe("choosing", () => {
     const { picker } = mount();
     tile(picker, "timer").click();
     root(picker).querySelector(".button:not(.filled)").click();
-    expect(root(picker).querySelectorAll(".tile")).toHaveLength(13);
+    expect(root(picker).querySelectorAll(".tile")).toHaveLength(16);
   });
 
   it.each([
@@ -390,6 +406,9 @@ describe("choosing", () => {
     ["battery", "sensor.battery", [{ domain: ["sensor"], device_class: ["battery"] }], {
       entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS,
     }],
+    ["gradient", "sensor.humidity", [{ domain: ["sensor"] }], null],
+    ["thresholds", "sensor.level", [{ domain: ["sensor"] }], null],
+    ["power", "sensor.home_power", [{ domain: ["sensor"], device_class: ["power"] }], null],
   ])("asks for the entity of %s and applies the expanded config", (id, entity, filter, expected) => {
     const { picker, applied } = mount();
     tile(picker, id).click();
@@ -400,7 +419,8 @@ describe("choosing", () => {
     expect(applied).toHaveLength(1);
     expect(applied[0].entity).toBe(entity);
     if (expected) expect(applied[0]).toEqual(expected);
-    else expect(applied[0]).toMatchObject({ mode: "value", orientation: "vertical" });
+    else if (id === "shutter") expect(applied[0]).toMatchObject({ mode: "value", orientation: "vertical" });
+    else expect(applied[0]).toEqual(findTemplate(id).build(entity));
   });
 });
 

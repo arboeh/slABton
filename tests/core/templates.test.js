@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import de from "../../src/core/locales/de.json";
 import en from "../../src/core/locales/en.json";
 import { PRESETS, normalizeConfig } from "../../src/core/config.js";
@@ -12,13 +12,17 @@ const withEntity = TEMPLATES.filter((template) => template.build);
 const THERMOMETER_OPTIONS = { min: -10, max: 40, unit: "°C", icon: "mdi:thermometer", decimals: 1 };
 const BATTERY_OPTIONS = { min: 0, max: 100, unit: "%", icon: "mdi:battery", decimals: 0 };
 const SAMPLE_MODES = {
-  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value", double: "value",
+  clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
+  gradient: "value", thresholds: "value", power: "value", double: "value",
 };
 
 describe("catalog", () => {
   it("has the phase A and B templates in order with unique ids", () => {
     const ids = TEMPLATES.map((template) => template.id);
-    expect(ids).toEqual(["none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery", "double"]);
+    expect(ids).toEqual([
+      "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery",
+      "gradient", "thresholds", "power", "double",
+    ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -54,7 +58,7 @@ describe("build", () => {
 
   it("asks for an entity exactly where the config needs one", () => {
     expect(findTemplate("clock").entity).toBeNull();
-    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "player", "light", "battery", "double"]) {
+    for (const id of ["timer", "lock", "thermometer", "thermostat", "shutter", "volume", "player", "light", "battery", "gradient", "thresholds", "power", "double"]) {
       expect(findTemplate(id).entity.domains.length).toBeGreaterThan(0);
     }
   });
@@ -152,6 +156,84 @@ describe("build", () => {
       expect(battery.build("sensor.battery", none), String(none)).toEqual({ entity: "sensor.battery", mode: "value", ...BATTERY_OPTIONS });
     }
     expect(normalizeConfig(battery.build("sensor.battery")).bar_charging_entity).toBeNull();
+  });
+
+  it("expands the gradient to a blue-green-red fill over 0..100 that the card accepts without a warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = findTemplate("gradient").build("sensor.humidity");
+    expect(config).toEqual({
+      entity: "sensor.humidity",
+      mode: "value",
+      min: 0,
+      max: 100,
+      bar: { gradient: [{ value: 0, color: "#2196f3" }, { value: 50, color: "#4caf50" }, { value: 100, color: "#f44336" }] },
+    });
+    const normalized = normalizeConfig(config);
+    expect(normalized.bar_gradient).toEqual(config.bar.gradient);
+    expect(normalized).toMatchObject({ mode: "value", min: 0, max: 100 });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("expands the thresholds to green, yellow and red steps that the card accepts without a warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = findTemplate("thresholds").build("sensor.level");
+    expect(config).toEqual({
+      entity: "sensor.level",
+      mode: "value",
+      min: 0,
+      max: 100,
+      thresholds: [{ from: 0, color: "#4caf50" }, { from: 60, color: "#ffc107" }, { from: 85, color: "#f44336" }],
+    });
+    expect(normalizeConfig(config).thresholds).toEqual(config.thresholds);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("expands the power to a slim handle-free bar with the energy range and the value at the end", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = findTemplate("power").build("sensor.home_power");
+    expect(config).toEqual({
+      entity: "sensor.home_power",
+      mode: "value",
+      ...PRESETS.energy,
+      thickness: 32,
+      handle_shape: "none",
+      handle_content: "none",
+      fill_color: "#ff9800",
+      value_text: { template: "{value}", align: "end", valign: "center" },
+    });
+    expect(config).not.toHaveProperty("preset");
+    expect(normalizeConfig(config)).toMatchObject({
+      ...PRESETS.energy, thickness: 32, handle_shape: "none", handle_content: "none", fill_color: "#ff9800", drag: false, bar_text: "{value}",
+    });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("asks the gradient and thresholds for sensors only (a settable entity has its own range) and the power for a power sensor", () => {
+    for (const id of ["gradient", "thresholds"]) {
+      expect(entityFilter(findTemplate(id).entity), id).toEqual([{ domain: ["sensor"] }]);
+      expect(isEntityFor(findTemplate(id), "sensor.level"), id).toBe(true);
+      expect(isEntityFor(findTemplate(id), "input_number.level"), id).toBe(false);
+      expect(isEntityFor(findTemplate(id), "number.level"), id).toBe(false);
+      expect(isEntityFor(findTemplate(id), "light.lamp"), id).toBe(false);
+    }
+    expect(entityFilter(findTemplate("power").entity)).toEqual([{ domain: ["sensor"], device_class: ["power"] }]);
+    expect(isEntityFor(findTemplate("power"), "sensor.home_power")).toBe(true);
+    expect(isEntityFor(findTemplate("power"), "input_number.level")).toBe(false);
+  });
+
+  it("builds new gradient, threshold and power objects for every call", () => {
+    const gradient = findTemplate("gradient").build("sensor.a");
+    gradient.bar.gradient[0].color = "red";
+    expect(findTemplate("gradient").build("sensor.a").bar.gradient[0].color).toBe("#2196f3");
+    const thresholds = findTemplate("thresholds").build("sensor.a");
+    thresholds.thresholds[0].color = "red";
+    expect(findTemplate("thresholds").build("sensor.a").thresholds[0].color).toBe("#4caf50");
+    const power = findTemplate("power").build("sensor.a");
+    power.value_text.align = "start";
+    expect(findTemplate("power").build("sensor.a").value_text.align).toBe("end");
   });
 
   it("expands the double bar to two sides in the value mode, the second one from the optional entity", () => {

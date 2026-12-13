@@ -328,6 +328,7 @@ value_text:
 - `value_text.side` (`auto`, `start`, `end`; default `auto`) picks the side yourself: `start` is above (horizontal) or left (vertical), `end` below or right. It wins over the automatic switch, even when scale ticks, labels or the target marker stand on that side. `auto` keeps the behavior above. Only with `outside` and `outside-fixed`; with `inside` it is ignored with a console warning. Not for `double` (there `double.value_text.side` applies).
 - `value_text.gap` (px, 0 to 40, default 3): the air between the bar and a handle text outside it (`outside` and `outside-fixed`). Also `styles: --slabton-handle-text-gap: 8px` (`styles:` wins). The card height follows the value. Not for `double:`, there `double.value_text.gap` applies (a `value_text.gap` on a single bar is ignored there with a warning).
 - The handle icon is empty when the text stands outside; the handle is then only the control.
+- Horizontal bar: at 0 % and 100 % the text stays inside the bar ends (pushed inward, not cut off), with a large font too.
 - Font size and color: `text.value` (see the table above), else the bar text size and the card text color.
 - Invalid values of the options are a configuration error, like other choice options.
 - YAML only: the visual editor has no value text fields.
@@ -498,6 +499,9 @@ states:
 
 The bar takes a color by its value range. `thresholds` is a list of hard steps: each entry `{ from, color, text_color }` holds from its `from` (inclusive) up to the next `from`.
 
+![threshold colors on the bar and the value text outside](assets/shots/thresholds-text-light.png#only-light)
+![threshold colors on the bar and the value text outside](assets/shots/thresholds-text-dark.png#only-dark)
+
 ```yaml
 type: custom:slabton-card
 entity: sensor.grid_power
@@ -550,6 +554,12 @@ thresholds:
 
 `bar.gradient` lets the fill run through your own colors: green at low values, yellow in the middle, red at the top. The color hangs on the **value**, not on the fill: the gradient lies over the whole scale from `min` to `max`. A bar filled to 30 % shows only the first 30 % of it, so a given value always has the same color.
 
+![temperature bar with a blue to green to red gradient](assets/shots/gradient-temperature-light.png#only-light)
+![temperature bar with a blue to green to red gradient](assets/shots/gradient-temperature-dark.png#only-dark)
+
+![battery bar with segments in a gradient](assets/shots/gradient-battery-light.png#only-light)
+![battery bar with segments in a gradient](assets/shots/gradient-battery-dark.png#only-dark)
+
 ```yaml
 type: custom:slabton-card
 entity: sensor.grid_power
@@ -572,6 +582,7 @@ value_text: { template: "{value}" }
 - Direction: the colors rise with the values, left to right (`direction: rtl` mirrored), vertical from the bottom. With `bar.origin` the gradient still starts at `min`; the fill only shows the part between the origin and the value.
 - [Segments](#segmented-bar): each segment takes the color of the gradient at its middle, so the segments are solid and the colors step from segment to segment. `bar.segments.on_color` is not used then (console warning).
 - [Double bar](#double-bar): each side has its own `gradient` (`double.start.gradient`, `double.end.gradient`), over the range of that side (`min`, `max`). It starts at the zero point with `min` and ends at the outer end of the half of the side. `bar.gradient` on a `double:` card is ignored with a warning; `double.<side>.color` is not used with a gradient.
+- Quick start tiles `Gradient` and `Thresholds` write `min: 0` and `max: 100` for `sensor.*` only. Set `min` and `max` for another range (for example °C), see [Quick start](configuration.md#quick-start-in-the-visual-editor).
 - `bar_state_color` and `bar_track_from_fill` color the bar from one color and are dropped with a console warning; `bar_color` (the track) works.
 - Text in the bar keeps its automatic contrast color of the single fill color; set `text_color` or `--slabton-bar-text-color` for a text that reads over the whole gradient.
 - Not with `stickshift` (no fill) or in modes without a value bar (value mode or `bar.entity`): the option is ignored with a console warning.

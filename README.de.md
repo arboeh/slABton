@@ -112,6 +112,18 @@ states:
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/round-fill-dark.png">
   <img alt="Runde Füllung" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/round-fill-light.png" width="480">
 </picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/gradient-temperature-dark.png">
+  <img alt="Farbverlauf von Blau über Grün nach Rot" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/gradient-temperature-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/gradient-battery-dark.png">
+  <img alt="Segmentierter Batteriebalken mit Verlauf" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/gradient-battery-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/thresholds-text-dark.png">
+  <img alt="Schwellenfarben mit Wertetext außen" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/thresholds-text-light.png" width="480">
+</picture>
 
 Die neuen Galerie-Karten sind Presets in der [Live-Demo](https://slabton.de/demo/). Der Batterie-Balken:
 
@@ -153,7 +165,7 @@ target:
 - Timer-Aktionen (`timer.start_action`, `timer.end_action`) und Swipe zum Starten oder Stoppen eines Timers
 - Farben, Schriftgrößen und CSS-Variablen; Theme-fähig; beachtet reduzierte Bewegung
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
-- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
+- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
 - Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`

@@ -559,6 +559,138 @@ value_text:
   },
 );
 
+// Gallery presets of 1.6.0: gradient fill, theme variables for sizes, value text outside a bar with a large font, threshold text colors.
+// `--demo-bar-thickness` and `--demo-handle-size` are defined in demo.css (the demo page stands in for a theme).
+window.SLABTON_EXAMPLES.push(
+  {
+    id: "gradient-temperature",
+    label: "Gradient (temperature)",
+    yaml: `type: custom:slabton-card
+entity: sensor.living_room_temperature
+mode: value
+preset: thermometer
+name: Living room
+# The color hangs on the value over the whole range: the fill shows the part of the gradient up to the value.
+min: 10
+max: 30
+bar:
+  gradient:
+    - { value: 10, color: "#2196f3" }
+    - { value: 20, color: "#4caf50" }
+    - { value: 30, color: "#f44336" }
+`,
+  },
+  {
+    id: "gradient-battery",
+    label: "Gradient (battery, segments)",
+    yaml: `type: custom:slabton-card
+entity: sensor.battery_soc
+mode: value
+name: Battery
+icon: mdi:battery
+decimals: 0
+unit: "%"
+bar:
+  # With segments each one takes the color of the gradient at its middle.
+  segments: { count: 20, gap: 2 }
+  gradient:
+    - { value: 0, color: "#f44336" }
+    - { value: 30, color: "#ffc107" }
+    - { value: 60, color: "#4caf50" }
+    - { value: 100, color: "#4caf50" }
+`,
+  },
+  {
+    id: "gradient-handle",
+    label: "Gradient (draggable, with handle)",
+    yaml: `type: custom:slabton-card
+entity: input_number.target_temperature
+mode: value
+name: Target temperature
+# No min / max: the range of the input_number (15 to 25) is the range of the gradient.
+bar:
+  gradient:
+    - { value: 15, color: "#2196f3" }
+    - { value: 20, color: "#4caf50" }
+    - { value: 25, color: "#f44336" }
+`,
+  },
+  {
+    id: "var-size",
+    label: "Sizes from theme variables",
+    yaml: `type: custom:slabton-card
+entity: input_number.target_temperature
+mode: value
+name: Target temperature
+# The px of the fallback is the number the card checks with; the variable goes to the CSS.
+thickness: "var(--demo-bar-thickness, 36px)"
+handle_size: "var(--demo-handle-size, 44px)"
+`,
+  },
+  {
+    id: "text-outside-start",
+    label: "Text outside, large font (0 %)",
+    yaml: `type: custom:slabton-card
+entity: sensor.level_empty
+mode: value
+name: Level at 0 %
+thickness: 40
+handle_size: 48
+decimals: 0
+unit: "%"
+handle_content: text
+value_text:
+  position: outside
+styles:
+  handle-text-size: 28px
+`,
+  },
+  {
+    id: "text-outside-end",
+    label: "Text outside, large font (100 %)",
+    yaml: `type: custom:slabton-card
+entity: sensor.level_full
+mode: value
+name: Level at 100 %
+thickness: 40
+handle_size: 48
+decimals: 0
+unit: "%"
+handle_content: text
+value_text:
+  position: outside
+styles:
+  handle-text-size: 28px
+`,
+  },
+  {
+    id: "thresholds-text",
+    label: "Threshold colors with text color, rounded fill",
+    yaml: `type: custom:slabton-card
+entity: sensor.home_power
+mode: value
+name: Grid power
+thickness: 28
+handle_shape: none
+handle_content: text
+border_radius: 14
+bar_fill_rounded: true
+decimals: 0
+bar:
+  min: 0
+  max: 6000
+  unit: W
+value_text:
+  position: outside
+# text_color colors the text outside the bar by the value, like color colors the bar.
+thresholds:
+  - { from: 0, color: "#4caf50", text_color: "#4caf50" }
+  - { from: 2000, color: "#ffc107", text_color: "#ffc107" }
+  - { from: 4000, color: "#f44336", text_color: "#f44336" }
+`,
+  },
+);
+
 // Translated example names (fallback: the English `label` above).
 window.SLABTON_EXAMPLE_LABELS = {
   de: {
@@ -572,5 +704,9 @@ window.SLABTON_EXAMPLE_LABELS = {
     balance: "Balance (Füllung ab Mitte)", volume: "Lautstärke (Media Player)", light: "Licht-Helligkeit", "media-keys": "Medientasten (Player)",
     "scale-modes": "Skala-Beschriftung (Enden und Nullpunkt)", "double-text": "Doppelbalken (Text, Größe, Farbe und Abstand je Seite)",
     thresholds: "Schwellenfarben", "round-fill": "Runde Füllung",
+    "gradient-temperature": "Farbverlauf (Temperatur)", "gradient-battery": "Farbverlauf (Batterie, Segmente)",
+    "gradient-handle": "Farbverlauf (ziehbar, mit Griff)", "var-size": "Größen aus Theme-Variablen",
+    "text-outside-start": "Text außen, große Schrift (0 %)", "text-outside-end": "Text außen, große Schrift (100 %)",
+    "thresholds-text": "Schwellenfarben mit Textfarbe, runde Füllung",
   },
 };

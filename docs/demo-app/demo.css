@@ -10,6 +10,9 @@
   --divider-color: rgba(0, 0, 0, 0.12);
   --page-background: #f4f5f7;
   --error-color: #b3261e;
+  /* Sizes the example "Sizes from theme variables" reads like a theme would (var(--demo-bar-thickness, 36px)). */
+  --demo-bar-thickness: 44px;
+  --demo-handle-size: 56px;
 }
 
 body.dark {

@@ -204,5 +204,5 @@ checks that every language has the same keys and placeholders as English.
 
 ## Roadmap
 
-Planned as separate follow-ups: setting a counter by dragging; color gradient between thresholds;
+Planned as separate follow-ups: setting a counter by dragging;
 card lock; circle and 3/4 circle; multiple bars and handles; select dropdown; hour and minute hands on the scale; other calendars.

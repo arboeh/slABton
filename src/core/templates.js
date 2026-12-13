@@ -69,6 +69,31 @@ const CHARGING_DOMAINS = Object.freeze(["sensor", "binary_sensor"]);
 /** Domains of the two entities of the double bar: numeric values (the range of a side defaults to 0..100, `min` / `max` go in YAML). */
 const DOUBLE_DOMAINS = Object.freeze(["sensor", "input_number", "number"]);
 
+/**
+ * Domains of the gradient and threshold tiles: sensors only. The tiles write the range 0..100 into the config, and a
+ * configured `min` / `max` beats the one of the entity, so a settable entity (`input_number`, `number`) with another
+ * range would fill wrongly and send out-of-range values on drag. `min` / `max` go in YAML for other ranges.
+ */
+const NUMERIC_DOMAINS = Object.freeze(["sensor"]);
+
+/** Range of the gradient and threshold tiles; the points below lie on it (a value outside simply fills the bar). */
+const SCALE_MIN = 0;
+const SCALE_MAX = 100;
+
+/** Steps of the threshold tile: green below the first, yellow up to the second, red above. */
+const THRESHOLD_AMBER = 60;
+const THRESHOLD_RED = 85;
+
+/** Colors of the gradient and threshold tiles (Material palette: blue, green, amber, red, orange). */
+const COLOR_BLUE = "#2196f3";
+const COLOR_GREEN = "#4caf50";
+const COLOR_AMBER = "#ffc107";
+const COLOR_RED = "#f44336";
+const COLOR_ORANGE = "#ff9800";
+
+/** Thickness of the slim power bar in px. */
+const POWER_THICKNESS = 32;
+
 export const TEMPLATES = Object.freeze([
   entry({
     id: NONE_TEMPLATE_ID,
@@ -234,6 +259,79 @@ export const TEMPLATES = Object.freeze([
       mode: MODE.VALUE,
       ...presetOptions("soc"),
       ...(chargingId ? { bar: { charging_entity: chargingId } } : {}),
+    }),
+  }),
+  entry({
+    id: "gradient",
+    icon: "mdi:gradient-horizontal",
+    labelKey: "editor.template.gradient",
+    descriptionKey: "editor.template.gradient_desc",
+    entity: { domains: NUMERIC_DOMAINS },
+    sample: {
+      entity: "sensor.sample",
+      state: "62",
+      attributes: { friendly_name: "Gradient", unit_of_measurement: "%" },
+    },
+    // The color hangs on the value over the whole range: blue at the bottom, green in the middle, red at the top.
+    build: (entityId) => ({
+      entity: entityId,
+      mode: MODE.VALUE,
+      min: SCALE_MIN,
+      max: SCALE_MAX,
+      bar: {
+        gradient: [
+          { value: SCALE_MIN, color: COLOR_BLUE },
+          { value: (SCALE_MIN + SCALE_MAX) / 2, color: COLOR_GREEN },
+          { value: SCALE_MAX, color: COLOR_RED },
+        ],
+      },
+    }),
+  }),
+  entry({
+    id: "thresholds",
+    icon: "mdi:traffic-light",
+    labelKey: "editor.template.thresholds",
+    descriptionKey: "editor.template.thresholds_desc",
+    entity: { domains: NUMERIC_DOMAINS },
+    sample: {
+      entity: "sensor.sample",
+      state: "72",
+      attributes: { friendly_name: "Thresholds", unit_of_measurement: "%" },
+    },
+    // Hard steps: green up to THRESHOLD_AMBER, yellow up to THRESHOLD_RED, red above.
+    build: (entityId) => ({
+      entity: entityId,
+      mode: MODE.VALUE,
+      min: SCALE_MIN,
+      max: SCALE_MAX,
+      thresholds: [
+        { from: SCALE_MIN, color: COLOR_GREEN },
+        { from: THRESHOLD_AMBER, color: COLOR_AMBER },
+        { from: THRESHOLD_RED, color: COLOR_RED },
+      ],
+    }),
+  }),
+  entry({
+    id: "power",
+    icon: "mdi:flash",
+    labelKey: "editor.template.power",
+    descriptionKey: "editor.template.power_desc",
+    entity: { domains: ["sensor"], deviceClasses: ["power"] },
+    sample: {
+      entity: "sensor.sample",
+      state: "1850",
+      attributes: { friendly_name: "Power", device_class: "power", unit_of_measurement: "W" },
+    },
+    // Slim bar without a handle, the value at the end of it; range, unit and icon of the energy preset (0..5000 W).
+    build: (entityId) => ({
+      entity: entityId,
+      mode: MODE.VALUE,
+      ...presetOptions("energy"),
+      thickness: POWER_THICKNESS,
+      handle_shape: "none",
+      handle_content: "none",
+      fill_color: COLOR_ORANGE,
+      value_text: { template: "{value}", align: "end", valign: "center" },
     }),
   }),
   entry({

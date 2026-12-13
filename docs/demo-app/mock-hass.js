@@ -54,6 +54,9 @@
     "sensor.battery_charge_limit": entity("sensor.battery_charge_limit", "80"),
     "sensor.home_power": entity("sensor.home_power", "3200", { unit_of_measurement: "W" }),
     "select.charger_mode": entity("select.charger_mode", "Solar", { options: ["Off", "Solar", "Min+Solar", "Fast"] }),
+    // Level sensors at both ends of a bar (0 % and 100 %) for the text-outside examples.
+    "sensor.level_empty": entity("sensor.level_empty", "0", { unit_of_measurement: "%" }),
+    "sensor.level_full": entity("sensor.level_full", "100", { unit_of_measurement: "%" }),
     "input_number.balance": entity("input_number.balance", "30", { min: -100, max: 100, step: 1, unit_of_measurement: "%" }),
     // brightness 153 of 255 = 60 %.
     "light.ceiling": entity("light.ceiling", "on", { brightness: 153, supported_color_modes: ["brightness"] }),

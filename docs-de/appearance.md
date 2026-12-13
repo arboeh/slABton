@@ -329,6 +329,7 @@ value_text:
 - `value_text.side` (`auto`, `start`, `end`; Standard `auto`) wählt die Seite selbst: `start` ist oben (horizontal) bzw. links (vertikal), `end` unten bzw. rechts. Die Wahl gilt vor dem automatischen Wechsel, auch wenn Skalen-Striche, Beschriftungen oder die Ziel-Markierung auf dieser Seite stehen. `auto` behält das Verhalten oben. Nur mit `outside` und `outside-fixed`; mit `inside` wird sie mit Konsolenwarnung ignoriert. Nicht für `double` (dort gilt `double.value_text.side`).
 - `value_text.gap` (px, 0 bis 40, Standard 3; 1.4.x `handle_text_gap`): Luft zwischen Bar und einem Griff-Text außen (`outside` und `outside-fixed`). Auch `styles: --slabton-handle-text-gap: 8px` (`styles:` gewinnt). Die Kartenhöhe folgt dem Wert. Nicht für `double:`, dort gilt `double.value_text.gap` (ein `value_text.gap` auf einer einzelnen Bar wird dort mit Konsolenwarnung ignoriert).
 - Das Griff-Icon ist leer, wenn der Text außen steht; der Griff ist dann nur die Bedienfläche.
+- Waagerechte Bar: Bei 0 % und 100 % bleibt der Text innerhalb der Bar-Enden (nach innen geschoben, nicht abgeschnitten), auch bei großer Schrift.
 - Schrift und Farbe: `text.value` (siehe Tabelle oben), sonst Bar-Textgröße und Kartentextfarbe.
 - Ungültige Werte der Optionen sind ein Konfigurationsfehler, wie bei anderen Auswahloptionen.
 - Nur YAML: der visuelle Editor hat keine Felder für den Wert-Text.
@@ -499,6 +500,9 @@ states:
 
 Die Bar nimmt eine Farbe nach ihrem Wertbereich an. `thresholds` ist eine Liste harter Stufen: Jeder Eintrag `{ from, color, text_color }` gilt ab seinem `from` (einschließlich) bis zum nächsten `from`.
 
+![Schwellenfarben auf Balken und Wertetext außen](/assets/shots/thresholds-text-light.png#only-light)
+![Schwellenfarben auf Balken und Wertetext außen](/assets/shots/thresholds-text-dark.png#only-dark)
+
 ```yaml
 type: custom:slabton-card
 entity: sensor.netz_leistung
@@ -551,6 +555,12 @@ thresholds:
 
 `bar.gradient` lässt die Füllung durch eigene Farben laufen: grün bei niedrigen Werten, gelb in der Mitte, rot oben. Die Farbe hängt am **Wert**, nicht an der Füllung: Der Verlauf liegt über der ganzen Skala von `min` bis `max`. Eine Bar, die zu 30 % gefüllt ist, zeigt nur die ersten 30 % davon, ein bestimmter Wert hat also immer dieselbe Farbe.
 
+![Temperaturbalken mit Verlauf von Blau über Grün nach Rot](/assets/shots/gradient-temperature-light.png#only-light)
+![Temperaturbalken mit Verlauf von Blau über Grün nach Rot](/assets/shots/gradient-temperature-dark.png#only-dark)
+
+![Batteriebalken mit Segmenten im Verlauf](/assets/shots/gradient-battery-light.png#only-light)
+![Batteriebalken mit Segmenten im Verlauf](/assets/shots/gradient-battery-dark.png#only-dark)
+
 ```yaml
 type: custom:slabton-card
 entity: sensor.netz_leistung
@@ -573,6 +583,7 @@ value_text: { template: "{value}" }
 - Richtung: Die Farben steigen mit den Werten, von links nach rechts (`direction: rtl` gespiegelt), vertikal von unten. Mit `bar.origin` beginnt der Verlauf trotzdem bei `min`; die Füllung zeigt nur den Teil zwischen Ursprung und Wert.
 - [Segmente](#segmentierte-bar): Jedes Segment nimmt die Farbe des Verlaufs an seiner Mitte, die Segmente sind also einfarbig und die Farben springen von Segment zu Segment. `bar.segments.on_color` gilt dann nicht (Konsolenwarnung).
 - [Doppelte Bar](#doppelte-bar): Jede Seite hat einen eigenen `gradient` (`double.start.gradient`, `double.end.gradient`) über dem Bereich dieser Seite (`min`, `max`). Er beginnt am Nullpunkt mit `min` und endet am äußeren Ende der Hälfte der Seite. `bar.gradient` an einer `double:`-Karte wird mit Warnung ignoriert; `double.<seite>.color` gilt mit einem Verlauf nicht.
+- Schnellstart-Kacheln `Farbverlauf` und `Schwellenfarben` schreiben `min: 0` und `max: 100` nur für `sensor.*`. Für einen anderen Bereich (etwa °C) `min` und `max` setzen, siehe [Schnellstart](configuration.md#schnellstart-im-visuellen-editor).
 - `bar_state_color` und `bar_track_from_fill` färben die Bar aus einer Farbe und fallen mit Konsolenwarnung weg; `bar_color` (die Spur) geht.
 - Text in der Bar behält seine automatische Kontrastfarbe der einfachen Füllfarbe; setze `text_color` oder `--slabton-bar-text-color` für einen Text, der über dem ganzen Verlauf lesbar ist.
 - Nicht mit `stickshift` (keine Füllung) und nicht in Modi ohne Wert-Bar (Modus `value` oder `bar.entity`): Die Option wird mit Konsolenwarnung ignoriert.

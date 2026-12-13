@@ -33,6 +33,9 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Player | a `media_player.*` entity | `entity`, `mode: state`, `stickshift: true` (media keys, see [Media keys](modes.md#media-keys)) |
 | Light | a `light.*` entity | `entity`, `mode: value`, `bar.attribute: brightness`, `bar.unit: "%"` |
 | Battery | a battery `sensor.*` (`device_class: battery`), optional: a charging entity | `entity`, `mode: value`, `min: 0`, `max: 100`, `unit: "%"`, `decimals: 0`, `icon: mdi:battery`, with a charging entity `bar.charging_entity` |
+| Gradient | a `sensor.*` | `entity`, `mode: value`, `min: 0`, `max: 100`, `bar.gradient` from blue (0) through green (50) to red (100) |
+| Thresholds | a `sensor.*` | `entity`, `mode: value`, `min: 0`, `max: 100`, `thresholds`: green from 0, amber from 60, red from 85 |
+| Power | a `sensor.*` with `device_class: power` | `entity`, `mode: value`, range, unit and icon of the energy preset (0 to 5000 W), `thickness: 32`, `handle_shape: none`, `handle_content: none`, orange fill, `value_text` at the end |
 | Double bar | a numeric `sensor.*`, `input_number.*` or `number.*`, optional: a second one for the end side | `mode: value`, `double: { start: { entity }, end: { entity } }` (without the second entity both sides read the first) |
 
 - The result is a normal config: every option stays editable in the code editor; the form shows the core options only (see [Visual editor](#visual-editor)). Nothing refers back to the tile.
@@ -47,6 +50,8 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Volume** and **Light** list every `media_player.*` and `light.*` (the picker only filters by domain). A player without the volume feature and a light that cannot be dimmed (only the `onoff` color mode) cannot be dragged; the tap still works. See [Setting an attribute](#setting-an-attribute).
 - **Battery** lists only sensors with `device_class: battery`. A home battery that does not report it is missing from the list: pick "None" and set `min: 0`, `max: 100`, `unit: "%"` yourself (or `preset: soc`). The tile asks for a charging entity as an optional second question, see [Charge flow](appearance.md#charge-flow).
 - **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
+- **Gradient** and **Thresholds** offer only `sensor.*` and write the range 0 to 100. A sensor with another range (for example °C) needs `min` and `max` in YAML, otherwise the fill and the steps are wrong.
+- **Power** lists only `sensor.*` with `device_class: power`; range 0 to 5000 W.
 - **Double bar** writes both sides into `double:`; the second question is optional. Without it both sides read the first entity: change `double.end.entity` in YAML for a second one. Range 0 to 100 unless `min` and `max` are set, see [Double bar](appearance.md#double-bar).
 
 ## Visual editor
@@ -65,7 +70,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | --- | --- | --- |
 | `entity` | required (not for `clock`) | Entity id |
 | `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
-| `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar) |
+| `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar); `bar.gradient` colors the fill by value, see [Gradient](appearance.md#gradient) |
 | `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. A text outside a horizontal bar stays inside the bar ends at 0 % and 100 % (it is pushed inward, not cut off). See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |
 | `icon` | by mode | Header and handle icon |

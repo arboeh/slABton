@@ -240,6 +240,55 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         "fill_color": "#4caf50", "bar_fill_rounded": True, "decimals": 0, "unit": "%",
         "value_text": {"template": "{value}", "align": "center", "valign": "center"},
     },
+    # 1.6.0: gradient fill, sizes from theme variables, value text outside with a large font, threshold text colors.
+    # `--demo-bar-thickness` / `--demo-handle-size` come from demo.css.
+    "gradient-temperature": {
+        "entity": "sensor.living_room_temperature", "mode": "value", "preset": "thermometer", "name": "Living room",
+        "min": 10, "max": 30,
+        "bar": {"gradient": [
+            {"value": 10, "color": "#2196f3"}, {"value": 20, "color": "#4caf50"}, {"value": 30, "color": "#f44336"},
+        ]},
+    },
+    "gradient-battery": {
+        "entity": "sensor.battery_soc", "mode": "value", "name": "Battery", "icon": "mdi:battery", "decimals": 0, "unit": "%",
+        "bar": {
+            "segments": {"count": 20, "gap": 2},
+            "gradient": [
+                {"value": 0, "color": "#f44336"}, {"value": 30, "color": "#ffc107"},
+                {"value": 60, "color": "#4caf50"}, {"value": 100, "color": "#4caf50"},
+            ],
+        },
+    },
+    "gradient-handle": {
+        "entity": "input_number.target_temperature", "mode": "value", "name": "Target temperature",
+        "bar": {"gradient": [
+            {"value": 15, "color": "#2196f3"}, {"value": 20, "color": "#4caf50"}, {"value": 25, "color": "#f44336"},
+        ]},
+    },
+    "var-size": {
+        "entity": "input_number.target_temperature", "mode": "value", "name": "Target temperature",
+        "thickness": "var(--demo-bar-thickness, 36px)", "handle_size": "var(--demo-handle-size, 44px)",
+    },
+    "text-outside-start": {
+        "entity": "sensor.level_empty", "mode": "value", "name": "Level at 0 %", "thickness": 40, "handle_size": 48,
+        "decimals": 0, "unit": "%", "handle_content": "text", "value_text": {"position": "outside"},
+        "styles": {"handle-text-size": "28px"},
+    },
+    "text-outside-end": {
+        "entity": "sensor.level_full", "mode": "value", "name": "Level at 100 %", "thickness": 40, "handle_size": 48,
+        "decimals": 0, "unit": "%", "handle_content": "text", "value_text": {"position": "outside"},
+        "styles": {"handle-text-size": "28px"},
+    },
+    "thresholds-text": {
+        "entity": "sensor.home_power", "mode": "value", "name": "Grid power", "thickness": 28, "handle_shape": "none",
+        "handle_content": "text", "border_radius": 14, "bar_fill_rounded": True, "decimals": 0,
+        "bar": {"min": 0, "max": 6000, "unit": "W"}, "value_text": {"position": "outside"},
+        "thresholds": [
+            {"from": 0, "color": "#4caf50", "text_color": "#4caf50"},
+            {"from": 2000, "color": "#ffc107", "text_color": "#ffc107"},
+            {"from": 4000, "color": "#f44336", "text_color": "#f44336"},
+        ],
+    },
 }
 ALL_SHOTS: dict[str, dict[str, Any]] = {**SHOTS, **GALLERY_SHOTS}
 

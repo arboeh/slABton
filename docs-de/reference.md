@@ -205,5 +205,5 @@ Schlüssel und `{Platzhalter}` behalten und die Datei in `src/core/i18n.js` eint
 
 ## Roadmap
 
-Geplant als eigene Folgevorgänge: Zähler durch Ziehen setzen; Farbverlauf zwischen den Schwellen;
+Geplant als eigene Folgevorgänge: Zähler durch Ziehen setzen;
 Lock der ganzen Karte; Kreis und 3/4-Kreis; mehrere Bars und Griffe; Select-Dropdown; Stunden- und Minutenzeiger auf der Skala; andere Kalender.
