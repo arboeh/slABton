@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
-import { TEXT_HIT_MIN_PX } from "../../src/core/constants.js";
+import { HANDLE_EDGE_GAP_PX, OVAL_RATIO, TEXT_HIT_MIN_PX } from "../../src/core/constants.js";
 import {
   applyVars, buildCss, buildVars, cardChromePx, cardHeightPx, cardSideChromePx, gridColumns, handleDimensions, handleExtra,
   handleOverhang, labelRoomAlong,
@@ -34,6 +34,90 @@ describe("track from the fill color and handle text size (css)", () => {
 
   it("carries --slabton-handle-text-size from styles: to the host variables", () => {
     expect(buildVars(cfg({ styles: { "handle-text-size": "24px" } }))["--slabton-handle-text-size"]).toBe("24px");
+  });
+});
+
+describe("handle text beside the bar stays inside the bar ends (css)", () => {
+  const css = buildCss();
+  const centre = "calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-e, 0) * (100cqw - 2 * var(--slabton-pad) - var(--slabton-hl)))";
+  const shift = `calc(-50% + max(0px, calc(50% - ${centre})) + min(0px, calc(100cqw - ${centre} - 50%)))`;
+
+  it("clamps the centre of the label to half its width from each bar end, without measuring", () => {
+    expect(css).toContain(`.o-h .stage.ht-out .h-out:not(.h-fixed) { transform: translateX(${shift}); }`);
+  });
+
+  it("makes the bar a size container only for text beside it, and only where container units exist", () => {
+    const supports = css.indexOf("@supports (width: 1cqw) {");
+    expect(supports).toBeGreaterThan(-1);
+    expect(css.indexOf(".o-h .stage.ht-out .bar { container-type: inline-size; }", supports)).toBeGreaterThan(supports);
+    expect(css.indexOf(".o-h .stage.ht-out .h-out:not(.h-fixed)", supports)).toBeGreaterThan(supports);
+    expect(css).not.toContain(".o-v .stage.ht-out .bar { container-type");
+  });
+
+  it("keeps the plain rule (the fallback) and leaves the fixed text out", () => {
+    expect(css).toContain(".o-h .h-out { left: calc(var(--slabton-hl) / 2); transform: translateX(-50%); }");
+    expect(css).toContain(".o-h .h-out.h-fixed { left: 0; right: 0; transform: none;");
+  });
+
+  it("cuts the stage with overflow hidden where overflow clip is unknown, but not around text beside the bar", () => {
+    expect(css).toMatch(/@supports not \(overflow: clip\) \{\s*\.o-h \.stage:not\(\.ht-out\) \{ overflow-x: hidden; \}\s*\}/);
+    expect(css).toContain(".o-h .stage { overflow-x: clip; overflow-clip-margin: 18px; }");
+  });
+});
+
+describe("thickness and handle_size as CSS variables (host variables)", () => {
+  it("keeps the numbers as they were without a variable", () => {
+    const config = cfg();
+    expect(config).not.toHaveProperty("thickness_css");
+    expect(config).not.toHaveProperty("handle_size_css");
+    const vars = buildVars(config);
+    expect(vars["--slabton-thickness"]).toBe("48px");
+    expect(vars["--slabton-pad"]).toBe("4px");
+  });
+
+  it("hands a thickness variable to the host and derives pad, reach and radius from it with calc", () => {
+    const vars = buildVars(cfg({ thickness: "var(--bar-h)" }));
+    // The number the config resolved to (default 48) is the fallback: a variable the theme lacks must not collapse the bar.
+    expect(vars["--slabton-thickness"]).toBe("var(--bar-h, 48px)");
+    expect(vars["--slabton-hc"]).toBe("40px");
+    expect(vars["--slabton-pad"]).toBe("calc((var(--bar-h, 48px) - 40px) / 2 - 0px)");
+    expect(vars["--slabton-cross-extra"]).toBe("max(0px, calc((40px - var(--bar-h, 48px)) / 2))");
+    expect(vars["--slabton-bar-radius"]).toBe("calc(var(--bar-h, 48px) * 0.5)");
+    expect(vars["--slabton-gap-cross"]).toBe(`clamp(0px, calc(max(0px, calc((40px - var(--bar-h, 48px)) / 2)) * 1000), ${HANDLE_EDGE_GAP_PX}px)`);
+  });
+
+  it("keeps the fallback the user wrote and never adds a second one", () => {
+    const vars = buildVars(cfg({ thickness: "var(--bar-h, 30px)", handle_size: "var( --handle-d )" }));
+    expect(vars["--slabton-thickness"]).toBe("var(--bar-h, 30px)");
+    expect(vars["--slabton-hc"]).toBe("var( --handle-d, 40px)");
+  });
+
+  it("gives a double card no reach beyond the bar, whatever the variable sizes (it has no handle)", () => {
+    const vars = buildVars(cfg({ entity: "sensor.x", mode: "value", thickness: "var(--bar-h)", handle_size: "var(--handle-d, 80px)", double: { start: { entity: "sensor.a" }, end: { entity: "sensor.b" } } }));
+    expect(vars["--slabton-cross-extra"]).toBe("0px");
+    expect(vars["--slabton-overhang"]).toBe("0px");
+    expect(vars["--slabton-gap-along"]).toBe(`clamp(0px, calc(0px * 1000), ${HANDLE_EDGE_GAP_PX}px)`);
+    expect(vars["--slabton-gap-cross"]).toBe(`clamp(0px, calc(0px * 1000), ${HANDLE_EDGE_GAP_PX}px)`);
+  });
+
+  it("hands a handle size variable (with a px fallback) to the host and keeps the fallback as the number", () => {
+    const config = cfg({ handle_size: "var(--handle-d, 30px)" });
+    expect(config.handle_size).toBe(30);
+    const vars = buildVars(config);
+    expect(vars["--slabton-hc"]).toBe("var(--handle-d, 30px)");
+    expect(vars["--slabton-hl"]).toBe("var(--handle-d, 30px)");
+    expect(vars["--slabton-thickness"]).toBe("48px");
+  });
+
+  it("makes an oval handle longer along the bar by the oval ratio, a square one rounded by its own size", () => {
+    expect(buildVars(cfg({ handle_size: "var(--handle-d)", handle_shape: "oval" }))["--slabton-hl"]).toBe(`calc(var(--handle-d, 40px) * ${OVAL_RATIO})`);
+    expect(buildVars(cfg({ handle_size: "var(--handle-d)", handle_shape: "square" }))["--slabton-handle-radius"]).toMatch(/^calc\(var\(--handle-d, 40px\) \* /);
+  });
+
+  it("lets border_radius and the styles: overrides win over the derived values", () => {
+    const vars = buildVars(cfg({ thickness: "var(--bar-h)", border_radius: 6, styles: { "handle-radius": "3px" } }));
+    expect(vars["--slabton-bar-radius"]).toBe("6px");
+    expect(vars["--slabton-handle-radius"]).toBe("3px");
   });
 });
 
@@ -1846,7 +1930,7 @@ describe("value_text.gap and the touch target of a double text", () => {
   it("gives the vertical bar the same height formula and a fixed reach across (no percentage of an auto width)", () => {
     expect(css).toContain(`.o-v .d-out > span { --slabton-thit-x: ${TEXT_HIT_MIN_PX / 2}px; }`);
     // Outside the @supports fallback no rule sets a vertical reach.
-    const at = css.indexOf("@supports not (overflow: clip)");
+    const at = css.search(/@supports not \(overflow: clip\) \{\s*\.o-h \.d-out/);
     const end = css.indexOf("\n    }", at);
     expect(at).toBeGreaterThan(-1);
     expect(css.slice(0, at) + css.slice(end)).not.toMatch(/\.o-v \.d-out > span \{[^}]*thit-y/);

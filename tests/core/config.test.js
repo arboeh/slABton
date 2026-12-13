@@ -11,6 +11,108 @@ const valueBase = { ...base, entity: "sensor.x", mode: "value", min: 0, max: 100
 const scaleOf = (scale, extra = {}) => normalizeConfig({ ...valueBase, ...extra, scale }).scale;
 const warnSpy = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 
+describe("colors that CSS rejects (gradient points and thresholds)", () => {
+  const gradientOf = (colors) => normalizeConfig({
+    ...valueBase, bar: { gradient: colors.map((color, index) => ({ value: index * 50, color })) },
+  }).bar_gradient;
+  const thresholdsOf = (color) => normalizeConfig({ ...valueBase, thresholds: [{ from: 0, color }] }).thresholds;
+  const stubCss = () => vi.stubGlobal("CSS", { supports: (property, value) => property === "color" && value !== "red 50%" });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("drops a gradient point whose color carries an addition, and says so", () => {
+    stubCss();
+    const warn = warnSpy();
+    expect(gradientOf(["green", "red 50%", "blue"]).map((point) => point.color)).toEqual(["green", "blue"]);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient\[1\]\.color "red 50%" is not a CSS color/));
+  });
+
+  it("drops the whole gradient when fewer than two points are left", () => {
+    stubCss();
+    const warn = warnSpy();
+    expect(gradientOf(["green", "red 50%"])).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.gradient needs at least 2 points/));
+  });
+
+  it("keeps a threshold with such a color, but warns that it paints nothing", () => {
+    stubCss();
+    const warn = warnSpy();
+    expect(thresholdsOf("red 50%")).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds\[0\]\.color "red 50%" is not a CSS color/));
+  });
+
+  it("warns about a threshold text_color CSS rejects", () => {
+    stubCss();
+    const warn = warnSpy();
+    normalizeConfig({ ...valueBase, thresholds: [{ from: 0, color: "green", text_color: "red 50%" }] });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thresholds\[0\]\.text_color "red 50%" is not a CSS color/));
+  });
+
+  it("stays quiet about a color CSS knows", () => {
+    stubCss();
+    const warn = warnSpy();
+    expect(gradientOf(["green", "var(--c, red)"])).toHaveLength(2);
+    expect(thresholdsOf("green")).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("lets every color pass where CSS.supports does not exist", () => {
+    vi.stubGlobal("CSS", undefined);
+    const warn = warnSpy();
+    expect(gradientOf(["green", "red 50%"])).toHaveLength(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("thickness and handle_size as CSS variables (config)", () => {
+  const layoutOf = (extra) => normalizeConfig({ ...base, ...extra });
+
+  it("keeps a number or a number text as a number, without a variable text", () => {
+    const config = layoutOf({ thickness: 30, handle_size: "36" });
+    expect(config).toMatchObject({ thickness: 30, handle_size: 36 });
+    expect(config).not.toHaveProperty("thickness_css");
+    expect(config).not.toHaveProperty("handle_size_css");
+  });
+
+  it("takes var(--name) as the text for the CSS and the default, or the px of its fallback, as the number", () => {
+    const warn = warnSpy();
+    const config = layoutOf({ thickness: "var(--bar-h, 30px)", handle_size: " var(--handle-d) " });
+    expect(config).toMatchObject({ thickness: 30, thickness_css: "var(--bar-h, 30px)" });
+    expect(config).toMatchObject({ handle_size: DEFAULTS.handle_size, handle_size_css: "var(--handle-d)" });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("limits the fallback of a variable to the range of the option", () => {
+    expect(layoutOf({ handle_size: "var(--handle-d, 500px)" }).handle_size).toBe(200);
+    expect(layoutOf({ handle_size: "var(--handle-d, 2px)" }).handle_size).toBe(8);
+  });
+
+  it("limits the fallback in the CSS text too, and says so", () => {
+    const warn = warnSpy();
+    expect(layoutOf({ handle_size: "var(--handle-d, 500px)" }).handle_size_css).toBe("var(--handle-d, 200px)");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/handle_size fallback 500px is outside 8 to 200/));
+  });
+
+  it("ignores a variable whose fallback is no px length (the calc() would be invalid) and warns", () => {
+    const warn = warnSpy();
+    for (const text of ["var(--x, 10)", "var(--x, 50%)", "var(--x,)"]) {
+      const config = layoutOf({ thickness: text });
+      expect(config.thickness, text).toBe(DEFAULTS.thickness);
+      expect(config, text).not.toHaveProperty("thickness_css");
+    }
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thickness "var\(--x, 10\)": the fallback of a var\(\) must be a length in px/));
+  });
+
+  it("warns about text that is no number and no variable, and takes the default", () => {
+    const warn = warnSpy();
+    expect(layoutOf({ thickness: "abc" }).thickness).toBe(DEFAULTS.thickness);
+    expect(layoutOf({ handle_size: "calc(2px)" }).handle_size).toBe(DEFAULTS.handle_size);
+    expect(layoutOf({ thickness: "url(x)" })).not.toHaveProperty("thickness_css");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/thickness must be a number from \d+ to \d+ or var\(--name\)/));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/handle_size must be a number from 8 to 200 or var\(--name\)/));
+  });
+});
+
 describe("thresholds: an entry without from after the first", () => {
   const thresholdsOf = (thresholds) => normalizeConfig({ ...valueBase, thresholds }).thresholds;
 

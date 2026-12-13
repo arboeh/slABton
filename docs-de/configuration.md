@@ -54,7 +54,7 @@ Optionen ein:
 
 Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. Beim Speichern im Formular bleiben YAML-Optionen erhalten, die es nicht zeigt.
 
-- Immer im Formular: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML).
+- Immer im Formular: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
 - Sektion **Erweitert**: `mode`.
 - Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
 - Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
@@ -67,7 +67,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 | `entity` | Pflicht (nicht bei `clock`) | Entity-ID |
 | `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar) |
-| `value_text` | keiner | Block für den Wert-Text: `template` (Text mit [Platzhaltern](appearance.md#platzhalter)), `position`, `align`, `valign`, `side`, `gap` und die `tap_action`, `double_tap_action`, `hold_action` eines Textes außerhalb der Bar. Die Seiten von `double:` nutzen denselben Block. Siehe [Wert-Text](appearance.md#wert-text) und [Textplatzierung](appearance.md#textplatzierung) |
+| `value_text` | keiner | Block für den Wert-Text: `template` (Text mit [Platzhaltern](appearance.md#platzhalter)), `position`, `align`, `valign`, `side`, `gap` und die `tap_action`, `double_tap_action`, `hold_action` eines Textes außerhalb der Bar. Die Seiten von `double:` nutzen denselben Block. Ein Text außerhalb einer waagerechten Bar bleibt bei 0 % und 100 % innerhalb der Bar-Enden (er wird nach innen geschoben, nicht abgeschnitten). Siehe [Wert-Text](appearance.md#wert-text) und [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |
 | `icon` | nach Modus | Header- und Griff-Icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -76,8 +76,8 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 | `orientation` | `horizontal` | `horizontal`, `vertical` |
 | `direction` | `ltr` | `ltr`, `rtl` |
 | `length` | 0 | Bar-Länge in px (0 = volle Breite; vertikal Standard 160), oder ein Prozenttext wie `"80%"` der Kartenbreite (nur waagerecht, 1 bis 100). Haben Skalen-Beschriftungen an den Enden, hält die Bar Platz dafür, siehe [Skala](appearance.md#skala) |
-| `thickness` | 48 | Bar-Dicke in px (12 bis 200) |
-| `handle_size` | 40 | Griffgröße in px |
+| `thickness` | 48 | Bar-Dicke in px (12 bis 200) oder eine Theme-Variable `var(--name)` / `var(--name, 40px)`. Für die Prüfungen zählt der px-Wert des Fallbacks (ohne Fallback: 48); die Karte leitet ihre Maße aus der Variable ab. Alles andere warnt und nimmt den Standardwert |
+| `handle_size` | 40 | Griffgröße in px (8 bis 200) oder eine Theme-Variable wie bei `thickness` (`var(--name, 40px)`) |
 | `handle_shape` | `round` | `round`, `oval`, `square`, `none` (nur Text oder Icon, keine Bedienung, siehe [Griff ohne Form](appearance.md#griff-ohne-form)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % bei `fixed` |
@@ -89,8 +89,8 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | Theme | CSS-Farben |
 | `bar_state_color` | `false` | `true` färbt die ganze Bar in der Farbe des aktuellen Zustands (`states[].color`), siehe [Zustandsfarbe](appearance.md#zustandsfarbe) |
 | `bar_fill_rounded` | `false` | `true` rundet das Wert-Ende der Füllung wie die Bar; nicht mit `bar.origin`, `bar.segments`, `stickshift`, siehe [Runde Füllung](appearance.md#runde-fullung) |
-| `bar_track_from_fill` | `false` | `true` gibt der Spur einen Anteil der aktiven Farbe; wird mit `bar_color`, `styles` `bar-color` oder `bar_state_color` mit Warnung ignoriert, siehe [Spur aus der Füllfarbe](appearance.md#spur-aus-der-fullfarbe) |
-| `thresholds` | keiner | Liste aus `{ from, color, text_color }`: Bar-Farbe und Textfarbe nach Wertbereich (Modus `value` oder `bar.entity`, nicht mit `stickshift`), siehe [Schwellenfarben](appearance.md#schwellenfarben) |
+| `bar_track_from_fill` | `false` | `true` gibt der Spur einen Anteil der aktiven Farbe; wird mit `bar_color`, `styles` `bar-color` oder `bar_state_color` mit Warnung ignoriert; bei `double:` folgt die Spur der `color` jeder Seite, nicht ihrem `gradient` (Warnung), siehe [Spur aus der Füllfarbe](appearance.md#spur-aus-der-fullfarbe) |
+| `thresholds` | keiner | Liste aus `{ from, color, text_color }`: Bar-Farbe und Textfarbe nach Wertbereich (Modus `value` oder `bar.entity`, nicht mit `stickshift`); eine `color` oder `text_color`, die CSS ablehnt (etwa `red 50%`), warnt und malt nichts, siehe [Schwellenfarben](appearance.md#schwellenfarben) |
 | `styles` | keine | Map mit CSS-Variablen, siehe [Styling](appearance.md#styling) |
 | `tap_action`, `double_tap_action`, `hold_action` | nach Modus | HA-Aktionen plus `cycle`, `cycle_back` |
 | `switches` | keine | `start`, `mid`, `end`, je mit `entity`, `icon`, `name`, `states`, Aktionen, siehe [Switch-Zustände](#switch-zustande-und-griff-zonen) |

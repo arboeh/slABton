@@ -53,7 +53,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 
 The form shows the core options. Every other option is YAML only. Saving in the form keeps the YAML options it does not show.
 
-- Always in the form: `entity`, `name`, `icon`, `thickness`, `fill_color`, and the switch `scale` (on or off; the scale options stay in YAML).
+- Always in the form: `entity`, `name`, `icon`, `thickness`, `fill_color`, and the switch `scale` (on or off; the scale options stay in YAML). A `thickness` written as `var(--name)` shows as a text field.
 - Section **Advanced**: `mode`.
 - Mode `value`: `min`, `max`, `unit`. These fields are hidden when the `bar:` block sets the same key; change it there.
 - YAML only: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and `stickshift`, `value_text`, `bar`, `target`, `text`, the actions, the `counter`, `timer` and `clock` blocks, the layout (except `thickness`), the colors (except `fill_color`), and the scale options (except the switch).
@@ -66,7 +66,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | `entity` | required (not for `clock`) | Entity id |
 | `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar) |
-| `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
+| `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. A text outside a horizontal bar stays inside the bar ends at 0 % and 100 % (it is pushed inward, not cut off). See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |
 | `icon` | by mode | Header and handle icon |
 | `header_position` | `top` | `top`, `bottom`, `none` |
@@ -75,8 +75,8 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | `orientation` | `horizontal` | `horizontal`, `vertical` |
 | `direction` | `ltr` | `ltr`, `rtl` |
 | `length` | 0 | Bar length in px (0 = full width; vertical default 160), or a percent text such as `"80%"` of the card width (horizontal only, 1 to 100). Scale labels at the bar ends keep room, see [Scale](appearance.md#scale) |
-| `thickness` | 48 | Bar thickness in px (12 to 200) |
-| `handle_size` | 40 | Handle size in px |
+| `thickness` | 48 | Bar thickness in px (12 to 200), or a theme variable `var(--name)` / `var(--name, 40px)`. The px of the fallback counts for the checks (no fallback: 48); the card derives its sizes from the variable. Anything else warns and takes the default |
+| `handle_size` | 40 | Handle size in px (8 to 200), or a theme variable as for `thickness` (`var(--name, 40px)`) |
 | `handle_shape` | `round` | `round`, `oval`, `square`, `none` (only the text or icon, no control, see [Handle without shape](appearance.md#handle-without-shape)) |
 | `handle_position` | `flex` | `flex`, `fixed`, `switch`, `start`, `mid`, `end` |
 | `fixed_position` | 50 | Position in % for `fixed` |
@@ -88,8 +88,8 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | `bar_color`, `fill_color`, `handle_color`, `text_color`, `border_color` | theme | CSS colors |
 | `bar_state_color` | `false` | `true` colors the whole bar in the color of the current state (`states[].color`), see [State color](appearance.md#state-color) |
 | `bar_fill_rounded` | `false` | `true` rounds the value end of the fill like the bar; not with `bar.origin`, `bar.segments`, `stickshift`, see [Rounded fill](appearance.md#rounded-fill) |
-| `bar_track_from_fill` | `false` | `true` gives the track a share of the active color; ignored with `bar_color`, `styles` `bar-color` or `bar_state_color`, see [Track from the fill color](appearance.md#track-from-the-fill-color) |
-| `thresholds` | none | List of `{ from, color, text_color }`: bar color and text color by value range (value mode or `bar.entity`, not with `stickshift`), see [Threshold colors](appearance.md#threshold-colors) |
+| `bar_track_from_fill` | `false` | `true` gives the track a share of the active color; ignored with `bar_color`, `styles` `bar-color` or `bar_state_color`; on `double:` the track follows each side's `color`, not its `gradient` (warning), see [Track from the fill color](appearance.md#track-from-the-fill-color) |
+| `thresholds` | none | List of `{ from, color, text_color }`: bar color and text color by value range (value mode or `bar.entity`, not with `stickshift`); a `color` or `text_color` that CSS rejects (such as `red 50%`) warns and paints nothing, see [Threshold colors](appearance.md#threshold-colors) |
 | `styles` | none | Map of CSS variables, see [Styling](appearance.md#styling) |
 | `tap_action`, `double_tap_action`, `hold_action` | by mode | HA actions plus `cycle`, `cycle_back` |
 | `switches` | none | `start`, `mid`, `end`, each with `entity`, `icon`, `name`, `states`, actions, see [Switch states](#switch-states-and-handle-zones) |

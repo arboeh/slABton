@@ -404,6 +404,41 @@ function barLengthCss(config, vertical) {
   return vertical ? `${DEFAULT_VERTICAL_LENGTH}px` : "100%";
 }
 
+/** A `var(--name)` size gets the number the config resolved to as its fallback, so a variable the theme lacks does not collapse the bar. */
+function withVarFallback(css, number) {
+  if (css == null) return `${number}px`;
+  return css.includes(",") ? css : css.replace(/\s*\)$/, `, ${number}px)`);
+}
+
+/**
+ * Variables that depend on the bar thickness `T` and the handle size `C` for a card that gives one of them as a CSS variable
+ * (`thickness_css` / `handle_size_css`, see `sizeOption` in config.js). The number is not known here, so the variables the JS side
+ * computes from it (`buildVars`) become `calc()` of the CSS texts: same formulas, without the rounding of the radii and of the oval
+ * length. The edge gaps switch on as soon as the handle sticks out at all (`clamp()` of the overhang times 1000, 0 .. gap).
+ */
+function varSizeVars(config, square) {
+  const bar = withVarFallback(config.thickness_css, config.thickness);
+  const handle = withVarFallback(config.handle_size_css, config.handle_size);
+  // A `double:` card has no handle (see `handleExtra`): nothing sticks out, whatever the sizes say.
+  const extra = config.double ? "0px" : `max(0px, calc((${handle} - ${bar}) / 2))`;
+  const ovalExcess = config.double ? 0 : stickshiftOvalExcess(config);
+  const overhang = ovalExcess > 0 ? `max(${extra}, ${ovalExcess}px)` : extra;
+  const gap = (reach) => `clamp(0px, calc(${reach} * 1000), ${HANDLE_EDGE_GAP_PX}px)`;
+  const vars = {
+    "--slabton-thickness": bar,
+    "--slabton-hc": handle,
+    "--slabton-hl": config.handle_shape === "oval" ? `calc(${handle} * ${OVAL_RATIO})` : handle,
+    "--slabton-pad": `calc((${bar} - ${handle}) / 2 - ${config.border_width}px)`,
+    "--slabton-overhang": overhang,
+    "--slabton-cross-extra": extra,
+    "--slabton-gap-along": gap(overhang),
+    "--slabton-gap-cross": gap(extra),
+  };
+  if (config.border_radius == null) vars["--slabton-bar-radius"] = `calc(${bar} * ${square ? SQUARE_BAR_RADIUS_RATIO : 0.5})`;
+  if (square) vars["--slabton-handle-radius"] = `calc(${handle} * ${SQUARE_HANDLE_RADIUS_RATIO})`;
+  return vars;
+}
+
 /** CSS custom properties derived from the config (name -> value). */
 export function buildVars(config) {
   const { cross, along } = handleDimensions(config);
@@ -433,6 +468,7 @@ export function buildVars(config) {
     "--slabton-handle-radius": square ? `${Math.round(cross * SQUARE_HANDLE_RADIUS_RATIO)}px` : PILL_RADIUS,
     "--slabton-border-width": `${config.border_width}px`,
   };
+  if (config.thickness_css || config.handle_size_css) Object.assign(vars, varSizeVars(config, square));
   if (config.bar_color) vars["--slabton-bar-color"] = config.bar_color;
   if (config.fill_color) vars["--slabton-fill-color"] = config.fill_color;
   if (config.handle_color) vars["--slabton-handle-color"] = config.handle_color;
@@ -718,6 +754,7 @@ function handleTextOutsideCss() {
     .o-v .h-fixed.h-a-center { top: 50%; transform: translateY(-50%); }
     .o-v .h-fixed.h-a-end { top: auto; bottom: ${end}; }
     ${handleTextHitCss()}
+    ${handleTextClampCss()}
     .o-h .stage.ht-start { padding-top: ${margin} + ${room} + ${DOUBLE_GAP}); }
     .o-h .stage.ht-end { padding-bottom: ${margin} + ${room} + ${DOUBLE_GAP}); }
     .o-v .stage.ht-start { padding-left: ${margin} + ${textWidth} + ${DOUBLE_GAP}); }
@@ -943,6 +980,26 @@ function handleTextHitCss() {
     .o-h .h-fixed.h-hit.h-a-end { right: ${end}; }`;
 }
 
+/**
+ * Handle text beside a horizontal bar (`.h-out` on the carrier) stays inside the bar ends: its centre is the handle centre `C` (in the
+ * padding box of the bar, `pad + hl / 2 + e * (W - 2 * pad - hl)`, the same track as `textDodgeCss`), clamped to `[w / 2, W - w / 2]` for
+ * its own width `w`. In `translateX()` a percentage is `w`, so the shift needs no measuring: `-50%` centres the label, `max(0px, 50% - C)`
+ * pushes it right where its left half would pass the bar start, `min(0px, W - C - 50%)` left where its right half would pass the bar end.
+ * `W` is `100cqw` of the bar, which becomes a size container for that (only `ht-out`, behind `@supports`: without container units
+ * the label keeps standing on the handle and the stage clip applies). The fixed text (`.h-fixed`) has its own box and stays out. A label
+ * that fits between the bar ends around the handle centre (a text no wider than a handle that lies inside the bar does) has a shift of 0 and does not move.
+ */
+function handleTextClampCss() {
+  const width = "100cqw";
+  const centre = `calc(var(--slabton-pad) + var(--slabton-hl) / 2 + var(--slabton-e, 0) * (${width} - 2 * var(--slabton-pad) - var(--slabton-hl)))`;
+  const shift = `calc(-50% + max(0px, calc(50% - ${centre})) + min(0px, calc(${width} - ${centre} - 50%)))`;
+  return `
+    @supports (width: 1cqw) {
+      .o-h .stage.ht-out .bar { container-type: inline-size; }
+      .o-h .stage.ht-out .h-out:not(.h-fixed) { transform: translateX(${shift}); }
+    }`;
+}
+
 /** Light or dark tint of the hue of `surface` (relative color syntax), by its lightness: the on-color of a filled container. */
 function contrastOn(surface) {
   const light = `clamp(${HANDLE_CONTRAST_DARK_L}, calc((${HANDLE_CONTRAST_SWITCH_L} - l) * 1000), 1)`;
@@ -1164,6 +1221,11 @@ export function buildCss() {
        The clip margin leaves room for the expired glow (14 px blur + 4 px spread, animations.js) at the bar ends. */
     .o-h .stage { overflow-x: clip; overflow-clip-margin: ${CLIP_MARGIN_PX}px; }
     .o-v .stage { overflow-y: clip; overflow-clip-margin: ${CLIP_MARGIN_PX}px; }
+    /* Without overflow clip (Safari before 16) the line above is dropped and the carrier's empty box would widen the page: cut with hidden
+       instead. Not for handle text beside the bar (ht-out): hidden has no clip margin and would cut that text, and its clamp needs container units. */
+    @supports not (overflow: clip) {
+      .o-h .stage:not(.ht-out) { overflow-x: hidden; }
+    }
     .bar {
       position: relative; box-sizing: border-box; flex: none;
       background: var(--slabton-bar-color, var(--secondary-background-color, #e0e0e0));

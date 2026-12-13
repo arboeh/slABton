@@ -115,7 +115,9 @@ export function animationCss() {
     .anim-slide .fill, .anim-shimmer .fill {
       transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), clip-path 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    .dragging .carrier, .dragging .fill { transition: none !important; }
+    /* The clamped handle text (see handleTextClampCss) shifts with the value too: it follows the carrier's slide instead of jumping. */
+    .anim-slide .h-out:not(.h-fixed), .anim-shimmer .h-out:not(.h-fixed) { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .dragging .carrier, .dragging .fill, .dragging .h-out { transition: none !important; }
     .anim-fade .content.changed { animation: slabton-fade 0.45s ease; }
     .anim-pulse .handle.changed { animation: slabton-pulse 0.45s ease; }
     .anim-shimmer .fill::after {

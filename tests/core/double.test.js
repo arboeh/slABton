@@ -127,6 +127,20 @@ describe("double: gradient of a side (config)", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("warns that bar_track_from_fill tints the track from the color of a side, not from its gradient", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = normalizeConfig(base(both({ start: { gradient: points } }), { bar_track_from_fill: true }));
+    expect(config.bar_track_from_fill).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar_track_from_fill tints the track from the color of double\.start, not from its gradient/));
+    expect(warn).not.toHaveBeenCalledWith(expect.stringMatching(/color of double\.end/));
+  });
+
+  it("stays quiet about bar_track_from_fill without a gradient on the sides", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    normalizeConfig(base(both(), { bar_track_from_fill: true }));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("takes over the bar from thresholds and color, and says so", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const double = doubleOf(both({ start: { gradient: points, color: "blue", thresholds: [{ from: 0, color: "red", text_color: "white" }] } }));

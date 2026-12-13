@@ -20,6 +20,7 @@ import {
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
   LEGACY_TEXT_AREAS, LEGACY_VALUE_TEXT_KEYS, VALUE_SETTABLE_DOMAINS, VALUE_TEXT_AREA, VALUE_TEXT_OPTIONS, hasAction, isZeroPoint, settableAttribute,
+  DOUBLE_SIDES,
 } from "./constants.js";
 import { normalizeDouble, textGap, valueTextBlock } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
@@ -395,6 +396,39 @@ function normalizeLength(value, orientation) {
   return { length: DEFAULTS.length, length_percent: clamp(percent, MIN_LENGTH_PERCENT, MAX_LENGTH_PERCENT) };
 }
 
+/** Limits of `handle_size` in px. */
+const MIN_HANDLE_SIZE = 8;
+const MAX_HANDLE_SIZE = 200;
+/** The px of the fallback of a `var(--name, 12px)` text (capture 1); other fallbacks (`em`, `calc()`) are not read. */
+const VAR_PX_FALLBACK_RE = /,\s*(\d+(?:\.\d+)?)px\s*\)$/;
+
+/**
+ * `thickness` / `handle_size`: a number of px within `min`..`max`, or a CSS variable (`var(--bar-height)`, `var(--bar-height, 12px)`)
+ * the theme brings. The key always holds a number (what the checks and the card height estimate use): the number as written, or for a
+ * variable the px of its fallback (within the limits) else `fallback`, the default; the variable itself is `<key>_css` (only then
+ * present) and goes to the CSS as written. A variable cannot be checked against the limits, so none is applied to it. Anything else
+ * warns and takes the default.
+ * @returns {object} `{ [key]: number }`, with `{ [`${key}_css`]: string }` for a variable
+ */
+function sizeOption(key, value, { fallback, min, max }) {
+  const css = typeof value === "string" ? safeCss(value, null) : null;
+  if (css != null && CSS_VAR_RE.test(css)) {
+    const px = VAR_PX_FALLBACK_RE.exec(css);
+    if (css.includes(",") && !px) {
+      warn(`${key} "${css}": the fallback of a var() must be a length in px (var(--name, 40px)) and the variable was ignored`);
+      return { [key]: fallback };
+    }
+    if (!px) return { [key]: fallback, [`${key}_css`]: css };
+    const number = clamp(Number(px[1]), min, max);
+    if (number !== Number(px[1])) warn(`${key} fallback ${px[1]}px is outside ${min} to ${max} and was limited to ${number}px`);
+    return { [key]: number, [`${key}_css`]: css.replace(VAR_PX_FALLBACK_RE, `, ${number}px)`) };
+  }
+  if (!isBlank(value) && !Number.isFinite(Number(value))) {
+    warn(`${key} must be a number from ${min} to ${max} or var(--name) and was ignored`);
+  }
+  return { [key]: toNumber(value, fallback, min, max) };
+}
+
 /** Bar and handle geometry options; `valueText` (see `normalizeValueText`) gives the placement of the value text. */
 function normalizeLayout(raw, mode, valueText) {
   const orientation = pickEnum(raw.orientation, ORIENTATIONS, DEFAULTS.orientation, "orientation");
@@ -407,8 +441,8 @@ function normalizeLayout(raw, mode, valueText) {
     orientation,
     direction: pickEnum(raw.direction, DIRECTIONS, DEFAULTS.direction, "direction"),
     ...normalizeLength(raw.length, orientation),
-    thickness: toNumber(raw.thickness, DEFAULTS.thickness, MIN_THICKNESS, MAX_THICKNESS),
-    handle_size: toNumber(raw.handle_size, DEFAULTS.handle_size, 8, 200),
+    ...sizeOption("thickness", raw.thickness, { fallback: DEFAULTS.thickness, min: MIN_THICKNESS, max: MAX_THICKNESS }),
+    ...sizeOption("handle_size", raw.handle_size, { fallback: DEFAULTS.handle_size, min: MIN_HANDLE_SIZE, max: MAX_HANDLE_SIZE }),
     handle_shape: pickEnum(raw.handle_shape, HANDLE_SHAPES, DEFAULTS.handle_shape, "handle_shape"),
     handle_position: pickEnum(raw.handle_position, HANDLE_POSITIONS, DEFAULTS.handle_position, "handle_position"),
     fixed_position: toNumber(raw.fixed_position, DEFAULTS.fixed_position, 0, 100),
@@ -756,7 +790,9 @@ function normalizeThresholdEntry(item, index) {
   }
   const color = textColor(item.color, `${label}.color`);
   const entryTextColor = textColor(item.text_color, `${label}.text_color`);
+  if (entryTextColor != null && !isCssColor(entryTextColor)) warn(`${label}.text_color "${entryTextColor}" is not a CSS color and paints nothing`);
   if (color == null && !isBlank(item.color)) return null;
+  if (color != null && !isCssColor(color)) warn(`${label}.color "${color}" is not a CSS color (no addition like a percent) and paints nothing`);
   if (color == null && entryTextColor == null) {
     if (isBlank(item.text_color)) warn(`${label} needs a color or text_color and was ignored`);
     return null;
@@ -824,6 +860,10 @@ function normalizeGradientStop(item, key, index) {
     if (isBlank(item.color)) warn(`${label} needs a color and was ignored`);
     return null;
   }
+  if (!isCssColor(color)) {
+    warn(`${label}.color "${color}" is not a CSS color (no addition like a percent) and the point was ignored`);
+    return null;
+  }
   return Object.freeze({ value, color });
 }
 
@@ -885,6 +925,19 @@ function withGradientLook(look, { gradient, thresholds }) {
   }
   if (thresholds) warn("thresholds only color the handle and the text while bar.gradient paints the bar");
   return out;
+}
+
+/**
+ * `bar_track_from_fill` on a `double:` card tints the track of each half from the color of its side (`color`, a threshold or the default),
+ * never from the `gradient` of that side. The look stays as it is, the warning names the sides whose gradient the track does not follow.
+ * @returns the look to use
+ */
+function withDoubleGradientLook(look, double) {
+  if (!double || !look.bar_track_from_fill) return look;
+  for (const key of DOUBLE_SIDES.filter((side) => double[side].gradient)) {
+    warn(`bar_track_from_fill tints the track from the color of double.${key}, not from its gradient`);
+  }
+  return look;
 }
 
 /**
@@ -981,6 +1034,14 @@ function textColor(value, key) {
   const css = safeCss(value, null);
   if (css == null) warn(`ignored unsafe ${key}`);
   return css;
+}
+
+/**
+ * False when the browser can tell that `color` is no CSS color: safeCss lets a color with an addition through (`red 50%`), which would
+ * make a whole `linear-gradient` invalid (a transparent fill, no error). Without `CSS.supports` (tests, server) every color passes.
+ */
+function isCssColor(color) {
+  return typeof CSS === "undefined" || typeof CSS.supports !== "function" || CSS.supports("color", color);
 }
 
 /** Smallest and largest numeric CSS `font-weight`. */
@@ -1696,7 +1757,7 @@ export function normalizeConfig(rawConfig) {
     handle_text_actions: normalizeHandleTextActions(valueText.actions, handleTextPosition),
     scale,
     target: normalizeTarget(raw.target, mode, { scale, orientation: layout.orientation }),
-    ...withGradientLook(normalizeLook(raw), { gradient: barGradient, thresholds }),
+    ...withDoubleGradientLook(withGradientLook(normalizeLook(raw), { gradient: barGradient, thresholds }), double),
     ...normalizeTriggers(raw),
     states,
     hold_reverse: raw.hold_reverse === true,
