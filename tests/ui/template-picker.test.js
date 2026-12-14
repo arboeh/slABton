@@ -39,7 +39,7 @@ describe("tiles", () => {
     const tiles = [...root(picker).querySelectorAll(".tile")];
     expect(tiles.map((el) => el.dataset.template)).toEqual([
       "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery",
-      "gradient", "thresholds", "power", "double",
+      "gradient", "thresholds", "power", "double", "traverseshift",
     ]);
     for (const el of tiles) {
       expect(el.tagName).toBe("BUTTON");
@@ -68,7 +68,7 @@ describe("tiles", () => {
     const { picker } = mount();
     const modes = {
       clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
-      gradient: "value", thresholds: "value", power: "value", double: "value",
+      gradient: "value", thresholds: "value", power: "value", double: "value", traverseshift: "traverse",
     };
     for (const [id, mode] of Object.entries(modes)) {
       const preview = tile(picker, id).querySelector(".preview");
@@ -392,7 +392,7 @@ describe("choosing", () => {
     const { picker } = mount();
     tile(picker, "timer").click();
     root(picker).querySelector(".button:not(.filled)").click();
-    expect(root(picker).querySelectorAll(".tile")).toHaveLength(16);
+    expect(root(picker).querySelectorAll(".tile")).toHaveLength(17);
   });
 
   it.each([

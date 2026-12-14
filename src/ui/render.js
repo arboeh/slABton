@@ -16,7 +16,7 @@ import { axisFraction, escapeHtml, fixedText, splitUnit, stripUnitMarks } from "
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
 const ON_STATES = ["on", "open", "unlocked", "home"];
 
-function headerHtml(config) {
+export function headerHtml(config) {
   const showIcon = Boolean(config.icon) && config.header_icon_position !== "none";
   if (config.header_position === "none" || (!config.name && !showIcon)) return "";
   const icon = showIcon ? '<ha-icon class="header-icon"></ha-icon>' : "";

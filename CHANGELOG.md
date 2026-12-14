@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- Mode `traverse` (Traverseshift): a cross of four arms (`up`, `right`, `down`, `left`) with the handle in the middle. Slide the handle towards an arm or tap the arm: its action runs and the handle falls back to the middle. Each direction has its own `tap_action`, optional `hold_action` (once; without one a hold repeats the tap action), `icon`, `text` and accessible `name`; the arrow keys run a direction, Enter and Space the focused arm. No entity needed; with an entity an unavailable state locks the cross. Options `arm_length`, `thickness`, `handle_size`, `handle_shape`, `handle_text`, `traverseshift.arms` and `traverseshift.knob`. Docs: *Mode traverse*.
+- Quick start tile **Traverseshift** in the visual editor (writes `mode: traverse`; the directions are set in YAML).
+
 ## [1.6.0] - 2026-12-13
 
 ### Added

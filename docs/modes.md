@@ -410,3 +410,61 @@ clock:
 ![analog clock with custom colors](assets/shots/clock-colors-light.png#only-light)
 ![analog clock with custom colors](assets/shots/clock-colors-dark.png#only-dark)
 
+## Mode `traverse`
+
+Traverseshift: a cross of four arms (`up`, `right`, `down`, `left`) with the handle in the middle. Slide the handle towards
+an arm, or tap the arm: the action of that direction runs and the handle falls back to the middle. No entity needed.
+
+```yaml
+type: custom:slabton-card
+name: Heating
+traverseshift:
+  up:
+    tap_action: { action: perform-action, perform_action: script.heating_warmer }
+  down:
+    tap_action: { action: perform-action, perform_action: script.heating_cooler }
+  left:
+    tap_action: { action: perform-action, perform_action: script.heating_previous }
+  right:
+    tap_action: { action: perform-action, perform_action: script.heating_next }
+```
+
+- **Slide:** the handle follows the finger along the dominant axis. On release the action of that direction runs and the
+  handle springs back. A movement below the drag threshold does nothing.
+- **Tap** on an arm: the action runs, the handle moves to that arm and back.
+- **Hold:** with `hold_action` the direction runs it once. Without one, a held direction repeats its `tap_action` about
+  every 300 ms until you let go. A repeated `toggle` fires again and again: use repeat-safe actions there.
+- **Keyboard:** the arrow keys run the direction; Enter and Space run the `tap_action` of the focused arm. Holding an
+  arrow key repeats only a direction that repeats its tap action. `hold_action` cannot be reached from the keyboard.
+- An arm without any action is inactive: default cursor, no hover, announced as disabled.
+- A pressed arm and the handle flash briefly after an action.
+- **Handle content:** at rest the handle shows `handle_text`, else the card icon. While a direction is active it shows that
+  direction's icon; with `traverseshift.knob: text` it shows the direction's `text` instead.
+- **Arms:** `traverseshift.arms: icon` or `text` shows the icon or the text of each direction on its arm.
+- **Unavailable:** with `entity` set and the entity `unavailable` or `unknown`, the cross is locked, unless
+  `allow_unavailable_actions: true`. Without `entity` the cross never locks.
+- A gesture ends without running an action when the window loses focus, the page is left or hidden, or the card is removed.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `handle_size` | 60 | Handle size in px (8 to 200); a theme variable (`var()`) is not read here, the default is used |
+| `thickness` | 30 | Thickness of the arms in px; never more than `handle_size` (a larger value is reduced with a warning) |
+| `arm_length` | 20 | Length of an arm beyond the handle in px (8 to 120) |
+| `handle_shape` | `round` | `round`, `square` or `oval`; `none` is not possible here: warning, `round` is used |
+| `handle_text` | none | Short text on the handle at rest; replaces the card icon |
+| `allow_unavailable_actions` | `false` | Keeps the cross active while `entity` is unavailable |
+| `traverseshift.arms` | `none` | What each arm shows: `none`, `icon`, `text` |
+| `traverseshift.knob` | `icon` | What the handle shows while a direction is active: `icon` or `text` |
+| `traverseshift.<direction>.tap_action` | none | Action of the arm (`up`, `right`, `down`, `left`) |
+| `traverseshift.<direction>.hold_action` | none | Action on hold, runs once (see above) |
+| `traverseshift.<direction>.icon` | `mdi:chevron-<direction>` | Icon of the arm and of the handle while the direction is active |
+| `traverseshift.<direction>.text` | none | Text for the arm (`arms: text`) or the handle (`knob: text`) |
+| `traverseshift.<direction>.name` | direction name | Accessible name of the arm |
+
+- `cycle` and `cycle_back` have no meaning here: they are ignored with a warning. `toggle` and `more-info` need an entity,
+  on the action (`entity:`) or on the card; without one they are ignored with a warning.
+- Options of other modes (for example `bar`, `scale`, `thresholds`, `stickshift`, `double`, `animation`) are ignored with a warning.
+- The visual editor offers the quick start tile **Traverseshift** (no question). Its form has the entity (optional), name,
+  icon, handle size, thickness, arm length and handle shape. The four directions are set in YAML.
+- Arrows on the arms are not part of this version.
+

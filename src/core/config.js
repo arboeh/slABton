@@ -25,6 +25,7 @@ import {
 import { normalizeDouble, textGap, valueTextBlock } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
+import { TRAVERSE_DEFAULTS, normalizeTraverse } from "./traverse.js";
 import { clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
 
 export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
@@ -397,8 +398,8 @@ function normalizeLength(value, orientation) {
 }
 
 /** Limits of `handle_size` in px. */
-const MIN_HANDLE_SIZE = 8;
-const MAX_HANDLE_SIZE = 200;
+export const MIN_HANDLE_SIZE = 8;
+export const MAX_HANDLE_SIZE = 200;
 /** The px of the fallback of a `var(--name, 12px)` text (capture 1); other fallbacks (`em`, `calc()`) are not read. */
 const VAR_PX_FALLBACK_RE = /,\s*(\d+(?:\.\d+)?)px\s*\)$/;
 
@@ -1674,8 +1675,26 @@ function doubleLayout(layout, double) {
   };
 }
 
+/** Helpers `traverse.js` takes from here (this file imports it, so it cannot import them back). */
+const TRAVERSE_DEPS = Object.freeze({
+  checkEntity,
+  normalizeAction,
+  normalizeLook,
+  sizeOption,
+  headerOptions: Object.freeze({
+    header_position: (value) => pickEnum(value, HEADER_POSITIONS, DEFAULTS.header_position, "header_position"),
+    header_icon_position: (value) => pickEnum(value, HEADER_ICON_POSITIONS, DEFAULTS.header_icon_position, "header_icon_position"),
+    header_align: (value) => pickEnum(value, HEADER_ALIGNS, DEFAULTS.header_align, "header_align"),
+  }),
+  sizes: Object.freeze({
+    thickness: TRAVERSE_DEFAULTS.thickness, handle_size: TRAVERSE_DEFAULTS.handle_size,
+    min_thickness: MIN_THICKNESS, max_thickness: MAX_THICKNESS, min_handle_size: MIN_HANDLE_SIZE, max_handle_size: MAX_HANDLE_SIZE,
+  }),
+});
+
 export function normalizeConfig(rawConfig) {
   if (!isPlainObject(rawConfig)) throw new Error("slabton-card: invalid configuration");
+  if (rawConfig.mode === MODE.TRAVERSE) return normalizeTraverse(rawConfig, TRAVERSE_DEPS);
   const hasEntity = rawConfig.entity != null && rawConfig.entity !== "";
   // The clock needs no entity, nor does a `double:` card (its two sides bring their own); every other mode does.
   if (!hasEntity && rawConfig.mode !== MODE.CLOCK && !isPlainObject(rawConfig.double)) throw new Error("slabton-card: entity is required");

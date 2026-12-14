@@ -28,6 +28,7 @@ import * as timerMode from "../core/modes/timer.js";
 import * as valueMode from "../core/modes/value.js";
 import { renderTemplate } from "../core/placeholders.js";
 import { STUB_DOMAINS } from "../core/templates.js";
+import { mountTraverse, traverseCardSize, traverseGridOptions, traverseVars } from "./traverse.js";
 import {
   matchState, renderCard, renderPoints, stickshiftSignature, thinLabels, updatePointContent, updatePoints, updateSwitches, updateView, zoneOf,
 } from "./render.js";
@@ -69,6 +70,7 @@ export class SlabtonCard extends HTMLElement {
     this._hass = null;
     this._refs = null;
     this._mode = null;
+    this._traverse = null;
     this._varKeys = [];
     this._interactions = [];
     // Stickshift points: rebuilt whenever the list of states changes, so they are kept apart.
@@ -105,11 +107,28 @@ export class SlabtonCard extends HTMLElement {
     this._teardown();
     this._config = config;
     this._mode = MODES[config.mode];
+    if (config.mode === MODE.TRAVERSE) {
+      this._setTraverse(config);
+      return;
+    }
     this._varKeys = applyVars(this, config, this._varKeys);
     this._refs = renderCard(this.shadowRoot, config, buildCss());
     this._bind();
     this._watchLabels();
     if (this._hass) this._update();
+  }
+
+  /** Traverseshift: its own DOM and gestures (see `traverse.js`); the card only runs its actions and passes the hass on. */
+  _setTraverse(config) {
+    // No mode module: the cross has no view, edge or step of its own (`_runAction` only asks `edgeOf`, which a bare object lacks).
+    this._mode = { id: MODE.TRAVERSE };
+    this._refs = null;
+    const vars = traverseVars(config);
+    for (const key of this._varKeys) this.style.removeProperty(key);
+    for (const [key, value] of Object.entries(vars)) this.style.setProperty(key, value);
+    this._varKeys = Object.keys(vars);
+    this._traverse = mountTraverse(this.shadowRoot, config, { run: (action) => this._runAction(action) });
+    if (this._hass) this._traverse.update(this._hass);
   }
 
   set hass(hass) {
@@ -126,6 +145,7 @@ export class SlabtonCard extends HTMLElement {
 
   /** Masonry size in units of `CARD_UNIT_PX`: the base size plus the units the content needs beyond it. */
   getCardSize() {
+    if (this._config?.mode === MODE.TRAVERSE) return traverseCardSize(this._config, CARD_UNIT_PX);
     const base = this._baseCardSize();
     return base + this._extraUnits(base);
   }
@@ -135,6 +155,7 @@ export class SlabtonCard extends HTMLElement {
    * A vertical card whose handle is wider than the default columns gets more columns, and cannot shrink below them.
    */
   getGridOptions() {
+    if (this._config?.mode === MODE.TRAVERSE) return traverseGridOptions(this._config);
     if (this._config?.orientation !== "vertical") return { ...GRID.horizontal };
     const columns = gridColumns(this._config);
     return columns > GRID.vertical.columns ? { ...GRID.vertical, columns, min_columns: columns } : { ...GRID.vertical };
@@ -167,6 +188,7 @@ export class SlabtonCard extends HTMLElement {
     this._labelObserver?.disconnect();
     this._clearPending();
     this._stopTick();
+    this._traverse?.cancel();
   }
 
   // --- clock tick ---------------------------------------------------------
@@ -244,6 +266,7 @@ export class SlabtonCard extends HTMLElement {
   // --- state helpers ------------------------------------------------------
 
   _entities() {
+    if (this._config.mode === MODE.TRAVERSE) return [this._config.entity].filter(Boolean);
     const switches = Object.values(this._config.switches).map((s) => s.entity);
     const zones = Object.values(this._config.handle_zones).map((z) => z.entity);
     // Stickshift points show the state of their own entity: a change of it redraws the card, too.
@@ -541,6 +564,10 @@ export class SlabtonCard extends HTMLElement {
   }
 
   _update() {
+    if (this._traverse) {
+      this._traverse.update(this._hass);
+      return;
+    }
     if (!this._config || !this._refs) return;
     this._expirePending();
     const now = Date.now();
@@ -713,6 +740,8 @@ export class SlabtonCard extends HTMLElement {
   }
 
   _teardown() {
+    this._traverse?.destroy();
+    this._traverse = null;
     this._labelObserver?.disconnect();
     for (const interaction of [...this._interactions, ...this._pointInteractions]) interaction.destroy();
     this._interactions = [];

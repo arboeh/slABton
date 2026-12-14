@@ -15,6 +15,29 @@ states:
 `,
   },
   {
+    id: "traverseshift",
+    label: "Traverseshift (cross)",
+    yaml: `type: custom:slabton-card
+mode: traverse
+name: Ceiling light
+handle_size: 56
+thickness: 32
+traverseshift:
+  up:
+    icon: mdi:plus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: 10 } }
+  down:
+    icon: mdi:minus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: -10 } }
+  left:
+    icon: mdi:lightbulb-off
+    tap_action: { action: perform-action, perform_action: light.turn_off, target: { entity_id: light.ceiling } }
+  right:
+    icon: mdi:lightbulb-on
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling } }
+`,
+  },
+  {
     id: "stickshift",
     label: "State, stickshift",
     yaml: `type: custom:slabton-card

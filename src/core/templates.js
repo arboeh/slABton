@@ -352,6 +352,14 @@ export const TEMPLATES = Object.freeze([
       double: { start: { entity: entityId }, end: { entity: endId || entityId } },
     }),
   }),
+  entry({
+    id: "traverseshift",
+    icon: "mdi:gamepad-variant-outline",
+    labelKey: "editor.template.traverseshift",
+    descriptionKey: "editor.template.traverseshift_desc",
+    sample: { entity: null, state: null, attributes: {} },
+    build: () => ({ mode: MODE.TRAVERSE }),
+  }),
 ]);
 
 /** Domains `getStubConfig` picks its entity from (the "none" entry). */

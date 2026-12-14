@@ -416,3 +416,61 @@ clock:
 ![Analoguhr mit eigenen Farben](/assets/shots/clock-colors-light.png#only-light)
 ![Analoguhr mit eigenen Farben](/assets/shots/clock-colors-dark.png#only-dark)
 
+## Modus `traverse`
+
+Traverseshift: ein Kreuz aus vier Armen (`up`, `right`, `down`, `left`) mit dem Griff in der Mitte. Den Griff zu einem
+Arm ziehen oder den Arm antippen: die Aktion dieser Richtung läuft, und der Griff springt zurück in die Mitte. Keine Entity nötig.
+
+```yaml
+type: custom:slabton-card
+name: Heizung
+traverseshift:
+  up:
+    tap_action: { action: perform-action, perform_action: script.heizung_waermer }
+  down:
+    tap_action: { action: perform-action, perform_action: script.heizung_kuehler }
+  left:
+    tap_action: { action: perform-action, perform_action: script.heizung_zurueck }
+  right:
+    tap_action: { action: perform-action, perform_action: script.heizung_weiter }
+```
+
+- **Ziehen:** der Griff folgt dem Finger entlang der dominanten Achse. Beim Loslassen läuft die Aktion dieser Richtung,
+  der Griff federt zurück. Eine Bewegung unter der Ziehschwelle tut nichts.
+- **Tippen** auf einen Arm: die Aktion läuft, der Griff fährt zu diesem Arm und zurück.
+- **Halten:** mit `hold_action` läuft die Aktion der Richtung einmal. Ohne sie wiederholt eine gehaltene Richtung ihre
+  `tap_action` etwa alle 300 ms, bis du loslässt. Ein wiederholtes `toggle` schaltet immer wieder um: dort nur wiederholsichere Aktionen nutzen.
+- **Tastatur:** die Pfeiltasten lösen die Richtung aus; Enter und Leertaste lösen die `tap_action` des fokussierten Arms
+  aus. Eine gehaltene Pfeiltaste wiederholt nur eine Richtung, die ihre Tipp-Aktion wiederholt. Die `hold_action` ist per Tastatur nicht erreichbar.
+- Ein Arm ohne Aktion ist inaktiv: Standard-Cursor, kein Hover, als deaktiviert angekündigt.
+- Ein gedrückter Arm und der Griff leuchten nach einer Aktion kurz auf.
+- **Griff-Inhalt:** in Ruhe zeigt der Griff `handle_text`, sonst das Icon der Karte. Solange eine Richtung aktiv ist,
+  zeigt er das Icon dieser Richtung; mit `traverseshift.knob: text` stattdessen deren `text`.
+- **Arme:** `traverseshift.arms: icon` oder `text` zeigt auf jedem Arm das Icon oder den Text seiner Richtung.
+- **Nicht verfügbar:** ist `entity` gesetzt und die Entity `unavailable` oder `unknown`, ist das Kreuz gesperrt, außer mit
+  `allow_unavailable_actions: true`. Ohne `entity` sperrt sich das Kreuz nie.
+- Eine Geste endet ohne Aktion, wenn das Fenster den Fokus verliert, die Seite verlassen oder ausgeblendet wird oder die Karte entfernt wird.
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `handle_size` | 60 | Griffgröße in px (8 bis 200); eine Theme-Variable (`var()`) wird hier nicht gelesen, es gilt der Standard |
+| `thickness` | 30 | Dicke der Arme in px; nie mehr als `handle_size` (ein größerer Wert wird mit Warnung verkleinert) |
+| `arm_length` | 20 | Länge eines Arms über den Griff hinaus in px (8 bis 120) |
+| `handle_shape` | `round` | `round`, `square` oder `oval`; `none` geht hier nicht: Warnung, es gilt `round` |
+| `handle_text` | keiner | Kurzer Text auf dem Griff in Ruhe; ersetzt das Icon der Karte |
+| `allow_unavailable_actions` | `false` | Hält das Kreuz aktiv, während `entity` nicht verfügbar ist |
+| `traverseshift.arms` | `none` | Was jeder Arm zeigt: `none`, `icon`, `text` |
+| `traverseshift.knob` | `icon` | Was der Griff zeigt, solange eine Richtung aktiv ist: `icon` oder `text` |
+| `traverseshift.<richtung>.tap_action` | keiner | Aktion des Arms (`up`, `right`, `down`, `left`) |
+| `traverseshift.<richtung>.hold_action` | keiner | Aktion beim Halten, läuft einmal (siehe oben) |
+| `traverseshift.<richtung>.icon` | `mdi:chevron-<richtung>` | Icon des Arms und des Griffs, solange die Richtung aktiv ist |
+| `traverseshift.<richtung>.text` | keiner | Text für den Arm (`arms: text`) oder den Griff (`knob: text`) |
+| `traverseshift.<richtung>.name` | Richtungsname | Zugänglicher Name des Arms |
+
+- `cycle` und `cycle_back` haben hier keine Bedeutung: sie werden mit Warnung ignoriert. `toggle` und `more-info` brauchen eine Entity,
+  an der Aktion (`entity:`) oder an der Karte; ohne sie werden sie mit Warnung ignoriert.
+- Optionen anderer Modi (etwa `bar`, `scale`, `thresholds`, `stickshift`, `double`, `animation`) werden mit Warnung ignoriert.
+- Der visuelle Editor bietet die Schnellstart-Kachel **Traverseshift** (ohne Frage). Ihr Formular enthält Entity (optional), Name,
+  Icon, Griffgröße, Dicke, Armlänge und Griff-Form. Die vier Richtungen setzt man in YAML.
+- Icons auf den Armen gehören nicht zu dieser Version.
+

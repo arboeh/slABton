@@ -183,6 +183,22 @@ Details zum [Visuellen Editor](configuration.md#visueller-editor). Code: `src/ui
 - Hinweis unter dem Formular: `docsUrl(lang)` (`/de/configuration/` bei Deutsch, sonst die EN-Seite), `target="_blank"`, `rel="noopener noreferrer"`; Texte `editor.more_options` und `editor.more_options_link`, nur bei Sprachwechsel neu geschrieben (`_noteLang`).
 - Tests: `tests/ui/editor.test.js` (Kernfelder, keine Verluste bei YAML-Optionen), `tests/core/locales.test.js` (Schlüssel).
 
+## Traverseshift
+
+Details zum [Modus traverse](modes.md#modus-traverse):
+
+- Konfiguration: `normalizeTraverse` (`src/core/traverse.js`) liest die Kartenoptionen und den Block `traverseshift:` (`arms`, `knob` sowie die Richtungen `up`, `right`, `down`, `left` mit `tap_action`, `hold_action`, `icon`, `text`, `name`). Unbekannte Schlüssel warnen und fallen weg. Vorgaben `handle_size` 60, `thickness` 30, `arm_length` 20 (`TRAVERSE_DEFAULTS`); `arm_length` ist auf 8 bis 120 begrenzt (`MIN_ARM_LENGTH`, `MAX_ARM_LENGTH`).
+- `handle_shape` akzeptiert `round`, `square` und `oval`.
+- Schlüssel anderer Modi stehen in `UNUSED_KEYS` (`src/core/traverse.js`) und warnen einmal. Der Modus `traverse` wird früh in `config.js` gelesen (`TRAVERSE_DEPS`, kein Import-Zyklus).
+- Geometrie: `crossSize` und `crossWidth` (`src/core/traverse.js`): Griff plus ein Arm auf jeder Seite; ein ovaler Griff ist `OVAL_RATIO` breiter (`knobWidth`).
+- Halten: `holdModeOf` (`src/ui/traverse.js`) liefert `once` (mit `hold_action`), `repeat` (nur `tap_action`) oder `none`. `REPEAT_MS` 300 (`src/ui/interaction.js`), Aufleuchten `FIRE_MS` 350 (`src/ui/traverse.js`).
+- Gesten: `createCrossInteraction` (`src/ui/interaction.js`), Richtung über die dominante Achse (`directionOf`), Schwelle `DRAG_THRESHOLD_PX`. Fenster- und Dokument-Listener bestehen nur während einer Geste (`watchPage`). `cancel()` bei Blur, `pagehide`, ausgeblendetem Tab (`visibilitychange`) und beim Entfernen aus der Seite (`_traverse?.cancel()` in `slabton-card.js`); dann läuft keine Aktion.
+- DOM und CSS: `mountTraverse` (`src/ui/traverse.js`). Maße als Variablen `--tr-*` (`traverseVars`); Farben als `--slabton-*`; das `styles:` des Anwenders gewinnt zuletzt. Der Griff bewegt sich nur per `transform`; reduzierte Bewegung entfernt die Übergangsanimation.
+- Sperre: `blocked` nur mit `config.entity` und ohne `allow_unavailable_actions` (`isUnavailable`, `util.js`); ein gesperrtes Kreuz führt keine Aktion aus und hält nichts.
+- Sections-Raster: `traverseGridOptions` nimmt die Breite des Kreuzes, `traverseCardSize` die Höhe.
+- Bekannte Grenzen: die Tastatur hat keine `hold_action`; das Touch-Verhalten (Ziehen gegen Seiten-Scroll, `touch-action: none` an Armen und Griff) ist nur auf einem echten Gerät geprüft.
+- Tests: `tests/core/traverse.test.js`, `tests/ui/cross-interaction.test.js`, `tests/ui/traverseshift.test.js`; angepasst: `templates`, `template-picker`, `editor`.
+
 ## Entwicklung
 
 ```bash

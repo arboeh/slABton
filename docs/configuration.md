@@ -37,6 +37,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Thresholds | a `sensor.*` | `entity`, `mode: value`, `min: 0`, `max: 100`, `thresholds`: green from 0, amber from 60, red from 85 |
 | Power | a `sensor.*` with `device_class: power` | `entity`, `mode: value`, range, unit and icon of the energy preset (0 to 5000 W), `thickness: 32`, `handle_shape: none`, `handle_content: none`, orange fill, `value_text` at the end |
 | Double bar | a numeric `sensor.*`, `input_number.*` or `number.*`, optional: a second one for the end side | `mode: value`, `double: { start: { entity }, end: { entity } }` (without the second entity both sides read the first) |
+| Traverseshift | none | `mode: traverse`; the directions (`traverseshift:`) are set in YAML |
 
 - The result is a normal config: every option stays editable in the code editor; the form shows the core options only (see [Visual editor](#visual-editor)). Nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
@@ -52,6 +53,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Player** lists every `media_player.*`. Its keys follow the player's features: previous and next track are action points, stop, pause and play follow the player state, see [Media keys](modes.md#media-keys).
 - **Gradient** and **Thresholds** offer only `sensor.*` and write the range 0 to 100. A sensor with another range (for example °C) needs `min` and `max` in YAML, otherwise the fill and the steps are wrong.
 - **Power** lists only `sensor.*` with `device_class: power`; range 0 to 5000 W.
+- **Traverseshift** asks nothing and writes `mode: traverse` only; the four directions are then set in YAML, see [Mode traverse](modes.md#mode-traverse).
 - **Double bar** writes both sides into `double:`; the second question is optional. Without it both sides read the first entity: change `double.end.entity` in YAML for a second one. Range 0 to 100 unless `min` and `max` are set, see [Double bar](appearance.md#double-bar).
 
 ## Visual editor
@@ -60,6 +62,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 
 - Always in the form: `entity`, `name`, `icon`, `thickness`, `fill_color`, and the switch `scale` (on or off; the scale options stay in YAML). A `thickness` written as `var(--name)` shows as a text field.
 - Section **Advanced**: `mode`.
+- Mode `traverse`: `entity` (optional), `name`, `icon`, `handle_size`, `thickness`, `arm_length` and `handle_shape` are in the form; the `traverseshift:` block (directions) is YAML only.
 - Mode `value`: `min`, `max`, `unit`. These fields are hidden when the `bar:` block sets the same key; change it there.
 - YAML only: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and `stickshift`, `value_text`, `bar`, `target`, `text`, the actions, the `counter`, `timer` and `clock` blocks, the layout (except `thickness`), the colors (except `fill_color`), and the scale options (except the switch).
 - A note under the form links to this page.
@@ -69,7 +72,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | Option | Default | Description |
 | --- | --- | --- |
 | `entity` | required (not for `clock`) | Entity id |
-| `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
+| `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, see [Mode traverse](modes.md#mode-traverse)) |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar); `bar.gradient` colors the fill by value, see [Gradient](appearance.md#gradient) |
 | `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. A text outside a horizontal bar stays inside the bar ends at 0 % and 100 % (it is pushed inward, not cut off). See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |
@@ -176,7 +179,7 @@ handle_zones:
 While the entity is `unavailable` or `unknown`, the handle shows a warning icon. The reason is in the tooltip and for
 screen readers. The card is locked: a tap opens more-info, gestures and arrow keys do nothing.
 
-- `allow_unavailable_actions: true` (mode `state` only, default `false`) keeps tap, hold, double tap, drag and arrow
+- `allow_unavailable_actions: true` (modes `state` and `traverse`, default `false`) keeps tap, hold, double tap, drag and arrow
   keys active. Lock mode stays locked on purpose; other modes ignore the option with a warning.
 - The lock covers `cycle`, `cycle_back` and `toggle` on the main entity. A `perform-action` you configure yourself is
   not blocked, even when it targets the main entity.

@@ -182,6 +182,22 @@ Details of [Visual editor](configuration.md#visual-editor). Code: `src/ui/editor
 - Note under the form: `docsUrl(lang)` (`/de/configuration/` for German, else the EN page), `target="_blank"`, `rel="noopener noreferrer"`; texts `editor.more_options` and `editor.more_options_link`, rewritten only on a language change (`_noteLang`).
 - Tests: `tests/ui/editor.test.js` (core fields, no loss of YAML options), `tests/core/locales.test.js` (keys).
 
+## Traverseshift
+
+Details of [Mode traverse](modes.md#mode-traverse):
+
+- Config: `normalizeTraverse` (`src/core/traverse.js`) reads the card options and the `traverseshift:` block (`arms`, `knob`, and the directions `up`, `right`, `down`, `left` with `tap_action`, `hold_action`, `icon`, `text`, `name`). Unknown keys warn and are dropped. Defaults `handle_size` 60, `thickness` 30, `arm_length` 20 (`TRAVERSE_DEFAULTS`); `arm_length` is limited to 8 to 120 (`MIN_ARM_LENGTH`, `MAX_ARM_LENGTH`).
+- `handle_shape` accepts `round`, `square` and `oval`.
+- Keys of other modes are listed in `UNUSED_KEYS` (`src/core/traverse.js`) and warn once. Mode `traverse` is read early in `config.js` (`TRAVERSE_DEPS`, no import cycle).
+- Geometry: `crossSize` and `crossWidth` (`src/core/traverse.js`): handle plus an arm on each side; an oval handle is `OVAL_RATIO` wider (`knobWidth`).
+- Hold: `holdModeOf` (`src/ui/traverse.js`) gives `once` (with `hold_action`), `repeat` (only `tap_action`) or `none`. `REPEAT_MS` 300 (`src/ui/interaction.js`), flash `FIRE_MS` 350 (`src/ui/traverse.js`).
+- Gestures: `createCrossInteraction` (`src/ui/interaction.js`), direction by the dominant axis (`directionOf`), threshold `DRAG_THRESHOLD_PX`. Window and document listeners exist only during a gesture (`watchPage`). `cancel()` on blur, `pagehide`, hidden tab (`visibilitychange`) and on disconnect (`_traverse?.cancel()` in `slabton-card.js`); no action runs then.
+- DOM and CSS: `mountTraverse` (`src/ui/traverse.js`). Sizes as `--tr-*` variables (`traverseVars`); colors as `--slabton-*`; the user's `styles:` win last. The handle moves by `transform` only; reduced motion removes its transition.
+- Lock: `blocked` only with `config.entity` and without `allow_unavailable_actions` (`isUnavailable`, `util.js`); a locked cross runs no action and holds nothing.
+- Sections grid: `traverseGridOptions` takes the width of the cross, `traverseCardSize` the height.
+- Known limits: the keyboard has no `hold_action`; touch behaviour (slide against page scroll, `touch-action: none` on arms and handle) is checked only on a real device.
+- Tests: `tests/core/traverse.test.js`, `tests/ui/cross-interaction.test.js`, `tests/ui/traverseshift.test.js`; changed: `templates`, `template-picker`, `editor`.
+
 ## Development
 
 ```bash

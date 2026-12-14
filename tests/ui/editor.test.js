@@ -473,3 +473,19 @@ describe("SlabtonCardEditor", () => {
     expect(editor.hass).toBe(next);
   });
 });
+
+describe("traverseshift form", () => {
+  const schema = () => buildSchema({ mode: "traverse" });
+
+  it("asks for the entity as an option, not as a must, and has no scale or fill color", () => {
+    const entity = flat(schema()).find((item) => item.name === "entity");
+    expect(entity.required).toBeUndefined();
+    expect(names(schema())).toEqual(["entity", "mode", "name", "icon", "handle_size", "thickness", "arm_length", "handle_shape"]);
+  });
+
+  it("offers the round, square and oval handle shapes, with its own label", () => {
+    const shape = flat(schema()).find((item) => item.name === "handle_shape");
+    expect(shape.selector.select.options.map((option) => option.value)).toEqual(["round", "square", "oval"]);
+    expect(shape.labelKey).toBe("editor.traverse_shape");
+  });
+});

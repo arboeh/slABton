@@ -38,6 +38,7 @@ Optionen ein:
 | Schwellenfarben | ein `sensor.*` | `entity`, `mode: value`, `min: 0`, `max: 100`, `thresholds`: Grün ab 0, Gelb ab 60, Rot ab 85 |
 | Leistung | ein `sensor.*` mit `device_class: power` | `entity`, `mode: value`, Bereich, Einheit und Icon des Energie-Presets (0 bis 5000 W), `thickness: 32`, `handle_shape: none`, `handle_content: none`, orange Füllung, `value_text` am Ende |
 | Doppelte Bar | ein numerischer `sensor.*`, `input_number.*` oder `number.*`, optional: eine zweite für die Endseite | `mode: value`, `double: { start: { entity }, end: { entity } }` (ohne zweite Entity zeigen beide Seiten die erste) |
+| Traverseshift | keine | `mode: traverse`; die Richtungen (`traverseshift:`) setzt man in YAML |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Code-Editor änderbar; das Formular zeigt nur die Kernoptionen (siehe [Visueller Editor](#visueller-editor)). Nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
@@ -53,6 +54,7 @@ Optionen ein:
 - **Player** listet jede `media_player.*`. Ihre Tasten folgen den Funktionen des Players: vorheriger und nächster Titel sind Aktionspunkte, Stopp, Pause und Abspielen folgen dem Zustand des Players, siehe [Medientasten](modes.md#medientasten).
 - **Farbverlauf** und **Schwellenfarben** bieten nur `sensor.*` an und schreiben den Bereich 0 bis 100. Ein Sensor mit anderem Bereich (etwa °C) braucht `min` und `max` in YAML, sonst stimmen Füllung und Stufen nicht.
 - **Leistung** listet nur `sensor.*` mit `device_class: power`; Bereich 0 bis 5000 W.
+- **Traverseshift** fragt nichts und schreibt nur `mode: traverse`; die vier Richtungen (`traverseshift:`) setzt man danach in YAML, siehe [Modus traverse](modes.md#modus-traverse).
 - **Doppelte Bar** schreibt beide Seiten in `double:`; die zweite Frage ist optional. Ohne sie lesen beide Seiten die erste Entity: für eine zweite `double.end.entity` in YAML ändern. Bereich 0 bis 100, sofern `min` und `max` nicht gesetzt sind, siehe [Doppelte Bar](appearance.md#doppelte-bar).
 
 ## Visueller Editor
@@ -61,6 +63,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 
 - Immer im Formular: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
 - Sektion **Erweitert**: `mode`.
+- Modus `traverse`: `entity` (optional), `name`, `icon`, `handle_size`, `thickness`, `arm_length` und `handle_shape` stehen im Formular; der Block `traverseshift:` (Richtungen) nur in YAML.
 - Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
 - Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
 - Unter dem Formular verlinkt ein Hinweis auf diese Seite.
@@ -70,7 +73,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
 | `entity` | Pflicht (nicht bei `clock`) | Entity-ID |
-| `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock` |
+| `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, siehe [Modus traverse](modes.md#modus-traverse)) |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar); `bar.gradient` färbt die Füllung nach Wert, siehe [Verlauf](appearance.md#verlauf) |
 | `value_text` | keiner | Block für den Wert-Text: `template` (Text mit [Platzhaltern](appearance.md#platzhalter)), `position`, `align`, `valign`, `side`, `gap` und die `tap_action`, `double_tap_action`, `hold_action` eines Textes außerhalb der Bar. Die Seiten von `double:` nutzen denselben Block. Ein Text außerhalb einer waagerechten Bar bleibt bei 0 % und 100 % innerhalb der Bar-Enden (er wird nach innen geschoben, nicht abgeschnitten). Siehe [Wert-Text](appearance.md#wert-text) und [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |
@@ -177,7 +180,7 @@ handle_zones:
 Ist die Entität `unavailable` oder `unknown`, zeigt der Griff ein Warn-Icon. Der Grund steht im Tooltip und für
 Screenreader. Die Karte ist gesperrt: Ein Tippen öffnet more-info, Gesten und Pfeiltasten tun nichts.
 
-- `allow_unavailable_actions: true` (nur Modus `state`, Standard `false`) hält Tippen, Halten, Doppeltippen, Ziehen und
+- `allow_unavailable_actions: true` (Modi `state` und `traverse`, Standard `false`) hält Tippen, Halten, Doppeltippen, Ziehen und
   Pfeiltasten aktiv. Der Modus `lock` bleibt bewusst gesperrt; andere Modi ignorieren die Option mit einer Warnung.
 - Die Sperre gilt für `cycle`, `cycle_back` und `toggle` auf der Hauptentität. Eine selbst konfigurierte
   `perform-action` ist nicht gesperrt, auch wenn sie die Hauptentität anspricht.

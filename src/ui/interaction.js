@@ -216,3 +216,164 @@ export function createInteraction(opts) {
     },
   };
 }
+
+/** Interval of the repeat while a direction is held, in ms. */
+export const REPEAT_MS = 300;
+
+const ARROW_DIRECTION = { ArrowUp: "up", ArrowRight: "right", ArrowDown: "down", ArrowLeft: "left" };
+
+/** Direction of a movement: the dominant axis (screen y grows downwards). */
+export function directionOf(dx, dy) {
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "down" : "up");
+}
+
+/**
+ * @typedef {object} CrossOptions
+ * @property {HTMLElement} handle - the middle handle (dragged)
+ * @property {Record<string, HTMLElement>} pieces - the piece of each direction (`up`, `right`, `down`, `left`); tap and keys
+ * @property {HTMLElement} root - receives the arrow keys
+ * @property {(direction: string) => "repeat" | "once" | "none"} holdMode - what holding a direction does
+ * @property {(direction: string | null, dx: number, dy: number) => void} [onPreview] - the handle follows a direction (`null`: back in the middle)
+ * @property {(direction: string) => void} onFire - the action of a direction (tap, slide release, repeat)
+ * @property {(direction: string) => void} [onHold] - `hold_action` of a direction (holdMode "once")
+ */
+
+/**
+ * Gestures of a traverseshift. A slide of the handle (or a tap / press on a piece) picks a direction; the action runs on release,
+ * and the handle falls back. Held long enough, the direction repeats its tap action (`holdMode` "repeat"), or runs its hold action
+ * once ("once"); a repeat or hold replaces the action on release. Arrow keys on the cross run a direction, Enter / Space the piece
+ * that has the focus. Mode-agnostic: it reports only through the callbacks.
+ * @param {CrossOptions} opts
+ * @returns {{ destroy: () => void }}
+ */
+export function createCrossInteraction(opts) {
+  const { handle, pieces, root } = opts;
+  let gesture = null;
+  let lastKeyFire = 0;
+
+  const clearTimers = () => {
+    clearTimeout(gesture?.holdTimer);
+    clearInterval(gesture?.repeatTimer);
+  };
+
+  function startHold(direction) {
+    const mode = opts.holdMode(direction);
+    if (mode === "none") return;
+    gesture.holdTimer = setTimeout(() => {
+      if (!gesture || gesture.dir !== direction) return;
+      gesture.held = true;
+      if (mode === "once") {
+        opts.onHold?.(direction);
+        return;
+      }
+      opts.onFire(direction);
+      gesture.repeatTimer = setInterval(() => opts.onFire(direction), REPEAT_MS);
+    }, LONG_PRESS_MS);
+  }
+
+  /** Switch to `direction` (null: back in the middle); the hold starts over for the new direction. */
+  function setDirection(direction, dx = 0, dy = 0) {
+    if (gesture.dir !== direction) {
+      clearTimers();
+      gesture.held = false;
+      gesture.dir = direction;
+      if (direction) startHold(direction);
+    }
+    opts.onPreview?.(direction, dx, dy);
+  }
+
+  function begin(event, via, direction) {
+    if (gesture || (event.button != null && event.button !== 0)) return;
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, via, dir: null, held: false, holdTimer: null, repeatTimer: null };
+    watchPage(true);
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* synthetic pointer, no capture */
+    }
+    if (direction) setDirection(direction, 0, 0);
+  }
+
+  function end(fire) {
+    if (!gesture) return;
+    const done = gesture;
+    clearTimers();
+    gesture = null;
+    watchPage(false);
+    if (fire && done.dir && !done.held) opts.onFire(done.dir);
+    opts.onPreview?.(null, 0, 0);
+  }
+
+  function onHandleMove(event) {
+    if (!gesture || gesture.via !== "handle" || event.pointerId !== gesture.id) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_THRESHOLD_PX && !gesture.dir) return;
+    if (event.cancelable) event.preventDefault();
+    // Back inside the threshold: no direction (the release does nothing).
+    const direction = Math.max(Math.abs(dx), Math.abs(dy)) <= DRAG_THRESHOLD_PX ? null : directionOf(dx, dy);
+    setDirection(direction, dx, dy);
+  }
+
+  const onUp = (event) => {
+    if (gesture && event.pointerId === gesture.id) end(true);
+  };
+  const onCancel = (event) => {
+    if (gesture && event.pointerId === gesture.id) end(false);
+  };
+
+  function onKey(event) {
+    const arrow = ARROW_DIRECTION[event.key];
+    const piece = Object.entries(pieces).find(([, el]) => el === event.target)?.[0];
+    const direction = arrow ?? ((event.key === "Enter" || event.key === " ") ? piece : null);
+    if (!direction) return;
+    event.preventDefault();
+    // A held key repeats like a held pointer, but only when the direction repeats its tap action, and not faster than REPEAT_MS.
+    if (event.repeat && (opts.holdMode(direction) !== "repeat" || Date.now() - lastKeyFire < REPEAT_MS)) return;
+    lastKeyFire = Date.now();
+    opts.onFire(direction);
+  }
+
+  const listeners = [];
+  const listen = (target, type, listener) => {
+    target.addEventListener(type, listener);
+    listeners.push([target, type, listener]);
+  };
+  listen(handle, "pointerdown", (event) => begin(event, "handle", null));
+  listen(handle, "pointermove", onHandleMove);
+  for (const target of [handle, ...Object.values(pieces)]) {
+    listen(target, "pointerup", onUp);
+    listen(target, "pointercancel", onCancel);
+    // Capture lost without a pointerup (element re-rendered, browser took the pointer): the gesture is over, a held repeat must stop.
+    listen(target, "lostpointercapture", onCancel);
+    listen(target, "contextmenu", (event) => event.preventDefault());
+  }
+  for (const [direction, el] of Object.entries(pieces)) listen(el, "pointerdown", (event) => begin(event, "piece", direction));
+  listen(root, "keydown", onKey);
+
+  // Losing focus, leaving the page or hiding it ends a gesture without firing: no pointerup arrives, so a held repeat would never stop.
+  // These listeners sit on window/document, so they only live while a gesture runs (a card HA drops for good never reaches destroy()).
+  const doc = root.ownerDocument;
+  const win = doc?.defaultView;
+  const abort = () => end(false);
+  const onHidden = () => {
+    if (doc.hidden) abort();
+  };
+  const watchPage = (on) => {
+    const method = on ? "addEventListener" : "removeEventListener";
+    win?.[method]("blur", abort);
+    win?.[method]("pagehide", abort);
+    doc?.[method]("visibilitychange", onHidden);
+  };
+
+  return {
+    /** End a running gesture without firing (card removed from the page, focus lost). */
+    cancel: abort,
+    destroy() {
+      clearTimers();
+      gesture = null;
+      watchPage(false);
+      for (const [target, type, listener] of listeners) target.removeEventListener(type, listener);
+    },
+  };
+}

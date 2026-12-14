@@ -28,6 +28,7 @@ export const MODE = Object.freeze({
   COUNTER: "counter",
   TIMER: "timer",
   CLOCK: "clock",
+  TRAVERSE: "traverse",
 });
 export const MODES = Object.freeze(Object.values(MODE));
 
@@ -36,6 +37,12 @@ export const MODES = Object.freeze(Object.values(MODE));
  * mode is not listed: it is draggable for the domains in VALUE_SETTABLE_DOMAINS.
  */
 export const READ_ONLY_MODES = Object.freeze([MODE.COUNTER, MODE.TIMER, MODE.CLOCK]);
+
+/** Traverseshift: the four directions in focus order (up, right, down, left) and their default icons. */
+export const TRAVERSE_DIRECTIONS = Object.freeze(["up", "right", "down", "left"]);
+export const TRAVERSE_ICONS = Object.freeze({
+  up: "mdi:chevron-up", right: "mdi:chevron-right", down: "mdi:chevron-down", left: "mdi:chevron-left",
+});
 
 /** `handle_content` a mode starts with: read-only modes and value show their text, the others an icon. */
 export const defaultHandleContent = (mode) => (READ_ONLY_MODES.includes(mode) || mode === MODE.VALUE ? "text" : "icon");
