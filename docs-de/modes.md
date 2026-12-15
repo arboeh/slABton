@@ -474,3 +474,60 @@ traverseshift:
   Icon, Griffgröße, Dicke, Armlänge und Griff-Form. Die vier Richtungen setzt man in YAML.
 - Icons auf den Armen gehören nicht zu dieser Version.
 
+## Modus `rotary`
+
+Rotaryshift: ein Wählrad. Zwei Arme mit einem großen Griff in der Mitte. Der Griff ist ein Zifferblatt: bis zu 8 Optionen einer
+`select`- oder `input_select`-Entity stehen gleichmäßig darum, die aktive dreht sich zum langen Arm, wo ihr Text steht. Jeder
+Schritt ruft `select.select_option` (bzw. `input_select.select_option`) auf.
+
+```yaml
+type: custom:slabton-card
+entity: input_select.raum_szene
+mode: rotary
+name: Szene
+rotaryshift:
+  show: icon
+  icons:
+    Off: mdi:power
+    Eco: mdi:leaf
+    Comfort: mdi:sofa
+```
+
+- **Schritt:** Den Griff ziehen oder einen Arm antippen wählt auf dem langen Arm die nächste Option (in Drehrichtung von
+  `rotaryshift.direction`), auf dem kurzen Arm die vorherige. Danach fällt der Griff in die Mitte zurück.
+- **Tippen auf den Griff:** ein Tipp wählt die nächste Option, ein Doppeltipp (zweiter Tipp innerhalb von 280 ms) die vorherige.
+  Ein einzelner Tipp wirkt nach 280 ms.
+- **Halten:** Halten auf dem Griff wiederholt den nächsten Schritt (nach 500 ms, dann alle 300 ms). Halten auf dem langen Arm
+  führt dessen `hold_action` einmal aus, wenn gesetzt; sonst wiederholt es die Schritte.
+- **Umlauf:** mit `rotaryshift.wrap: true` (Standard) folgt auf die letzte Option die erste und umgekehrt. Bei `false` stoppen die Enden.
+- **Tastatur:** die Pfeiltasten lösen den Arm in ihrer Richtung aus (links und rechts, bei senkrechter Bar oben und unten);
+  Enter und Leertaste den fokussierten Arm. `hold_action` ist per Tastatur nicht erreichbar.
+- **Zustand:** Gezeigt wird der Zustand der Entity. Nach einem Schritt bleibt die gesendete Option stehen, bis die Entity sie
+  meldet, höchstens 3 s. Eine Änderung der Entity von außen wird übernommen.
+- **Nicht verfügbar:** Ist `entity` `unavailable` oder `unknown`, ist das Wählrad gesperrt, außer mit
+  `allow_unavailable_actions: true`. Eine Entity ohne `options` sperrt es ebenfalls.
+- **Arme:** Der lange Arm zeigt die aktive Option (Text oder Icon, siehe `show`), der kurze nur einen Pfeil. Ein Karten-`icon`
+  steht aufrecht in der Griffmitte.
+- `handle_shape` ist immer rund; ein anderer Wert warnt und wird ignoriert. Optionen anderer Modi warnen und werden ignoriert.
+- Bis zu 8 Optionen: die ersten 8 zählen, der Rest wird mit Warnung ignoriert.
+- Der visuelle Editor bietet die Schnellstart-Kachel **Rotaryshift** (fragt nach einer `select`- oder `input_select`-Entity,
+  schreibt `mode: rotary`); der Block `rotaryshift:` wird in YAML gesetzt.
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `orientation` | `horizontal` | `horizontal` (Arme links und rechts) oder `vertical` (Arme oben und unten) |
+| `handle_size` | 140 | Größe des Griffs (Zifferblatt) in px |
+| `thickness` | 44 | Dicke der Arme in px; nie mehr als `handle_size` |
+| `arm_length` | 110 | Länge des langen Arms über den Griff hinaus in px (8 bis 120) |
+| `back_arm_length` | 30 | Länge des kurzen Arms in px (8 bis 120) |
+| `rotaryshift.direction` | `right` | Drehrichtung: `right` (nächste Option nach rechts bzw. unten, dort liegt der lange Arm) oder `left` (nach links bzw. oben) |
+| `rotaryshift.wrap` | `true` | Die Enden führen zum jeweils anderen Ende; `false` stoppt dort |
+| `rotaryshift.show` | `text` | Was eine Option zeigt: `text` oder `icon` (ohne Icon zeigt sie den Text) |
+| `rotaryshift.sign` | `led` | Markierung der aktiven Option am Rand des Zifferblatts: `led` oder `arrow` |
+| `rotaryshift.labels` | keine | Map `Option: Text`; ersetzt den Text einer Option |
+| `rotaryshift.icons` | keine | Map `Option: mdi-Icon`; wird mit `show: icon` genutzt |
+| `rotaryshift.dial_font_size` | automatisch | Schriftgröße auf dem Zifferblatt in px (8 bis 48) |
+| `rotaryshift.arm_font_size` | automatisch | Schriftgröße im langen Arm in px (8 bis 48) |
+| `rotaryshift.sign_color` | Theme | CSS-Farbe der Markierung |
+| `allow_unavailable_actions` | `false` | Hält das Wählrad aktiv, während `entity` nicht verfügbar ist |
+

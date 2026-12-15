@@ -489,3 +489,19 @@ describe("traverseshift form", () => {
     expect(shape.labelKey).toBe("editor.traverse_shape");
   });
 });
+
+describe("rotaryshift form", () => {
+  const schema = () => buildSchema({ mode: "rotary" });
+
+  it("needs a select or input_select entity and offers orientation and sizes, but no shape", () => {
+    const entity = flat(schema()).find((item) => item.name === "entity");
+    expect(entity.required).toBe(true);
+    expect(entity.selector.entity.domain).toEqual(["select", "input_select"]);
+    expect(names(schema())).toEqual(["entity", "mode", "name", "icon", "orientation", "handle_size", "thickness", "arm_length", "back_arm_length"]);
+  });
+
+  it("offers horizontal and vertical", () => {
+    const orientation = flat(schema()).find((item) => item.name === "orientation");
+    expect(orientation.selector.select.options.map((option) => option.value)).toEqual(["horizontal", "vertical"]);
+  });
+});

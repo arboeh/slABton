@@ -26,6 +26,7 @@ import { normalizeDouble, textGap, valueTextBlock } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { TRAVERSE_DEFAULTS, normalizeTraverse } from "./traverse.js";
+import { normalizeRotary } from "./rotary.js";
 import { clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
 
 export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
@@ -1695,6 +1696,7 @@ const TRAVERSE_DEPS = Object.freeze({
 export function normalizeConfig(rawConfig) {
   if (!isPlainObject(rawConfig)) throw new Error("slabton-card: invalid configuration");
   if (rawConfig.mode === MODE.TRAVERSE) return normalizeTraverse(rawConfig, TRAVERSE_DEPS);
+  if (rawConfig.mode === MODE.ROTARY) return normalizeRotary(rawConfig, TRAVERSE_DEPS);
   const hasEntity = rawConfig.entity != null && rawConfig.entity !== "";
   // The clock needs no entity, nor does a `double:` card (its two sides bring their own); every other mode does.
   if (!hasEntity && rawConfig.mode !== MODE.CLOCK && !isPlainObject(rawConfig.double)) throw new Error("slabton-card: entity is required");

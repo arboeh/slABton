@@ -151,7 +151,7 @@ target:
 
 ## Features
 
-- Modes: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital and analog), `traverse` (Traverseshift: a cross of four arms, each with its own action)
+- Modes: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital and analog), `traverse` (Traverseshift: a cross of four arms, each with its own action), `rotary` (Rotaryshift: a dial that steps through the options of a `select`)
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar
@@ -165,7 +165,7 @@ target:
 - Timer actions (`timer.start_action`, `timer.end_action`) and swipe to start or stop a timer
 - Colors, font sizes and CSS variables; theme aware; respects reduced motion
 - Set light brightness and media player volume from the bar (`mode: value` with `bar.attribute: brightness` or `volume_level`): drag the handle, tap toggles
-- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, traverseshift), answer one question, done; the result is a normal config
+- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, traverseshift, rotaryshift), answer one question, done; the result is a normal config
 - Segmented bar (`bar.segments`): the bar as slats or level-meter segments, whole segments active or inactive
 - Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
@@ -200,7 +200,7 @@ entity: input_select.heating_mode
 
 The mode follows the entity domain: `lock` / `alarm_control_panel` give `lock`, `sensor` / `number` /
 `input_number` give `value`, `counter` gives `counter`, `timer` gives `timer`, everything else gives `state`.
-`input_datetime` / `input_date` and `clock` need an explicit `mode:`.
+`input_datetime` / `input_date`, `clock` and `rotary` need an explicit `mode:`.
 
 Switch with its own entity, an icon and color per state, and a script as `tap_action`:
 
@@ -223,7 +223,7 @@ switches:
 All options, examples and screenshots are on the website:
 
 - [Configuration](https://slabton.de/configuration/): general options
-- [Modes](https://slabton.de/modes/): state, lock, value, counter, timer, clock, traverse
+- [Modes](https://slabton.de/modes/): state, lock, value, counter, timer, clock, traverse, rotary
 - [Appearance](https://slabton.de/appearance/): bar value, placeholders, text, scale, header, styling
 - [Reference](https://slabton.de/reference/): languages, reserved names, development, roadmap
 

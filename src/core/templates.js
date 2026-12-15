@@ -360,6 +360,19 @@ export const TEMPLATES = Object.freeze([
     sample: { entity: null, state: null, attributes: {} },
     build: () => ({ mode: MODE.TRAVERSE }),
   }),
+  entry({
+    id: "rotaryshift",
+    icon: "mdi:rotate-right",
+    labelKey: "editor.template.rotaryshift",
+    descriptionKey: "editor.template.rotaryshift_desc",
+    entity: { domains: ["select", "input_select"] },
+    sample: {
+      entity: "input_select.sample",
+      state: "Eco",
+      attributes: { friendly_name: "Scene", options: ["Off", "Eco", "Comfort"] },
+    },
+    build: (entityId) => ({ entity: entityId, mode: MODE.ROTARY }),
+  }),
 ]);
 
 /** Domains `getStubConfig` picks its entity from (the "none" entry). */

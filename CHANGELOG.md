@@ -9,6 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 - Mode `traverse` (Traverseshift): a cross of four arms (`up`, `right`, `down`, `left`) with the handle in the middle. Slide the handle towards an arm or tap the arm: its action runs and the handle falls back to the middle. Each direction has its own `tap_action`, optional `hold_action` (once; without one a hold repeats the tap action), `icon`, `text` and accessible `name`; the arrow keys run a direction, Enter and Space the focused arm. No entity needed; with an entity an unavailable state locks the cross. Options `arm_length`, `thickness`, `handle_size`, `handle_shape`, `handle_text`, `traverseshift.arms` and `traverseshift.knob`. Docs: *Mode traverse*.
 - Quick start tile **Traverseshift** in the visual editor (writes `mode: traverse`; the directions are set in YAML).
+- Mode `rotary` (Rotaryshift): a dial with two arms and a big handle that steps through the options of a `select` or `input_select` (up to 8). A slide or tap on an arm, or a tap on the handle (double tap: previous option), picks the next or previous option; wrap-around, arrow keys and changes of the entity are followed. Options `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length` and the `rotaryshift:` block (`direction`, `wrap`, `show`, `sign`, `labels`, `icons`, `dial_font_size`, `arm_font_size`, `sign_color`). Docs: *Mode rotary*.
+- Quick start tile **Rotaryshift** in the visual editor (asks for a `select` or `input_select`, writes `mode: rotary`; the `rotaryshift:` block is set in YAML).
 
 ## [1.6.0] - 2026-12-13
 

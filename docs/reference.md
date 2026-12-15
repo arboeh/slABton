@@ -175,6 +175,7 @@ Details of [Double bar](appearance.md#double-bar):
 Details of [Visual editor](configuration.md#visual-editor). Code: `src/ui/editor.js`.
 
 - `buildSchema` gives the form fields, core only: `entity`, `mode` (section Advanced), `name`, `icon`, `min` / `max` / `unit` (mode `value`), `thickness`, `fill_color`, `scale` (switch, label `editor.scale_enabled`).
+- `rotarySchema` (mode `rotary`): `entity` (required, `select` / `input_select`), `mode`, `name`, `icon`, `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length`. No `handle_shape` field (the dial is always round).
 - `valueFields` drops `min`, `max` and `unit` when the `bar:` block sets the same key (`bar:` wins, `config.js`).
 - `cleanConfig` removes only top-level keys the form cleared (undefined, `null`, empty string). Nested blocks stay as written.
 - `formData` and `resolveScale`: the switch maps a scale map or `true` to `true`; on keeps an existing map, off removes `scale`. Map options survive.
@@ -197,6 +198,22 @@ Details of [Mode traverse](modes.md#mode-traverse):
 - Sections grid: `traverseGridOptions` takes the width of the cross, `traverseCardSize` the height.
 - Known limits: the keyboard has no `hold_action`; touch behaviour (slide against page scroll, `touch-action: none` on arms and handle) is checked only on a real device.
 - Tests: `tests/core/traverse.test.js`, `tests/ui/cross-interaction.test.js`, `tests/ui/traverseshift.test.js`; changed: `templates`, `template-picker`, `editor`.
+
+## Rotaryshift
+
+Details of [Mode rotary](modes.md#mode-rotary):
+
+- Config: `normalizeRotary` (`src/core/rotary.js`) reads the card options and the `rotaryshift:` block (`direction`, `wrap`, `show`, `sign`, `labels`, `icons`, `dial_font_size`, `arm_font_size`, `sign_color`). Unknown keys warn and are dropped. Defaults from `ROTARY_SIZES` (`handle_size` 140, `thickness` 44, `arm_length` 110) and `BACK_ARM_PX` (30 for `back_arm_length`); `thickness` is never above `handle_size`.
+- Entity: `ROTARY_DOMAINS` (`select`, `input_select`); another domain is a configuration error. `mode: rotary` must be set; the domain does not imply it.
+- Options: `optionsOf` (non-empty strings, at most `MAX_OPTIONS` = 8); `ignoredOptions` warns once in `mountRotary` (`src/ui/rotary.js`).
+- Steps: `stepOption` (wrap, or no step with one option). The sent option stands in for the state until the entity reports it, at most `PENDING_MS` (3000, `src/ui/rotary.js`).
+- Dial: `dialAngle` spreads the options evenly over 360°. The face turns (`--rt-rot`) the short way to the long arm (`anchorOf`); a wrap keeps turning in the same direction.
+- Gestures: `createCrossInteraction` (`src/ui/interaction.js`) with `onHandleTap` (`DOUBLE_TAP_MS` 280 in `src/ui/rotary.js`) and `onHandleHold` (`LONG_PRESS_MS` 500, then `REPEAT_MS` 300). The gesture code is shared with traverseshift; `onHandleTap` runs only when the handle never reached a direction.
+- Lock: `blocked` when `isUnavailable` (`util.js`) applies without `allow_unavailable_actions`, or when there are no options. A locked dial runs no action.
+- Sizes and CSS: `rotaryVars` (the `--tr-*` variables of the cross plus `--rt-start`, `--rt-end`, `--rt-path-*`), `rotaryCss`, `rotaryGridOptions`, `rotaryCardSize`.
+- Editor: `rotarySchema` in `src/ui/editor.js`; tile `rotaryshift` in `src/core/templates.js` (domains `select`, `input_select`).
+- Tests: `tests/core/rotary.test.js`, `tests/ui/rotaryshift.test.js`; changed: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`, `tests/ui/editor.test.js`.
+- Known limits: long texts on the dial shrink to 9 px and are then cut at the edge. Touch behaviour (slide against page scroll) is checked only on a real device, as for traverseshift.
 
 ## Development
 

@@ -38,6 +38,18 @@ traverseshift:
 `,
   },
   {
+    id: "rotaryshift",
+    label: "Rotaryshift (dial)",
+    yaml: `type: custom:slabton-card
+mode: rotary
+entity: input_select.heating_mode
+name: Heating mode
+rotaryshift:
+  direction: right
+  sign: led
+`,
+  },
+  {
     id: "stickshift",
     label: "State, stickshift",
     yaml: `type: custom:slabton-card

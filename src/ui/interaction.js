@@ -236,6 +236,8 @@ export function directionOf(dx, dy) {
  * @property {(direction: string | null, dx: number, dy: number) => void} [onPreview] - the handle follows a direction (`null`: back in the middle)
  * @property {(direction: string) => void} onFire - the action of a direction (tap, slide release, repeat)
  * @property {(direction: string) => void} [onHold] - `hold_action` of a direction (holdMode "once")
+ * @property {() => void} [onHandleTap] - a press and release on the handle without a slide (a tap on the handle itself)
+ * @property {() => void} [onHandleHold] - the handle held without a slide: runs once after `LONG_PRESS_MS`, then every `REPEAT_MS`; the release is no tap
  */
 
 /**
@@ -277,6 +279,7 @@ export function createCrossInteraction(opts) {
       clearTimers();
       gesture.held = false;
       gesture.dir = direction;
+      if (direction) gesture.moved = true;
       if (direction) startHold(direction);
     }
     opts.onPreview?.(direction, dx, dy);
@@ -284,7 +287,7 @@ export function createCrossInteraction(opts) {
 
   function begin(event, via, direction) {
     if (gesture || (event.button != null && event.button !== 0)) return;
-    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, via, dir: null, held: false, holdTimer: null, repeatTimer: null };
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, via, dir: null, moved: false, held: false, holdTimer: null, repeatTimer: null };
     watchPage(true);
     try {
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -292,6 +295,17 @@ export function createCrossInteraction(opts) {
       /* synthetic pointer, no capture */
     }
     if (direction) setDirection(direction, 0, 0);
+    if (via === "handle" && opts.onHandleHold) startHandleHold();
+  }
+
+  /** Holding the handle still repeats `onHandleHold`, after the same delay as a held piece. */
+  function startHandleHold() {
+    gesture.holdTimer = setTimeout(() => {
+      if (!gesture || gesture.dir || gesture.moved) return;
+      gesture.held = true;
+      opts.onHandleHold();
+      gesture.repeatTimer = setInterval(() => opts.onHandleHold(), REPEAT_MS);
+    }, LONG_PRESS_MS);
   }
 
   function end(fire) {
@@ -301,6 +315,7 @@ export function createCrossInteraction(opts) {
     gesture = null;
     watchPage(false);
     if (fire && done.dir && !done.held) opts.onFire(done.dir);
+    else if (fire && !done.dir && !done.moved && !done.held && done.via === "handle") opts.onHandleTap?.();
     opts.onPreview?.(null, 0, 0);
   }
 

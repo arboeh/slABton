@@ -1,0 +1,163 @@
+/*
+ * Mode `rotary` (rotaryshift): a dial. Two bar pieces (arms) with a big handle in the middle that dial through the options of a
+ * `select` or `input_select`. A tap on the handle or a slide / tap towards the end piece (right, or down when vertical) picks the
+ * next option, a double tap on the handle or a slide towards the start piece the previous one; then the handle falls back to the
+ * middle. The handle is a dial face: the options (up to 8) stand evenly round it, the active one is lit; it also shows in the long arm.
+ * `normalizeRotary` reads the options; the helpers of `config.js` come in as `deps` (config.js imports this file; `traverse.js` is imported directly).
+ */
+
+import { MODE } from "./constants.js";
+import { isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
+import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, knobWidth } from "./traverse.js";
+
+/** Entity domains whose `options` the dial steps through (both take `<domain>.select_option`). */
+export const ROTARY_DOMAINS = Object.freeze(["select", "input_select"]);
+export const ROTARY_ORIENTATIONS = Object.freeze(["horizontal", "vertical"]);
+/** What an option shows as, on the dial and in the long arm: its text or its icon (an option without an icon shows its text). */
+export const ROTARY_SHOWS = Object.freeze(["text", "icon"]);
+/** The sign of the active option on the dial face: a lit LED or an arrow that takes the place of its label. */
+export const ROTARY_SIGNS = Object.freeze(["led", "arrow"]);
+/** Which way the dial turns: `right` (next option towards the right / down) or `left` (towards the left / up). The long arm, with the label, lies that way. */
+export const ROTARY_DIRECTIONS = Object.freeze(["right", "left"]);
+export const ROTARY_DEFAULTS = Object.freeze({ wrap: true, show: "text", sign: "led", direction: "right" });
+/** Default look: a big handle (the dial face with up to 8 marks) and a long arm (`arm_length`) for the label. */
+export const ROTARY_SIZES = Object.freeze({ handle_size: 140, thickness: 44, arm_length: 110 });
+/** The arm against the turning direction (the way back) is short: it only carries an arrow. Default length in px, `back_arm_length` changes it. */
+export const BACK_ARM_PX = 30;
+/** A dial turns through this many options at most; more are ignored. */
+export const MAX_OPTIONS = 8;
+const BLOCK_KEYS = ["direction", "wrap", "show", "sign", "labels", "icons", "dial_font_size", "arm_font_size", "sign_color"];
+/** Limits of the text sizes in px (`dial_font_size`, `arm_font_size`); without them the size follows the handle and the thickness. */
+const MIN_FONT_PX = 8;
+const MAX_FONT_PX = 48;
+const HEADER_KEYS = ["header_position", "header_icon_position", "header_align"];
+
+/** Options of other modes a rotaryshift does not read: said once, then dropped. */
+const UNUSED_KEYS = ["direction", "length", "scale", "target", "thresholds", "stickshift", "states", "switches", "handle_zones", "double", "bar",
+  "min", "max", "unit", "handle_content", "handle_text", "border_width", "border_radius", "animation", "bar_state_color", "bar_track_from_fill",
+  "bar_fill_rounded", "traverseshift", "tap_action"];
+
+/** A map `option -> text` of the block: non-empty strings only; anything else warns and is dropped. */
+function textMap(block, key) {
+  if (block[key] == null) return {};
+  if (!isPlainObject(block[key])) {
+    warn(`rotaryshift.${key} must be a map and was ignored`);
+    return {};
+  }
+  return Object.fromEntries(Object.entries(block[key]).filter(([, value]) => str(value) != null).map(([option, value]) => [option, str(value)]));
+}
+
+/** `rotaryshift:` block: unknown keys warn, bad values fall back (enums throw like everywhere). */
+function normalizeBlock(raw) {
+  if (raw != null && !isPlainObject(raw)) throw new Error("slabton-card: rotaryshift must be a map");
+  const block = raw ?? {};
+  for (const key of Object.keys(block)) {
+    if (!BLOCK_KEYS.includes(key)) warn(`rotaryshift.${key} is not a known option and was ignored`);
+  }
+  if (block.wrap != null && typeof block.wrap !== "boolean") warn("rotaryshift.wrap must be true or false and was ignored");
+  return {
+    direction: pickEnum(block.direction, ROTARY_DIRECTIONS, ROTARY_DEFAULTS.direction, "rotaryshift.direction"),
+    wrap: typeof block.wrap === "boolean" ? block.wrap : ROTARY_DEFAULTS.wrap,
+    show: pickEnum(block.show, ROTARY_SHOWS, ROTARY_DEFAULTS.show, "rotaryshift.show"),
+    sign: pickEnum(block.sign, ROTARY_SIGNS, ROTARY_DEFAULTS.sign, "rotaryshift.sign"),
+    dial_font_size: toNumber(block.dial_font_size, null, MIN_FONT_PX, MAX_FONT_PX),
+    arm_font_size: toNumber(block.arm_font_size, null, MIN_FONT_PX, MAX_FONT_PX),
+    sign_color: safeCss(block.sign_color, null),
+    labels: textMap(block, "labels"),
+    icons: textMap(block, "icons"),
+  };
+}
+
+/** The handle of a dial is round: any other shape warns once and is dropped. */
+function normalizeShape(value) {
+  if (value != null && value !== "" && value !== "round") warn(`handle_shape "${value}" is not possible on a rotaryshift (it is always round) and was ignored`);
+  return "round";
+}
+
+/**
+ * Config of a rotaryshift card.
+ * @param {object} raw - the card config (`mode: rotary`)
+ * @param {object} deps - `checkEntity`, `normalizeAction`, `normalizeLook`, `sizeOption`, `headerOptions`, `sizes` (defaults and limits)
+ */
+export function normalizeRotary(raw, deps) {
+  if (raw.entity == null || raw.entity === "") throw new Error("slabton-card: entity is required");
+  const entity = deps.checkEntity(raw.entity, "entity");
+  if (!ROTARY_DOMAINS.includes(entity.split(".")[0])) {
+    throw new Error(`slabton-card: a rotaryshift needs a select or input_select entity, not "${entity}"`);
+  }
+  for (const key of UNUSED_KEYS) {
+    if (raw[key] != null && raw[key] !== false) warn(`${key} has no effect in mode "${MODE.ROTARY}" and was ignored`);
+  }
+  const size = (key, fallback, min, max) => deps.sizeOption(key, raw[key], { fallback, min, max })[key];
+  const header = Object.fromEntries(HEADER_KEYS.map((key) => [key, deps.headerOptions[key](raw[key])]));
+  const handleSize = size("handle_size", ROTARY_SIZES.handle_size, deps.sizes.min_handle_size, deps.sizes.max_handle_size);
+  const wanted = size("thickness", ROTARY_SIZES.thickness, deps.sizes.min_thickness, deps.sizes.max_thickness);
+  // The pieces are never thicker than the handle: a thicker one would stick out of it at the middle.
+  const thickness = Math.min(wanted, handleSize);
+  if (thickness < wanted) warn(`thickness ${wanted} is larger than handle_size ${handleSize} and was reduced to ${thickness}`);
+  return {
+    type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
+    entity,
+    mode: MODE.ROTARY,
+    name: str(raw.name),
+    icon: str(raw.icon),
+    ...header,
+    orientation: pickEnum(raw.orientation, ROTARY_ORIENTATIONS, "horizontal", "orientation"),
+    handle_size: handleSize,
+    arm_length: toNumber(raw.arm_length, ROTARY_SIZES.arm_length, MIN_ARM_LENGTH, MAX_ARM_LENGTH),
+    back_arm_length: toNumber(raw.back_arm_length, BACK_ARM_PX, MIN_ARM_LENGTH, MAX_ARM_LENGTH),
+    thickness,
+    handle_shape: normalizeShape(raw.handle_shape),
+    hold_action: deps.normalizeAction(raw.hold_action, "hold_action"),
+    allow_unavailable_actions: raw.allow_unavailable_actions === true,
+    ...deps.normalizeLook(raw),
+    rotary: normalizeBlock(raw.rotaryshift),
+  };
+}
+
+const optionList = (stateObj) => {
+  const options = stateObj?.attributes?.options;
+  return Array.isArray(options) ? options.filter((option) => typeof option === "string" && option !== "") : [];
+};
+
+/** `attributes.options` of a select: the non-empty strings, the first `MAX_OPTIONS` of them. */
+export const optionsOf = (stateObj) => optionList(stateObj).slice(0, MAX_OPTIONS);
+
+/** How many options of a select the dial leaves out (more than `MAX_OPTIONS`). */
+export const ignoredOptions = (stateObj) => Math.max(0, optionList(stateObj).length - MAX_OPTIONS);
+
+/** Text of an option: its entry in `labels`, else the option itself. */
+export const optionLabel = (option, labels = {}) => labels[option] ?? option;
+
+/** Icon of an option: its entry in `icons`, else none. */
+export const optionIcon = (option, icons = {}) => icons[option] ?? null;
+
+/**
+ * The option `delta` steps from `current` (+1 next, -1 previous). Null when it cannot move: no options, one option, or an end
+ * without wrap. An unknown current starts at the first (forward) or the last (back) option.
+ */
+export function stepOption(options, current, delta, wrap) {
+  if (options.length === 0) return null;
+  const index = options.indexOf(current);
+  if (index < 0) return delta > 0 ? options[0] : options[options.length - 1];
+  const next = index + delta;
+  if (wrap) {
+    const target = options[(next + options.length) % options.length];
+    return target === current ? null : target;
+  }
+  return next < 0 || next >= options.length ? null : options[next];
+}
+
+/** Distance of the option at `index` of `count` from the first on the dial, in degrees: all options evenly round the full circle (0 for one). */
+export function dialAngle(index, count) {
+  if (count < 2 || index < 0) return 0;
+  return Math.round((360 * index) / count);
+}
+
+const barLength = (config, size) => size + config.arm_length + config.back_arm_length;
+
+/** Width of the bar in px: the strip when horizontal, the handle when vertical. */
+export const rotaryWidth = (config) => (config.orientation === "horizontal" ? barLength(config, knobWidth(config)) : knobWidth(config));
+
+/** Height of the bar in px: the handle when horizontal, the strip when vertical. */
+export const rotaryHeight = (config) => (config.orientation === "horizontal" ? config.handle_size : barLength(config, config.handle_size));

@@ -8,6 +8,7 @@
 
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, inferMode, isLegacyCoverConfig } from "../core/config.js";
 import { MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
+import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
@@ -86,11 +87,29 @@ function traverseSchema(lang) {
   ];
 }
 
+/** Form of a rotaryshift: the select, orientation, look and sizes (the labels, icons and the rest are YAML; the handle is always round). */
+function rotarySchema(lang) {
+  return [
+    { name: "entity", required: true, selector: { entity: { domain: ["select", "input_select"] } } },
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
+    { name: "name", selector: text() },
+    { name: "icon", selector: { icon: {} } },
+    { name: "orientation", labelKey: "editor.rotary_orientation", selector: select(ROTARY_ORIENTATIONS) },
+    { type: "grid", name: "", schema: [
+      { name: "handle_size", selector: number(MIN_HANDLE_SIZE, MAX_HANDLE_SIZE) },
+      { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
+      { name: "arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
+      { name: "back_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
+    ] },
+  ];
+}
+
 /** ha-form schema for the given (raw) config. */
 export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   const mode = modeOf(config);
   // The directions (actions, icons) are YAML: a nested action per direction does not fit the flat form.
   if (mode === MODE.TRAVERSE) return traverseSchema(lang);
+  if (mode === MODE.ROTARY) return rotarySchema(lang);
   return [
     { name: "entity", required: mode !== MODE.CLOCK && !config.double, selector: { entity: {} } },
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),

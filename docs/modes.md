@@ -468,3 +468,60 @@ traverseshift:
   icon, handle size, thickness, arm length and handle shape. The four directions are set in YAML.
 - Arrows on the arms are not part of this version.
 
+## Mode `rotary`
+
+Rotaryshift: a dial. Two arms with a big handle in the middle. The handle is a dial face: up to 8 options of a `select` or
+`input_select` entity stand evenly round it, and the active one turns towards the long arm, where its label stands. Each step
+calls `select.select_option` (or `input_select.select_option`).
+
+```yaml
+type: custom:slabton-card
+entity: input_select.room_scene
+mode: rotary
+name: Scene
+rotaryshift:
+  show: icon
+  icons:
+    Off: mdi:power
+    Eco: mdi:leaf
+    Comfort: mdi:sofa
+```
+
+- **Step:** a slide of the handle, or a tap on an arm, picks the next option on the long arm (in the direction of
+  `rotaryshift.direction`) or the previous one on the short arm. The handle falls back to the middle afterwards.
+- **Tap on the handle:** a single tap picks the next option, a double tap (a second tap within 280 ms) the previous one.
+  A single tap takes effect after 280 ms.
+- **Hold:** holding the handle repeats the next step (after 500 ms, then every 300 ms). Holding the long arm runs its
+  `hold_action` once when one is set; without one it repeats the steps.
+- **Wrap:** with `rotaryshift.wrap: true` (default) the last option is followed by the first and back. With `false` the ends stop.
+- **Keyboard:** the arrow keys run the arm in their direction (left and right, or up and down when vertical); Enter and
+  Space run the focused arm. `hold_action` is not reachable from the keyboard.
+- **State:** the dial shows the state of the entity. After a step the sent option stays until the entity reports it, at most
+  3 s. A change of the entity from outside is followed.
+- **Unavailable:** with `entity` `unavailable` or `unknown` the dial is locked, unless `allow_unavailable_actions: true`.
+  An entity without `options` locks it too.
+- **Arms:** the long arm shows the active option (text or icon, see `show`); the short arm shows only an arrow. A card
+  `icon` stands upright in the middle of the handle.
+- `handle_shape` is always round; another value warns and is ignored. Options of other modes warn and are ignored.
+- Up to 8 options: the first 8 count, the rest is ignored with a warning.
+- The visual editor offers the quick start tile **Rotaryshift** (asks for a `select` or `input_select`, writes `mode: rotary`);
+  the `rotaryshift:` block is set in YAML.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `orientation` | `horizontal` | `horizontal` (arms left and right) or `vertical` (arms up and down) |
+| `handle_size` | 140 | Size of the handle (the dial) in px |
+| `thickness` | 44 | Thickness of the arms in px; never more than `handle_size` |
+| `arm_length` | 110 | Length of the long arm beyond the handle in px (8 to 120) |
+| `back_arm_length` | 30 | Length of the short arm in px (8 to 120) |
+| `rotaryshift.direction` | `right` | Way the dial turns: `right` (next option right or down, the long arm lies there) or `left` (left or up) |
+| `rotaryshift.wrap` | `true` | The ends continue at the other end; `false` stops there |
+| `rotaryshift.show` | `text` | What an option shows: `text` or `icon` (an option without an icon shows its text) |
+| `rotaryshift.sign` | `led` | Marks the active option at the edge of the dial: `led` or `arrow` |
+| `rotaryshift.labels` | none | Map `option: text`; replaces the text of an option |
+| `rotaryshift.icons` | none | Map `option: mdi icon`; used with `show: icon` |
+| `rotaryshift.dial_font_size` | automatic | Text size on the dial in px (8 to 48) |
+| `rotaryshift.arm_font_size` | automatic | Text size in the long arm in px (8 to 48) |
+| `rotaryshift.sign_color` | theme | CSS color of the mark |
+| `allow_unavailable_actions` | `false` | Keeps the dial active while `entity` is unavailable |
+
