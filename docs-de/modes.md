@@ -457,6 +457,8 @@ traverseshift:
 | `thickness` | 30 | Dicke der Arme in px; nie mehr als `handle_size` (ein größerer Wert wird mit Warnung verkleinert) |
 | `arm_length` | 20 | Länge eines Arms über den Griff hinaus in px (8 bis 120) |
 | `handle_shape` | `round` | `round`, `square` oder `oval`; `none` geht hier nicht: Warnung, es gilt `round` |
+| `handle_effect` | `flat` | `flat` oder `raised`: halbrunder Griff mit Lichtfleck, Schatten und weichem Schlagschatten; flacher beim Drücken |
+| `styles: bar-border` / `styles: handle-border` | keiner | Rand der Arme und des Griffs, eine CSS-Border wie `2px solid red`. Bei dicker Bar neben dem Griff kreuzen sich die Ränder der beiden Arme am Griff |
 | `handle_text` | keiner | Kurzer Text auf dem Griff in Ruhe; ersetzt das Icon der Karte |
 | `allow_unavailable_actions` | `false` | Hält das Kreuz aktiv, während `entity` nicht verfügbar ist |
 | `traverseshift.arms` | `none` | Was jeder Arm zeigt: `none`, `icon`, `text` |
@@ -507,7 +509,10 @@ rotaryshift:
 - **Nicht verfügbar:** Ist `entity` `unavailable` oder `unknown`, ist das Wählrad gesperrt, außer mit
   `allow_unavailable_actions: true`. Eine Entity ohne `options` sperrt es ebenfalls.
 - **Arme:** Der lange Arm zeigt die aktive Option (Text oder Icon, siehe `show`), der kurze nur einen Pfeil. Ein Karten-`icon`
-  steht aufrecht in der Griffmitte.
+  steht aufrecht in der Griffmitte. Die Icons der Optionen auf dem Zifferblatt (`show: icon`) stehen ebenfalls aufrecht, in jeder Stellung des Zifferblatts.
+- **Vertikal:** Mit `direction: right` (Standard) liegt der lange Arm oben, das Zifferblatt dreht im Uhrzeigersinn; mit `left` liegt er unten, gegen den Uhrzeigersinn.
+- **Balkenlänge:** `bar_length: full` streckt einen waagerechten Balken auf die Breite der Karte. Der lange Arm wächst; Griff und kurzer Arm bleiben an ihrem Platz, der Weg des Griffs behält `arm_length`. Ein senkrechter Balken hat keine bekannte Höhe: `full` warnt und bleibt bei `auto`.
+- **Rand und Griff-Effekt:** `styles: { bar-border: 2px solid red, handle-border: 1px solid white }` zieht einen Rand um den Balken und um den Griff (der Rand des Griffs zählt zu seiner Größe). `handle_effect: raised` gibt dem Griff eine halbrunde Form. Beides wirkt auch bei `traverse`. Der Kontrast der Beschriftung auf dem hellen Lichtfleck ist nicht gemessen; bei hellen Griff-Farben selbst prüfen.
 - `handle_shape` ist immer rund; ein anderer Wert warnt und wird ignoriert. Optionen anderer Modi warnen und werden ignoriert.
 - Bis zu 8 Optionen: die ersten 8 zählen, der Rest wird mit Warnung ignoriert.
 - Der visuelle Editor bietet die Schnellstart-Kachel **Rotaryshift** (fragt nach einer `select`- oder `input_select`-Entity,
@@ -520,7 +525,11 @@ rotaryshift:
 | `thickness` | 44 | Dicke der Arme in px; nie mehr als `handle_size` |
 | `arm_length` | 110 | Länge des langen Arms über den Griff hinaus in px (8 bis 120) |
 | `back_arm_length` | 30 | Länge des kurzen Arms in px (8 bis 120) |
-| `rotaryshift.direction` | `right` | Drehrichtung: `right` (nächste Option nach rechts bzw. unten, dort liegt der lange Arm) oder `left` (nach links bzw. oben) |
+| `bar_length` | `auto` | `auto`: Der Balken ist so lang, wie Griff und Arme ergeben. `full`: so breit wie die Karte, der lange Arm nimmt den Rest (nur waagerecht; senkrecht warnt es und bleibt bei `auto`) |
+| `handle_effect` | `flat` | `flat` oder `raised`: halbrunder Griff mit Lichtfleck, Schatten und weichem Schlagschatten; flacher beim Drücken (auch bei traverse) |
+| `styles: bar-border` | keiner | Rand des Balkens, eine CSS-Border wie `2px solid red` (auch bei traverse) |
+| `styles: handle-border` | keiner | Rand des Griffs, eine CSS-Border wie `1px solid white` (auch bei traverse) |
+| `rotaryshift.direction` | `right` | Drehrichtung: `right` (im Uhrzeigersinn; der lange Arm liegt rechts, bei senkrechtem Balken oben) oder `left` (gegen den Uhrzeigersinn; der lange Arm liegt links, bei senkrechtem Balken unten) |
 | `rotaryshift.wrap` | `true` | Die Enden führen zum jeweils anderen Ende; `false` stoppt dort |
 | `rotaryshift.show` | `text` | Was eine Option zeigt: `text` oder `icon` (ohne Icon zeigt sie den Text) |
 | `rotaryshift.sign` | `led` | Markierung der aktiven Option am Rand des Zifferblatts: `led` oder `arrow` |

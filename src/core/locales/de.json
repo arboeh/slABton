@@ -40,6 +40,7 @@
   "editor.traverse_shape": "Griffform",
   "editor.arm_length": "Armlänge in px",
   "editor.back_arm_length": "Länge des kurzen Arms in px",
+  "editor.bar_length": "Balkenlänge (auto oder volle Kartenbreite)",
   "editor.rotary_orientation": "Ausrichtung",
   "editor.fill_color": "Füllfarbe",
   "editor.min": "Minimum",

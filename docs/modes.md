@@ -451,6 +451,8 @@ traverseshift:
 | `thickness` | 30 | Thickness of the arms in px; never more than `handle_size` (a larger value is reduced with a warning) |
 | `arm_length` | 20 | Length of an arm beyond the handle in px (8 to 120) |
 | `handle_shape` | `round` | `round`, `square` or `oval`; `none` is not possible here: warning, `round` is used |
+| `handle_effect` | `flat` | `flat` or `raised`: a half-round handle with a light spot, a shade and a soft shadow; flatter while pressed |
+| `styles: bar-border` / `styles: handle-border` | none | Edge of the arms and of the handle, a CSS border like `2px solid red`. With a thick bar next to the handle the edges of the two arms cross at the handle |
 | `handle_text` | none | Short text on the handle at rest; replaces the card icon |
 | `allow_unavailable_actions` | `false` | Keeps the cross active while `entity` is unavailable |
 | `traverseshift.arms` | `none` | What each arm shows: `none`, `icon`, `text` |
@@ -496,12 +498,23 @@ rotaryshift:
 - **Wrap:** with `rotaryshift.wrap: true` (default) the last option is followed by the first and back. With `false` the ends stop.
 - **Keyboard:** the arrow keys run the arm in their direction (left and right, or up and down when vertical); Enter and
   Space run the focused arm. `hold_action` is not reachable from the keyboard.
+- **Vertical:** with `direction: right` (default) the long arm is the upper one and the dial turns clockwise, as horizontal;
+  with `left` the long arm is the lower one.
 - **State:** the dial shows the state of the entity. After a step the sent option stays until the entity reports it, at most
   3 s. A change of the entity from outside is followed.
 - **Unavailable:** with `entity` `unavailable` or `unknown` the dial is locked, unless `allow_unavailable_actions: true`.
   An entity without `options` locks it too.
 - **Arms:** the long arm shows the active option (text or icon, see `show`); the short arm shows only an arrow. A card
-  `icon` stands upright in the middle of the handle.
+  `icon` stands upright in the middle of the handle. The icons of the options on the dial (`show: icon`) stand upright too,
+  whatever the position of the dial.
+- **Bar length:** `bar_length: full` stretches a horizontal bar to the width of the card. The long arm grows; the handle
+  and the short arm stay at their end, and the way of the handle keeps the `arm_length`. A vertical bar has no known
+  height: `full` warns and stays `auto`.
+- **Edge and look of the handle:** `styles: { bar-border: 2px solid red, handle-border: 1px solid white }` draws an edge
+  round the bar and round the handle (the edge of the handle takes part of its size). `handle_effect: raised` gives the
+  handle a half-round look. Both work in `traverse` too. The light spot of `raised` lies behind the dial labels and the
+  contrast is not measured: with a light handle color check that the labels stay readable (white on the default
+  `#03a9f4` is about 2.6:1, with or without the effect). The contrast of the label on the light spot is not measured: with light handle colors check it yourself.
 - `handle_shape` is always round; another value warns and is ignored. Options of other modes warn and are ignored.
 - Up to 8 options: the first 8 count, the rest is ignored with a warning.
 - The visual editor offers the quick start tile **Rotaryshift** (asks for a `select` or `input_select`, writes `mode: rotary`);
@@ -514,7 +527,11 @@ rotaryshift:
 | `thickness` | 44 | Thickness of the arms in px; never more than `handle_size` |
 | `arm_length` | 110 | Length of the long arm beyond the handle in px (8 to 120) |
 | `back_arm_length` | 30 | Length of the short arm in px (8 to 120) |
-| `rotaryshift.direction` | `right` | Way the dial turns: `right` (next option right or down, the long arm lies there) or `left` (left or up) |
+| `bar_length` | `auto` | `auto`: the bar is as long as handle and arms make it. `full`: as wide as the card, the long arm takes the surplus (horizontal only; vertical warns and stays `auto`) |
+| `handle_effect` | `flat` | `flat` or `raised`: a half-round handle with a light spot, a shade and a soft shadow; flatter while pressed (also in traverse) |
+| `styles: bar-border` | none | Edge of the bar, a CSS border like `2px solid red` (also in traverse) |
+| `styles: handle-border` | none | Edge of the handle, a CSS border like `1px solid white` (also in traverse) |
+| `rotaryshift.direction` | `right` | Way the dial turns: `right` (clockwise; next option right, or up when vertical, the long arm lies there) or `left` (counterclockwise; left, or down when vertical) |
 | `rotaryshift.wrap` | `true` | The ends continue at the other end; `false` stops there |
 | `rotaryshift.show` | `text` | What an option shows: `text` or `icon` (an option without an icon shows its text) |
 | `rotaryshift.sign` | `led` | Marks the active option at the edge of the dial: `led` or `arrow` |

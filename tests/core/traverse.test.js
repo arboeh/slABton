@@ -40,6 +40,12 @@ describe("traverseshift config", () => {
     expect(() => normalizeConfig({ ...base, entity: "nonsense" })).toThrow(/entity/);
   });
 
+  it("reads handle_effect: flat by default, raised on request, an error for the rest", () => {
+    expect(normalizeConfig(base).handle_effect).toBe("flat");
+    expect(normalizeConfig({ ...base, handle_effect: "raised" }).handle_effect).toBe("raised");
+    expect(() => normalizeConfig({ ...base, handle_effect: "glossy" })).toThrow(/handle_effect/);
+  });
+
   it("rejects an invalid action", () => {
     expect(() => normalizeConfig({ ...base, traverseshift: { up: { tap_action: { action: "bogus" } } } })).toThrow(/tap_action/);
   });

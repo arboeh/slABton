@@ -40,6 +40,7 @@
   "editor.traverse_shape": "Handle shape",
   "editor.arm_length": "Arm length in px",
   "editor.back_arm_length": "Short arm length in px",
+  "editor.bar_length": "Bar length (auto or full card width)",
   "editor.rotary_orientation": "Orientation",
   "editor.fill_color": "Fill color",
   "editor.min": "Minimum",

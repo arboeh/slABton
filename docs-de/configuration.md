@@ -66,7 +66,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 - Immer im Formular: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
 - Sektion **Erweitert**: `mode`.
 - Modus `traverse`: `entity` (optional), `name`, `icon`, `handle_size`, `thickness`, `arm_length` und `handle_shape` stehen im Formular; der Block `traverseshift:` (Richtungen) nur in YAML.
-- Modus `rotary`: `entity` (Pflicht, `select` oder `input_select`), `name`, `icon`, `orientation`, `handle_size`, `thickness`, `arm_length` und `back_arm_length` stehen im Formular; der Block `rotaryshift:` nur in YAML.
+- Modus `rotary`: `entity` (Pflicht, `select` oder `input_select`), `name`, `icon`, `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length` und `bar_length` stehen im Formular; der Block `rotaryshift:`, `handle_effect` und die Ränder (`styles: bar-border`, `styles: handle-border`) nur in YAML.
 - Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
 - Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
 - Unter dem Formular verlinkt ein Hinweis auf diese Seite.

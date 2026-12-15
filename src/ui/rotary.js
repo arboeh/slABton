@@ -16,7 +16,7 @@ import {
 import { isUnavailable, warn } from "../core/util.js";
 import { createCrossInteraction } from "./interaction.js";
 import { headerHtml } from "./render.js";
-import { FIRE_MS, traverseCss, traverseVars } from "./traverse.js";
+import { FIRE_MS, knobClass, traverseCss, traverseVars } from "./traverse.js";
 
 /** How long the option the card sent stands in for the state, in ms; then the state shows again (the call failed or was refused). */
 export const PENDING_MS = 3000;
@@ -25,7 +25,9 @@ export const DOUBLE_TAP_MS = 280;
 /** Height of the header line in px, for the card size. */
 const HEADER_HEIGHT_PX = 36;
 /** Place of the marks on the dial face, as parts of the handle size: centre of a label, its longest text, its usual text size. */
-const LABEL_RADIUS = 0.32;
+const LABEL_RADIUS = 0.305;
+/** Icons are small and stand further out than texts (which run along the radius and would touch the rim). */
+const ICON_RADIUS = 0.32;
 const LABEL_EXTENT = 0.34;
 const LABEL_FONT = 0.13;
 /** Smallest text size on the dial in px, and the width of an average letter in em (letters are set tight, see the style). */
@@ -38,10 +40,14 @@ const AXIS = Object.freeze({ horizontal: { start: "left", end: "right" }, vertic
 
 const hasHeader = (config) => config.header_position !== "none" && Boolean(config.name || config.icon);
 
-/** The arm the dial turns towards (long, with the label) and the one back (short), by the direction of the dial. */
+/**
+ * The arm the dial turns towards (long, with the label) and the one back (short), by the direction of the dial: `right` is clockwise, so
+ * the long arm lies to the right (horizontal) or up (vertical); `left` to the left or down.
+ */
 function armsOf(config) {
   const axis = AXIS[config.orientation];
-  const forward = config.rotary.direction === "right" ? axis.end : axis.start;
+  const horizontal = config.orientation === "horizontal";
+  const forward = (config.rotary.direction === "right") === horizontal ? axis.end : axis.start;
   return { forward, back: forward === axis.end ? axis.start : axis.end };
 }
 
@@ -95,6 +101,14 @@ export function rotaryCss() {
     .pc-right .pc-c { width: var(--rt-end); }
     .pc-up .pc-c { height: var(--rt-start); }
     .pc-down .pc-c { height: var(--rt-end); }
+    /* bar_length full (horizontal): the bar is as wide as the card, the long arm takes the surplus; handle and short arm keep their place at their end. */
+    .tr.tr-full { width: 100%; min-width: var(--tr-cross-w); }
+    .tr.tr-full-right .pc-right { left: calc(var(--rt-start) + var(--tr-knob-w) / 2); width: auto; }
+    .tr.tr-full-right .pc-right .pc-c { left: calc(var(--tr-knob-w) / 2); width: auto; }
+    .tr.tr-full-left .knob { left: calc(100% - var(--rt-end) - var(--tr-knob-w)); }
+    .tr.tr-full-left .pc-left { right: calc(var(--rt-end) + var(--tr-knob-w) / 2); width: auto; }
+    .tr.tr-full-left .pc-left .pc-c { right: calc(var(--tr-knob-w) / 2); width: auto; }
+    .tr.tr-full-left .k-path { left: calc(100% - var(--rt-end) - var(--tr-knob-w) / 2 - var(--rt-path-before)); }
     /* The dial face on the handle: the marks stand around the middle at their angle, the face turns the active one towards the long arm. */
     .k-dial { position: absolute; inset: 0; pointer-events: none; transform: rotate(var(--rt-rot, 0deg)); transition: transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1); }
     .k-opt {
@@ -102,6 +116,8 @@ export function rotaryCss() {
       opacity: 0.85; font-size: max(${MIN_LABEL_FONT_PX}px, calc(var(--tr-handle) * ${LABEL_FONT})); font-weight: 700; letter-spacing: -0.04em;
       --mdc-icon-size: calc(var(--tr-handle) * 0.2); transition: opacity 150ms;
     }
+    /* The icon of an option stands upright whatever the mark's angle and the turn of the face: it turns back by both, on the same curve as the face. */
+    .k-opt .o-i { transform: rotate(calc(-1 * var(--rt-rot, 0deg) - var(--mark-rot, 0deg))); transition: transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1); }
     .k-opt .o-t { min-width: 0; max-width: calc(var(--tr-handle) * ${LABEL_EXTENT}); overflow: hidden; text-overflow: clip; }
     .k-opt .o-s { display: none; }
     /* The active option gives its label to the sign: a lit LED or an arrow that points at the arm. */
@@ -149,9 +165,14 @@ export function rotaryCss() {
     .tr-v .pc-t { writing-mode: vertical-rl; transform: rotate(180deg); }
     .pc-c.arrive { animation: slabton-rt-arrive 220ms ease-out; }
     .tr-v .pc-c.arrive { animation-name: slabton-rt-arrive-v; }
+    /* The text comes out of the handle: the handle lies left of the right arm and below the upper arm, so from there the move runs the other way. */
+    .pc-left .pc-c.arrive { animation-name: slabton-rt-arrive-rev; }
+    .pc-up .pc-c.arrive { animation-name: slabton-rt-arrive-v-rev; }
     @keyframes slabton-rt-arrive { from { transform: translateX(-70%); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes slabton-rt-arrive-rev { from { transform: translateX(70%); opacity: 0; } to { transform: none; opacity: 1; } }
     @keyframes slabton-rt-arrive-v { from { transform: translateY(-70%); opacity: 0; } to { transform: none; opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .k-dial, .k-opt { transition: none; } .pc-c.arrive { animation: none; } }`;
+    @keyframes slabton-rt-arrive-v-rev { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .k-dial, .k-opt, .k-opt .o-i { transition: none; } .pc-c.arrive { animation: none; } }`;
 }
 
 /** Build the dial inside `shadow` and bind its gestures. Same contract as `mountTraverse`. */
@@ -163,17 +184,20 @@ export function mountRotary(shadow, config, host) {
   const delta = { [forward]: 1, [back]: -1 };
   const reachOf = (direction) => (direction === forward ? config.arm_length : config.back_arm_length);
   const horizontal = config.orientation === "horizontal";
+  // bar_length full (horizontal only; a vertical one stays auto in the config): the long arm takes the width of the card.
+  const full = horizontal && config.bar_length === "full";
   const piece = (direction) => `<button type="button" class="pc pc-${direction}${direction === forward ? " pc-on" : " pc-back"}" data-dir="${direction}"><span class="pc-c"><ha-icon class="pc-i"></ha-icon><span class="pc-t" hidden></span></span></button>`;
   shadow.innerHTML = `
     <style>${rotaryCss()}</style>
     <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
       <div class="root">
         ${headerHtml(config)}
-        <div class="tr ${horizontal ? "tr-h" : "tr-v"}">
+        <div class="tr ${horizontal ? "tr-h" : "tr-v"}${full ? ` tr-full tr-full-${forward === axis.end ? "right" : "left"}` : ""}">
           <div class="tr-bg"><i class="${horizontal ? "h" : "v"}"></i></div>
           ${directions.map(piece).join("")}
+          <i class="tr-edge ${horizontal ? "h" : "v"}"></i>
           <div class="k-path"></div>
-          <div class="knob" role="status"><div class="k-dial"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
+          <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
         </div>
       </div>
     </ha-card>`;
@@ -250,6 +274,7 @@ export function mountRotary(shadow, config, host) {
     const { icon, text } = partsOf(option);
     if (icon) {
       const el = doc.createElement("ha-icon");
+      el.className = "o-i";
       el.setAttribute("icon", icon);
       item.append(el);
     } else {
@@ -276,9 +301,13 @@ export function mountRotary(shadow, config, host) {
     // Vertical text always reads upwards (bottom to top), so it runs inwards when the long arm is below.
     const inwards = armsOf(config).forward === (horizontal ? axis.start : axis.end);
     item.classList.toggle("flip", inwards);
-    const x = (LABEL_RADIUS * size * Math.sin(rad)).toFixed(1);
-    const y = (-LABEL_RADIUS * size * Math.cos(rad)).toFixed(1);
+    const radius = icon ? ICON_RADIUS : LABEL_RADIUS;
+    const x = (radius * size * Math.sin(rad)).toFixed(1);
+    const y = (-radius * size * Math.cos(rad)).toFixed(1);
+    const markRot = angle - 90 + (inwards ? 180 : 0);
     item.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${angle - 90}deg)${inwards ? " rotate(180deg)" : ""}`;
+    // The icon turns back by the angle of its mark (and, in CSS, by the turn of the face), so it always stands upright.
+    item.style.setProperty("--mark-rot", `${markRot}deg`);
     return item;
   }
 

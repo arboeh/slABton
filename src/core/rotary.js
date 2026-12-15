@@ -1,12 +1,12 @@
 /*
  * Mode `rotary` (rotaryshift): a dial. Two bar pieces (arms) with a big handle in the middle that dial through the options of a
- * `select` or `input_select`. A tap on the handle or a slide / tap towards the end piece (right, or down when vertical) picks the
- * next option, a double tap on the handle or a slide towards the start piece the previous one; then the handle falls back to the
- * middle. The handle is a dial face: the options (up to 8) stand evenly round it, the active one is lit; it also shows in the long arm.
+ * `select` or `input_select`. A tap on the handle or a slide / tap towards the long arm (right, or up when vertical, with the direction
+ * `right`; the other way with `left`) picks the next option, a double tap on the handle or a slide towards the short arm the previous
+ * one; then the handle falls back to the middle. The handle is a dial face: the options (up to 8) stand evenly round it, the active one is lit; it also shows in the long arm.
  * `normalizeRotary` reads the options; the helpers of `config.js` come in as `deps` (config.js imports this file; `traverse.js` is imported directly).
  */
 
-import { MODE } from "./constants.js";
+import { BAR_LENGTHS, DEFAULT_BAR_LENGTH, DEFAULT_HANDLE_EFFECT, HANDLE_EFFECTS, MODE } from "./constants.js";
 import { isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, knobWidth } from "./traverse.js";
 
@@ -17,7 +17,10 @@ export const ROTARY_ORIENTATIONS = Object.freeze(["horizontal", "vertical"]);
 export const ROTARY_SHOWS = Object.freeze(["text", "icon"]);
 /** The sign of the active option on the dial face: a lit LED or an arrow that takes the place of its label. */
 export const ROTARY_SIGNS = Object.freeze(["led", "arrow"]);
-/** Which way the dial turns: `right` (next option towards the right / down) or `left` (towards the left / up). The long arm, with the label, lies that way. */
+/**
+ * Which way the dial turns: `right` (clockwise; the next option lies towards the right, or up when vertical) or `left` (counter-clockwise;
+ * towards the left, or down when vertical). The long arm, with the label, lies that way.
+ */
 export const ROTARY_DIRECTIONS = Object.freeze(["right", "left"]);
 export const ROTARY_DEFAULTS = Object.freeze({ wrap: true, show: "text", sign: "led", direction: "right" });
 /** Default look: a big handle (the dial face with up to 8 marks) and a long arm (`arm_length`) for the label. */
@@ -74,6 +77,16 @@ function normalizeShape(value) {
   return "round";
 }
 
+/** `bar_length`: `full` needs the width of the card; a vertical bar has no known height, so there it warns once and stays `auto`. */
+function normalizeBarLength(value, orientation) {
+  const length = pickEnum(value, BAR_LENGTHS, DEFAULT_BAR_LENGTH, "bar_length");
+  if (length === "full" && orientation === "vertical") {
+    warn('bar_length "full" has no effect on a vertical rotaryshift (the height of the card is not known) and was ignored');
+    return DEFAULT_BAR_LENGTH;
+  }
+  return length;
+}
+
 /**
  * Config of a rotaryshift card.
  * @param {object} raw - the card config (`mode: rotary`)
@@ -95,6 +108,7 @@ export function normalizeRotary(raw, deps) {
   // The pieces are never thicker than the handle: a thicker one would stick out of it at the middle.
   const thickness = Math.min(wanted, handleSize);
   if (thickness < wanted) warn(`thickness ${wanted} is larger than handle_size ${handleSize} and was reduced to ${thickness}`);
+  const orientation = pickEnum(raw.orientation, ROTARY_ORIENTATIONS, "horizontal", "orientation");
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
     entity,
@@ -102,12 +116,14 @@ export function normalizeRotary(raw, deps) {
     name: str(raw.name),
     icon: str(raw.icon),
     ...header,
-    orientation: pickEnum(raw.orientation, ROTARY_ORIENTATIONS, "horizontal", "orientation"),
+    orientation,
     handle_size: handleSize,
     arm_length: toNumber(raw.arm_length, ROTARY_SIZES.arm_length, MIN_ARM_LENGTH, MAX_ARM_LENGTH),
     back_arm_length: toNumber(raw.back_arm_length, BACK_ARM_PX, MIN_ARM_LENGTH, MAX_ARM_LENGTH),
+    bar_length: normalizeBarLength(raw.bar_length, orientation),
     thickness,
     handle_shape: normalizeShape(raw.handle_shape),
+    handle_effect: pickEnum(raw.handle_effect, HANDLE_EFFECTS, DEFAULT_HANDLE_EFFECT, "handle_effect"),
     hold_action: deps.normalizeAction(raw.hold_action, "hold_action"),
     allow_unavailable_actions: raw.allow_unavailable_actions === true,
     ...deps.normalizeLook(raw),

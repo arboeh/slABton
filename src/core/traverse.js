@@ -4,7 +4,7 @@
  * `normalizeTraverse` reads the options; the helpers it takes from `config.js` come in as `deps` (config.js imports this file).
  */
 
-import { MODE, OVAL_RATIO, TRAVERSE_DIRECTIONS, TRAVERSE_ICONS } from "./constants.js";
+import { DEFAULT_HANDLE_EFFECT, HANDLE_EFFECTS, MODE, OVAL_RATIO, TRAVERSE_DIRECTIONS, TRAVERSE_ICONS } from "./constants.js";
 import { isPlainObject, pickEnum, str, toNumber, warn } from "./util.js";
 
 /** Handle shapes a cross can take: the shape of the pieces follows it (a pill for round and oval, a block for square). */
@@ -113,6 +113,7 @@ export function normalizeTraverse(raw, deps) {
     arm_length: toNumber(raw.arm_length, TRAVERSE_DEFAULTS.arm_length, MIN_ARM_LENGTH, MAX_ARM_LENGTH),
     thickness,
     handle_shape: normalizeShape(raw.handle_shape),
+    handle_effect: pickEnum(raw.handle_effect, HANDLE_EFFECTS, DEFAULT_HANDLE_EFFECT, "handle_effect"),
     allow_unavailable_actions: allowUnavailable(raw.allow_unavailable_actions),
     ...deps.normalizeLook(raw),
     // Short text on the handle at rest; it takes the place of the icon of the card.

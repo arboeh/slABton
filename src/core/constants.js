@@ -45,6 +45,16 @@ export const TRAVERSE_ICONS = Object.freeze({
   up: "mdi:chevron-up", right: "mdi:chevron-right", down: "mdi:chevron-down", left: "mdi:chevron-left",
 });
 
+/**
+ * `bar_length` (rotaryshift, horizontal): the bar is as long as handle and arms make it (`auto`) or as wide as the card (`full`; the long
+ * arm takes the surplus, handle and short arm keep their place).
+ */
+export const BAR_LENGTHS = Object.freeze(["auto", "full"]);
+export const DEFAULT_BAR_LENGTH = "auto";
+/** `handle_effect` (rotaryshift, traverseshift): a flat handle (default) or a raised, half-round one (light spot, shade, softer shadow). */
+export const HANDLE_EFFECTS = Object.freeze(["flat", "raised"]);
+export const DEFAULT_HANDLE_EFFECT = "flat";
+
 /** `handle_content` a mode starts with: read-only modes and value show their text, the others an icon. */
 export const defaultHandleContent = (mode) => (READ_ONLY_MODES.includes(mode) || mode === MODE.VALUE ? "text" : "icon");
 

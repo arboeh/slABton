@@ -497,11 +497,18 @@ describe("rotaryshift form", () => {
     const entity = flat(schema()).find((item) => item.name === "entity");
     expect(entity.required).toBe(true);
     expect(entity.selector.entity.domain).toEqual(["select", "input_select"]);
-    expect(names(schema())).toEqual(["entity", "mode", "name", "icon", "orientation", "handle_size", "thickness", "arm_length", "back_arm_length"]);
+    expect(names(schema())).toEqual(["entity", "mode", "name", "icon", "orientation", "handle_size", "thickness", "arm_length", "back_arm_length", "bar_length"]);
   });
 
   it("offers horizontal and vertical", () => {
     const orientation = flat(schema()).find((item) => item.name === "orientation");
     expect(orientation.selector.select.options.map((option) => option.value)).toEqual(["horizontal", "vertical"]);
+  });
+
+  it("offers the bar length auto or full, labelled in both languages", () => {
+    const field = flat(schema()).find((item) => item.name === "bar_length");
+    expect(field.selector.select.options.map((option) => option.value)).toEqual(["auto", "full"]);
+    expect(t("en", "editor.bar_length")).toMatch(/Bar length/);
+    expect(t("de", "editor.bar_length")).toMatch(/Balkenlänge/);
   });
 });

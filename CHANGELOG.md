@@ -11,6 +11,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Quick start tile **Traverseshift** in the visual editor (writes `mode: traverse`; the directions are set in YAML).
 - Mode `rotary` (Rotaryshift): a dial with two arms and a big handle that steps through the options of a `select` or `input_select` (up to 8). A slide or tap on an arm, or a tap on the handle (double tap: previous option), picks the next or previous option; wrap-around, arrow keys and changes of the entity are followed. Options `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length` and the `rotaryshift:` block (`direction`, `wrap`, `show`, `sign`, `labels`, `icons`, `dial_font_size`, `arm_font_size`, `sign_color`). Docs: *Mode rotary*.
 - Quick start tile **Rotaryshift** in the visual editor (asks for a `select` or `input_select`, writes `mode: rotary`; the `rotaryshift:` block is set in YAML).
+- `bar_length` (rotary, horizontal): `auto` (default) keeps the bar as long as handle and arms make it, `full` stretches it to the width of the card; the long arm takes the surplus, handle and short arm keep their place. On a vertical bar `full` warns and stays `auto`. Also a field in the visual editor.
+- `styles: bar-border` and `styles: handle-border` (rotary and traverse): an edge for the bar and for the handle, written as a CSS border (`2px solid red`). The edge lies over the arms in its own layer, so the faded bar does not dim it.
+- `handle_effect` (rotary and traverse): `flat` (default) or `raised`, a half-round handle with a light spot, a shade and a soft shadow in tones of the handle color; it lies flatter while it is pressed.
+
+### Changed
+
+- Rotary, vertical: the direction `right` (default) now puts the long arm **up** and turns the dial clockwise, `left` puts it down and turns counterclockwise (it was the other way round). Horizontal is unchanged. The text of the long arm comes out of the handle from the right side on all four arm positions.
+- Rotary: the icons of the options (`show: icon`) on the dial stand upright in every position of the dial; they no longer turn with it.
 
 ## [1.6.0] - 2026-12-13
 

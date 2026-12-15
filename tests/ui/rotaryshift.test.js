@@ -90,13 +90,13 @@ describe("rotaryshift render", () => {
     expect(vars["--rt-arm-font"]).toBe("22px");
   });
 
-  it("runs vertical text upwards: inwards with the long arm below, outwards with it above", () => {
-    const down = [...mount({ orientation: "vertical" }).querySelectorAll(".k-opt")];
-    expect(down[0].style.transform).toContain("rotate(-90deg) rotate(180deg)");
-    card.remove();
-    const up = [...mount({ orientation: "vertical", rotaryshift: { direction: "left" } }).querySelectorAll(".k-opt")];
+  it("runs vertical text upwards: outwards with the long arm above (direction: right), inwards with it below (direction: left)", () => {
+    const up = [...mount({ orientation: "vertical" }).querySelectorAll(".k-opt")];
     expect(up[0].style.transform).toContain("rotate(-90deg)");
     expect(up[0].style.transform).not.toContain("rotate(180deg)");
+    card.remove();
+    const down = [...mount({ orientation: "vertical", rotaryshift: { direction: "left" } }).querySelectorAll(".k-opt")];
+    expect(down[0].style.transform).toContain("rotate(-90deg) rotate(180deg)");
   });
 
   it("puts a single option at the top", () => {
@@ -112,7 +112,7 @@ describe("rotaryshift render", () => {
     expect(knob.style.getPropertyValue("--rt-rot")).toBe("270deg");
   });
 
-  it("turns the dial counterclockwise with direction: left and puts the long arm up or down when vertical", () => {
+  it("turns the dial counterclockwise with direction: left and puts the long arm up (right) or down (left) when vertical", () => {
     const left = mount({ rotaryshift: { direction: "left" } }, sceneState("Off"));
     const knob = left.querySelector(".knob");
     expect(knob.style.getPropertyValue("--rt-rot")).toBe("-90deg");
@@ -120,7 +120,10 @@ describe("rotaryshift render", () => {
     expect(knob.style.getPropertyValue("--rt-rot")).toBe("-180deg");
     card.remove();
     const vertical = mount({ orientation: "vertical" }, sceneState("Off"));
-    expect(vertical.querySelector(".knob").style.getPropertyValue("--rt-rot")).toBe("180deg");
+    expect(vertical.querySelector(".knob").style.getPropertyValue("--rt-rot")).toBe("0deg");
+    card.remove();
+    const verticalLeft = mount({ orientation: "vertical", rotaryshift: { direction: "left" } }, sceneState("Off"));
+    expect(verticalLeft.querySelector(".knob").style.getPropertyValue("--rt-rot")).toBe("180deg");
   });
 
   it("turns on the same way through a wrap", () => {
@@ -215,9 +218,10 @@ describe("rotaryshift render", () => {
     expect(parseFloat(shadow.querySelector('.k-opt[data-option="Comfortable"] .o-t').style.fontSize)).toBeLessThan(18);
   });
 
-  it("shows the end arm below the handle line when vertical", () => {
+  it("shows the long arm above the handle when vertical", () => {
     const shadow = mount({ orientation: "vertical" });
-    expect(shadow.querySelector(".pc-down .pc-t").textContent).toBe("Eco");
+    expect(shadow.querySelector(".pc-up .pc-t").textContent).toBe("Eco");
+    expect(shadow.querySelector(".pc-down .pc-t").hidden).toBe(true);
   });
 
   it("shows the icon of the option in the arm with show: icon, else only the text, never both", () => {
@@ -269,6 +273,10 @@ describe("rotaryshift render", () => {
     expect(shadow.querySelector(".k-sr").textContent).toBe("Boost");
   });
 
+  it("hides the dial with all option labels from screen readers", () => {
+    expect(mount().querySelector(".knob .k-dial").getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("draws the axis as a dot in the middle of the handle", () => {
     expect(mount().querySelector(".knob > .k-axis")).not.toBeNull();
   });
@@ -317,9 +325,10 @@ describe("rotaryshift render", () => {
     expect(vars).toMatchObject({ "--rt-start": "110px", "--rt-end": "30px" });
   });
 
-  it("turns up with direction: left when vertical", () => {
+  it("turns down with direction: left when vertical", () => {
     const shadow = mount({ orientation: "vertical", rotaryshift: { direction: "left" } });
-    expect(shadow.querySelector(".pc-up .pc-t").textContent).toBe("Eco");
+    expect(shadow.querySelector(".pc-down .pc-t").textContent).toBe("Eco");
+    expect(shadow.querySelector(".pc-up .pc-t").hidden).toBe(true);
   });
 
   it("labels the pieces and translates them", () => {
@@ -369,13 +378,17 @@ describe("rotaryshift stepping", () => {
     expectOption("Off");
   });
 
-  it("steps down for next and up for previous when vertical", () => {
+  it("steps up for next and down for previous when vertical (direction: right), the other way with left", () => {
     const shadow = mount({ orientation: "vertical" });
-    tap(shadow.querySelector(".pc-down"));
+    tap(shadow.querySelector(".pc-up"));
     expectOption("Comfort");
     vi.advanceTimersByTime(300);
-    tap(shadow.querySelector(".pc-up"));
+    tap(shadow.querySelector(".pc-down"));
     expectOption("Eco");
+    card.remove();
+    const left = mount({ orientation: "vertical", rotaryshift: { direction: "left" } });
+    tap(left.querySelector(".pc-down"));
+    expectOption("Comfort");
   });
 
   it("wraps at both ends", () => {
@@ -484,12 +497,12 @@ describe("rotaryshift stepping", () => {
     expect(hass.callService).not.toHaveBeenCalled();
   });
 
-  it("slides down for next when vertical", () => {
+  it("slides up for next when vertical", () => {
     const knob = mount({ orientation: "vertical" }).querySelector(".knob");
     pointer(knob, "pointerdown", { clientX: 0, clientY: 0 });
-    pointer(knob, "pointermove", { clientX: 1, clientY: 20 });
-    expect(knob.style.getPropertyValue("--tr-y")).toBe("20px");
-    pointer(knob, "pointerup", { clientX: 1, clientY: 20 });
+    pointer(knob, "pointermove", { clientX: 1, clientY: -20 });
+    expect(knob.style.getPropertyValue("--tr-y")).toBe("-20px");
+    pointer(knob, "pointerup", { clientX: 1, clientY: -20 });
     expectOption("Comfort");
   });
 
@@ -518,6 +531,100 @@ describe("rotaryshift stepping", () => {
     const shadow = mount({ entity: "select.fan" }, { "select.fan": makeState("select.fan", "low", { options: ["low", "high"] }) });
     tap(shadow.querySelector(".pc-right"));
     expect(hass.callService).toHaveBeenCalledWith("select", "select_option", { option: "high" }, { entity_id: "select.fan" });
+  });
+});
+
+describe("rotaryshift icons upright", () => {
+  const ICONS = { Off: "mdi:power", Eco: "mdi:leaf", Comfort: "mdi:sofa", Boost: "mdi:rocket-launch" };
+
+  it("gives each icon of the dial the back-turn of its mark, so it stands upright", () => {
+    const shadow = mount({ rotaryshift: { icons: ICONS, show: "icon" } });
+    const marks = [...shadow.querySelectorAll(".k-opt")];
+    expect(marks.map((el) => el.querySelector("ha-icon").classList.contains("o-i"))).toEqual([true, true, true, true]);
+    // The icon turns back by the mark angle (here angle - 90) plus, in CSS, the turn of the face (`--rt-rot`).
+    expect(marks.map((el) => el.style.getPropertyValue("--mark-rot"))).toEqual(["-90deg", "-180deg", "-270deg", "-360deg"]);
+  });
+
+  it("counts the half turn of a mark that reads inwards (direction: left) into the back-turn", () => {
+    const shadow = mount({ rotaryshift: { icons: ICONS, show: "icon", direction: "left" } });
+    const marks = [...shadow.querySelectorAll(".k-opt")];
+    expect(marks[0].style.getPropertyValue("--mark-rot")).toBe("90deg");
+  });
+
+  it("keeps the arrow of the sign and the text of an option turning with the face", () => {
+    const shadow = mount({ rotaryshift: { sign: "arrow" } });
+    expect(shadow.querySelector(".o-s.arrow").classList.contains("o-i")).toBe(false);
+    expect(shadow.querySelector(".o-t").classList.contains("o-i")).toBe(false);
+  });
+});
+
+describe("rotaryshift bar_length", () => {
+  it("is auto by default: no full-width class", () => {
+    const shadow = mount();
+    expect(shadow.querySelector(".tr").classList.contains("tr-full")).toBe(false);
+    expect(normalizeConfig({ mode: "rotary", entity: SELECT }).bar_length).toBe("auto");
+  });
+
+  it("makes the bar as wide as the card with full, the surplus on the long arm (right)", () => {
+    const shadow = mount({ bar_length: "full" });
+    const tr = shadow.querySelector(".tr");
+    expect(tr.classList.contains("tr-full")).toBe(true);
+    expect(tr.classList.contains("tr-full-right")).toBe(true);
+    expect(shadow.querySelector("style").textContent).toContain(".tr.tr-full { width: 100%");
+  });
+
+  it("puts the surplus on the left with direction: left", () => {
+    const tr = mount({ bar_length: "full", rotaryshift: { direction: "left" } }).querySelector(".tr");
+    expect(tr.classList.contains("tr-full-left")).toBe(true);
+  });
+
+  it("does not work on a vertical bar: it stays auto and says so", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const shadow = mount({ bar_length: "full", orientation: "vertical" });
+    expect(shadow.querySelector(".tr").classList.contains("tr-full")).toBe(false);
+    expect(warn.mock.calls.filter((call) => /bar_length/.test(call[0])).length).toBeGreaterThan(0);
+    expect(normalizeConfig({ mode: "rotary", entity: SELECT, bar_length: "full", orientation: "vertical" }).bar_length).toBe("auto");
+  });
+
+  it("throws on a value that is no bar length", () => {
+    expect(() => normalizeConfig({ mode: "rotary", entity: SELECT, bar_length: "wide" })).toThrow(/bar_length/);
+  });
+
+  it("keeps the reach of the handle at arm_length", () => {
+    const vars = rotaryVars(normalizeConfig({ mode: "rotary", entity: SELECT, bar_length: "full", arm_length: 90 }));
+    expect([vars["--rt-path-before"], vars["--rt-path-len"]]).toEqual(["30px", "120px"]);
+  });
+});
+
+describe("rotaryshift arrive move", () => {
+  it("comes out of the handle from the right side: reversed on the left and the upper arm", () => {
+    const css = mount().querySelector("style").textContent;
+    expect(css).toContain(".pc-left .pc-c.arrive { animation-name: slabton-rt-arrive-rev; }");
+    expect(css).toContain(".pc-up .pc-c.arrive { animation-name: slabton-rt-arrive-v-rev; }");
+  });
+});
+
+describe("rotaryshift edge and raised handle", () => {
+  it("has an edge layer over the arms and under the handle for styles: bar-border", () => {
+    const shadow = mount({ styles: { "bar-border": "2px solid red", "handle-border": "1px solid white" } });
+    const edge = shadow.querySelector(".tr-edge");
+    expect(edge).not.toBeNull();
+    expect(edge.nextElementSibling.classList.contains("k-path")).toBe(true);
+    const vars = rotaryVars(normalizeConfig({ mode: "rotary", entity: SELECT, styles: { "bar-border": "2px solid red", "handle-border": "1px solid white" } }));
+    expect(vars).toMatchObject({ "--slabton-bar-border": "2px solid red", "--slabton-handle-border": "1px solid white" });
+    const css = shadow.querySelector("style").textContent;
+    expect(css).toContain("border: var(--slabton-bar-border, none)");
+    expect(css).toContain("border: var(--slabton-handle-border, none)");
+  });
+
+  it("is flat by default and raised with handle_effect: raised", () => {
+    expect(mount().querySelector(".knob").classList.contains("raised")).toBe(false);
+    card.remove();
+    expect(mount({ handle_effect: "raised" }).querySelector(".knob").classList.contains("raised")).toBe(true);
+  });
+
+  it("throws on a handle_effect that does not exist", () => {
+    expect(() => normalizeConfig({ mode: "rotary", entity: SELECT, handle_effect: "glossy" })).toThrow(/handle_effect/);
   });
 });
 

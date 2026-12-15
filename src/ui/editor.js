@@ -7,7 +7,7 @@
  */
 
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, inferMode, isLegacyCoverConfig } from "../core/config.js";
-import { MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
+import { BAR_LENGTHS, MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
@@ -101,6 +101,8 @@ function rotarySchema(lang) {
       { name: "arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
       { name: "back_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
     ] },
+    // `full` only acts on a horizontal bar (the height of a card is not known); on a vertical one the card warns and keeps `auto`.
+    { name: "bar_length", selector: select(BAR_LENGTHS) },
   ];
 }
 

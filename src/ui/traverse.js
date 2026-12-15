@@ -53,6 +53,29 @@ export function traverseVars(config) {
   return { ...vars, ...config.styles };
 }
 
+/**
+ * The raised handle (`handle_effect: raised`): a light spot top left, a shade bottom right and a soft drop shadow (about Material 3 level 2),
+ * all in tones of the handle color, so themes and threshold colors carry over. While it is pressed (drag, touch) the handle lies flatter:
+ * dimmer light spot, tighter shadow. Only background image and shadow change, no layout property moves.
+ */
+function raisedCss() {
+  return `
+    .knob.raised {
+      --kr-base: var(--slabton-handle-color, var(--primary-color, #03a9f4));
+      background-image: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--kr-base) 82%, white) 0%, transparent 55%);
+      box-shadow: var(--slabton-handle-shadow, inset -1px -2px 4px color-mix(in srgb, var(--kr-base) 80%, black), 0 2px 4px rgba(0, 0, 0, 0.22));
+      transition: transform 180ms ease-out, box-shadow 120ms ease-out;
+    }
+    .knob.raised.dragging, .knob.raised:active {
+      background-image: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--kr-base) 92%, white) 0%, transparent 55%);
+      box-shadow: var(--slabton-handle-shadow, inset 0 1px 2px color-mix(in srgb, var(--kr-base) 85%, black), 0 1px 1px rgba(0, 0, 0, 0.2));
+    }
+    .knob.raised.dragging { transition: box-shadow 120ms ease-out; }`;
+}
+
+/** Class list of the handle element: `raised` with `handle_effect: raised`. */
+export const knobClass = (config) => (config.handle_effect === "raised" ? "knob raised" : "knob");
+
 export function traverseCss() {
   return `
     :host { display: block; }
@@ -73,6 +96,10 @@ export function traverseCss() {
     .tr-bg i { position: absolute; background: var(--slabton-bar-color, var(--primary-text-color, #727272)); border-radius: var(--tr-radius); }
     .tr-bg .h { left: 0; right: 0; top: calc((var(--tr-cross-h) - var(--tr-thickness)) / 2); height: var(--tr-thickness); }
     .tr-bg .v { top: 0; bottom: 0; left: calc((var(--tr-cross-w) - var(--tr-thickness)) / 2); width: var(--tr-thickness); }
+    /* The edge of the bar (\`styles: bar-border\`, CSS shorthand like "2px solid red"): its own layer over the arms, since the bars sit in a faded group. */
+    .tr-edge { position: absolute; pointer-events: none; box-sizing: border-box; background: none; border: var(--slabton-bar-border, none); border-radius: var(--tr-radius); }
+    .tr-edge.h { left: 0; right: 0; top: calc((var(--tr-cross-h) - var(--tr-thickness)) / 2); height: var(--tr-thickness); }
+    .tr-edge.v { top: 0; bottom: 0; left: calc((var(--tr-cross-w) - var(--tr-thickness)) / 2); width: var(--tr-thickness); }
     .pc {
       position: absolute; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: none;
       -webkit-tap-highlight-color: transparent; border-radius: var(--tr-radius); color: inherit; font: inherit;
@@ -91,8 +118,10 @@ export function traverseCss() {
       background: var(--slabton-handle-color, var(--primary-color, #03a9f4)); color: var(--slabton-handle-icon-color, var(--text-primary-color, #fff));
       transform: translate(var(--tr-x, 0px), var(--tr-y, 0px)); transition: transform 180ms ease-out; cursor: grab; touch-action: none;
       box-shadow: var(--slabton-handle-shadow, 0 1px 4px rgba(0, 0, 0, 0.3)); --mdc-icon-size: calc(var(--tr-handle) * 0.55);
+      border: var(--slabton-handle-border, none);
     }
     .knob.dragging { transition: none; cursor: grabbing; }
+    ${raisedCss()}
     .knob.fire { animation: slabton-tr-knob ${FIRE_MS}ms ease-out; }
     .knob ha-icon[hidden], .knob .k-text[hidden], .pc-c [hidden] { display: none; }
     .knob { flex-direction: column; gap: 1px; }
@@ -110,7 +139,7 @@ export function traverseCss() {
     @keyframes slabton-tr-fire { from { background: rgba(127, 127, 127, 0.4); } to { background: transparent; } }
     @keyframes slabton-tr-knob { from { filter: brightness(1.35); } to { filter: brightness(1); } }
     @media (prefers-reduced-motion: reduce) {
-      .knob { transition: none; }
+      .knob, .knob.raised, .knob.raised.dragging { transition: none; }
       .pc.fire, .knob.fire { animation: none; }
     }`;
 }
@@ -143,7 +172,8 @@ export function mountTraverse(shadow, config, host) {
         <div class="tr">
           <div class="tr-bg"><i class="h"></i><i class="v"></i></div>
           ${piecesHtml()}
-          <div class="knob"><ha-icon class="k-icon" hidden></ha-icon><span class="k-text" hidden></span></div>
+          <i class="tr-edge h"></i><i class="tr-edge v"></i>
+          <div class="${knobClass(config)}"><ha-icon class="k-icon" hidden></ha-icon><span class="k-text" hidden></span></div>
         </div>
       </div>
     </ha-card>`;

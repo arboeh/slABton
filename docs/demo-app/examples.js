@@ -50,6 +50,27 @@ rotaryshift:
 `,
   },
   {
+    id: "rotaryshift-full",
+    label: "Rotaryshift, full width with edge and raised handle",
+    yaml: `type: custom:slabton-card
+mode: rotary
+entity: input_select.heating_mode
+name: Heating mode
+bar_length: full
+handle_effect: raised
+styles:
+  bar-border: 2px solid var(--primary-color)
+  handle-border: 2px solid var(--card-background-color)
+rotaryshift:
+  show: icon
+  icons:
+    Off: mdi:power
+    Auto: mdi:calendar-clock
+    On: mdi:fire
+    Idle: mdi:sleep
+`,
+  },
+  {
     id: "stickshift",
     label: "State, stickshift",
     yaml: `type: custom:slabton-card

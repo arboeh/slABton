@@ -80,6 +80,26 @@ describe("rotaryshift config", () => {
     expect(rotaryWidth(normalizeConfig({ ...base, back_arm_length: 60 }))).toBe(140 + 110 + 60);
   });
 
+  it("reads bar_length: auto by default, full on a horizontal bar, auto again (with a warning) on a vertical one", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig(base).bar_length).toBe("auto");
+    expect(normalizeConfig({ ...base, bar_length: "full" }).bar_length).toBe("full");
+    expect(warn).not.toHaveBeenCalled();
+    expect(normalizeConfig({ ...base, bar_length: "full", orientation: "vertical" }).bar_length).toBe("auto");
+    expect(warn.mock.calls.map((call) => call[0]).join("\n")).toMatch(/bar_length/);
+    expect(() => normalizeConfig({ ...base, bar_length: "wide" })).toThrow(/bar_length/);
+  });
+
+  it("keeps the width of the bar at handle and arms with bar_length: full (the card width is the CSS's)", () => {
+    expect(rotaryWidth(normalizeConfig({ ...base, bar_length: "full" }))).toBe(rotaryWidth(normalizeConfig(base)));
+  });
+
+  it("reads handle_effect: flat by default, raised on request, an error for the rest", () => {
+    expect(normalizeConfig(base).handle_effect).toBe("flat");
+    expect(normalizeConfig({ ...base, handle_effect: "raised" }).handle_effect).toBe("raised");
+    expect(() => normalizeConfig({ ...base, handle_effect: "glossy" })).toThrow(/handle_effect/);
+  });
+
   it("reads the color of the sign, dropping an unsafe one", () => {
     warnSpy();
     expect(normalizeConfig({ ...base, rotaryshift: { sign_color: "#ff5722" } }).rotary.sign_color).toBe("#ff5722");

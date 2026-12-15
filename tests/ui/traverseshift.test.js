@@ -60,6 +60,26 @@ describe("traverseshift render", () => {
     expect(shadow.querySelector(".pc-up").hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("has an edge layer for each bar (styles: bar-border) and a border for the handle (styles: handle-border)", () => {
+    const shadow = mount({ styles: { "bar-border": "2px solid red", "handle-border": "1px solid white" } });
+    expect([...shadow.querySelectorAll(".tr-edge")].map((el) => el.className)).toEqual(["tr-edge h", "tr-edge v"]);
+    const vars = traverseVars(normalizeConfig({ mode: "traverse", styles: { "bar-border": "2px solid red", "handle-border": "1px solid white" } }));
+    expect(vars).toMatchObject({ "--slabton-bar-border": "2px solid red", "--slabton-handle-border": "1px solid white" });
+    const css = shadow.querySelector("style").textContent;
+    expect(css).toContain("border: var(--slabton-bar-border, none)");
+    expect(css).toContain("border: var(--slabton-handle-border, none)");
+  });
+
+  it("raises the handle only with handle_effect: raised, flatter while it is dragged", () => {
+    expect(mount({}).querySelector(".knob").classList.contains("raised")).toBe(false);
+    card.remove();
+    const shadow = mount({ handle_effect: "raised" });
+    expect(shadow.querySelector(".knob").classList.contains("raised")).toBe(true);
+    const css = shadow.querySelector("style").textContent;
+    expect(css).toContain(".knob.raised.dragging, .knob.raised:active");
+    expect(css).toContain("radial-gradient(circle at 32% 26%");
+  });
+
   it("shows the card icon in the handle at rest", () => {
     const shadow = mount({ icon: "mdi:lamp" });
     expect(shadow.querySelector(".k-icon").getAttribute("icon")).toBe("mdi:lamp");
