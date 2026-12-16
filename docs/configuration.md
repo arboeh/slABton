@@ -9,7 +9,7 @@ entity: input_select.heating_mode
 
 The mode is derived from the entity domain: `lock` / `alarm_control_panel` give `lock`,
 `sensor` / `number` / `input_number` give `value`, `counter` gives `counter`, `timer` gives `timer`,
-everything else gives `state`. `input_datetime` / `input_date`, `clock` and `rotary` need an explicit `mode:`.
+everything else gives `state`. `input_datetime` / `input_date`, `clock`, `rotary` and `rotifera` need an explicit `mode:`.
 
 > Changed in this release: `counter.*` and `timer.*` entities used to fall into `state` mode.
 > Set `mode: state` to keep the old behavior.
@@ -39,6 +39,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Double bar | a numeric `sensor.*`, `input_number.*` or `number.*`, optional: a second one for the end side | `mode: value`, `double: { start: { entity }, end: { entity } }` (without the second entity both sides read the first) |
 | Traverseshift | none | `mode: traverse`; the directions (`traverseshift:`) are set in YAML |
 | Rotaryshift | a `select.*` or `input_select.*` entity | `entity`, `mode: rotary`; the dial options (`rotaryshift:`) are set in YAML |
+| Rotiferashift | a `select.*` or `input_select.*` entity | `mode: rotifera`, two `levels` that both use that entity; the other levels, names and dial options are set in YAML |
 
 - The result is a normal config: every option stays editable in the code editor; the form shows the core options only (see [Visual editor](#visual-editor)). Nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
@@ -56,6 +57,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Power** lists only `sensor.*` with `device_class: power`; range 0 to 5000 W.
 - **Traverseshift** asks nothing and writes `mode: traverse` only; the four directions are then set in YAML, see [Mode traverse](modes.md#mode-traverse).
 - **Rotaryshift** lists `select.*` and `input_select.*` and writes `entity` and `mode: rotary` only, see [Mode rotary](modes.md#mode-rotary).
+- **Rotiferashift** lists `select.*` and `input_select.*`; the chosen entity becomes the first two levels, the rest is YAML, see [Mode rotifera](modes.md#mode-rotifera).
 - **Double bar** writes both sides into `double:`; the second question is optional. Without it both sides read the first entity: change `double.end.entity` in YAML for a second one. Range 0 to 100 unless `min` and `max` are set, see [Double bar](appearance.md#double-bar).
 
 ## Visual editor
@@ -66,6 +68,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 - Section **Advanced**: `mode`.
 - Mode `traverse`: `entity` (optional), `name`, `icon`, `handle_size`, `thickness`, `arm_length` and `handle_shape` are in the form; the `traverseshift:` block (directions) is YAML only.
 - Mode `rotary`: `entity` (required, `select` or `input_select`), `name`, `icon`, `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length` and `bar_length` are in the form; the `rotaryshift:` block, `handle_effect` and the edges (`styles: bar-border`, `styles: handle-border`) are YAML only.
+- Mode `rotifera`: the fields of `rotary` without `entity`, plus `level_arm_length` and `start_level`; `levels` and the `rotiferashift:` block are YAML only.
 - Mode `value`: `min`, `max`, `unit`. These fields are hidden when the `bar:` block sets the same key; change it there.
 - YAML only: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and `stickshift`, `value_text`, `bar`, `target`, `text`, the actions, the `counter`, `timer` and `clock` blocks, the layout (except `thickness`), the colors (except `fill_color`), and the scale options (except the switch).
 - A note under the form links to this page.
@@ -75,7 +78,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | Option | Default | Description |
 | --- | --- | --- |
 | `entity` | required (not for `clock`) | Entity id |
-| `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, see [Mode traverse](modes.md#mode-traverse)), `rotary` (Rotaryshift, see [Mode rotary](modes.md#mode-rotary)) |
+| `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, see [Mode traverse](modes.md#mode-traverse)), `rotary` (Rotaryshift, see [Mode rotary](modes.md#mode-rotary)), `rotifera` (Rotiferashift, see [Mode rotifera](modes.md#mode-rotifera)) |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar); `bar.gradient` colors the fill by value, see [Gradient](appearance.md#gradient) |
 | `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. A text outside a horizontal bar stays inside the bar ends at 0 % and 100 % (it is pushed inward, not cut off). See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |

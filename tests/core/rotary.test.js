@@ -17,6 +17,15 @@ describe("rotaryshift config", () => {
     expect(config.entity).toBe("input_select.scene");
   });
 
+  it("says once that levels, start_level and level_arm_length belong to the rotiferashift", () => {
+    const warn = warnSpy();
+    normalizeConfig({ ...base, levels: [], start_level: 1, level_arm_length: 50 });
+    const text = warn.mock.calls.map((call) => call[0]).join("\n");
+    expect(text).toMatch(/levels has no effect in mode "rotary"/);
+    expect(text).toMatch(/start_level has no effect in mode "rotary"/);
+    expect(text).toMatch(/level_arm_length has no effect in mode "rotary"/);
+  });
+
   it("needs an entity of the domain select or input_select", () => {
     expect(() => normalizeConfig({ ...base, entity: undefined })).toThrow(/entity/);
     expect(() => normalizeConfig({ ...base, entity: "light.lamp" })).toThrow(/select/);
@@ -147,6 +156,9 @@ describe("options of the entity", () => {
   it("labels an option with the map, else the option itself", () => {
     expect(optionLabel("Eco", { Eco: "Sparen" })).toBe("Sparen");
     expect(optionLabel("Boost", { Eco: "Sparen" })).toBe("Boost");
+    // An option named like a member of Object.prototype is no entry of the map.
+    expect(optionLabel("constructor", { Eco: "Sparen" })).toBe("constructor");
+    expect(optionLabel("toString")).toBe("toString");
   });
 });
 
@@ -195,6 +207,8 @@ describe("icon of an option and the angle of the sign", () => {
   it("reads the icon from the map, else none", () => {
     expect(optionIcon("Eco", { Eco: "mdi:leaf" })).toBe("mdi:leaf");
     expect(optionIcon("Boost", { Eco: "mdi:leaf" })).toBeNull();
+    expect(optionIcon("constructor", { Eco: "mdi:leaf" })).toBeNull();
+    expect(optionIcon("toString")).toBeNull();
     expect(optionIcon("Boost")).toBeNull();
   });
 

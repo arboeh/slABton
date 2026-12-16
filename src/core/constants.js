@@ -30,6 +30,7 @@ export const MODE = Object.freeze({
   CLOCK: "clock",
   TRAVERSE: "traverse",
   ROTARY: "rotary",
+  ROTIFERA: "rotifera",
 });
 export const MODES = Object.freeze(Object.values(MODE));
 

@@ -35,39 +35,44 @@ const MIN_FONT_PX = 8;
 const MAX_FONT_PX = 48;
 const HEADER_KEYS = ["header_position", "header_icon_position", "header_align"];
 
-/** Options of other modes a rotaryshift does not read: said once, then dropped. */
-const UNUSED_KEYS = ["direction", "length", "scale", "target", "thresholds", "stickshift", "states", "switches", "handle_zones", "double", "bar",
+/** Options of other modes a rotaryshift does not read: said once, then dropped (a rotiferashift drops them, too). */
+export const ROTARY_UNUSED_KEYS = Object.freeze(["direction", "length", "scale", "target", "thresholds", "stickshift", "states", "switches", "handle_zones", "double", "bar",
   "min", "max", "unit", "handle_content", "handle_text", "border_width", "border_radius", "animation", "bar_state_color", "bar_track_from_fill",
-  "bar_fill_rounded", "traverseshift", "tap_action"];
+  "bar_fill_rounded", "traverseshift", "tap_action"]);
+/** Options only a rotiferashift reads: a rotaryshift says so once and drops them. */
+const ROTIFERA_ONLY_KEYS = Object.freeze(["levels", "start_level", "level_arm_length"]);
 
-/** A map `option -> text` of the block: non-empty strings only; anything else warns and is dropped. */
-function textMap(block, key) {
+/** A map `option -> text` of `block`: non-empty strings only; anything else warns (as `<scope>.<key>`) and is dropped. */
+export function textMap(block, key, scope = "rotaryshift") {
   if (block[key] == null) return {};
   if (!isPlainObject(block[key])) {
-    warn(`rotaryshift.${key} must be a map and was ignored`);
+    warn(`${scope}.${key} must be a map and was ignored`);
     return {};
   }
   return Object.fromEntries(Object.entries(block[key]).filter(([, value]) => str(value) != null).map(([option, value]) => [option, str(value)]));
 }
 
-/** `rotaryshift:` block: unknown keys warn, bad values fall back (enums throw like everywhere). */
-function normalizeBlock(raw) {
-  if (raw != null && !isPlainObject(raw)) throw new Error("slabton-card: rotaryshift must be a map");
+/**
+ * `rotaryshift:` block (a rotiferashift reads its own block, `rotiferashift:`, with fewer `keys`): unknown keys warn, bad values fall
+ * back (enums throw like everywhere).
+ */
+export function normalizeBlock(raw, scope = "rotaryshift", keys = BLOCK_KEYS) {
+  if (raw != null && !isPlainObject(raw)) throw new Error(`slabton-card: ${scope} must be a map`);
   const block = raw ?? {};
   for (const key of Object.keys(block)) {
-    if (!BLOCK_KEYS.includes(key)) warn(`rotaryshift.${key} is not a known option and was ignored`);
+    if (!keys.includes(key)) warn(`${scope}.${key} is not a known option and was ignored`);
   }
-  if (block.wrap != null && typeof block.wrap !== "boolean") warn("rotaryshift.wrap must be true or false and was ignored");
+  if (block.wrap != null && typeof block.wrap !== "boolean") warn(`${scope}.wrap must be true or false and was ignored`);
   return {
-    direction: pickEnum(block.direction, ROTARY_DIRECTIONS, ROTARY_DEFAULTS.direction, "rotaryshift.direction"),
+    direction: pickEnum(block.direction, ROTARY_DIRECTIONS, ROTARY_DEFAULTS.direction, `${scope}.direction`),
     wrap: typeof block.wrap === "boolean" ? block.wrap : ROTARY_DEFAULTS.wrap,
-    show: pickEnum(block.show, ROTARY_SHOWS, ROTARY_DEFAULTS.show, "rotaryshift.show"),
-    sign: pickEnum(block.sign, ROTARY_SIGNS, ROTARY_DEFAULTS.sign, "rotaryshift.sign"),
+    show: pickEnum(block.show, ROTARY_SHOWS, ROTARY_DEFAULTS.show, `${scope}.show`),
+    sign: pickEnum(block.sign, ROTARY_SIGNS, ROTARY_DEFAULTS.sign, `${scope}.sign`),
     dial_font_size: toNumber(block.dial_font_size, null, MIN_FONT_PX, MAX_FONT_PX),
     arm_font_size: toNumber(block.arm_font_size, null, MIN_FONT_PX, MAX_FONT_PX),
     sign_color: safeCss(block.sign_color, null),
-    labels: textMap(block, "labels"),
-    icons: textMap(block, "icons"),
+    labels: textMap(block, "labels", scope),
+    icons: textMap(block, "icons", scope),
   };
 }
 
@@ -87,20 +92,19 @@ function normalizeBarLength(value, orientation) {
   return length;
 }
 
+/** Say once for every option of `keys` that is set: the mode `mode` does not read it. */
+export function warnUnusedKeys(raw, keys, mode) {
+  for (const key of keys) {
+    if (raw[key] != null && raw[key] !== false) warn(`${key} has no effect in mode "${mode}" and was ignored`);
+  }
+}
+
 /**
- * Config of a rotaryshift card.
- * @param {object} raw - the card config (`mode: rotary`)
- * @param {object} deps - `checkEntity`, `normalizeAction`, `normalizeLook`, `sizeOption`, `headerOptions`, `sizes` (defaults and limits)
+ * What a rotaryshift and a rotiferashift share: header, orientation, sizes and look (the dial itself: handle and arms, the same for both).
+ * @param {object} raw - the card config
+ * @param {object} deps - see `normalizeRotary`
  */
-export function normalizeRotary(raw, deps) {
-  if (raw.entity == null || raw.entity === "") throw new Error("slabton-card: entity is required");
-  const entity = deps.checkEntity(raw.entity, "entity");
-  if (!ROTARY_DOMAINS.includes(entity.split(".")[0])) {
-    throw new Error(`slabton-card: a rotaryshift needs a select or input_select entity, not "${entity}"`);
-  }
-  for (const key of UNUSED_KEYS) {
-    if (raw[key] != null && raw[key] !== false) warn(`${key} has no effect in mode "${MODE.ROTARY}" and was ignored`);
-  }
+export function normalizeDialOptions(raw, deps) {
   const size = (key, fallback, min, max) => deps.sizeOption(key, raw[key], { fallback, min, max })[key];
   const header = Object.fromEntries(HEADER_KEYS.map((key) => [key, deps.headerOptions[key](raw[key])]));
   const handleSize = size("handle_size", ROTARY_SIZES.handle_size, deps.sizes.min_handle_size, deps.sizes.max_handle_size);
@@ -111,8 +115,6 @@ export function normalizeRotary(raw, deps) {
   const orientation = pickEnum(raw.orientation, ROTARY_ORIENTATIONS, "horizontal", "orientation");
   return {
     type: typeof raw.type === "string" ? raw.type : "custom:slabton-card",
-    entity,
-    mode: MODE.ROTARY,
     name: str(raw.name),
     icon: str(raw.icon),
     ...header,
@@ -124,9 +126,29 @@ export function normalizeRotary(raw, deps) {
     thickness,
     handle_shape: normalizeShape(raw.handle_shape),
     handle_effect: pickEnum(raw.handle_effect, HANDLE_EFFECTS, DEFAULT_HANDLE_EFFECT, "handle_effect"),
-    hold_action: deps.normalizeAction(raw.hold_action, "hold_action"),
     allow_unavailable_actions: raw.allow_unavailable_actions === true,
     ...deps.normalizeLook(raw),
+  };
+}
+
+/**
+ * Config of a rotaryshift card.
+ * @param {object} raw - the card config (`mode: rotary`)
+ * @param {object} deps - `checkEntity`, `normalizeAction`, `normalizeLook`, `sizeOption`, `headerOptions`, `sizes` (defaults and limits)
+ */
+export function normalizeRotary(raw, deps) {
+  if (raw.entity == null || raw.entity === "") throw new Error("slabton-card: entity is required");
+  const entity = deps.checkEntity(raw.entity, "entity");
+  if (!ROTARY_DOMAINS.includes(entity.split(".")[0])) {
+    throw new Error(`slabton-card: a rotaryshift needs a select or input_select entity, not "${entity}"`);
+  }
+  warnUnusedKeys(raw, ROTARY_UNUSED_KEYS, MODE.ROTARY);
+  warnUnusedKeys(raw, ROTIFERA_ONLY_KEYS, MODE.ROTARY);
+  return {
+    entity,
+    mode: MODE.ROTARY,
+    ...normalizeDialOptions(raw, deps),
+    hold_action: deps.normalizeAction(raw.hold_action, "hold_action"),
     rotary: normalizeBlock(raw.rotaryshift),
   };
 }
@@ -142,11 +164,14 @@ export const optionsOf = (stateObj) => optionList(stateObj).slice(0, MAX_OPTIONS
 /** How many options of a select the dial leaves out (more than `MAX_OPTIONS`). */
 export const ignoredOptions = (stateObj) => Math.max(0, optionList(stateObj).length - MAX_OPTIONS);
 
+/** Own entry of a map (an option called `constructor` or `toString` is not the entry of the prototype), else `fallback`. */
+const ownEntry = (map, option, fallback) => (Object.hasOwn(map, option) ? map[option] : fallback);
+
 /** Text of an option: its entry in `labels`, else the option itself. */
-export const optionLabel = (option, labels = {}) => labels[option] ?? option;
+export const optionLabel = (option, labels = {}) => ownEntry(labels, option, option);
 
 /** Icon of an option: its entry in `icons`, else none. */
-export const optionIcon = (option, icons = {}) => icons[option] ?? null;
+export const optionIcon = (option, icons = {}) => ownEntry(icons, option, null);
 
 /**
  * The option `delta` steps from `current` (+1 next, -1 previous). Null when it cannot move: no options, one option, or an end

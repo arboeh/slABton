@@ -217,7 +217,23 @@ Details of [Mode rotary](modes.md#mode-rotary):
 - Sizes and CSS: `rotaryVars` (the `--tr-*` variables of the cross plus `--rt-start`, `--rt-end`, `--rt-path-*`), `rotaryCss`, `rotaryGridOptions`, `rotaryCardSize`.
 - Editor: `rotarySchema` in `src/ui/editor.js`; tile `rotaryshift` in `src/core/templates.js` (domains `select`, `input_select`).
 - Tests: `tests/core/rotary.test.js`, `tests/ui/rotaryshift.test.js`; changed: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`, `tests/ui/editor.test.js`.
+- `levels`, `start_level` and `level_arm_length` on `mode: rotary` are ignored with a warning (`ROTIFERA_ONLY_KEYS`, `src/core/rotary.js`).
 - Known limits: long texts on the dial shrink to 9 px and are then cut at the edge. Touch behaviour (slide against page scroll) is checked only on a real device, as for traverseshift.
+
+## Rotifera
+
+Details of [Mode rotifera](modes.md#mode-rotifera):
+
+- Config: `normalizeRotifera` (`src/core/rotifera.js`) reads `levels` (2 to `MAX_LEVELS` = 5; more are dropped with a warning), `start_level` (`normalizeStartLevel`, a whole number in range, else 0 with a warning), `level_arm_length` and `back_arm_length` (both default `LEVEL_ARM_PX` = 40, limits `MIN_ARM_LENGTH` / `MAX_ARM_LENGTH`, shared with traverse) and the `rotiferashift:` block (`BLOCK_KEYS`, read by `normalizeBlock` as in rotary). The card has `entity: null`; each level has its own, checked with `checkEntity` and `ROTARY_DOMAINS`.
+- Level keys: `name`, `icon`, `entity`, `show`, `labels`, `icons`, `hold_action` (`LEVEL_KEYS`); other keys warn. `hold_action` `toggle` / `more-info` without an entity get the level's entity (`levelAction`). Card-level `UNUSED_KEYS` lists the rotary keys and `entity`, `hold_action`, `rotaryshift`, `labels`, `icons`, `show`, `sign`.
+- Level state: a closure variable of `mountRotary` (`src/ui/rotary.js`), not stored. `levelStep(index, delta, count)` gives the next index or `null` at an end (no wrap). `CROSS_AXIS` maps the orientation to the arm directions (`previous`, `next`): horizontal down / up, vertical left / right.
+- Changing the level clears the pending step and the tap timer and rebuilds the dial (`faceKey`); the arm text animates with `arrive`; the screen reader text (`.k-sr`) names the level and the option. Changing the level is allowed while the entity is blocked.
+- Markup and CSS: `src/ui/rotifera.js` (`crossPiecesHtml`, `dotsHtml`, `rotiferaCss`, `rotiferaGridOptions`, `rotiferaHeightPx`); dots below the bar (`.rf-dots`, `DOTS_HEIGHT_PX` = 18). The inactive dot has opacity 0.5. Cross arm slide: `.pc-x` / `.k-path-x` with 160 ms, not under reduced motion; `rf-ready` after the first paint.
+- Width and height: `rotiferaWidth` / `rotiferaHeight` (`src/core/rotifera.js`) add one cross arm per side on the cross axis.
+- Dispatch: `MODE.ROTIFERA` (`src/core/constants.js`), the mode switch in `config.js`, `isCrossMode` / `isDialMode` in `slabton-card.js`; the entity list for `hass` updates holds all level entities.
+- Editor: `rotiferaSchema` in `src/ui/editor.js` (no `entity`). Tile `rotiferashift` in `src/core/templates.js`.
+- Tests: `tests/core/rotifera.test.js`, `tests/ui/rotifera.test.js`; changed: `tests/core/rotary.test.js`, `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
+- Known limits: the `allow_unavailable_actions` option is not verified for this mode in this release; touch behaviour of the cross arms is checked only on a real device.
 
 ## Development
 

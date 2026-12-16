@@ -540,3 +540,59 @@ rotaryshift:
 | `rotaryshift.sign_color` | Theme | CSS-Farbe der Markierung |
 | `allow_unavailable_actions` | `false` | Hält das Wählrad aktiv, während `entity` nicht verfügbar ist |
 
+## Modus `rotifera`
+
+Rotiferashift: ein Wählrad mit einem Kreuz. Entlang der Bar ist es das Zifferblatt des Modus [rotary](#modus-rotary). Zwei weitere
+Arme quer zur Bar schalten zwischen **Ebenen**; jede Ebene hat ihre eigene `select`- oder `input_select`-Entity mit eigenen Optionen.
+
+```yaml
+type: custom:slabton-card
+mode: rotifera
+name: Heizung
+levels:
+  - name: Einstellungen
+    entity: input_select.heizung_einstellungen
+  - name: Standard
+    entity: input_select.heizung_modus
+    show: icon
+    icons:
+      Off: mdi:power
+      Eco: mdi:leaf
+      Comfort: mdi:sofa
+  - name: Ton
+    entity: input_select.heizung_ton
+start_level: 1
+```
+
+- **Ebenen:** `levels` listet zwei bis fünf Ebenen von hinten nach vorn: die erste liegt unten (waagerechte Bar) bzw. links
+  (senkrechte Bar), die letzte oben bzw. rechts. Der Querarm nach oben bzw. rechts führt zur nächsten Ebene, der Arm nach unten bzw. links zurück zur vorherigen. Ebenen laufen nicht um:
+  an der ersten und an der letzten Ebene fehlt der Arm auf dieser Seite (er blendet aus und rutscht ein Stück zum Griff; nicht bei reduzierter Bewegung).
+- **Je Ebene:** `entity` (Pflicht, `select` oder `input_select`), `name`, `icon`, `show`, `labels`, `icons` und `hold_action`.
+  Tippen, Doppeltippen, Halten und die Pfeiltasten am Wählrad wirken auf die Entity der aktuellen Ebene.
+  `hold_action` läuft vom langen Arm aus; `toggle` und `more-info` ohne Entity wirken auf die Entity der Ebene.
+- **Querarme:** Tippen, Ziehen oder eine Pfeiltaste quer zur Bar wechselt die Ebene; Halten auf einem Arm wirkt wie ein Tipp.
+  Der Arm zeigt nur das Icon der Ebene dahinter (`icon`, sonst ein Standard-Icon); der Name (`name`, sonst der
+  `friendly_name` ihrer Entity, sonst die Nummer) ist das zugängliche Label. Der Ebenenwechsel funktioniert auch, wenn die Entity der Ebene nicht verfügbar ist.
+- **Punkte:** eine Reihe Punkte unter der Bar zeigt, auf welcher Ebene man ist.
+- **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene).
+  Ein Ebenenwechsel ändert nie eine Entity.
+- **Gemeinsame Wählrad-Optionen:** `direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size` und `sign_color` stehen im Block
+  `rotiferashift:` und gelten für alle Ebenen. Kartenebene-`entity`, `hold_action`, `labels`, `icons`, `show`, `sign` und der Block
+  `rotaryshift:` werden mit Warnung ignoriert.
+- **Größe:** `level_arm_length` ist die Länge eines Querarms über den Griff hinaus; der Standard ist der Standard von
+  `back_arm_length` (hier 40 px, damit kurzer Arm und Querarme gleich lang sind). Die Karte ist auf einer waagerechten Bar
+  `handle_size` plus zwei Querarme hoch, für die Punkte 18 px mehr.
+- **Visueller Editor:** die Schnellstart-Kachel **Rotiferashift** fragt nach einer `select`- oder `input_select`-Entity und schreibt
+  zwei Ebenen mit dieser Entity. Die Ebenen setzt man in YAML; das Formular zeigt Größen, `level_arm_length` und `start_level`
+  (siehe [Visueller Editor](configuration.md#visueller-editor)).
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `levels` | Pflicht | Liste aus 2 bis 5 Ebenen: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
+| `start_level` | `0` | Index (ab 0) der Ebene, die die Karte nach einem Neuladen zeigt |
+| `level_arm_length` | `40` | Länge eines Querarms über den Griff hinaus in px (8 bis 120) |
+| `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
+| `rotiferashift.direction`, `.wrap`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
+
+Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
+

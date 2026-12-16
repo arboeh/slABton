@@ -9,6 +9,7 @@
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, inferMode, isLegacyCoverConfig } from "../core/config.js";
 import { BAR_LENGTHS, MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
+import { MAX_LEVELS } from "../core/rotifera.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
@@ -106,12 +107,35 @@ function rotarySchema(lang) {
   ];
 }
 
+/**
+ * Form of a rotiferashift: look and sizes of the rotaryshift, plus the cross arms and the start level. There is no entity field: every
+ * level has its own select, and the levels (a list of maps) are YAML, like the labels and icons of a rotaryshift.
+ */
+function rotiferaSchema(lang) {
+  return [
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
+    { name: "name", selector: text() },
+    { name: "icon", selector: { icon: {} } },
+    { name: "orientation", labelKey: "editor.rotary_orientation", selector: select(ROTARY_ORIENTATIONS) },
+    { type: "grid", name: "", schema: [
+      { name: "handle_size", selector: number(MIN_HANDLE_SIZE, MAX_HANDLE_SIZE) },
+      { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
+      { name: "arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
+      { name: "back_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
+      { name: "level_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
+      { name: "start_level", selector: number(0, MAX_LEVELS - 1) },
+    ] },
+    { name: "bar_length", selector: select(BAR_LENGTHS) },
+  ];
+}
+
 /** ha-form schema for the given (raw) config. */
 export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   const mode = modeOf(config);
   // The directions (actions, icons) are YAML: a nested action per direction does not fit the flat form.
   if (mode === MODE.TRAVERSE) return traverseSchema(lang);
   if (mode === MODE.ROTARY) return rotarySchema(lang);
+  if (mode === MODE.ROTIFERA) return rotiferaSchema(lang);
   return [
     { name: "entity", required: mode !== MODE.CLOCK && !config.double, selector: { entity: {} } },
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),

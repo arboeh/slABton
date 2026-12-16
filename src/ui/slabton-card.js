@@ -56,6 +56,9 @@ const MODES = {
   [MODE.TIMER]: timerMode,
   [MODE.CLOCK]: clockMode,
 };
+/** Modes with a DOM and gestures of their own (a cross of arms); the dial modes are the ones that turn through a select. */
+const isDialMode = (mode) => mode === MODE.ROTARY || mode === MODE.ROTIFERA;
+const isCrossMode = (mode) => mode === MODE.TRAVERSE || isDialMode(mode);
 const NOTICES = {
   [NOTICE.TIME_ONLY]: "timer: an input_datetime without a date cannot be used as a countdown target (use has_date or input_date)",
   [NOTICE.UNSUPPORTED_ENTITY]: "timer mode supports timer.*, input_datetime.* and input_date.* entities",
@@ -108,7 +111,7 @@ export class SlabtonCard extends HTMLElement {
     this._teardown();
     this._config = config;
     this._mode = MODES[config.mode];
-    if (config.mode === MODE.TRAVERSE || config.mode === MODE.ROTARY) {
+    if (isCrossMode(config.mode)) {
       this._setCross(config);
       return;
     }
@@ -120,11 +123,11 @@ export class SlabtonCard extends HTMLElement {
   }
 
   /**
-   * Traverseshift and Rotaryshift: their own DOM and gestures (see `traverse.js`, `rotary.js`); the card only runs their actions and
-   * passes the hass on. Both live in `this._traverse`.
+   * Traverseshift, Rotaryshift and Rotiferashift: their own DOM and gestures (see `traverse.js`, `rotary.js`, `rotifera.js`); the card only
+   * runs their actions and passes the hass on. All live in `this._traverse`; the rotiferashift is a rotaryshift with levels and a cross.
    */
   _setCross(config) {
-    const rotary = config.mode === MODE.ROTARY;
+    const rotary = isDialMode(config.mode);
     // No mode module: they have no view, edge or step of their own (`_runAction` only asks `edgeOf`, which a bare object lacks).
     this._mode = { id: config.mode };
     this._refs = null;
@@ -151,7 +154,7 @@ export class SlabtonCard extends HTMLElement {
   /** Masonry size in units of `CARD_UNIT_PX`: the base size plus the units the content needs beyond it. */
   getCardSize() {
     if (this._config?.mode === MODE.TRAVERSE) return traverseCardSize(this._config, CARD_UNIT_PX);
-    if (this._config?.mode === MODE.ROTARY) return rotaryCardSize(this._config, CARD_UNIT_PX);
+    if (isDialMode(this._config?.mode)) return rotaryCardSize(this._config, CARD_UNIT_PX);
     const base = this._baseCardSize();
     return base + this._extraUnits(base);
   }
@@ -162,7 +165,7 @@ export class SlabtonCard extends HTMLElement {
    */
   getGridOptions() {
     if (this._config?.mode === MODE.TRAVERSE) return traverseGridOptions(this._config);
-    if (this._config?.mode === MODE.ROTARY) return rotaryGridOptions(this._config);
+    if (isDialMode(this._config?.mode)) return rotaryGridOptions(this._config);
     if (this._config?.orientation !== "vertical") return { ...GRID.horizontal };
     const columns = gridColumns(this._config);
     return columns > GRID.vertical.columns ? { ...GRID.vertical, columns, min_columns: columns } : { ...GRID.vertical };
@@ -273,7 +276,9 @@ export class SlabtonCard extends HTMLElement {
   // --- state helpers ------------------------------------------------------
 
   _entities() {
-    if (this._config.mode === MODE.TRAVERSE || this._config.mode === MODE.ROTARY) return [this._config.entity].filter(Boolean);
+    // A rotiferashift has no entity of its own: every level brings one.
+    if (this._config.mode === MODE.ROTIFERA) return this._config.levels.map((level) => level.entity);
+    if (isCrossMode(this._config.mode)) return [this._config.entity].filter(Boolean);
     const switches = Object.values(this._config.switches).map((s) => s.entity);
     const zones = Object.values(this._config.handle_zones).map((z) => z.entity);
     // Stickshift points show the state of their own entity: a change of it redraws the card, too.

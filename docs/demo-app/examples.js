@@ -71,6 +71,25 @@ rotaryshift:
 `,
   },
   {
+    id: "rotiferashift",
+    label: "Rotiferashift (dial with levels)",
+    yaml: `type: custom:slabton-card
+mode: rotifera
+name: Heating
+start_level: 1
+handle_size: 130
+levels:
+  - name: Sound
+    entity: select.heating_sound
+  - name: Default
+    entity: input_select.heating_mode
+  - name: Settings
+    entity: select.heating_settings
+rotiferashift:
+  sign: led
+`,
+  },
+  {
     id: "stickshift",
     label: "State, stickshift",
     yaml: `type: custom:slabton-card

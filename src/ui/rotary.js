@@ -13,9 +13,11 @@ import { resolveLanguage, t } from "../core/i18n.js";
 import {
   MAX_OPTIONS, dialAngle, ignoredOptions, optionIcon, optionLabel, optionsOf, rotaryHeight, rotaryWidth, stepOption,
 } from "../core/rotary.js";
+import { CROSS_AXIS, levelStep, rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
 import { isUnavailable, warn } from "../core/util.js";
 import { createCrossInteraction } from "./interaction.js";
 import { headerHtml } from "./render.js";
+import { LEVEL_ICON_FALLBACK, crossPathsHtml, crossPiecesHtml, dotsHtml, rotiferaCss, rotiferaGridOptions, rotiferaHeightPx } from "./rotifera.js";
 import { FIRE_MS, knobClass, traverseCss, traverseVars } from "./traverse.js";
 
 /** How long the option the card sent stands in for the state, in ms; then the state shows again (the call failed or was refused). */
@@ -54,13 +56,15 @@ function armsOf(config) {
 /** Angle at which the active option stands: that of the long arm, so its label reads on in line with the arm. */
 const anchorOf = (config) => ARM_ANGLE[armsOf(config).forward];
 
-/** Masonry units for `getCardSize`. */
+/** Masonry units for `getCardSize` (a rotiferashift is higher: cross arms and the dots). */
 export function rotaryCardSize(config, unitPx) {
-  return Math.ceil((rotaryHeight(config) + CARD_CHROME_PX + (hasHeader(config) ? HEADER_HEIGHT_PX : 0)) / unitPx);
+  const height = config.levels ? rotiferaHeightPx(config) : rotaryHeight(config);
+  return Math.ceil((height + CARD_CHROME_PX + (hasHeader(config) ? HEADER_HEIGHT_PX : 0)) / unitPx);
 }
 
 /** Sections grid: columns wide enough for the dial, at least the default. */
 export function rotaryGridOptions(config) {
+  if (config.levels) return rotiferaGridOptions(config);
   const needed = rotaryWidth(config) + CARD_CHROME_PX;
   const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
   const wide = Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
@@ -83,8 +87,10 @@ export function rotaryVars(config) {
   vars["--rt-text-in"] = `${Math.max(0, config.arm_length - radius) + 6}px`;
   if (config.rotary.sign_color) vars["--rt-sign-color"] = config.rotary.sign_color;
   if (config.rotary.arm_font_size) vars["--rt-arm-font"] = `${config.rotary.arm_font_size}px`;
-  vars["--tr-cross-w"] = `${rotaryWidth(config)}px`;
-  vars["--tr-cross-h"] = `${rotaryHeight(config)}px`;
+  // A rotiferashift (it has `levels`) adds a cross arm on each side of the bar: the handle sits `--rt-cross` in from the edge across it.
+  vars["--tr-cross-w"] = `${config.levels ? rotiferaWidth(config) : rotaryWidth(config)}px`;
+  vars["--tr-cross-h"] = `${config.levels ? rotiferaHeight(config) : rotaryHeight(config)}px`;
+  if (config.levels) vars["--rt-cross"] = `${config.level_arm_length}px`;
   return { ...vars, ...config.styles };
 }
 
@@ -180,32 +186,43 @@ export function mountRotary(shadow, config, host) {
   const axis = AXIS[config.orientation];
   const directions = [axis.start, axis.end];
   const { forward, back } = armsOf(config);
-  const { labels, icons, wrap, show, sign: signKind, dial_font_size: dialFont } = config.rotary;
+  const { wrap, sign: signKind, dial_font_size: dialFont } = config.rotary;
   const delta = { [forward]: 1, [back]: -1 };
   const reachOf = (direction) => (direction === forward ? config.arm_length : config.back_arm_length);
   const horizontal = config.orientation === "horizontal";
   // bar_length full (horizontal only; a vertical one stays auto in the config): the long arm takes the width of the card.
   const full = horizontal && config.bar_length === "full";
+  // A level is what the dial shows: the select, the texts and icons of its options and the hold action. A rotaryshift has one level, made of
+  // the options of the card; a rotiferashift has `levels`, and a cross (two more arms across the bar) that switches between them.
+  const levels = config.levels ?? null;
+  const sources = levels ?? [{ entity: config.entity, ...config.rotary, hold_action: config.hold_action }];
+  const cross = levels ? CROSS_AXIS[config.orientation] : null;
+  const crossDirections = cross ? [cross.previous, cross.next] : [];
+  let levelIndex = levels ? config.start_level : 0;
+  const level = () => sources[levelIndex];
   const piece = (direction) => `<button type="button" class="pc pc-${direction}${direction === forward ? " pc-on" : " pc-back"}" data-dir="${direction}"><span class="pc-c"><ha-icon class="pc-i"></ha-icon><span class="pc-t" hidden></span></span></button>`;
   shadow.innerHTML = `
-    <style>${rotaryCss()}</style>
+    <style>${rotaryCss()}${levels ? rotiferaCss() : ""}</style>
     <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
       <div class="root">
         ${headerHtml(config)}
-        <div class="tr ${horizontal ? "tr-h" : "tr-v"}${full ? ` tr-full tr-full-${forward === axis.end ? "right" : "left"}` : ""}">
-          <div class="tr-bg"><i class="${horizontal ? "h" : "v"}"></i></div>
+        <div class="tr ${horizontal ? "tr-h" : "tr-v"}${levels ? " tr-x" : ""}${full ? ` tr-full tr-full-${forward === axis.end ? "right" : "left"}` : ""}">
+          <div class="tr-bg"><i class="${horizontal ? "h" : "v"}"></i>${levels ? `<i class="${horizontal ? "v" : "h"}"></i>` : ""}</div>
           ${directions.map(piece).join("")}
-          <i class="tr-edge ${horizontal ? "h" : "v"}"></i>
-          <div class="k-path"></div>
+          ${cross ? crossPiecesHtml(cross) : ""}
+          <i class="tr-edge ${horizontal ? "h" : "v"}"></i>${levels ? `<i class="tr-edge ${horizontal ? "v" : "h"}"></i>` : ""}
+          <div class="k-path"></div>${cross ? crossPathsHtml(cross) : ""}
           <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
         </div>
+        ${levels ? dotsHtml(levels.length) : ""}
       </div>
     </ha-card>`;
   const root = shadow.querySelector(".root");
   const knob = shadow.querySelector(".knob");
   const dial = shadow.querySelector(".k-dial");
   const sign = shadow.querySelector(".k-sign");
-  const pieces = Object.fromEntries(directions.map((direction) => [direction, shadow.querySelector(`.pc-${direction}`)]));
+  const dots = [...shadow.querySelectorAll(".rf-dot")];
+  const pieces = Object.fromEntries([...directions, ...crossDirections].map((direction) => [direction, shadow.querySelector(`.pc-${direction}`)]));
   const armBox = shadow.querySelector(`.pc-${forward} .pc-c`);
   const armIcon = armBox.querySelector(".pc-i");
   const armText = armBox.querySelector(".pc-t");
@@ -230,12 +247,14 @@ export function mountRotary(shadow, config, host) {
   let shown = null;
   let faceKey = null;
   let turn = 0;
-  let warnedIgnored = false;
+  let hass = null;
+  // Entities that have more options than the dial turns through: said once each.
+  const warnedIgnored = new Set();
 
   const options = () => optionsOf(stateObj);
   /** The option shown: the one the card sent while the state has not come back, else the state. */
   const current = () => pending?.option ?? stateObj?.state ?? "";
-  const labelOf = (option) => (option ? optionLabel(option, labels) : "");
+  const labelOf = (option) => (option ? optionLabel(option, level().labels) : "");
 
   const setIcon = (el, icon) => {
     el.hidden = !icon;
@@ -245,9 +264,17 @@ export function mountRotary(shadow, config, host) {
 
   /** What `option` shows as: its icon with `show: icon` (when it has one), else its text. Never both. */
   function partsOf(option) {
-    const icon = show === "icon" ? optionIcon(option, icons) : null;
+    const icon = level().show === "icon" ? optionIcon(option, level().icons) : null;
     return { icon, text: icon ? "" : labelOf(option) };
   }
+
+  /** The name of the level at `index`: its own, else the name of its select, else its number. */
+  const levelName = (index) => sources[index].name ?? hass?.states?.[sources[index].entity]?.attributes?.friendly_name ?? String(index + 1);
+  /** What the status says: the active option; with levels the level in front of it. */
+  const spoken = () => (levels ? t(lang, "rotifera.status", { level: levelName(levelIndex), option: labelOf(current()) }) : labelOf(current()));
+  /** Index of the level behind the cross arm `direction`, or null at the end of the levels. */
+  const neighbourOf = (direction) => (cross ? levelStep(levelIndex, direction === cross.next ? 1 : -1, sources.length) : null);
+  const isCross = (direction) => crossDirections.includes(direction);
 
   /** The long arm shows `option` as icon or text; with nothing to show it keeps the arrow of its direction. */
   function showArm(option) {
@@ -330,7 +357,7 @@ export function mountRotary(shadow, config, host) {
       turn = target + 360 * Math.round((turn - target) / 360);
       knob.style.setProperty("--rt-rot", `${turn}deg`);
     }
-    knob.querySelector(".k-sr").textContent = labelOf(current());
+    knob.querySelector(".k-sr").textContent = spoken();
   }
 
   function render() {
@@ -361,15 +388,19 @@ export function mountRotary(shadow, config, host) {
 
   const targetOf = (direction) => stepOption(options(), current(), delta[direction], wrap);
 
+  /** Drop a tap on the handle that still waits for its double. */
+  function dropTap() {
+    if (!tapTimer) return;
+    clearTimeout(tapTimer);
+    timers.delete(tapTimer);
+    tapTimer = null;
+  }
+
   /** Select the next (`+1`) or previous option: from the option the card sent last, so quick steps do not wait for the state. */
   function step(direction) {
     if (blocked || !(Object.hasOwn(delta, direction))) return;
     // Another way of stepping (an arm, a slide) answers a tap on the handle that still waits for its double: that tap is dropped.
-    if (tapTimer) {
-      clearTimeout(tapTimer);
-      timers.delete(tapTimer);
-      tapTimer = null;
-    }
+    dropTap();
     const option = targetOf(direction);
     if (option == null) return;
     const mine = { option };
@@ -383,43 +414,102 @@ export function mountRotary(shadow, config, host) {
     timers.add(timer);
     flash(pieces[direction]);
     flash(knob);
+    const { entity } = level();
     host.run({
       action: "perform-action",
-      perform_action: `${config.entity.split(".")[0]}.select_option`,
+      perform_action: `${entity.split(".")[0]}.select_option`,
       data: { option },
-      target: { entity_id: config.entity },
+      target: { entity_id: entity },
     });
     render();
   }
 
-  /** The handle follows `direction` along the bar (by the finger, or all the way for a press) and turns the dial to the option it would pick. */
+  /** Fill the cross arms (the icon of the level behind each; at the end of the levels the arm is gone) and light the dot of the level. */
+  function renderCross() {
+    if (!cross) return;
+    const tr = shadow.querySelector(".tr");
+    for (const direction of crossDirections) {
+      const el = pieces[direction];
+      const index = neighbourOf(direction);
+      const toPrevious = direction === cross.previous;
+      el.classList.toggle("gone", index == null);
+      shadow.querySelector(`.k-path-${direction}`).classList.toggle("gone", index == null);
+      tr.classList.toggle(`no-${direction}`, index == null);
+      if (index != null) setIcon(el.querySelector(".pc-i"), sources[index].icon ?? LEVEL_ICON_FALLBACK);
+      el.setAttribute("aria-label", index == null ? "" : t(lang, toPrevious ? "rotifera.previous" : "rotifera.next", { name: levelName(index) }));
+      el.tabIndex = index == null ? -1 : 0;
+    }
+    dots.forEach((dot, index) => dot.classList.toggle("on", index === levelIndex));
+  }
+
+  /** Update the state of the active level from the last hass: its entity, the pending option, whether the dial can be used. */
+  function syncState() {
+    const { entity } = level();
+    stateObj = hass?.states?.[entity];
+    if (pending && stateObj?.state === pending.option) pending = null;
+    blocked = (!config.allow_unavailable_actions && isUnavailable(stateObj)) || options().length === 0;
+    if (!warnedIgnored.has(entity) && ignoredOptions(stateObj) > 0) {
+      warnedIgnored.add(entity);
+      warn(`${entity} has more options than a rotaryshift turns through: the first ${MAX_OPTIONS} are used, ${ignoredOptions(stateObj)} ignored`);
+    }
+    root.classList.toggle("blocked", blocked);
+  }
+
+  /** Switch to the level behind the cross arm `direction`: its select takes the dial; nothing is sent. At the end of the levels nothing happens. */
+  function changeLevel(direction) {
+    const index = neighbourOf(direction);
+    if (index == null) return;
+    dropTap();
+    // What belonged to the old level (an option sent and not yet reported back, the face, the text of the arm) does not carry over.
+    pending = null;
+    shown = null;
+    faceKey = null;
+    levelIndex = index;
+    flash(pieces[direction]);
+    flash(knob);
+    syncState();
+    labelPieces();
+    render();
+    renderCross();
+  }
+
+  /** A direction fired (tap, slide release, key, repeat): a cross arm switches the level, an arm along the bar steps the option. */
+  const fire = (direction) => (isCross(direction) ? changeLevel(direction) : step(direction));
+
+  /**
+   * The handle follows `direction` (by the finger, or all the way for a press): along the bar it turns the dial to the option it would pick,
+   * across the bar (a rotiferashift, with a level behind it) it only moves.
+   */
   function preview(direction, dx, dy) {
-    const valid = Object.hasOwn(delta, direction);
+    const along = Object.hasOwn(delta, direction);
+    const across = isCross(direction) && neighbourOf(direction) != null;
+    const valid = along || across;
     const follows = valid && (dx !== 0 || dy !== 0);
     knob.classList.toggle("dragging", follows);
     let move = 0;
-    if (valid) move = (direction === axis.end ? 1 : -1) * (follows ? Math.min(reachOf(direction), Math.abs(horizontal ? dx : dy)) : reachOf(direction));
-    knob.style.setProperty("--tr-x", `${horizontal ? move : 0}px`);
-    knob.style.setProperty("--tr-y", `${horizontal ? 0 : move}px`);
+    if (along) move = (direction === axis.end ? 1 : -1) * (follows ? Math.min(reachOf(direction), Math.abs(horizontal ? dx : dy)) : reachOf(direction));
+    let sideways = 0;
+    if (across) sideways = (direction === "down" || direction === "right" ? 1 : -1) * (follows ? Math.min(config.level_arm_length, Math.abs(horizontal ? dy : dx)) : config.level_arm_length);
+    knob.style.setProperty("--tr-x", `${horizontal ? move : sideways}px`);
+    knob.style.setProperty("--tr-y", `${horizontal ? sideways : move}px`);
     // While the handle moves the dial turns to the option it would pick, the arm keeps the one that is set.
-    const target = valid ? targetOf(direction) : null;
+    const target = along ? targetOf(direction) : null;
     showKnob(target ?? current());
   }
 
   /** The hold action of the long arm: it runs instead of the steps. */
   function holdAction(direction) {
-    if (blocked || direction !== forward || !config.hold_action) return;
+    const action = level().hold_action;
+    if (blocked || direction !== forward || !action) return;
     flash(pieces[direction]);
     flash(knob);
-    host.run(config.hold_action);
+    host.run(action);
   }
 
   /** A tap on the handle: one tap steps on once the double-tap time has passed, a second tap within it steps back instead. */
   function handleTap() {
     if (tapTimer) {
-      clearTimeout(tapTimer);
-      timers.delete(tapTimer);
-      tapTimer = null;
+      dropTap();
       step(back);
       return;
     }
@@ -436,9 +526,10 @@ export function mountRotary(shadow, config, host) {
     pieces,
     root,
     // Holding the long arm runs `hold_action` once when there is one; without it (and on the short arm) the hold steps on.
-    holdMode: (direction) => (blocked || !(Object.hasOwn(delta, direction)) ? "none" : direction === forward && config.hold_action ? "once" : "repeat"),
+    // A cross arm has no hold: holding it does nothing (the level is no action that could repeat).
+    holdMode: (direction) => (blocked || !(Object.hasOwn(delta, direction)) ? "none" : direction === forward && level().hold_action ? "once" : "repeat"),
     onPreview: preview,
-    onFire: step,
+    onFire: fire,
     onHandleTap: handleTap,
     onHandleHold: () => step(forward),
     onHold: holdAction,
@@ -446,28 +537,22 @@ export function mountRotary(shadow, config, host) {
 
   labelPieces();
   render();
+  renderCross();
+  // The arms slide only after the first paint: the card does not animate in from its starting state.
+  if (cross) requestAnimationFrame(() => shadow.querySelector(".tr")?.classList.add("rf-ready"));
 
   return {
-    update(hass) {
-      lang = resolveLanguage(hass);
-      stateObj = hass?.states?.[config.entity];
-      if (pending && stateObj?.state === pending.option) pending = null;
-      blocked = (!config.allow_unavailable_actions && isUnavailable(stateObj)) || options().length === 0;
-      if (!warnedIgnored && ignoredOptions(stateObj) > 0) {
-        warnedIgnored = true;
-        warn(`${config.entity} has more options than a rotaryshift turns through: the first ${MAX_OPTIONS} are used, ${ignoredOptions(stateObj)} ignored`);
-      }
-      root.classList.toggle("blocked", blocked);
+    update(next) {
+      hass = next;
+      lang = resolveLanguage(next);
+      syncState();
       labelPieces();
       render();
+      renderCross();
     },
     cancel() {
       // The card left the page (or lost the gesture): a tap still waiting for its double does not step on afterwards.
-      if (tapTimer) {
-        clearTimeout(tapTimer);
-        timers.delete(tapTimer);
-        tapTimer = null;
-      }
+      dropTap();
       interaction.cancel();
     },
     destroy() {

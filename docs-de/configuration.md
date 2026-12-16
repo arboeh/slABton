@@ -9,7 +9,7 @@ entity: input_select.heizung_modus
 
 Der Modus folgt der Entity-Domain: `lock` / `alarm_control_panel` ergeben `lock`,
 `sensor` / `number` / `input_number` ergeben `value`, `counter` ergibt `counter`, `timer` ergibt `timer`,
-alles andere `state`. `input_datetime` / `input_date`, `clock` und `rotary` brauchen ein ausdrückliches `mode:`.
+alles andere `state`. `input_datetime` / `input_date`, `clock`, `rotary` und `rotifera` brauchen ein ausdrückliches `mode:`.
 
 > Geändert in diesem Release: `counter.*`- und `timer.*`-Entities liefen bisher im Modus `state`.
 > Mit `mode: state` bleibt das alte Verhalten.
@@ -40,6 +40,7 @@ Optionen ein:
 | Doppelte Bar | ein numerischer `sensor.*`, `input_number.*` oder `number.*`, optional: eine zweite für die Endseite | `mode: value`, `double: { start: { entity }, end: { entity } }` (ohne zweite Entity zeigen beide Seiten die erste) |
 | Traverseshift | keine | `mode: traverse`; die Richtungen (`traverseshift:`) setzt man in YAML |
 | Rotaryshift | eine `select.*`- oder `input_select.*`-Entity | `entity`, `mode: rotary`; die Optionen des Wählrads (`rotaryshift:`) setzt man in YAML |
+| Rotiferashift | eine `select.*`- oder `input_select.*`-Entity | `mode: rotifera`, zwei `levels` mit dieser Entity; die übrigen Ebenen, Namen und Wählrad-Optionen setzt man in YAML |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Code-Editor änderbar; das Formular zeigt nur die Kernoptionen (siehe [Visueller Editor](#visueller-editor)). Nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
@@ -57,6 +58,7 @@ Optionen ein:
 - **Leistung** listet nur `sensor.*` mit `device_class: power`; Bereich 0 bis 5000 W.
 - **Traverseshift** fragt nichts und schreibt nur `mode: traverse`; die vier Richtungen (`traverseshift:`) setzt man danach in YAML, siehe [Modus traverse](modes.md#modus-traverse).
 - **Rotaryshift** listet `select.*` und `input_select.*` und schreibt nur `entity` und `mode: rotary`, siehe [Modus rotary](modes.md#modus-rotary).
+- **Rotiferashift** listet `select.*` und `input_select.*`; die gewählte Entity wird die ersten zwei Ebenen, der Rest ist YAML, siehe [Modus rotifera](modes.md#modus-rotifera).
 - **Doppelte Bar** schreibt beide Seiten in `double:`; die zweite Frage ist optional. Ohne sie lesen beide Seiten die erste Entity: für eine zweite `double.end.entity` in YAML ändern. Bereich 0 bis 100, sofern `min` und `max` nicht gesetzt sind, siehe [Doppelte Bar](appearance.md#doppelte-bar).
 
 ## Visueller Editor
@@ -67,6 +69,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 - Sektion **Erweitert**: `mode`.
 - Modus `traverse`: `entity` (optional), `name`, `icon`, `handle_size`, `thickness`, `arm_length` und `handle_shape` stehen im Formular; der Block `traverseshift:` (Richtungen) nur in YAML.
 - Modus `rotary`: `entity` (Pflicht, `select` oder `input_select`), `name`, `icon`, `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length` und `bar_length` stehen im Formular; der Block `rotaryshift:`, `handle_effect` und die Ränder (`styles: bar-border`, `styles: handle-border`) nur in YAML.
+- Modus `rotifera`: die Felder von `rotary` ohne `entity`, dazu `level_arm_length` und `start_level`; `levels` und der Block `rotiferashift:` nur in YAML.
 - Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
 - Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
 - Unter dem Formular verlinkt ein Hinweis auf diese Seite.
@@ -76,7 +79,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
 | `entity` | Pflicht (nicht bei `clock`) | Entity-ID |
-| `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, siehe [Modus traverse](modes.md#modus-traverse)), `rotary` (Rotaryshift, siehe [Modus rotary](modes.md#modus-rotary)) |
+| `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, siehe [Modus traverse](modes.md#modus-traverse)), `rotary` (Rotaryshift, siehe [Modus rotary](modes.md#modus-rotary)), `rotifera` (Rotiferashift, siehe [Modus rotifera](modes.md#modus-rotifera)) |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar); `bar.gradient` färbt die Füllung nach Wert, siehe [Verlauf](appearance.md#verlauf) |
 | `value_text` | keiner | Block für den Wert-Text: `template` (Text mit [Platzhaltern](appearance.md#platzhalter)), `position`, `align`, `valign`, `side`, `gap` und die `tap_action`, `double_tap_action`, `hold_action` eines Textes außerhalb der Bar. Die Seiten von `double:` nutzen denselben Block. Ein Text außerhalb einer waagerechten Bar bleibt bei 0 % und 100 % innerhalb der Bar-Enden (er wird nach innen geschoben, nicht abgeschnitten). Siehe [Wert-Text](appearance.md#wert-text) und [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |

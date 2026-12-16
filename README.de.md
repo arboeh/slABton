@@ -151,7 +151,7 @@ target:
 
 ## Funktionen
 
-- Modi: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital und analog), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet)
+- Modi: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital und analog), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen Ebenen wechselt, jede mit eigenem `select`)
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`
 - Aktionen Klick, Doppelklick, Halten und Ziehen; Pfeiltasten bei `input_number` / `number` / `cover`
 - Text in der Bar mit einfachen Platzhaltern (ohne Templates), Skala mit Beschriftung, innen oder außerhalb der Bar
@@ -165,7 +165,7 @@ target:
 - Timer-Aktionen (`timer.start_action`, `timer.end_action`) und Swipe zum Starten oder Stoppen eines Timers
 - Farben, Schriftgrößen und CSS-Variablen; Theme-fähig; beachtet reduzierte Bewegung
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
-- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Traverseshift, Rotaryshift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
+- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Traverseshift, Rotaryshift, Rotiferashift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
 - Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
@@ -200,7 +200,7 @@ entity: input_select.heating_mode
 
 Der Modus folgt der Domain der Entity: `lock` / `alarm_control_panel` ergeben `lock`, `sensor` / `number` /
 `input_number` ergeben `value`, `counter` ergibt `counter`, `timer` ergibt `timer`, alles andere `state`.
-`input_datetime` / `input_date`, `clock` und `rotary` brauchen ein ausdrückliches `mode:`.
+`input_datetime` / `input_date`, `clock`, `rotary` und `rotifera` brauchen ein ausdrückliches `mode:`.
 
 Switch mit eigener Entity, Icon und Farbe je Zustand und einem Skript als `tap_action`:
 
@@ -223,7 +223,7 @@ switches:
 Alle Optionen, Beispiele und Screenshots stehen auf der Website:
 
 - [Konfiguration](https://slabton.de/de/configuration/): allgemeine Optionen
-- [Modi](https://slabton.de/de/modes/): state, lock, value, counter, timer, clock, traverse, rotary
+- [Modi](https://slabton.de/de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera
 - [Darstellung](https://slabton.de/de/appearance/): Bar-Wert, Platzhalter, Text, Skala, Header, Styling
 - [Referenz](https://slabton.de/de/reference/): Sprachen, reservierte Namen, Entwicklung, Roadmap
 

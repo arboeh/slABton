@@ -373,6 +373,20 @@ export const TEMPLATES = Object.freeze([
     },
     build: (entityId) => ({ entity: entityId, mode: MODE.ROTARY }),
   }),
+  entry({
+    id: "rotiferashift",
+    icon: "mdi:rotate-right-variant",
+    labelKey: "editor.template.rotiferashift",
+    descriptionKey: "editor.template.rotiferashift_desc",
+    entity: { domains: ["select", "input_select"] },
+    sample: {
+      entity: "input_select.sample",
+      state: "Eco",
+      attributes: { friendly_name: "Scene", options: ["Off", "Eco", "Comfort"] },
+    },
+    // Two levels on the picked select to start with; the user gives the second level its own select in YAML.
+    build: (entityId) => ({ mode: MODE.ROTIFERA, levels: [{ entity: entityId, name: "1" }, { entity: entityId, name: "2" }] }),
+  }),
 ]);
 
 /** Domains `getStubConfig` picks its entity from (the "none" entry). */

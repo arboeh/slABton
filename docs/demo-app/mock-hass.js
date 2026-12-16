@@ -37,6 +37,9 @@
 
   const states = {
     "input_select.heating_mode": entity("input_select.heating_mode", "Auto", { options: ["Off", "Auto", "On", "Idle"] }),
+    // The other two levels of the rotiferashift example (generic names, no real devices).
+    "select.heating_settings": entity("select.heating_settings", "Comfort", { options: ["Eco", "Comfort", "Boost", "Frost"] }),
+    "select.heating_sound": entity("select.heating_sound", "Quiet", { options: ["Mute", "Quiet", "Normal", "Loud", "Alarm"] }),
     "lock.front_door": entity("lock.front_door", "locked"),
     "sensor.living_room_temperature": entity("sensor.living_room_temperature", "21.4", { humidity: 48 }),
     "sensor.battery_soc": entity("sensor.battery_soc", "64"),

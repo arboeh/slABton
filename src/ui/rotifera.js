@@ -1,0 +1,106 @@
+/*
+ * Rotiferashift (mode `rotifera`): what the cross adds to the dial of `rotary.js`: two cross arms that switch the level, the dots that
+ * show which level is on, and their styles. The dial, its gestures and the level state live in `mountRotary` (it reads `config.levels`);
+ * this module holds the parts that are pure markup and CSS, so that `rotary.js` stays the one place of the dial.
+ */
+
+import { CARD_CHROME_PX, GRID, GRID_COLUMN_GAP_PX, GRID_COLUMN_PX, GRID_MAX_COLUMNS } from "../core/constants.js";
+import { rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
+
+/** Height the row of dots adds below the bar in px (the dots, their margin and the gap of the card), for the card size. */
+export const DOTS_HEIGHT_PX = 18;
+/** Icon of a cross arm whose level has none of its own. */
+export const LEVEL_ICON_FALLBACK = "mdi:layers-outline";
+
+/** The cross arm buttons of one orientation, in focus order: the one to the previous level, then the one to the next. */
+export const crossPiecesHtml = (axis) => [axis.previous, axis.next].map((direction) => (
+  `<button type="button" class="pc pc-${direction} pc-x" data-dir="${direction}"><span class="pc-c"><ha-icon class="pc-i" hidden></ha-icon></span></button>`
+)).join("");
+
+/** The grooves of the way across the bar, one on each side of the handle (they go with their arm): the same groove as along the bar. */
+export const crossPathsHtml = (axis) => [axis.previous, axis.next].map((direction) => `<div class="k-path k-path-x k-path-${direction}"></div>`).join("")
+  + ["tl", "tr", "bl", "br"].map((corner) => `<i class="k-fl k-fl-${corner}"></i>`).join("");
+
+/** The row of dots below the bar: one per level, the active one lit (by the card). Only for the eye: the level is told in the status text. */
+export const dotsHtml = (count) => `<div class="rf-dots" aria-hidden="true">${'<i class="rf-dot"></i>'.repeat(count)}</div>`;
+
+/** Height of a rotiferashift in px without the header: the bar with its cross arms and the row of dots. */
+export function rotiferaHeightPx(config) {
+  return rotiferaHeight(config) + DOTS_HEIGHT_PX;
+}
+
+/** Sections grid of a rotiferashift: columns wide enough for the bar with its cross arms, at least the default. */
+export function rotiferaGridOptions(config) {
+  const needed = rotiferaWidth(config) + CARD_CHROME_PX;
+  const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
+  const wide = Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
+  return { ...GRID.vertical, columns: wide, min_columns: wide };
+}
+
+/**
+ * Styles of the cross, added to those of the dial. The cross arms stand at the middle of the handle (`--rt-mid`, along the bar) and
+ * reach `--rt-cross` beyond it on both sides; the handle sits that far in from the edge across the bar. The scoping `.tr-x.tr-h` /
+ * `.tr-x.tr-v` outweighs the rules of the dial, which know only the two arms along the bar.
+ */
+export function rotiferaCss() {
+  return `
+    /* Where the cross lies along the bar: the middle of the handle (the bar is not symmetric: a long and a short arm). */
+    .tr-x.tr-h { --rt-mid: calc(var(--rt-start) + var(--tr-knob-w) / 2); }
+    .tr-x.tr-h.tr-full-left { --rt-mid: calc(100% - var(--rt-end) - var(--tr-knob-w) / 2); }
+    .tr-x.tr-v { --rt-mid: calc(var(--rt-start) + var(--tr-handle) / 2); }
+    .tr-x.tr-h .knob { top: var(--rt-cross); }
+    .tr-x.tr-v .knob { left: var(--rt-cross); }
+    /* The bar across: the same strip as the bar along, through the middle of the handle. */
+    .tr-x.tr-h .tr-bg .v, .tr-x.tr-h .tr-edge.v { left: calc(var(--rt-mid) - var(--tr-thickness) / 2); right: auto; width: var(--tr-thickness); }
+    .tr-x.tr-v .tr-bg .h, .tr-x.tr-v .tr-edge.h { top: calc(var(--rt-mid) - var(--tr-thickness) / 2); bottom: auto; height: var(--tr-thickness); }
+    /* The cross arms. */
+    .tr-x.tr-h .pc-up, .tr-x.tr-h .pc-down { left: calc(var(--rt-mid) - var(--tr-thickness) / 2); height: calc(var(--rt-cross) + var(--tr-handle) / 2); }
+    .tr-x.tr-v .pc-left, .tr-x.tr-v .pc-right { top: calc(var(--rt-mid) - var(--tr-thickness) / 2); width: calc(var(--rt-cross) + var(--tr-knob-w) / 2); }
+    /* Where the two grooves cross: the inner corners are rounded by a fillet each (a quarter ring in the color of the groove). */
+    .tr-x { --rt-gw: max(4px, calc(var(--tr-thickness) * 0.14)); --rt-gr: calc(var(--rt-gw) * 1.3); }
+    .tr-x.tr-h { --rt-cx: var(--rt-mid); --rt-cy: calc(var(--rt-cross) + var(--tr-handle) / 2); }
+    .tr-x.tr-v { --rt-cx: calc(var(--rt-cross) + var(--tr-knob-w) / 2); --rt-cy: var(--rt-mid); }
+    .k-fl { position: absolute; pointer-events: none; width: var(--rt-gr); height: var(--rt-gr); --kf: rgba(0, 0, 0, 0.2); }
+    .k-fl-tl { left: calc(var(--rt-cx) - var(--rt-gw) / 2 - var(--rt-gr)); top: calc(var(--rt-cy) - var(--rt-gw) / 2 - var(--rt-gr));
+      background: radial-gradient(circle at 0 0, transparent calc(var(--rt-gr) - 0.8px), var(--kf) var(--rt-gr)); }
+    .k-fl-tr { left: calc(var(--rt-cx) + var(--rt-gw) / 2); top: calc(var(--rt-cy) - var(--rt-gw) / 2 - var(--rt-gr));
+      background: radial-gradient(circle at 100% 0, transparent calc(var(--rt-gr) - 0.8px), var(--kf) var(--rt-gr)); }
+    .k-fl-bl { left: calc(var(--rt-cx) - var(--rt-gw) / 2 - var(--rt-gr)); top: calc(var(--rt-cy) + var(--rt-gw) / 2);
+      background: radial-gradient(circle at 0 100%, transparent calc(var(--rt-gr) - 0.8px), var(--kf) var(--rt-gr)); }
+    .k-fl-br { left: calc(var(--rt-cx) + var(--rt-gw) / 2); top: calc(var(--rt-cy) + var(--rt-gw) / 2);
+      background: radial-gradient(circle at 100% 100%, transparent calc(var(--rt-gr) - 0.8px), var(--kf) var(--rt-gr)); }
+    /* Without a cross arm on a side (end of the levels) there is no groove, so no corner on that side. */
+    .tr-x.tr-h.no-up .k-fl-tl, .tr-x.tr-h.no-up .k-fl-tr, .tr-x.tr-h.no-down .k-fl-bl, .tr-x.tr-h.no-down .k-fl-br,
+    .tr-x.tr-v.no-left .k-fl-tl, .tr-x.tr-v.no-left .k-fl-bl, .tr-x.tr-v.no-right .k-fl-tr, .tr-x.tr-v.no-right .k-fl-br { opacity: 0; }
+    .k-fl { transition: opacity 160ms ease-out; }
+    /* What an arm shows: the icon of the level behind it, centred in the free part of the arm and as big as the arrow of the short arm along the bar. */
+    .tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: var(--rt-cross); }
+    .tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: var(--rt-cross); }
+    /* The way across: a groove from the middle of the handle as far as the handle can go (--rt-cross), as along the bar. It starts at the edge of
+       the groove along the bar, not in its middle (two grooves over each other would darken the crossing), and is round only at its outer end. */
+    .k-path-x { width: var(--rt-gw); height: var(--rt-gw); }
+    .tr-x.tr-h .k-path-x { left: calc(var(--rt-mid) - var(--rt-gw) / 2); width: var(--rt-gw); height: calc(var(--rt-cross) - var(--rt-gw) / 2); }
+    .tr-x.tr-h .k-path-up { top: calc(var(--tr-handle) / 2); border-radius: 9999px 9999px 0 0; }
+    .tr-x.tr-h .k-path-down { top: calc(var(--rt-cross) + var(--tr-handle) / 2 + var(--rt-gw) / 2); border-radius: 0 0 9999px 9999px; }
+    .tr-x.tr-v .k-path-x { top: calc(var(--rt-mid) - var(--rt-gw) / 2); height: var(--rt-gw); width: calc(var(--rt-cross) - var(--rt-gw) / 2); }
+    .tr-x.tr-v .k-path-left { left: calc(var(--tr-knob-w) / 2); border-radius: 9999px 0 0 9999px; }
+    .tr-x.tr-v .k-path-right { left: calc(var(--rt-cross) + var(--tr-knob-w) / 2 + var(--rt-gw) / 2); border-radius: 0 9999px 9999px 0; }
+    /* At the end of the levels the arm is gone: no arm, no groove, and the strip across stops at the middle of the handle. */
+    .pc-x, .k-path-x { transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s; }
+    .pc-x.gone, .k-path-x.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s 160ms; }
+    /* The slide: a gone arm and groove move a little towards the handle while they fade out (not on the first render: .tr starts without .rf-ready). */
+    .tr-x.tr-h .pc-up.gone, .tr-x.tr-h .k-path-up.gone { transform: translateY(8px); }
+    .tr-x.tr-h .pc-down.gone, .tr-x.tr-h .k-path-down.gone { transform: translateY(-8px); }
+    .tr-x.tr-v .pc-left.gone, .tr-x.tr-v .k-path-left.gone { transform: translateX(8px); }
+    .tr-x.tr-v .pc-right.gone, .tr-x.tr-v .k-path-right.gone { transform: translateX(-8px); }
+    .tr-x:not(.rf-ready) .pc-x, .tr-x:not(.rf-ready) .k-path-x, .tr-x:not(.rf-ready) .k-fl { transition: none; }
+    .tr-x.tr-h.no-up .tr-bg .v, .tr-x.tr-h.no-up .tr-edge.v { top: calc(var(--rt-cross) + var(--tr-handle) / 2); }
+    .tr-x.tr-h.no-down .tr-bg .v, .tr-x.tr-h.no-down .tr-edge.v { bottom: calc(var(--rt-cross) + var(--tr-handle) / 2); }
+    .tr-x.tr-v.no-left .tr-bg .h, .tr-x.tr-v.no-left .tr-edge.h { left: calc(var(--rt-cross) + var(--tr-knob-w) / 2); }
+    .tr-x.tr-v.no-right .tr-bg .h, .tr-x.tr-v.no-right .tr-edge.h { right: calc(var(--rt-cross) + var(--tr-knob-w) / 2); }
+    /* The dots: one per level below the bar. */
+    .rf-dots { display: flex; justify-content: center; gap: 6px; height: 8px; margin-top: 2px; }
+    .rf-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.5; transition: opacity 150ms; }
+    .rf-dot.on { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .rf-dot, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
+}

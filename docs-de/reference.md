@@ -219,7 +219,23 @@ Details zum [Modus rotary](modes.md#modus-rotary):
 - Maße und CSS: `rotaryVars` (die Variablen `--tr-*` des Kreuzes plus `--rt-start`, `--rt-end`, `--rt-path-*`), `rotaryCss`, `rotaryGridOptions`, `rotaryCardSize`.
 - Editor: `rotarySchema` in `src/ui/editor.js`; Kachel `rotaryshift` in `src/core/templates.js` (Domains `select`, `input_select`).
 - Tests: `tests/core/rotary.test.js`, `tests/ui/rotaryshift.test.js`; geändert: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`, `tests/ui/editor.test.js`.
+- `levels`, `start_level` und `level_arm_length` bei `mode: rotary` werden mit Warnung ignoriert (`ROTIFERA_ONLY_KEYS`, `src/core/rotary.js`).
 - Bekannte Grenzen: lange Texte auf dem Zifferblatt werden bis 9 px verkleinert und dann am Rand abgeschnitten. Das Touch-Verhalten (Ziehen gegen Seiten-Scroll) ist nur auf einem echten Gerät geprüft, wie bei Traverseshift.
+
+## Rotiferashift
+
+Details zum [Modus rotifera](modes.md#modus-rotifera):
+
+- Konfiguration: `normalizeRotifera` (`src/core/rotifera.js`) liest `levels` (2 bis `MAX_LEVELS` = 5; mehr werden mit Warnung verworfen), `start_level` (`normalizeStartLevel`: ganze Zahl im Bereich, sonst 0 mit Warnung), `level_arm_length` und `back_arm_length` (beide Standard `LEVEL_ARM_PX` = 40, Grenzen `MIN_ARM_LENGTH` / `MAX_ARM_LENGTH`, mit Traverseshift geteilt) und den Block `rotiferashift:` (`BLOCK_KEYS`, gelesen von `normalizeBlock` wie bei rotary). Die Karte hat `entity: null`; jede Ebene hat ihre eigene, geprüft mit `checkEntity` und `ROTARY_DOMAINS`.
+- Ebenen-Schlüssel: `name`, `icon`, `entity`, `show`, `labels`, `icons`, `hold_action` (`LEVEL_KEYS`); andere warnen. `hold_action` mit `toggle` / `more-info` ohne Entity bekommt die Entity der Ebene (`levelAction`). `UNUSED_KEYS` auf Kartenebene listet die Rotary-Schlüssel sowie `entity`, `hold_action`, `rotaryshift`, `labels`, `icons`, `show`, `sign`.
+- Ebenen-Zustand: eine Closure-Variable von `mountRotary` (`src/ui/rotary.js`), nicht gespeichert. `levelStep(index, delta, count)` liefert den nächsten Index oder `null` am Ende (kein Umlauf). `CROSS_AXIS` ordnet der Ausrichtung die Armrichtungen zu (`previous`, `next`): waagerecht unten / oben, senkrecht links / rechts.
+- Ebenenwechsel verwirft den offenen Schritt und den Tipp-Timer, baut das Zifferblatt neu (`faceKey`), lässt den Armtext mit `arrive` einblenden; der Screenreader-Text (`.k-sr`) nennt Ebene und Option. Der Wechsel ist auch bei gesperrter Entity erlaubt.
+- Markup und CSS: `src/ui/rotifera.js` (`crossPiecesHtml`, `dotsHtml`, `rotiferaCss`, `rotiferaGridOptions`, `rotiferaHeightPx`); Punkte unter der Bar (`.rf-dots`, `DOTS_HEIGHT_PX` = 18). Der inaktive Punkt hat Deckkraft 0,5. Ausfahren der Querarme: `.pc-x` / `.k-path-x` mit 160 ms, nicht bei reduzierter Bewegung; `rf-ready` nach dem ersten Paint.
+- Breite und Höhe: `rotiferaWidth` / `rotiferaHeight` (`src/core/rotifera.js`) fügen je Seite einen Querarm auf der Querachse hinzu.
+- Verteilung: `MODE.ROTIFERA` (`src/core/constants.js`), die Moduswahl in `config.js`, `isCrossMode` / `isDialMode` in `slabton-card.js`; die Entity-Liste für `hass`-Updates enthält alle Ebenen-Entities.
+- Editor: `rotiferaSchema` in `src/ui/editor.js` (ohne `entity`). Kachel `rotiferashift` in `src/core/templates.js`.
+- Tests: `tests/core/rotifera.test.js`, `tests/ui/rotifera.test.js`; geändert: `tests/core/rotary.test.js`, `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
+- Bekannte Grenzen: `allow_unavailable_actions` ist für diesen Modus in dieser Version nicht geprüft; das Touch-Verhalten der Querarme nur auf einem echten Gerät.
 
 ## Entwicklung
 
