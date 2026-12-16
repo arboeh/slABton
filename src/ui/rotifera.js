@@ -5,10 +5,8 @@
  */
 
 import { CARD_CHROME_PX, GRID, GRID_COLUMN_GAP_PX, GRID_COLUMN_PX, GRID_MAX_COLUMNS } from "../core/constants.js";
-import { rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
+import { rotiferaWidth } from "../core/rotifera.js";
 
-/** Height the row of dots adds below the bar in px (the dots, their margin and the gap of the card), for the card size. */
-export const DOTS_HEIGHT_PX = 18;
 /** Icon of a cross arm whose level has none of its own. */
 export const LEVEL_ICON_FALLBACK = "mdi:layers-outline";
 
@@ -21,13 +19,13 @@ export const crossPiecesHtml = (axis) => [axis.previous, axis.next].map((directi
 export const crossPathsHtml = (axis) => [axis.previous, axis.next].map((direction) => `<div class="k-path k-path-x k-path-${direction}"></div>`).join("")
   + ["tl", "tr", "bl", "br"].map((corner) => `<i class="k-fl k-fl-${corner}"></i>`).join("");
 
-/** The row of dots below the bar: one per level, the active one lit (by the card). Only for the eye: the level is told in the status text. */
-export const dotsHtml = (count) => `<div class="rf-dots" aria-hidden="true">${'<i class="rf-dot"></i>'.repeat(count)}</div>`;
-
-/** Height of a rotiferashift in px without the header: the bar with its cross arms and the row of dots. */
-export function rotiferaHeightPx(config) {
-  return rotiferaHeight(config) + DOTS_HEIGHT_PX;
-}
+/**
+ * The dots round the handle: one per level at its angle (`--rf-a`) on the ring of radius `--rf-r` (see `levelDotLayout`), the active one lit
+ * (by the card). Nothing without a ring (`level_dots: hide`). Only for the eye: the level is told in the status text.
+ */
+export const dotsHtml = (ring) => (ring
+  ? `<div class="rf-dots" style="--rf-r: ${ring.radius.toFixed(1)}px" aria-hidden="true">${ring.angles.map((angle) => `<i class="rf-dot" style="--rf-a: ${angle.toFixed(1)}deg"></i>`).join("")}</div>`
+  : "");
 
 /** Sections grid of a rotiferashift: columns wide enough for the bar with its cross arms, at least the default. */
 export function rotiferaGridOptions(config) {
@@ -98,9 +96,15 @@ export function rotiferaCss() {
     .tr-x.tr-h.no-down .tr-bg .v, .tr-x.tr-h.no-down .tr-edge.v { bottom: calc(var(--rt-cross) + var(--tr-handle) / 2); }
     .tr-x.tr-v.no-left .tr-bg .h, .tr-x.tr-v.no-left .tr-edge.h { left: calc(var(--rt-cross) + var(--tr-knob-w) / 2); }
     .tr-x.tr-v.no-right .tr-bg .h, .tr-x.tr-v.no-right .tr-edge.h { right: calc(var(--rt-cross) + var(--tr-knob-w) / 2); }
-    /* The dots: one per level below the bar. */
-    .rf-dots { display: flex; justify-content: center; gap: 6px; height: 8px; margin-top: 2px; }
-    .rf-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.5; transition: opacity 150ms; }
-    .rf-dot.on { opacity: 1; }
+    /* The dots: one per level on an arc round the handle, at its place of rest (--rt-cx, --rt-cy). The ring lies just outside the handle, beside the bars
+       (never on one: the radius and the first angle come from levelDotLayout). They take no room: only transform and opacity change. */
+    .rf-dots { position: absolute; left: var(--rt-cx); top: var(--rt-cy); width: 0; height: 0; pointer-events: none;
+      --rf-dot: 8px; }
+    /* The halo in the color of the card keeps a dot readable where it lies over an arm. */
+    .rf-dot { position: absolute; left: calc(var(--rf-dot) / -2); top: calc(var(--rf-dot) / -2); width: var(--rf-dot); height: var(--rf-dot); border-radius: 50%;
+      background: currentColor; opacity: 0.5; box-shadow: 0 0 0 1.5px var(--card-background-color, #fff);
+      transform: rotate(var(--rf-a)) translateY(calc(-1 * var(--rf-r))) scale(var(--rf-s, 1)); transition: opacity 150ms, transform 150ms; }
+    /* The lit dot is bigger, but grows round its middle: the middles of all dots stay on the same ring. */
+    .rf-dot.on { opacity: 1; --rf-s: 1.3; }
     @media (prefers-reduced-motion: reduce) { .rf-dot, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
 }

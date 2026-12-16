@@ -575,7 +575,7 @@ start_level: 1
 - **Cross arms:** a tap, a slide or an arrow key across the bar changes the level; holding an arm does the same as a tap.
   The arm shows only the icon of the level behind it (`icon`, a stock icon without one); the name (`name`, else the
   `friendly_name` of its entity, else its number) is the accessible label. Changing the level works even while the entity of the level is unavailable.
-- **Dots:** a row of dots below the bar shows the level that is on.
+- **Dots:** an arc of dots round the knob shows the level that is on. It starts at the active (long) arm and follows the level order. `level_dots: hide` removes it (default `show`; write `hide`, not `off` or `no`: unquoted, YAML 1.1 turns those into `false`, which is not a valid value and falls back to `show`); `level_dots_side: end` puts the arc bottom or right instead of top or left (default `start`). The dots stay still while the handle slides; only the active one grows. They never lie on a bar.
 - **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first).
   A level change never changes an entity.
 - **Shared dial options:** `direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size` and `sign_color` go in the
@@ -583,14 +583,16 @@ start_level: 1
   and the `rotaryshift:` block are ignored with a warning.
 - **Size:** `level_arm_length` is the length of a cross arm beyond the handle; its default is the default of
   `back_arm_length` (40 px here, so the short arm and the cross arms are equally long). The card is `handle_size` plus two
-  cross arms high on a horizontal bar, and 18 px taller for the dots.
+  cross arms high on a horizontal bar; the dots sit on an arc round the knob and need no row of their own.
 - **Visual editor:** the quick start tile **Rotiferashift** asks for a `select` or `input_select` and writes two levels with
-  that entity. The levels are YAML; the form shows the sizes, `level_arm_length` and `start_level` (see [Visual editor](configuration.md#visual-editor)).
+  that entity. The levels are YAML; the form shows the sizes, `level_arm_length`, `start_level`, `level_dots` and `level_dots_side` (see [Visual editor](configuration.md#visual-editor)).
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `levels` | required | List of 2 to 5 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
 | `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
+| `level_dots` | `show` | `show` or `hide`: the arc of dots round the knob |
+| `level_dots_side` | `start` | `start` (top or left) or `end` (bottom or right); other values warn and take the default |
 | `level_arm_length` | `40` | Length of a cross arm beyond the handle in px (8 to 120) |
 | `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
 | `rotiferashift.direction`, `.wrap`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | as `rotaryshift:` | Dial options shared by all levels |

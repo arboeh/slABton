@@ -4,6 +4,7 @@ import { rotaryVars } from "../../src/ui/rotary.js";
 import { LEVEL_ICON_FALLBACK, rotiferaCss } from "../../src/ui/rotifera.js";
 import { buildSchema } from "../../src/ui/editor.js";
 import { normalizeConfig } from "../../src/core/config.js";
+import { LEVEL_DOT_CLEAR_PX } from "../../src/core/rotifera.js";
 import { LONG_PRESS_MS, REPEAT_MS } from "../../src/ui/interaction.js";
 import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
 
@@ -117,6 +118,13 @@ describe("rotiferashift render", () => {
     expect(shadow.querySelector(".rf-dots").getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("puts the dots round the handle, inside the bar and not in a row below it", () => {
+    const shadow = mount();
+    expect(shadow.querySelector(".tr > .rf-dots")).not.toBeNull();
+    expect(shadow.querySelector(".root > .rf-dots")).toBeNull();
+    expect(shadow.querySelector(".tr > .rf-dots").nextElementSibling.classList.contains("knob")).toBe(true);
+  });
+
   it("draws the bar across the bar, too", () => {
     const shadow = mount();
     expect([...shadow.querySelectorAll(".tr-bg i")].map((el) => el.className)).toEqual(["h", "v"]);
@@ -149,7 +157,7 @@ describe("rotiferashift render", () => {
     expect(length({ back_arm_length: 50, level_arm_length: 24 })).toMatchObject({ back_arm_length: 50, level_arm_length: 24 });
   });
 
-  it("sizes the card for masonry and the sections grid, with the dots in", () => {
+  it("sizes the card for masonry and the sections grid", () => {
     mount();
     expect(card.getCardSize()).toBeGreaterThan(0);
     expect(card.getGridOptions()).toMatchObject({ rows: "auto" });
@@ -157,6 +165,92 @@ describe("rotiferashift render", () => {
     const rotarySize = card.getCardSize();
     card.setConfig({ mode: "rotifera", levels: LEVELS });
     expect(card.getCardSize()).toBeGreaterThan(rotarySize);
+  });
+
+  it("adds no height for the dots: they lie round the handle, so the card is as high without them", () => {
+    mount();
+    const withDots = card.getCardSize();
+    card.setConfig({ type: "custom:slabton-card", mode: "rotifera", levels: LEVELS, level_dots: "hide" });
+    expect(card.getCardSize()).toBe(withDots);
+  });
+});
+
+describe("rotiferashift level dots", () => {
+  const angles = (shadow) => [...shadow.querySelectorAll(".rf-dot")].map((dot) => Number(/--rf-a:\s*([\d.]+)deg/.exec(dot.getAttribute("style"))?.[1]));
+
+  const between = (list, low, high) => list.every((angle) => angle > low && angle < high);
+  const ringRadius = (shadow) => Number(/--rf-r:\s*([\d.]+)px/.exec(shadow.querySelector(".rf-dots").getAttribute("style"))?.[1]);
+
+  it("starts at the active arm and, by default, runs through the side above a horizontal bar", () => {
+    // Horizontal, direction right: the long arm is the right one (90); the first side is above (0). The dots stay between the arm and the cross arm.
+    const list = angles(mount());
+    expect(between(list, 0, 90)).toBe(true);
+    expect(list[0]).toBeGreaterThan(list[1]);
+    expect(list[1]).toBeGreaterThan(list[2]);
+  });
+
+  it("runs through the side below a horizontal bar with level_dots_side: end", () => {
+    const list = angles(mount({ level_dots_side: "end" }));
+    expect(between(list, 90, 180)).toBe(true);
+    expect(list[0]).toBeLessThan(list[1]);
+  });
+
+  it("lies left of a vertical bar by default and right of it with level_dots_side: end", () => {
+    // Vertical, direction right: the long arm is the upper one (0).
+    expect(between(angles(mount({ orientation: "vertical" })), 270, 360)).toBe(true);
+    card.remove();
+    expect(between(angles(mount({ orientation: "vertical", level_dots_side: "end" })), 0, 90)).toBe(true);
+  });
+
+  // The angle is written with two decimals, so the distance may be off by a hundredth of a pixel or so.
+  const ROUNDING_PX = 0.1;
+
+  it("keeps the dots off the bars: beside the arm and short of the cross arm, whatever the thickness", () => {
+    for (const thickness of [24, 44, 70]) {
+      const shadow = mount({ thickness });
+      card.remove();
+      const radius = ringRadius(shadow);
+      for (const angle of angles(shadow)) {
+        const away = ((90 - angle) * Math.PI) / 180;
+        expect(radius * Math.sin(away)).toBeGreaterThanOrEqual(thickness / 2 + LEVEL_DOT_CLEAR_PX - ROUNDING_PX);
+        expect(radius * Math.cos(away)).toBeGreaterThanOrEqual(thickness / 2 + LEVEL_DOT_CLEAR_PX - ROUNDING_PX);
+      }
+    }
+  });
+
+  it("keeps the dots where they are when the level changes, only the lit one moves", () => {
+    const shadow = mount();
+    const before = angles(shadow);
+    tap(shadow.querySelector(".pc-up"));
+    expect(angles(shadow)).toEqual(before);
+    expect([...shadow.querySelectorAll(".rf-dot")].map((dot) => dot.classList.contains("on"))).toEqual([false, false, true]);
+  });
+
+  it("draws no dots with level_dots: hide, and the levels still switch", () => {
+    const shadow = mount({ level_dots: "hide" });
+    expect(shadow.querySelector(".rf-dots")).toBeNull();
+    tap(shadow.querySelector(".pc-up"));
+    expect(optionsOnDial(shadow)).toEqual(SOUND_OPTIONS);
+  });
+
+  it("warns about a wrong value and takes the default", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(between(angles(mount({ level_dots: "knob", level_dots_side: "left" })), 0, 90)).toBe(true);
+    expect(warn.mock.calls.map((call) => call[0]).join("\n")).toMatch(/level_dots must be one of.*level_dots_side must be one of/s);
+  });
+
+  it("keeps the middles of all dots on the same ring: the lit dot only grows round its middle", () => {
+    const css = rotiferaCss();
+    expect(css).toMatch(/\.rf-dot\.on \{ opacity: 1; --rf-s: 1\.3; \}/);
+    expect(css).toMatch(/translateY\(calc\(-1 \* var\(--rf-r\)\)\) scale\(var\(--rf-s, 1\)\)/);
+    expect(css).not.toMatch(/--rf-lift/);
+  });
+
+  it("places the ring at the rest place of the handle and moves only transform and opacity", () => {
+    const css = rotiferaCss();
+    expect(css).toMatch(/\.rf-dots \{ position: absolute; left: var\(--rt-cx\); top: var\(--rt-cy\);/);
+    expect(css).toMatch(/\.rf-dot \{[^}]*transform: rotate\(var\(--rf-a\)\) translateY\(/);
+    expect(css).toMatch(/\.rf-dot \{[^}]*transition: opacity 150ms, transform 150ms;/);
   });
 });
 
@@ -446,6 +540,10 @@ describe("rotiferashift editor form", () => {
     const fields = names(buildSchema({ mode: "rotifera", levels: LEVELS }));
     expect(fields).toEqual(expect.arrayContaining(["mode", "name", "icon", "orientation", "handle_size", "thickness", "arm_length", "back_arm_length", "level_arm_length", "start_level", "bar_length"]));
     expect(fields).not.toContain("entity");
+  });
+
+  it("has the fields of the level dots", () => {
+    expect(names(buildSchema({ mode: "rotifera", levels: LEVELS }))).toEqual(expect.arrayContaining(["level_dots", "level_dots_side"]));
   });
 
   it("leaves a rotaryshift form as it was", () => {

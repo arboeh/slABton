@@ -68,7 +68,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 - Section **Advanced**: `mode`.
 - Mode `traverse`: `entity` (optional), `name`, `icon`, `handle_size`, `thickness`, `arm_length` and `handle_shape` are in the form; the `traverseshift:` block (directions) is YAML only.
 - Mode `rotary`: `entity` (required, `select` or `input_select`), `name`, `icon`, `orientation`, `handle_size`, `thickness`, `arm_length`, `back_arm_length` and `bar_length` are in the form; the `rotaryshift:` block, `handle_effect` and the edges (`styles: bar-border`, `styles: handle-border`) are YAML only.
-- Mode `rotifera`: the fields of `rotary` without `entity`, plus `level_arm_length` and `start_level`; `levels` and the `rotiferashift:` block are YAML only.
+- Mode `rotifera`: the fields of `rotary` without `entity`, plus `level_arm_length`, `start_level`, `level_dots` and `level_dots_side`; `levels` and the `rotiferashift:` block are YAML only.
 - Mode `value`: `min`, `max`, `unit`. These fields are hidden when the `bar:` block sets the same key; change it there.
 - YAML only: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and `stickshift`, `value_text`, `bar`, `target`, `text`, the actions, the `counter`, `timer` and `clock` blocks, the layout (except `thickness`), the colors (except `fill_color`), and the scale options (except the switch).
 - A note under the form links to this page.

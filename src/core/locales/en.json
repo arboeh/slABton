@@ -45,6 +45,8 @@
   "editor.back_arm_length": "Short arm length in px",
   "editor.level_arm_length": "Cross arm length in px",
   "editor.start_level": "Start level (number from 0)",
+  "editor.level_dots": "Level dots (show: from the active arm, hide: off)",
+  "editor.level_dots_side": "Level dots side (start: top or left, end: bottom or right)",
   "editor.bar_length": "Bar length (auto or full card width)",
   "editor.rotary_orientation": "Orientation",
   "editor.fill_color": "Fill color",

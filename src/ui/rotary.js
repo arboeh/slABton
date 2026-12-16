@@ -13,11 +13,11 @@ import { resolveLanguage, t } from "../core/i18n.js";
 import {
   MAX_OPTIONS, dialAngle, ignoredOptions, optionIcon, optionLabel, optionsOf, rotaryHeight, rotaryWidth, stepOption,
 } from "../core/rotary.js";
-import { CROSS_AXIS, levelStep, rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
+import { CROSS_AXIS, levelDotLayout, levelStep, rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
 import { isUnavailable, warn } from "../core/util.js";
 import { createCrossInteraction } from "./interaction.js";
 import { headerHtml } from "./render.js";
-import { LEVEL_ICON_FALLBACK, crossPathsHtml, crossPiecesHtml, dotsHtml, rotiferaCss, rotiferaGridOptions, rotiferaHeightPx } from "./rotifera.js";
+import { LEVEL_ICON_FALLBACK, crossPathsHtml, crossPiecesHtml, dotsHtml, rotiferaCss, rotiferaGridOptions } from "./rotifera.js";
 import { FIRE_MS, knobClass, traverseCss, traverseVars } from "./traverse.js";
 
 /** How long the option the card sent stands in for the state, in ms; then the state shows again (the call failed or was refused). */
@@ -56,9 +56,9 @@ function armsOf(config) {
 /** Angle at which the active option stands: that of the long arm, so its label reads on in line with the arm. */
 const anchorOf = (config) => ARM_ANGLE[armsOf(config).forward];
 
-/** Masonry units for `getCardSize` (a rotiferashift is higher: cross arms and the dots). */
+/** Masonry units for `getCardSize` (a rotiferashift is higher: the cross arms; the dots lie round the handle and add nothing). */
 export function rotaryCardSize(config, unitPx) {
-  const height = config.levels ? rotiferaHeightPx(config) : rotaryHeight(config);
+  const height = config.levels ? rotiferaHeight(config) : rotaryHeight(config);
   return Math.ceil((height + CARD_CHROME_PX + (hasHeader(config) ? HEADER_HEIGHT_PX : 0)) / unitPx);
 }
 
@@ -200,6 +200,11 @@ export function mountRotary(shadow, config, host) {
   const crossDirections = cross ? [cross.previous, cross.next] : [];
   let levelIndex = levels ? config.start_level : 0;
   const level = () => sources[levelIndex];
+  // The dots of the levels: an arc round the handle that starts at the long arm (the active one); none with `hide`.
+  const dotRing = levels && config.level_dots !== "hide"
+    ? levelDotLayout(levels.length, ARM_ANGLE[forward], config.orientation, config.level_dots_side,
+      { handle: config.handle_size, thickness: config.thickness, arm: config.level_arm_length })
+    : null;
   const piece = (direction) => `<button type="button" class="pc pc-${direction}${direction === forward ? " pc-on" : " pc-back"}" data-dir="${direction}"><span class="pc-c"><ha-icon class="pc-i"></ha-icon><span class="pc-t" hidden></span></span></button>`;
   shadow.innerHTML = `
     <style>${rotaryCss()}${levels ? rotiferaCss() : ""}</style>
@@ -212,9 +217,9 @@ export function mountRotary(shadow, config, host) {
           ${cross ? crossPiecesHtml(cross) : ""}
           <i class="tr-edge ${horizontal ? "h" : "v"}"></i>${levels ? `<i class="tr-edge ${horizontal ? "v" : "h"}"></i>` : ""}
           <div class="k-path"></div>${cross ? crossPathsHtml(cross) : ""}
+          ${dotsHtml(dotRing)}
           <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
         </div>
-        ${levels ? dotsHtml(levels.length) : ""}
       </div>
     </ha-card>`;
   const root = shadow.querySelector(".root");

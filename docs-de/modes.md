@@ -573,7 +573,7 @@ start_level: 1
 - **Querarme:** Tippen, Ziehen oder eine Pfeiltaste quer zur Bar wechselt die Ebene; Halten auf einem Arm wirkt wie ein Tipp.
   Der Arm zeigt nur das Icon der Ebene dahinter (`icon`, sonst ein Standard-Icon); der Name (`name`, sonst der
   `friendly_name` ihrer Entity, sonst die Nummer) ist das zugängliche Label. Der Ebenenwechsel funktioniert auch, wenn die Entity der Ebene nicht verfügbar ist.
-- **Punkte:** eine Reihe Punkte unter der Bar zeigt, auf welcher Ebene man ist.
+- **Punkte:** ein Bogen aus Punkten um den Griff zeigt, auf welcher Ebene man ist. Er beginnt am aktiven (langen) Arm und folgt der Ebenenreihenfolge. `level_dots: hide` blendet ihn aus (Standard `show`; `hide` schreiben, nicht `off` oder `no`: ohne Anführungszeichen macht YAML 1.1 daraus `false`, das ungültig ist und auf `show` zurückfällt); `level_dots_side: end` legt ihn unten bzw. rechts statt oben bzw. links (Standard `start`). Die Punkte bleiben stehen, während der Griff gleitet; nur der aktive wächst. Sie liegen nie auf einer Bar.
 - **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene).
   Ein Ebenenwechsel ändert nie eine Entity.
 - **Gemeinsame Wählrad-Optionen:** `direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size` und `sign_color` stehen im Block
@@ -581,15 +581,17 @@ start_level: 1
   `rotaryshift:` werden mit Warnung ignoriert.
 - **Größe:** `level_arm_length` ist die Länge eines Querarms über den Griff hinaus; der Standard ist der Standard von
   `back_arm_length` (hier 40 px, damit kurzer Arm und Querarme gleich lang sind). Die Karte ist auf einer waagerechten Bar
-  `handle_size` plus zwei Querarme hoch, für die Punkte 18 px mehr.
+  `handle_size` plus zwei Querarme hoch; die Punkte liegen auf dem Bogen am Griff und brauchen keine eigene Zeile.
 - **Visueller Editor:** die Schnellstart-Kachel **Rotiferashift** fragt nach einer `select`- oder `input_select`-Entity und schreibt
-  zwei Ebenen mit dieser Entity. Die Ebenen setzt man in YAML; das Formular zeigt Größen, `level_arm_length` und `start_level`
+  zwei Ebenen mit dieser Entity. Die Ebenen setzt man in YAML; das Formular zeigt Größen, `level_arm_length`, `start_level`, `level_dots` und `level_dots_side`
   (siehe [Visueller Editor](configuration.md#visueller-editor)).
 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
 | `levels` | Pflicht | Liste aus 2 bis 5 Ebenen: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
 | `start_level` | `0` | Index (ab 0) der Ebene, die die Karte nach einem Neuladen zeigt |
+| `level_dots` | `show` | `show` oder `hide`: der Punktbogen am Griff |
+| `level_dots_side` | `start` | `start` (oben bzw. links) oder `end` (unten bzw. rechts); andere Werte warnen und nehmen den Standard |
 | `level_arm_length` | `40` | Länge eines Querarms über den Griff hinaus in px (8 bis 120) |
 | `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
 | `rotiferashift.direction`, `.wrap`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |

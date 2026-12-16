@@ -3,7 +3,8 @@ import { normalizeConfig } from "../../src/core/config.js";
 import { MODE } from "../../src/core/constants.js";
 import { rotaryHeight, rotaryWidth } from "../../src/core/rotary.js";
 import {
-  CROSS_AXIS, LEVEL_ARM_PX, MAX_LEVELS, MIN_LEVELS, levelStep, rotiferaHeight, rotiferaWidth,
+  CROSS_AXIS, LEVEL_ARM_PX, LEVEL_DOTS, LEVEL_DOTS_SIDES, LEVEL_DOT_CLEAR_PX, LEVEL_DOT_EDGE_PX, LEVEL_DOT_GAP_PX, LEVEL_DOT_MAX_STEP_DEG, MAX_LEVELS, MIN_LEVELS, levelDotLayout, levelStep, rotiferaHeight,
+  rotiferaWidth,
 } from "../../src/core/rotifera.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -152,6 +153,105 @@ describe("options a rotiferashift does not read", () => {
     const warn = warnSpy();
     normalizeConfig({ ...base, rotaryshift: { direction: "left" } });
     expect(warned(warn)).toMatch(/rotaryshift has no effect in mode "rotifera"/);
+  });
+});
+
+describe("level dots", () => {
+  it("default to showing them and the side at the start (above, left)", () => {
+    expect(normalizeConfig(base)).toMatchObject({ level_dots: "show", level_dots_side: "start" });
+  });
+
+  it("read every allowed value", () => {
+    for (const value of LEVEL_DOTS) expect(normalizeConfig({ ...base, level_dots: value }).level_dots).toBe(value);
+    for (const value of LEVEL_DOTS_SIDES) expect(normalizeConfig({ ...base, level_dots_side: value }).level_dots_side).toBe(value);
+  });
+
+  it("warn about a wrong value and take the default instead of failing", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, level_dots: "knob", level_dots_side: "left" });
+    expect(config).toMatchObject({ level_dots: "show", level_dots_side: "start" });
+    expect(warned(warn)).toMatch(/level_dots must be one of show, hide/);
+    expect(warned(warn)).toMatch(/level_dots_side must be one of start, end/);
+  });
+
+  it("do not change the height of the card: the arc lies round the handle, the height is the dial plus the two cross arms", () => {
+    const shown = normalizeConfig(base);
+    const off = normalizeConfig({ ...base, level_dots: "hide" });
+    expect(rotiferaHeight(shown)).toBe(rotaryHeight(shown) + 2 * shown.level_arm_length);
+    expect(rotiferaHeight(off)).toBe(rotiferaHeight(shown));
+  });
+});
+
+describe("levelDotLayout", () => {
+  const SIZE = { handle: 140, thickness: 44, arm: 40 };
+  const rel = (angle, anchor) => Math.abs(((angle - anchor + 540) % 360) - 180);
+  const clearOfBars = (layout, anchor, size = SIZE) => layout.angles.every((angle) => {
+    const away = (rel(angle, anchor) * Math.PI) / 180;
+    return layout.radius * Math.sin(away) >= size.thickness / 2 + LEVEL_DOT_CLEAR_PX - 0.01
+      && layout.radius * Math.cos(away) >= size.thickness / 2 + LEVEL_DOT_CLEAR_PX - 0.01;
+  });
+
+  it("puts the ring just outside the handle", () => {
+    expect(levelDotLayout(3, 90, "horizontal", "end", SIZE).radius).toBeCloseTo(70 + LEVEL_DOT_GAP_PX, 5);
+    expect(levelDotLayout(3, 90, "horizontal", "end", { ...SIZE, arm: 8 }).radius).toBeCloseTo(74, 5);
+  });
+
+  it("goes through the middle of the side: above or below a horizontal bar, left or right of a vertical one", () => {
+    // Anchor at the right arm (90): above (start) the dots count down to the top (0), below (end) up to the bottom (180).
+    const up = levelDotLayout(3, 90, "horizontal", "start", SIZE).angles;
+    const down = levelDotLayout(3, 90, "horizontal", "end", SIZE).angles;
+    expect(up[0]).toBeLessThan(90);
+    expect(up[0]).toBeGreaterThan(up[1]);
+    expect(down[0]).toBeGreaterThan(90);
+    expect(down[0]).toBeLessThan(down[1]);
+    const right = levelDotLayout(3, 0, "vertical", "end", SIZE).angles;
+    const left = levelDotLayout(3, 0, "vertical", "start", SIZE).angles;
+    expect(right.every((angle) => angle > 0 && angle < 90)).toBe(true);
+    expect(left.every((angle) => angle > 270 && angle < 360)).toBe(true);
+  });
+
+  it("wraps into 0 to 360 and knows the left arm as -90 and as 270", () => {
+    expect(levelDotLayout(2, -90, "horizontal", "end", SIZE).angles).toEqual(levelDotLayout(2, 270, "horizontal", "end", SIZE).angles);
+    expect(levelDotLayout(3, 270, "horizontal", "start", SIZE).angles.every((angle) => angle > 270 && angle < 360)).toBe(true);
+  });
+
+  it("starts just beside the bar of the arm and never lies on a bar, for every number of levels and many sizes", () => {
+    for (const size of [SIZE, { handle: 100, thickness: 34, arm: 40 }, { handle: 140, thickness: 44, arm: 8 }, { handle: 80, thickness: 80, arm: 24 }, { handle: 200, thickness: 120, arm: 60 }]) {
+      for (let count = MIN_LEVELS; count <= MAX_LEVELS; count += 1) {
+        const layout = levelDotLayout(count, 90, "horizontal", "end", size);
+        expect(layout.angles).toHaveLength(count);
+        expect(clearOfBars(layout, 90, size)).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the dots in order of the levels, at most LEVEL_DOT_MAX_STEP_DEG apart", () => {
+    const { angles } = levelDotLayout(MAX_LEVELS, 0, "vertical", "end", SIZE);
+    for (let index = 1; index < angles.length; index += 1) {
+      expect(angles[index] - angles[index - 1]).toBeGreaterThan(0);
+      expect(angles[index] - angles[index - 1]).toBeLessThanOrEqual(LEVEL_DOT_MAX_STEP_DEG + 1e-9);
+    }
+  });
+
+  it("keeps every dot inside the card across the bar, even for a thick bar and a short cross arm", () => {
+    // Where the bar itself leaves no room beside it (arm below about 16 px for a bar as thick as the handle) no layout can fit; not covered here.
+    for (const size of [{ handle: 100, thickness: 100, arm: 40 }, { handle: 80, thickness: 80, arm: 24 }, { handle: 140, thickness: 140, arm: 20 }]) {
+      for (let count = MIN_LEVELS; count <= MAX_LEVELS; count += 1) {
+        const layout = levelDotLayout(count, 90, "horizontal", "start", size);
+        const room = size.arm + size.handle / 2 - LEVEL_DOT_EDGE_PX;
+        for (const angle of layout.angles) {
+          // Across a horizontal bar the distance from the knob is the radius times the cosine of the angle to the top.
+          expect(Math.abs(layout.radius * Math.cos((angle * Math.PI) / 180))).toBeLessThanOrEqual(room + 1e-9);
+        }
+      }
+    }
+  });
+
+  it("grows the ring for a very thick bar so the first dot is at most 30 degrees from the arm", () => {
+    const thick = { handle: 100, thickness: 80, arm: 60 };
+    const layout = levelDotLayout(2, 90, "horizontal", "end", thick);
+    expect(layout.radius).toBeGreaterThan(50 + 4);
+    expect(rel(layout.angles[0], 90)).toBeLessThanOrEqual(30 + 1e-9);
   });
 });
 

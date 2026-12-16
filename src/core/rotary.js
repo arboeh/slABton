@@ -40,7 +40,7 @@ export const ROTARY_UNUSED_KEYS = Object.freeze(["direction", "length", "scale",
   "min", "max", "unit", "handle_content", "handle_text", "border_width", "border_radius", "animation", "bar_state_color", "bar_track_from_fill",
   "bar_fill_rounded", "traverseshift", "tap_action"]);
 /** Options only a rotiferashift reads: a rotaryshift says so once and drops them. */
-const ROTIFERA_ONLY_KEYS = Object.freeze(["levels", "start_level", "level_arm_length"]);
+const ROTIFERA_ONLY_KEYS = Object.freeze(["levels", "start_level", "level_arm_length", "level_dots", "level_dots_side"]);
 
 /** A map `option -> text` of `block`: non-empty strings only; anything else warns (as `<scope>.<key>`) and is dropped. */
 export function textMap(block, key, scope = "rotaryshift") {

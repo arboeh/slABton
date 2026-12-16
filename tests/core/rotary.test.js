@@ -17,13 +17,15 @@ describe("rotaryshift config", () => {
     expect(config.entity).toBe("input_select.scene");
   });
 
-  it("says once that levels, start_level and level_arm_length belong to the rotiferashift", () => {
+  it("says once that levels, start_level, level_arm_length and the level dots belong to the rotiferashift", () => {
     const warn = warnSpy();
-    normalizeConfig({ ...base, levels: [], start_level: 1, level_arm_length: 50 });
+    normalizeConfig({ ...base, levels: [], start_level: 1, level_arm_length: 50, level_dots: "hide", level_dots_side: "end" });
     const text = warn.mock.calls.map((call) => call[0]).join("\n");
     expect(text).toMatch(/levels has no effect in mode "rotary"/);
     expect(text).toMatch(/start_level has no effect in mode "rotary"/);
     expect(text).toMatch(/level_arm_length has no effect in mode "rotary"/);
+    expect(text).toMatch(/level_dots has no effect in mode "rotary"/);
+    expect(text).toMatch(/level_dots_side has no effect in mode "rotary"/);
   });
 
   it("needs an entity of the domain select or input_select", () => {
