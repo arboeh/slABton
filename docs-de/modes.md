@@ -182,7 +182,7 @@ preset: thermometer
 | `step` | Attribut `step` der Entity | Schrittweite (auch `bar.step`), mindestens `1e-9` (ein kleinerer Wert wird mit Warnung ignoriert); ohne Schrittweite wird der Wert nur auf `decimals` gerundet |
 | `drag` | `true` | Ziehen und Pfeiltasten bei `input_number` / `number`. `false` schaltet sie ab. Kein Ziehen bei `handle_position` außer `flex`, bei eigener `bar.entity` oder wenn max nicht größer als min ist |
 
-Pfeiltasten verschieben den Wert um einen Schritt (ohne Schrittweite: 1 % des Bereichs). Ein Bereich mit max nicht größer als min lässt die Bar leer, meldet eine Konsolenwarnung und deaktiviert das Ziehen.
+Pfeiltasten verschieben den Wert um einen Schritt (ohne Schrittweite: 1 % des Bereichs; auf einer Log-Bar, `bar.scale: log`, 1 % der Barlänge, siehe [Logarithmische Skala](configuration.md#logarithmische-skala-barscale)). Ein Bereich mit max nicht größer als min lässt die Bar leer, meldet eine Konsolenwarnung und deaktiviert das Ziehen.
 
 ### Covers
 

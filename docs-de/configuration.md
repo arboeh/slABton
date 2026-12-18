@@ -118,6 +118,33 @@ Ein `cover`-Entity läuft ohne weitere Optionen im Modus `value`: Ziehen setzt d
 
 `call-service` (mit `service` / `service_data`) wird als veralteter Alias von `perform-action` akzeptiert und kann in einer späteren Version entfallen.
 
+## Logarithmische Skala (`bar.scale`)
+
+`bar.scale: log` bildet den Wert logarithmisch auf die Bar ab: jede Zehnerpotenz bekommt gleich viel Länge. Bei einem Bereich über mehrere Dekaden, etwa der Ladeleistung einer Wallbox von 1 kW bis 150 kW, stehen 1 kW, 10 kW und 100 kW gleich weit auseinander.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.wallbox_leistung
+mode: value
+name: Ladeleistung
+bar:
+  scale: log
+  min: 1000
+  max: 150000
+  unit: W
+  decimals: 0
+```
+
+- Werte: `linear` (Standard) oder `log`. `bar.scale` ist nicht der Block `scale:` auf oberster Ebene: `bar.scale` legt fest, wie ein Wert auf die Bar abgebildet wird, `scale:` zeichnet die Striche und Beschriftung. Beides lässt sich zusammen nutzen.
+- `log` braucht ein `min` über 0 in der Karten-Konfiguration; der Bereich, den eine Entity mitbringt, zählt nicht. Sonst warnt die Karte in der Konsole und bleibt linear.
+- Unter `min` läuft die Bar in den ersten 5 % linear: 0 ist die leere Bar am Anfang, `min` steht bei 5 %, ab `min` ist die Skala logarithmisch bis `max`. Werte über `max` stehen am Ende. Ein Ziehen in die ersten 5 % ergibt `min`; 0 lässt sich per Ziehen nicht setzen.
+- Füllung, Griff, Pfeiltasten, Zielmarke (`target`), `bar.gradient` und `bar.segments` folgen der logarithmischen Skala. Die Schwellenfarben (`thresholds`) richten sich nach dem Wert, nicht nach der Position.
+- `scale:` auf einer Log-Bar: ein Strich bei `min`, bei jeder Zehnerpotenz dazwischen und bei `max`. `scale.labels` funktioniert wie gewohnt; `scale.ticks` wird mit Warnung ignoriert.
+- Pfeiltasten ohne `step`: 1 % der Barlänge je Druck, auf dem Bildschirm also überall gleich weit. Mit `step` gilt der Schritt wie gewohnt.
+- Nicht kombinierbar mit `stickshift`, `bar.origin` außer dem Anfang und den Modi `traverse`, `rotary` und `rotifera` (Warnung, linear). Außerhalb des Modus `value` braucht die Log-Skala eine `bar.entity`.
+- `double:`: die Log-Skala nur, wenn beide Seiten ein `min` über 0 haben und `double.zero` nicht verschoben ist; beide Seiten teilen sich die Skala. Sonst Warnung und linear.
+- Nicht im visuellen Editor (nur YAML). Der Editor zeigt einen Hinweis, wenn `bar.scale: log` kein `min` über 0 hat.
+
 ## Ein Attribut setzen
 
 Mit `mode: value` und einem `bar.attribute` der eigenen Entity der Karte kann die Bar das Attribut auch **setzen**. Zwei Attribute sind bekannt:

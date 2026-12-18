@@ -207,6 +207,24 @@ unit: "°C"
 `,
   },
   {
+    id: "log",
+    label: "Value, logarithmic bar",
+    yaml: `type: custom:slabton-card
+entity: sensor.home_power
+mode: value
+name: Charging power
+icon: mdi:flash
+bar:
+  scale: log
+  min: 1000
+  max: 150000
+  unit: W
+  decimals: 0
+scale:
+  labels: all
+`,
+  },
+  {
     id: "cover",
     label: "Cover (position)",
     yaml: `type: custom:slabton-card

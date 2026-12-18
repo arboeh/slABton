@@ -466,6 +466,11 @@ describe("scale ticks outside the bar", () => {
     expect(shadow.querySelector(".bar .tick")).toBeNull();
   });
 
+  it("puts the ticks of a log bar at the powers of ten", () => {
+    const { shadow } = ticksOut({ bar: { scale: "log", min: 1000, max: 100000 }, min: undefined, max: undefined }, { ticks: undefined });
+    expect(edges(shadow)).toEqual(["0.05", "0.525", "1"]);
+  });
+
   it("puts the ticks before the bar for start and center, after it for end", () => {
     for (const position of ["start", "center"]) {
       const stage = ticksOut({}, { position }).shadow.querySelector(".stage");

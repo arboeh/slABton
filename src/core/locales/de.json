@@ -58,6 +58,7 @@
   "editor.hint_color": "{field}: Dieser Wert wird nicht als Farbe akzeptiert und von der Karte ignoriert.",
   "editor.hint_scale_size": "Strichlänge ({size} px) ist größer als die Balkendicke ({thickness} px); die Karte nimmt die Standardlänge.",
   "editor.hint_scale_size_min": "Strichlänge ({size} px) liegt unter dem Minimum von {min} px; die Karte nimmt die Standardlänge.",
+  "editor.hint_log_min": "bar.scale: log braucht ein Minimum über 0; die Karte nimmt die lineare Skala, bis min gesetzt ist.",
   "editor.more_options": "Weitere Optionen gibt es im Code-Editor (nur YAML), siehe die",
   "editor.more_options_link": "Dokumentation",
   "editor.template.title": "Schnellstart",

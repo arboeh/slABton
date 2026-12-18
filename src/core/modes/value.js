@@ -16,7 +16,9 @@ import {
   ACTION, COVER_DEFAULT_ICON, COVER_DOMAIN, COVER_FEATURE, COVER_ICONS, COVER_POSITION_ATTRIBUTE, COVER_STATE,
   HANDLE_FLEX, MAX_SNAP_DECIMALS, MIN_STEP, MODE, NOTICE, STATE_OFF, VALUE_SETTABLE_DOMAINS, infoActions, settableAttribute,
 } from "../constants.js";
-import { clamp, formatValue, isUnavailable, parseNumericState, resolveHandlePosition, stripUnitMarks } from "../util.js";
+import {
+  clamp, formatValue, fractionToValue, isLogScale, isUnavailable, parseNumericState, resolveHandlePosition, stripUnitMarks, valueToFraction,
+} from "../util.js";
 
 export const id = MODE.VALUE;
 
@@ -320,7 +322,7 @@ export function targetFraction(config, rangeState, rangeAttribute, targetState, 
   const value = targetAttribute ? parseAttribute(targetState, targetAttribute) : parseNumericState(targetState);
   const { min, max } = range(config, rangeState, rangeAttribute);
   if (!Number.isFinite(value) || !(max > min)) return null;
-  return clamp((value - min) / (max - min), 0, 1);
+  return valueToFraction(value, min, max, config.bar_scale);
 }
 
 /** `measure` for a value that is already read. */
@@ -328,7 +330,7 @@ function measureValue(config, stateObj, value, attribute) {
   const valid = Number.isFinite(value) && !isUnavailable(stateObj);
   const { min, max } = range(config, stateObj, attribute);
   const rangeOk = max > min;
-  const frac = valid && rangeOk ? clamp((value - min) / (max - min), 0, 1) : 0;
+  const frac = valid && rangeOk ? valueToFraction(value, min, max, config.bar_scale) : 0;
   const unit = config.unit ?? stateObj?.attributes?.unit_of_measurement ?? null;
   const text = valid ? formatValue(value, config.decimals, unit) : "–";
   return { valid, frac, text, value, rangeOk };
@@ -346,10 +348,10 @@ function snap(config, stateObj, raw) {
   return Number((min + index * step).toFixed(decimals));
 }
 
-/** Value (rounded to step or decimals, within the range) at a logical position 0..1. */
+/** Value (rounded to step or decimals, within the range) at a logical position 0..1; `bar.scale` "log" maps the position by decades. */
 export function valueAt(config, stateObj, frac) {
   const { min, max } = range(config, stateObj);
-  return snap(config, stateObj, min + clamp(frac, 0, 1) * (max - min));
+  return snap(config, stateObj, fractionToValue(frac, min, max, config.bar_scale));
 }
 
 /** The entity can be set from the card: settable domain, drag on, available, valid range, own bar. */
@@ -434,14 +436,33 @@ export function onRelease({ frac, startPos, config, stateObj, pending }) {
   return setValue(config, value);
 }
 
-/** Arrow key: one step (stepless: 1 % of the range, at least one unit of the last decimal) up or down. */
+/**
+ * Next value of an arrow key on a log bar without a step: 1 % of the bar further along (the same distance on the screen at every
+ * value), at least one unit of the last decimal.
+ */
+function logKeyValue(config, stateObj, current, direction, { min, max }) {
+  const frac = valueToFraction(current, min, max, config.bar_scale);
+  const next = snap(config, stateObj, fractionToValue(frac + direction * KEY_STEP_SHARE, min, max, config.bar_scale));
+  if (next !== current) return next;
+  return snap(config, stateObj, current + direction * 10 ** -config.decimals);
+}
+
+/** Next value of an arrow key on a linear bar: the `step`, else 1 % of the range, at least one unit of the last decimal. */
+function linearKeyValue(config, stateObj, current, direction, { min, max }, step) {
+  return snap(config, stateObj, current + direction * (step ?? Math.max((max - min) * KEY_STEP_SHARE, 10 ** -config.decimals)));
+}
+
+/** Arrow key: one step (stepless: 1 % of the range, on a log bar 1 % of its length, at least one unit of the last decimal) up or down. */
 export function stepRelease({ direction, config, stateObj, pending }) {
   if (!isDraggable(config, stateObj)) return null;
-  const { min, max } = range(config, stateObj);
-  const size = resolveStep(config, stateObj) ?? Math.max((max - min) * KEY_STEP_SHARE, 10 ** -config.decimals);
+  const bounds = range(config, stateObj);
+  const { min, max } = bounds;
+  const step = resolveStep(config, stateObj);
   const current = currentValue(config, stateObj, pending);
   if (!Number.isFinite(current)) return null;
-  const value = snap(config, stateObj, current + direction * size);
+  const value = step == null && isLogScale(config.bar_scale, min, max)
+    ? logKeyValue(config, stateObj, current, direction, bounds)
+    : linearKeyValue(config, stateObj, current, direction, bounds, step);
   if (value === current) return null;
   return setValue(config, value);
 }

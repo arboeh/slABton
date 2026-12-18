@@ -58,6 +58,7 @@
   "editor.hint_color": "{field}: this value is not accepted as a color and is ignored by the card.",
   "editor.hint_scale_size": "Tick length ({size} px) is larger than the bar thickness ({thickness} px); the card uses the default length.",
   "editor.hint_scale_size_min": "Tick length ({size} px) is below the minimum of {min} px; the card uses the default length.",
+  "editor.hint_log_min": "bar.scale: log needs a minimum above 0; the card uses the linear scale until min is set.",
   "editor.more_options": "More options are available in the code editor (YAML only), see the",
   "editor.more_options_link": "documentation",
   "editor.template.title": "Quick start",

@@ -20,7 +20,7 @@ import {
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
   LEGACY_TEXT_AREAS, LEGACY_VALUE_TEXT_KEYS, VALUE_SETTABLE_DOMAINS, VALUE_TEXT_AREA, VALUE_TEXT_OPTIONS, hasAction, isZeroPoint, settableAttribute,
-  DOUBLE_SIDES,
+  DEFAULT_DOUBLE_ZERO, DOUBLE_SIDES,
 } from "./constants.js";
 import { normalizeDouble, textGap, valueTextBlock } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
@@ -28,7 +28,9 @@ import { isValidTimeZone } from "./time.js";
 import { TRAVERSE_DEFAULTS, normalizeTraverse } from "./traverse.js";
 import { normalizeRotary } from "./rotary.js";
 import { normalizeRotifera } from "./rotifera.js";
-import { clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, warn } from "./util.js";
+import {
+  BAR_SCALES, BAR_SCALE_LINEAR, BAR_SCALE_LOG, clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, valueToFraction, warn,
+} from "./util.js";
 
 export { ACTION_TYPES, HANDLE_TEXT_POSITIONS, HANDLE_TEXT_SIDES, IGNORED_HA_ACTIONS, MODES, TARGET_PLACEMENTS, TEXT_PLACEMENTS };
 export const ORIENTATIONS = ["horizontal", "vertical"];
@@ -774,6 +776,55 @@ function normalizeBarOrigin(raw, { mode, barEntity, stickshift }) {
   return origin;
 }
 
+/** Why a `double:` card cannot use the log scale (text for the warning), or null: both sides need a `min` above 0 and the zero point stays in the middle. */
+function doubleScaleBlocker(double) {
+  if (double.zero !== DEFAULT_DOUBLE_ZERO / 100) return "cannot be combined with a moved double.zero";
+  const side = DOUBLE_SIDES.find((key) => !(double[key].min > 0));
+  return side ? `needs double.${side}.min above 0 (is ${double[side].min})` : null;
+}
+
+/** Why the log scale cannot be used with this config (text for the warning), or null. */
+function barScaleBlocker({ mode, barEntity, stickshift, origin, range, double }) {
+  if (stickshift) return "cannot be combined with stickshift";
+  if (double) return doubleScaleBlocker(double);
+  if (mode !== MODE.VALUE && !barEntity) return "needs the value mode or bar.entity";
+  if (origin !== BAR_ORIGIN_MIN) return `cannot be combined with bar.origin "${origin}"`;
+  if (!(range.min > 0)) return `needs a min above 0 (is ${range.min}; set min, the range of an entity does not count)`;
+  return null;
+}
+
+/**
+ * `bar.scale`: how a value maps onto the bar, `linear` (default) or `log` (every decade the same length: 1 kW, 10 kW and 100 kW stand
+ * evenly apart). An unknown value, or a config the log scale cannot work with (see `barScaleBlocker`), warns and keeps `linear`.
+ * `context`: the resolved mode, bar entity, stickshift flag, fill origin, range and `double:` block.
+ */
+function normalizeBarScale(raw, context) {
+  if (isBlank(raw)) return BAR_SCALE_LINEAR;
+  if (!BAR_SCALES.includes(raw)) {
+    warn(`bar.scale must be one of ${BAR_SCALES.join(", ")} and was ignored`);
+    return BAR_SCALE_LINEAR;
+  }
+  if (raw === BAR_SCALE_LINEAR) return raw;
+  const blocker = barScaleBlocker(context);
+  if (!blocker) return raw;
+  warn(`bar.scale "${raw}" ${blocker} and was ignored`);
+  return BAR_SCALE_LINEAR;
+}
+
+/** `double` with the log scale on both sides (a side's own range is its bar; `scale` is only there for the log scale), unchanged otherwise. */
+function withDoubleScale(double, scale) {
+  if (!double || scale !== BAR_SCALE_LOG) return double;
+  return { ...double, start: { ...double.start, scale }, end: { ...double.end, scale } };
+}
+
+/** The shift modes: no value bar, so no `bar.scale`. */
+export const SHIFT_MODES = Object.freeze([MODE.TRAVERSE, MODE.ROTARY, MODE.ROTIFERA]);
+
+/** Warn that a shift mode ignores `bar.scale` (when one is set). */
+function warnShiftBarScale(raw) {
+  if (!isBlank(raw.bar?.scale)) warn(`bar.scale is not available in mode "${raw.mode}" and was ignored`);
+}
+
 /** A threshold start: a number or a signed decimal text; null when missing, NaN when unusable. */
 function thresholdFrom(value) {
   if (isBlank(value)) return null;
@@ -1251,10 +1302,11 @@ function endLabels(ticks, limits, labelMode) {
  * (fixed ranges; a range that only the entity brings is judged by the card).
  */
 function allLabels(ticks, limits) {
-  const { min, max, decimals, runtime } = limits;
+  const { min, max, decimals, runtime, values } = limits;
   const labels = [];
   for (let index = 0; index <= ticks; index += 1) {
-    const value = min + (index * (max - min)) / ticks;
+    // A log scale knows the value of every tick (`values`); the others divide the range evenly.
+    const value = values ? values[index] : min + (index * (max - min)) / ticks;
     // Only a 0 inside the range is the zero point; a range that starts or ends at 0 keeps its end label.
     const zero = !runtime && spansZero(min, max) && isZeroPoint(value, min, max);
     const end = index === 0 || index === ticks;
@@ -1275,8 +1327,9 @@ function allLabels(ticks, limits) {
  * fixed range; an empty list when the mode has nothing to show (zero label without 0 in the range).
  */
 function rangeLabels(ticks, mode, context, labelMode) {
-  const limits = fixedRange(mode, context);
-  if (!limits) return null;
+  const fixed = fixedRange(mode, context);
+  if (!fixed) return null;
+  const limits = context.logValues ? { ...fixed, values: context.logValues } : fixed;
   return labelMode === "all" ? allLabels(ticks, limits) : endLabels(ticks, limits, labelMode);
 }
 
@@ -1377,10 +1430,40 @@ function effectivePlacement(placement, labels, requested) {
   return DEFAULT_SCALE_LABEL_PLACEMENT;
 }
 
+/** Tick values of a log scale: `min`, every power of ten between `min` and `max`, `max`. */
+function logTickValues(min, max) {
+  const values = [min];
+  for (let exponent = Math.floor(Math.log10(min)); 10 ** exponent < max; exponent += 1) {
+    const power = 10 ** exponent;
+    if (power > min) values.push(power);
+  }
+  values.push(max);
+  return values;
+}
+
+/**
+ * Ticks of a scale on a log bar: `{ values, positions }` (a tick at each power of ten, plus both ends; `positions` are 0..1 along the
+ * bar), or null (warns) when the bar has no fixed range to put them on or they would be too many.
+ */
+function logScaleTicks(mode, context) {
+  const limits = fixedRange(mode, context);
+  if (!limits || limits.runtime) {
+    warn('scale needs a fixed range (set min and max) with bar.scale "log" and was ignored');
+    return null;
+  }
+  const values = logTickValues(limits.min, limits.max);
+  if (values.length - 1 > MAX_SCALE_TICKS) {
+    warn(`scale would need more than ${MAX_SCALE_TICKS} ticks for the range ${limits.min} to ${limits.max} with bar.scale "log" and was ignored`);
+    return null;
+  }
+  return { values, positions: values.map((value) => valueToFraction(value, limits.min, limits.max, BAR_SCALE_LOG)) };
+}
+
 /**
  * The `scale:` block (tick marks in the bar): `true` = defaults, missing/`false` = off (null).
  * Anything else than a boolean or a map is an error; invalid option values warn and fall back.
- * `context`: clock, orientation, thickness, domain, range, counter, states and bar entity of the resolved config.
+ * With `bar.scale: log` the ticks stand at the powers of ten (`ticks` is their count, `positions` their places, 0..1 along the bar).
+ * `context`: clock, orientation, thickness, domain, range, counter, states, bar entity and bar scale of the resolved config.
  */
 function normalizeScale(raw, mode, context) {
   if (isBlank(raw) || raw === false) return null;
@@ -1389,12 +1472,18 @@ function normalizeScale(raw, mode, context) {
   for (const key of Object.keys(source)) {
     if (!SCALE_OPTIONS.includes(key)) warn(`scale.${key} is not a known option and was ignored`);
   }
-  const ticks = scaleTicks(source.ticks, mode, context.clock);
+  const isLog = context.barScale === BAR_SCALE_LOG;
+  const log = isLog ? logScaleTicks(mode, context) : null;
+  if (isLog && !log) return null;
+  if (log && !isBlank(source.ticks)) warn('scale.ticks has no effect with bar.scale "log" (the ticks stand at the powers of ten) and was ignored');
+  const ticks = log ? log.values.length - 1 : scaleTicks(source.ticks, mode, context.clock);
   const placement = scaleLabelPlacement(source.labels_placement);
-  const labels = scaleLabels(source.labels, ticks, mode, { ...context, outside: placement === "outside" });
+  const labels = scaleLabels(source.labels, ticks, mode, { ...context, outside: placement === "outside", logValues: log?.values });
   const requested = !isBlank(source.labels) && source.labels !== false;
   return {
     ticks,
+    // Places of the ticks along the bar, only on a log bar (the others divide it evenly).
+    ...(log ? { positions: log.positions } : {}),
     ticksPlacement: effectiveTickPlacement(scaleTickPlacement(source.ticks_placement), labels, requested),
     position: scalePosition(source.position, context.orientation),
     size: scaleSize(source.size, context.thickness),
@@ -1696,6 +1785,7 @@ const TRAVERSE_DEPS = Object.freeze({
 
 export function normalizeConfig(rawConfig) {
   if (!isPlainObject(rawConfig)) throw new Error("slabton-card: invalid configuration");
+  if (SHIFT_MODES.includes(rawConfig.mode)) warnShiftBarScale(rawConfig);
   if (rawConfig.mode === MODE.TRAVERSE) return normalizeTraverse(rawConfig, TRAVERSE_DEPS);
   if (rawConfig.mode === MODE.ROTARY) return normalizeRotary(rawConfig, TRAVERSE_DEPS);
   if (rawConfig.mode === MODE.ROTIFERA) return normalizeRotifera(rawConfig, TRAVERSE_DEPS);
@@ -1741,7 +1831,8 @@ export function normalizeConfig(rawConfig) {
   const counter = mode === MODE.COUNTER ? normalizeCounter(raw) : { ...COUNTER_DEFAULTS };
   const range = normalizeRange(settable ? limitSettableRange(source) : source, presetDefaults);
 
-  const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, ...layout });
+  const barScale = normalizeBarScale(raw.bar?.scale, { mode, barEntity, stickshift: stickshift != null, origin: barOrigin, range, double });
+  const scale = normalizeScale(raw.scale, mode, { clock, counter, range, domain, states, barEntity, barAttribute, barScale, ...layout });
   const handleTextPosition = double ? layout.handle_text_position : resolveHandleTextPosition(layout, clock);
   if (!double && handleTextPosition === DEFAULT_HANDLE_TEXT_POSITION && layout.handle_text_side !== DEFAULT_HANDLE_TEXT_SIDE) {
     warn(`${valueText.sideKey} only works with value_text.position "outside" or "outside-fixed" and was ignored`);
@@ -1757,6 +1848,8 @@ export function normalizeConfig(rawConfig) {
     bar_attribute: barAttribute,
     bar_segments: barSegments,
     bar_origin: barOrigin,
+    // How a value maps onto the bar: `linear` or `log` (decades evenly spaced).
+    bar_scale: barScale,
     // Color of the bar by value range, sorted `{ from, color }` (null = none).
     thresholds,
     // Color points the fill runs through, sorted `{ value, color }` (null = none); the color hangs on the value over the range of the bar.
@@ -1787,7 +1880,7 @@ export function normalizeConfig(rawConfig) {
     allow_unavailable_actions: normalizeAllowUnavailable(raw.allow_unavailable_actions, mode),
     drag: raw.drag !== false && layout.handle_shape !== HANDLE_NONE && isDragCapable(mode, domain, settable),
     // `double:` (two bars on one bar, display only), null without it.
-    double,
+    double: withDoubleScale(double, barScale),
     ...normalizeLock(raw),
     preset,
     ...range,

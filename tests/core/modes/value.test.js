@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../../src/core/config.js";
 import { NOTICE } from "../../../src/core/constants.js";
 import {
   COVER_PENDING_TIMEOUT_MS, SLOW_PENDING_TIMEOUT_MS, defaultActions, isDraggable, keepsPending, keptPendingTimeoutMs, measure, onRelease,
-  pendingTimeoutMs, range, resolveStep, stepRelease, thresholdColor, thresholdEntry, valueAt, view,
+  pendingTimeoutMs, range, resolveStep, stepRelease, targetFraction, thresholdColor, thresholdEntry, valueAt, view,
 } from "../../../src/core/modes/value.js";
-import { UNIT_CLOSE, UNIT_OPEN } from "../../../src/core/util.js";
+import { LOG_ZERO_SHARE, UNIT_CLOSE, UNIT_OPEN } from "../../../src/core/util.js";
 import { makeState } from "../../helpers/mock-hass.js";
 
 /** A formatted value: the number plus its unit between the unit marks (the unit carries its own separating space). */
@@ -43,6 +43,92 @@ describe("tiny steps and many decimals", () => {
     const stateObj = stateOf({ min: 1e-101, max: 10, step: 1 });
     expect(() => valueAt(input(), stateObj, 0.5)).not.toThrow();
     expect(valueAt(input(), stateObj, 0.5)).toBe(5);
+  });
+});
+
+describe("log scale (bar.scale: log)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const share = LOG_ZERO_SHARE;
+  const decade = (1 - share) * (Math.log(10) / Math.log(150));
+  const logSensor = (extra = {}) => sensor({ mode: "value", bar: { scale: "log", min: 1000, max: 150000, unit: "W", decimals: 0 }, ...extra });
+  const fillAt = (value, config = logSensor()) => view(config, makeState("sensor.t", String(value))).fillPos;
+  const logInput = (bar = {}) => normalizeConfig({ entity: "input_number.v", mode: "value", bar: { scale: "log", min: 1, max: 100, ...bar } });
+  const inputState = (value) => makeState("input_number.v", String(value), {});
+
+  it("spreads the decades evenly over the bar", () => {
+    expect(fillAt(1000)).toBeCloseTo(share, 10);
+    expect(fillAt(10000)).toBeCloseTo(share + decade, 10);
+    expect(fillAt(100000)).toBeCloseTo(share + 2 * decade, 10);
+    expect(fillAt(150000)).toBe(1);
+    expect(fillAt(10000) - fillAt(1000)).toBeCloseTo(fillAt(100000) - fillAt(10000), 10);
+  });
+
+  it("leaves the bar empty at 0, keeps a value below min in the first share and a value above max at the end", () => {
+    expect(fillAt(500)).toBeCloseTo(share / 2, 10);
+    expect(fillAt(0)).toBe(0);
+    expect(fillAt(-20)).toBe(0);
+    expect(fillAt(400000)).toBe(1);
+  });
+
+  it("shows the value text and the aria percent as usual", () => {
+    const v = view(logSensor(), makeState("sensor.t", "10000"));
+    expect(v.text).toBe(fence("10000", " W"));
+    expect(v.positionText).toBe(String(Math.round((share + decade) * 100)));
+  });
+
+  it("measures the value of a bar entity on the log scale", () => {
+    expect(measure(logSensor(), makeState("sensor.t", "10000")).frac).toBeCloseTo(share + decade, 10);
+  });
+
+  it("turns a drag position back into a value, the inverse of the fill", () => {
+    const config = logInput();
+    const stateObj = inputState(10);
+    const middle = (1 + share) / 2;
+    expect(valueAt(config, stateObj, 0)).toBe(1);
+    expect(valueAt(config, stateObj, share / 2)).toBe(1);
+    expect(valueAt(config, stateObj, middle)).toBe(10);
+    expect(valueAt(config, stateObj, 1)).toBe(100);
+    expect(view(config, inputState(10)).fillPos).toBeCloseTo(middle, 10);
+  });
+
+  it("rounds the value of a drag to the step grid", () => {
+    expect(valueAt(logInput({ step: 5 }), inputState(10), (1 + share) / 2)).toBe(11);
+  });
+
+  it("puts the target mark on the log scale", () => {
+    const config = logSensor();
+    const target = makeState("sensor.goal", "100000");
+    expect(targetFraction(config, makeState("sensor.t", "5000"), undefined, target)).toBeCloseTo(share + 2 * decade, 10);
+  });
+
+  it("moves an arrow key by 1 % of the bar, not of the range", () => {
+    const up = stepRelease({ direction: 1, config: logInput(), stateObj: inputState(10) });
+    expect(up.pending).toBe(10.5);
+    expect(up.action.data).toEqual({ value: 10.5 });
+    expect(stepRelease({ direction: -1, config: logInput(), stateObj: inputState(10) }).pending).toBe(9.5);
+  });
+
+  it("keeps the linear key step with a step set", () => {
+    const up = stepRelease({ direction: 1, config: logInput({ step: 5 }), stateObj: inputState(11) });
+    expect(up.pending).toBe(16);
+  });
+
+  it("falls back to the linear scale when min is not above 0", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = sensor({ mode: "value", bar: { scale: "log", min: 0, max: 100 } });
+    expect(config.bar_scale).toBe("linear");
+    expect(view(config, makeState("sensor.t", "25")).fillPos).toBe(0.25);
+  });
+
+  it("falls back to the linear scale for a range the entity brings that does not start above 0", () => {
+    // No `min` / `max` in the config: the entity's 0..100 counts, and the log scale cannot carry a range that starts at 0.
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const config = normalizeConfig({ entity: "input_number.v", mode: "value", bar: { scale: "log" } });
+    expect(config.bar_scale).toBe("linear");
+    expect(valueAt(config, makeState("input_number.v", "5", { min: 0, max: 100 }), 0.5)).toBe(50);
   });
 });
 

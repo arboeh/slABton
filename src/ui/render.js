@@ -136,10 +136,13 @@ function outsideLabelsHtml(config) {
 /** Tick positions are rounded to four decimals: far below a pixel on any bar. */
 const TICK_PRECISION = 1e4;
 
-/** Position (0..1 along the scale track, the handle-centre travel, like the fill edge) of tick `index`, mirrored like the handle itself. */
+/**
+ * Position (0..1 along the scale track, the handle-centre travel, like the fill edge) of tick `index`, mirrored like the handle itself.
+ * The ticks divide the bar evenly, except on a log bar (`scale.positions`): they stand at the powers of ten.
+ */
 function tickEdge(config, index) {
   const horizontal = config.orientation === "horizontal";
-  const edge = axisFraction(index / config.scale.ticks, horizontal, config.direction === "rtl");
+  const edge = axisFraction(config.scale.positions?.[index] ?? index / config.scale.ticks, horizontal, config.direction === "rtl");
   return String(Math.round(edge * TICK_PRECISION) / TICK_PRECISION);
 }
 
@@ -789,7 +792,7 @@ function updateDoubleGradient(fill, config, key, place) {
   const side = config.double[key];
   if (!side.gradient) return;
   const line = doubleGradientLine(place, config.orientation === "horizontal");
-  setOrRemoveVar(fill, "--slabton-d-grad", gradientCss(side.gradient, { min: side.min, max: side.max }, line));
+  setOrRemoveVar(fill, "--slabton-d-grad", gradientCss(side.gradient, { min: side.min, max: side.max, scale: side.scale }, line));
 }
 
 /**
@@ -914,7 +917,7 @@ function updateChargeFlow(root, config, view, fillPos, originPos) {
 function updateGradient(refs, config, view) {
   const stops = config.bar_gradient;
   if (!stops) return;
-  const range = view.gradientRange ?? view.scaleRange ?? { min: config.min, max: config.max };
+  const range = { ...(view.gradientRange ?? view.scaleRange ?? { min: config.min, max: config.max }), scale: config.bar_scale };
   const direction = scaleDirection(config.orientation === "horizontal", config.direction === "rtl");
   setOrRemoveVar(refs.root, "--slabton-grad", gradientCss(stops, range, { direction }));
   if (refs.segs) setOrRemoveVar(refs.segs, "--slabton-seg-grad", segmentGradientCss(stops, range, { direction, count: config.bar_segments.count }));

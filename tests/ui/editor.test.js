@@ -335,6 +335,12 @@ describe("validationHints", () => {
     expect(hintsOf(editor)).toEqual([]);
   });
 
+  it("note a log bar without a min above 0 and stay quiet once min is set", () => {
+    expect(validationHints({ mode: "value", bar: { scale: "log" } })).toHaveLength(1);
+    expect(validationHints({ mode: "value", bar: { scale: "log", min: 1000 } })).toEqual([]);
+    expect(validationHints({ mode: "value", bar: { scale: "linear" } })).toEqual([]);
+  });
+
   it("are produced in the language asked for", () => {
     expect(validationHints({ fill_color: "red;}" }, "de"))
       .toEqual(["fill_color: Dieser Wert wird nicht als Farbe akzeptiert und von der Karte ignoriert."]);

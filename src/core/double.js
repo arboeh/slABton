@@ -12,7 +12,10 @@ import {
   DOUBLE_VALUE_TEXT_OPTIONS, MAX_DOUBLE_ZERO, MAX_TEXT_GAP_PX, MIN_DOUBLE_ZERO, MODE, OUTSIDE_TEXT_GAP_PX,
 } from "./constants.js";
 import { thresholdEntry } from "./modes/value.js";
-import { axisFraction, clamp, formatValue, isPlainObject, isUnavailable, parseNumericState, pickEnum, str, toNumber, warn } from "./util.js";
+import {
+  axisFraction, clamp, formatValue, fractionToValue, isLogScale, isPlainObject, isUnavailable, parseNumericState, pickEnum, str, toNumber,
+  valueToFraction, warn,
+} from "./util.js";
 
 const ATTRIBUTE_RE = /^[A-Za-z0-9_]{1,64}$/;
 const RANGE_LIMIT = 1e9;
@@ -256,7 +259,7 @@ export function measureSide(side, stateObj, cardDecimals = 0) {
   return {
     valid,
     value,
-    frac: valid ? clamp((value - side.min) / (side.max - side.min), 0, 1) : 0,
+    frac: valid ? valueToFraction(value, side.min, side.max, side.scale) : 0,
     text: valid ? formatValue(value, side.decimals ?? cardDecimals, unit) : "–",
     color: hit?.color ?? side.color ?? null,
     textColor: hit?.textColor ?? null,
@@ -267,8 +270,8 @@ export function measureSide(side, stateObj, cardDecimals = 0) {
 // `bar.gradient` and the `gradient` of a side: color points `{ value, color }` over the range of the bar. The color belongs to the
 // value, not to the fill: a bar filled to 30 % shows the first 30 % of the gradient. Shared by the single bar, its segments and the sides.
 
-/** Position of `value` on `min`..`max` as a fraction 0..1 (a value outside the range sits on the nearest end). */
-const rangeFraction = (value, min, max) => clamp((value - min) / (max - min), 0, 1);
+/** Position of `value` on `range` as a fraction 0..1 (a value outside sits on the nearest end); `range.scale` is `bar.scale`, linear when missing. */
+const rangeFraction = (value, { min, max, scale }) => valueToFraction(value, min, max, scale);
 
 /** A fraction as a CSS percent with four decimals. */
 const percentText = (fraction) => `${Math.round(fraction * 1e6) / 1e4}%`;
@@ -281,12 +284,12 @@ const hasRange = ({ min, max }) => Number.isFinite(min) && Number.isFinite(max) 
  * gradient line that starts at `base` and is `span` long (both as fractions of the line, the whole bar by default). Null without
  * points or without a usable range.
  * @param {{ value: number, color: string }[]} stops - sorted by value
- * @param {{ min: number, max: number }} range
+ * @param {{ min: number, max: number, scale?: string }} range - `scale` "log" puts the points by decades (`bar.scale`)
  * @param {{ direction: string, base?: number, span?: number }} line - CSS direction ("to right") and the part of the line the range covers
  */
 export function gradientCss(stops, range, { direction, base = 0, span = 1 }) {
   if (!stops?.length || !hasRange(range)) return null;
-  const points = stops.map(({ value, color }) => `${color} ${percentText(base + rangeFraction(value, range.min, range.max) * span)}`);
+  const points = stops.map(({ value, color }) => `${color} ${percentText(base + rangeFraction(value, range) * span)}`);
   return `linear-gradient(${direction}, ${points.join(", ")})`;
 }
 
@@ -295,13 +298,19 @@ const blendColors = (first, second, fraction) => (
   fraction <= 0 ? first : `color-mix(in srgb, ${first} ${Math.round((1 - fraction) * 1e4) / 100}%, ${second})`
 );
 
-/** Color the gradient has at `value` (a CSS color or a blend of two): the first / last color outside the points. */
-function colorAt(stops, value) {
+/**
+ * Color the gradient has at `value` (a CSS color or a blend of two): the first / last color outside the points. The blend follows
+ * the position on the bar, so on a log bar it runs by decades like the gradient on the screen.
+ */
+function colorAt(stops, value, range) {
   const upper = stops.findIndex((stop) => stop.value > value);
   if (upper === 0) return stops[0].color;
   if (upper === -1) return stops[stops.length - 1].color;
   const [below, above] = [stops[upper - 1], stops[upper]];
-  return blendColors(below.color, above.color, (value - below.value) / (above.value - below.value));
+  const log = isLogScale(range.scale, range.min, range.max);
+  const place = (n) => (log ? rangeFraction(n, range) : n);
+  const span = place(above.value) - place(below.value);
+  return blendColors(below.color, above.color, span > 0 ? (place(value) - place(below.value)) / span : 0);
 }
 
 /**
@@ -312,7 +321,9 @@ function colorAt(stops, value) {
  */
 export function segmentGradientCss(stops, range, { direction, count }) {
   if (!stops?.length || !hasRange(range) || !(count > 0)) return null;
-  const colors = Array.from({ length: count }, (_, index) => colorAt(stops, range.min + ((index + 0.5) / count) * (range.max - range.min)));
+  const colors = Array.from({ length: count }, (_, index) => (
+    colorAt(stops, fractionToValue((index + 0.5) / count, range.min, range.max, range.scale), range)
+  ));
   const edge = (index) => `calc(${index + 1} * var(--slabton-seg-pitch) - var(--slabton-seg-gapx) / 2)`;
   const parts = colors.map((color, index) => {
     const from = index === 0 ? "0" : edge(index - 1);

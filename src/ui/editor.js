@@ -6,14 +6,14 @@
  * Labels come from the dictionaries in i18n.js (language of the Home Assistant user).
  */
 
-import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, inferMode, isLegacyCoverConfig } from "../core/config.js";
+import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, SHIFT_MODES, inferMode, isLegacyCoverConfig } from "../core/config.js";
 import { BAR_LENGTHS, MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
 import { LEVEL_DOTS, LEVEL_DOTS_SIDES, MAX_LEVELS } from "../core/rotifera.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
-import { isPlainObject, safeCss, toNumber, warn } from "../core/util.js";
+import { BAR_SCALE_LOG, isPlainObject, safeCss, toNumber, warn } from "../core/util.js";
 import { PICKER_TAG } from "./template-picker.js";
 
 /** Documentation page with all options (linked below the form): the German site for German users. */
@@ -189,6 +189,16 @@ function scaleForThickness(scale, from, to) {
 }
 
 /**
+ * True for `bar.scale: log` without a `min` above 0 (the bar's own `min`, else the flat one): the card then keeps the linear scale.
+ * A double bar sets its range per side and a shift mode has no value bar: no claim about those.
+ */
+function logScaleNeedsMin(config) {
+  const bar = barOf(config);
+  if (bar.scale !== BAR_SCALE_LOG || config.double || SHIFT_MODES.includes(modeOf(config))) return false;
+  return !(toNumber(isSet(bar.min) ? bar.min : config.min, 0, -RANGE_LIMIT, RANGE_LIMIT) > 0);
+}
+
+/**
  * Notes on values the card would ignore (with a warning in the console). The values stay in the form so that
  * typing a longer value is not cut off; the note disappears once the value is usable.
  * @returns {string[]} texts in the language `lang`
@@ -203,6 +213,7 @@ export function validationHints(config, lang = DEFAULT_LANGUAGE) {
   const size = isPlainObject(config.scale) ? toNumber(config.scale.size, null, -Infinity, Infinity) : null;
   if (size != null && thickness != null && size > thickness) hints.push(t(lang, "editor.hint_scale_size", { size, thickness }));
   else if (size != null && size < MIN_SCALE_SIZE) hints.push(t(lang, "editor.hint_scale_size_min", { size, min: MIN_SCALE_SIZE }));
+  if (logScaleNeedsMin(config)) hints.push(t(lang, "editor.hint_log_min"));
   return hints;
 }
 

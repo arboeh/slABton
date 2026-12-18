@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULTS, MAX_TEXT_LENGTH, RESERVED_KEYS, inferMode, normalizeConfig } from "../../src/core/config.js";
 import { MAX_GRADIENT_STOPS, MAX_THRESHOLDS } from "../../src/core/constants.js";
+import { LOG_ZERO_SHARE } from "../../src/core/util.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -61,6 +62,122 @@ describe("colors that CSS rejects (gradient points and thresholds)", () => {
     const warn = warnSpy();
     expect(gradientOf(["green", "red 50%"])).toHaveLength(2);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("bar.scale (log scale)", () => {
+  const logConfig = (extra = {}) => ({ ...valueBase, min: 1000, max: 150000, decimals: 0, bar: { scale: "log" }, ...extra });
+  const logOf = (extra) => normalizeConfig(logConfig(extra));
+  const side = (entity, min, max) => ({ entity, min, max });
+  const doubleConfig = (extra = {}) => ({
+    mode: "value", bar: { scale: "log" }, double: { start: side("sensor.a", 1, 1000), end: side("sensor.b", 1, 1000), ...extra },
+  });
+
+  it("is linear unless the log scale is asked for", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig(valueBase).bar_scale).toBe("linear");
+    expect(normalizeConfig({ ...valueBase, bar: { scale: "linear" } }).bar_scale).toBe("linear");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("takes the log scale for a value bar with a min above 0", () => {
+    const warn = warnSpy();
+    expect(logOf().bar_scale).toBe("log");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns about an unknown value and stays linear", () => {
+    const warn = warnSpy();
+    expect(logOf({ bar: { scale: "sqrt" } }).bar_scale).toBe("linear");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale must be one of linear, log/));
+  });
+
+  it("warns and stays linear when min is not above 0", () => {
+    const warn = warnSpy();
+    expect(logOf({ min: 0 }).bar_scale).toBe("linear");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" needs a min above 0/));
+  });
+
+  it("warns and stays linear with a fill origin other than the start", () => {
+    const warn = warnSpy();
+    expect(logOf({ bar: { scale: "log", origin: "center" } }).bar_scale).toBe("linear");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" cannot be combined with bar\.origin "center"/));
+  });
+
+  it("warns and stays linear in the state mode and with a stickshift", () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, bar: { scale: "log" } }).bar_scale).toBe("linear");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" needs the value mode or bar\.entity/));
+    const states = [{ value: "a" }, { value: "b" }];
+    expect(normalizeConfig({ ...base, states, stickshift: true, bar: { scale: "log" } }).bar_scale).toBe("linear");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" cannot be combined with stickshift/));
+  });
+
+  it("is ignored with a warning by the traverseshift", () => {
+    const warn = warnSpy();
+    normalizeConfig({ mode: "traverse", bar: { scale: "log" } });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale is not available in mode "traverse"/));
+  });
+
+  it("puts the scale ticks at the powers of ten, ends included", () => {
+    const warn = warnSpy();
+    const scale = logOf({ scale: { labels: "all" } }).scale;
+    expect(scale.ticks).toBe(3);
+    expect(scale.positions).toHaveLength(4);
+    const place = (decades) => LOG_ZERO_SHARE + (1 - LOG_ZERO_SHARE) * decades;
+    [place(0), place(Math.log(10) / Math.log(150)), place(Math.log(100) / Math.log(150)), 1].forEach((position, index) => {
+      expect(scale.positions[index]).toBeCloseTo(position, 10);
+    });
+    expect(scale.labels.map((label) => [label.index, label.text])).toEqual([[0, "1000"], [1, "10000"], [2, "100000"], [3, "150000"]]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("spaces the ticks of whole decades evenly", () => {
+    const scale = logOf({ min: 1, max: 100000, scale: true }).scale;
+    expect(scale.ticks).toBe(5);
+    scale.positions.forEach((position, index) => expect(position).toBeCloseTo(LOG_ZERO_SHARE + (1 - LOG_ZERO_SHARE) * (index / 5), 10));
+  });
+
+  it("labels only the ends in the mode ends", () => {
+    const labels = logOf({ scale: { labels: true } }).scale.labels;
+    expect(labels.map((label) => [label.index, label.text])).toEqual([[0, "1000"], [3, "150000"]]);
+  });
+
+  it("leaves a linear scale without positions", () => {
+    expect(scaleOf(true)).not.toHaveProperty("positions");
+  });
+
+  it("ignores scale.ticks on a log bar, with a warning", () => {
+    const warn = warnSpy();
+    expect(logOf({ scale: { ticks: 8 } }).scale.ticks).toBe(3);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale\.ticks has no effect with bar\.scale "log"/));
+  });
+
+  it("drops a scale whose range only the entity brings, with a warning", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig({ ...base, entity: "input_number.x", mode: "value", bar: { scale: "log", min: 1 }, scale: true });
+    expect(config.bar_scale).toBe("log");
+    expect(config.scale).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/scale needs a fixed range \(set min and max\) with bar\.scale "log"/));
+  });
+
+  it("gives both sides of a double bar the log scale when their ranges start above 0", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig(doubleConfig());
+    expect(config.bar_scale).toBe("log");
+    expect(config.double.start.scale).toBe("log");
+    expect(config.double.end.scale).toBe("log");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps a double bar linear when a side starts at 0 or the zero point is moved", () => {
+    const warn = warnSpy();
+    const flat = normalizeConfig(doubleConfig({ start: side("sensor.a", 0, 1000) }));
+    expect(flat.bar_scale).toBe("linear");
+    expect(flat.double.start).not.toHaveProperty("scale");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" needs double\.start\.min above 0/));
+    expect(normalizeConfig(doubleConfig({ zero: 30 })).bar_scale).toBe("linear");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" cannot be combined with a moved double\.zero/));
   });
 });
 

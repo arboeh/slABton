@@ -236,6 +236,21 @@ Details of [Mode rotifera](modes.md#mode-rotifera):
 - Tests: `tests/core/rotifera.test.js`, `tests/ui/rotifera.test.js`; changed: `tests/core/rotary.test.js`, `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
 - Known limits: the `allow_unavailable_actions` option is not verified for this mode in this release; touch behaviour of the cross arms is checked only on a real device. Dots need room beside the bar: with a very thick bar and a very short level arm they run past the card edge (`levelDotLayout` cannot fix that).
 
+## Log scale
+
+Details of [Log scale](configuration.md#log-scale-barscale):
+
+- Config: `normalizeBarScale` (`src/core/config.js`) checks `bar.scale` against `BAR_SCALES` (`src/core/util.js`). `barScaleBlocker` gives the reason for the fallback to `linear`: stickshift, no value mode or `bar.entity`, `bar.origin` other than the start, `min` not above 0, `double:` with a moved `double.zero` or a side `min` not above 0. Result: `config.bar_scale`; `withDoubleScale` gives both `double:` sides the `scale`.
+- Mapping: `valueToFraction` / `fractionToValue` (`src/core/util.js`) are the only place for value to position. Users: `measureValue`, `targetFraction`, `valueAt`, `stepRelease` (`src/core/modes/value.js`), `measureSide`, `gradientCss`, `segmentGradientCss`, `colorAt` (`src/core/double.js`). `isLogScale` needs `min` above 0 and `max` above `min`; otherwise linear.
+- `LOG_ZERO_SHARE` (0.05, `src/core/util.js`): position of `min` on the bar. 0 to `min` runs linearly over the first share (0 gives 0), `min` to `max` logarithmically.
+- Arrow keys: `logKeyValue` (1 % of the bar length, `KEY_STEP_SHARE`) when there is no `step`; `linearKeyValue` otherwise.
+- Ticks: `logTickValues` and `logScaleTicks` (`src/core/config.js`) give the values at `min`, every power of ten and `max`; `normalizeScale` adds `scale.positions` (0..1 along the bar) and ignores `scale.ticks`. `tickEdge` (`src/ui/render.js`) uses the positions. `allLabels` reads the tick values (`logValues`). More than `MAX_SCALE_TICKS` ticks or a range without fixed `min` / `max` drop the scale with a warning.
+- Warnings: `bar.scale must be one of ...`, `bar.scale "log" ...` (the blocker text), `scale.ticks has no effect ...`, `bar.scale is not available in mode ...` (`warnShiftBarScale`, `SHIFT_MODES` in `src/core/config.js`, checked in `normalizeConfig`).
+- Editor: `logScaleNeedsMin` (`src/ui/editor.js`) shows `editor.hint_log_min` (de / en locales). No form field.
+- Demo: preset `log` in `docs/demo-app/examples.js` (1000 to 150000 W).
+- Tests: `tests/core/config.test.js`, `tests/core/double.test.js`, `tests/core/modes/value.test.js`, `tests/ui/editor.test.js`, `tests/ui/render.test.js`.
+- Naming: the option `bar.scale` and the block `scale:` (tick marks) are different things; the docs explain the difference, the code keeps both names.
+
 ## Development
 
 ```bash

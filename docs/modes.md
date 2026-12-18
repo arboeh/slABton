@@ -180,7 +180,7 @@ preset: thermometer
 | `step` | entity `step` attribute | Step size (also `bar.step`), at least `1e-9` (a smaller value is ignored with a warning); without any step the value is only rounded to `decimals` |
 | `drag` | `true` | Dragging and arrow keys for `input_number` / `number`. `false` turns them off. No dragging with `handle_position` other than `flex`, with a separate `bar.entity`, or when max is not greater than min |
 
-Arrow keys move the value one step (without a step: 1 % of the range). A range with max not greater than min leaves the bar empty, logs a console warning and disables dragging.
+Arrow keys move the value one step (without a step: 1 % of the range; on a log bar, `bar.scale: log`, 1 % of the bar length, see [Log scale](configuration.md#log-scale-barscale)). A range with max not greater than min leaves the bar empty, logs a console warning and disables dragging.
 
 ### Covers
 

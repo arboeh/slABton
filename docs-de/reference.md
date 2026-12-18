@@ -52,6 +52,21 @@ Details zu [Ein Attribut setzen](configuration.md#ein-attribut-setzen). Mit `mod
 - Nicht abgedeckt: ein getrenntes `bar.entity`, das geschrieben wird, weitere Attribute (Farbtemperatur, Farbe), Gruppen-Lautstärke, relative Lautstärke-Schritte (`volume_up` / `volume_down` ohne Lautstärke setzen).
 - Die Schnellstart-Kacheln Lautstärke und Licht filtern nur nach Domain. Die Karte prüft die Funktion zur Laufzeit und bleibt ohne sie nur lesend.
 
+## Logarithmische Skala
+
+Details zu [Logarithmische Skala](configuration.md#logarithmische-skala-barscale):
+
+- Konfiguration: `normalizeBarScale` (`src/core/config.js`) prüft `bar.scale` gegen `BAR_SCALES` (`src/core/util.js`). `barScaleBlocker` liefert den Grund für den Rückfall auf `linear`: stickshift, kein Modus value oder `bar.entity`, `bar.origin` außer dem Anfang, `min` nicht über 0, `double:` mit verschobenem `double.zero` oder einem Seiten-`min` nicht über 0. Ergebnis: `config.bar_scale`; `withDoubleScale` gibt beiden Seiten von `double:` die `scale`.
+- Abbildung: `valueToFraction` / `fractionToValue` (`src/core/util.js`) sind die einzige Stelle für Wert zu Position. Verwender: `measureValue`, `targetFraction`, `valueAt`, `stepRelease` (`src/core/modes/value.js`), `measureSide`, `gradientCss`, `segmentGradientCss`, `colorAt` (`src/core/double.js`). `isLogScale` braucht `min` über 0 und `max` über `min`; sonst linear.
+- `LOG_ZERO_SHARE` (0,05, `src/core/util.js`): Position von `min` auf der Bar. 0 bis `min` läuft linear über den ersten Anteil (0 ergibt 0), `min` bis `max` logarithmisch.
+- Pfeiltasten: `logKeyValue` (1 % der Barlänge, `KEY_STEP_SHARE`) ohne `step`; sonst `linearKeyValue`.
+- Striche: `logTickValues` und `logScaleTicks` (`src/core/config.js`) liefern die Werte bei `min`, jeder Zehnerpotenz und `max`; `normalizeScale` setzt `scale.positions` (0 bis 1 entlang der Bar) und ignoriert `scale.ticks`. `tickEdge` (`src/ui/render.js`) nutzt die Positionen. `allLabels` liest die Strichwerte (`logValues`). Mehr als `MAX_SCALE_TICKS` Striche oder ein Bereich ohne festes `min` / `max` verwerfen die Skala mit Warnung.
+- Warnungen: `bar.scale must be one of ...`, `bar.scale "log" ...` (der Grund aus `barScaleBlocker`), `scale.ticks has no effect ...`, `bar.scale is not available in mode ...` (`warnShiftBarScale`, `SHIFT_MODES` in `src/core/config.js`, geprüft in `normalizeConfig`).
+- Editor: `logScaleNeedsMin` (`src/ui/editor.js`) zeigt `editor.hint_log_min` (Locales de / en). Kein Formularfeld.
+- Demo: Preset `log` in `docs/demo-app/examples.js` (1000 bis 150000 W).
+- Tests: `tests/core/config.test.js`, `tests/core/double.test.js`, `tests/core/modes/value.test.js`, `tests/ui/editor.test.js`, `tests/ui/render.test.js`.
+- Namen: die Option `bar.scale` und der Block `scale:` (Striche) sind verschiedene Dinge; die Doku erklärt den Unterschied, der Code behält beide Namen.
+
 ## Covers
 
 Details zur Cover-Unterstützung (siehe [Modus value](modes.md#covers)):
