@@ -19,6 +19,45 @@ Switch through several states, swipe to lock / unlock, or show a value.
   <source src="assets/promo/slabton-promo.mp4" type="video/mp4">
 </video>
 
+## Rotaryshift
+
+A dial for any option list: a big round handle with the options around it. Slide or tap the long arm for the next option, the short arm for the previous one; the long arm shows the active option.
+
+![Rotaryshift](assets/shots/rotaryshift-light.png#only-light)![Rotaryshift](assets/shots/rotaryshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: rotary
+entity: input_select.heating_mode
+name: Heating mode
+rotaryshift:
+  direction: right
+  sign: led
+```
+
+## Rotiferashift
+
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select.
+
+![Rotiferashift](assets/shots/rotiferashift-light.png#only-light)![Rotiferashift](assets/shots/rotiferashift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: rotifera
+name: Heating
+start_level: 1
+handle_size: 130
+levels:
+  - name: Sound
+    entity: select.heating_sound
+  - name: Default
+    entity: input_select.heating_mode
+  - name: Settings
+    entity: select.heating_settings
+rotiferashift:
+  sign: led
+```
+
 ## Stickshift
 
 A fixed gate with one point per state: tap a point and the entity jumps straight to that state.
@@ -35,12 +74,40 @@ states:
   - { value: "On", icon: mdi:fire }
 ```
 
+## Traverseshift
+
+A cross of four arms around a handle: slide the handle towards an arm or tap the arm and its action runs, the handle falls back to the middle.
+
+![Traverseshift](assets/shots/traverseshift-light.png#only-light)![Traverseshift](assets/shots/traverseshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: traverse
+name: Ceiling light
+handle_size: 56
+thickness: 32
+traverseshift:
+  arms: icon
+  up:
+    icon: mdi:plus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: 10 } }
+  down:
+    icon: mdi:minus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: -10 } }
+  left:
+    icon: mdi:lightbulb-off
+    tap_action: { action: perform-action, perform_action: light.turn_off, target: { entity_id: light.ceiling } }
+  right:
+    icon: mdi:lightbulb-on
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling } }
+```
+
 ## Features
 
 - Handle shapes: round (default), oval, square
 - Handle position: `flex` (follows value), `fixed`, `switch`, `start`, `mid`, `end`
 - Horizontal and vertical, `ltr` and `rtl`
-- Modes: `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock`
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Analog clock: dial with hour, minute and second hand in the handle (`clock.display: analog`)
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
 - Text in the bar (`value_text.template`) with simple placeholders, no templates
@@ -48,6 +115,7 @@ states:
 - Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only)
 - Threshold colors (`thresholds:`) by value range, rounded fill (`bar_fill_rounded`), tick labels with zero (`scale.labels`)
 - Tick scale in the bar (`scale:`): ticks, position, size, color, labels; hourly ticks in clock mode
+- Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Value mode on `input_number` / `number`: drag or arrow keys set the value (`step`, `drag: false`)
 - Font size and color of the texts (`text:`)
 - English and German texts, language follows Home Assistant

@@ -5,6 +5,23 @@ Primärfarbe), Icon und Text in passend heller oder dunkler Farbe, Schatten der 
 Ein langer Griff-Text (Wert, Timer, Uhr) schrumpft, bis er in den Griff passt. Gesetzte Farben gewinnen; die Einzelheiten und der
 Weg zur früheren Optik stehen unter [Darstellung](appearance.md#material-3-optik).
 
+## Übersicht
+
+Zuerst die Shift-Modi, dann die übrigen.
+
+| Modus | Was er tut |
+| --- | --- |
+| [`rotary`](#modus-rotary) | Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet |
+| [`rotifera`](#modus-rotifera) | Rotiferashift: ein Wählrad mit Kreuz, wechselt zwischen Ebenen, jede mit eigenem `select` |
+| [Stickshift](#stickshift) | eine feste Schaltkulisse mit einem Punkt je Zustand (`stickshift: true` im Modus `state`) |
+| [`traverse`](#modus-traverse) | Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion |
+| [`state`](#modus-state) | durch die Zustände einer Entität schalten |
+| [`lock`](#modus-lock) | zum Sperren und Entsperren wischen |
+| [`value`](#modus-value) | einen Wert anzeigen und setzen, auch logarithmisch (`bar.scale: log`) |
+| [`counter`](#modus-counter) | hoch- und herunterzählen |
+| [`timer`](#modus-timer) | ein Timer oder Countdown |
+| [`clock`](#modus-clock) | digitale und analoge Uhr |
+
 ## Modus `state`
 
 ![Modus state](/assets/shots/state-light.png#only-light)

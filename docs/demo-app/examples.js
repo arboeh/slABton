@@ -1,42 +1,6 @@
 // Demo presets. Entity ids refer to the mock entities in mock-hass.js.
+// Order: the shift modes first (rotary, rotifera, stickshift, traverse), then the rest.
 window.SLABTON_EXAMPLES = [
-  {
-    id: "state",
-    label: "State (select)",
-    yaml: `type: custom:slabton-card
-entity: input_select.heating_mode
-name: Heating
-icon: mdi:radiator
-states:
-  - { value: "Off", icon: mdi:power }
-  - { value: "Auto", icon: mdi:calendar-clock }
-  - { value: "On", icon: mdi:fire }
-  - { value: "Idle", icon: mdi:sleep }
-`,
-  },
-  {
-    id: "traverseshift",
-    label: "Traverseshift (cross)",
-    yaml: `type: custom:slabton-card
-mode: traverse
-name: Ceiling light
-handle_size: 56
-thickness: 32
-traverseshift:
-  up:
-    icon: mdi:plus
-    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: 10 } }
-  down:
-    icon: mdi:minus
-    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: -10 } }
-  left:
-    icon: mdi:lightbulb-off
-    tap_action: { action: perform-action, perform_action: light.turn_off, target: { entity_id: light.ceiling } }
-  right:
-    icon: mdi:lightbulb-on
-    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling } }
-`,
-  },
   {
     id: "rotaryshift",
     label: "Rotaryshift (dial)",
@@ -102,6 +66,44 @@ states:
   - { value: "Off", icon: mdi:power, color: blue }
   - { value: "Auto", icon: mdi:calendar-clock, color: green }
   - { value: "On", icon: mdi:fire, color: red }
+`,
+  },
+  {
+    id: "traverseshift",
+    label: "Traverseshift (cross)",
+    yaml: `type: custom:slabton-card
+mode: traverse
+name: Ceiling light
+handle_size: 56
+thickness: 32
+traverseshift:
+  arms: icon
+  up:
+    icon: mdi:plus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: 10 } }
+  down:
+    icon: mdi:minus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: -10 } }
+  left:
+    icon: mdi:lightbulb-off
+    tap_action: { action: perform-action, perform_action: light.turn_off, target: { entity_id: light.ceiling } }
+  right:
+    icon: mdi:lightbulb-on
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling } }
+`,
+  },
+  {
+    id: "state",
+    label: "State (select)",
+    yaml: `type: custom:slabton-card
+entity: input_select.heating_mode
+name: Heating
+icon: mdi:radiator
+states:
+  - { value: "Off", icon: mdi:power }
+  - { value: "Auto", icon: mdi:calendar-clock }
+  - { value: "On", icon: mdi:fire }
+  - { value: "Idle", icon: mdi:sleep }
 `,
   },
   {

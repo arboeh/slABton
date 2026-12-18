@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-18
+
+The shift modes: Rotaryshift (a dial), Rotiferashift (a dial with levels) and Traverseshift (a cross), and a logarithmic bar.
+
 ### Added
 
 - Mode `traverse` (Traverseshift): a cross of four arms (`up`, `right`, `down`, `left`) with the handle in the middle. Slide the handle towards an arm or tap the arm: its action runs and the handle falls back to the middle. Each direction has its own `tap_action`, optional `hold_action` (once; without one a hold repeats the tap action), `icon`, `text` and accessible `name`; the arrow keys run a direction, Enter and Space the focused arm. No entity needed; with an entity an unavailable state locks the cross. Options `arm_length`, `thickness`, `handle_size`, `handle_shape`, `handle_text`, `traverseshift.arms` and `traverseshift.knob`. Docs: *Mode traverse*.
@@ -17,10 +21,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Mode `rotifera` (Rotiferashift): a rotaryshift with a cross. Along the bar it is the dial of the rotaryshift; two more arms across the bar switch between **levels**. Every level (`levels`, 2 to 5) has its own `select` or `input_select` with its own options, and its own `name`, `icon`, `show`, `labels`, `icons` and `hold_action` (on the long arm). A tap, a slide or an arrow key across the bar goes to the next level (up on a horizontal bar, right on a vertical one) or back to the previous one (down, left), like the long and the short arm along the bar; at the first and the last level the arm on that side is gone (it fades out and slides a little towards the handle; not with `prefers-reduced-motion`). The cross arms show the icon of the level behind them (`levels[].icon`, a stock icon without one) on a groove like the one along the bar; an arc of dots around the knob shows which level is on (`level_dots: show | hide`, `level_dots_side: start | end`; shown by default, on the top or left side). The level lives in the browser only: after a reload the card starts at `start_level` (index from 0, default the first). The dial options all levels share (`direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size`, `sign_color`) go in the `rotiferashift:` block; sizes as on the rotaryshift plus `level_arm_length` (length of a cross arm; default and `back_arm_length` default: 40 px, so the short arm and the cross arms are equally long). No `entity` on the card: every level has its own. Visual editor: sizes, `level_arm_length` and `start_level`; the levels are YAML. Demo preset *Rotiferashift*.
 - `bar.scale: log` (value mode): a logarithmic bar for ranges over several decades (for example EV charging power from 1 kW to 150 kW). Every power of ten gets the same length; the scale ticks stand at the powers of ten. Needs a `min` above 0 in the config, otherwise linear. Works on fill, handle, arrow keys, target marker, gradient and segments, and on both sides of `double:` with the same conditions. Default `linear`; not with `stickshift`, `bar.origin` other than the start, traverse, rotary or rotifera (warning). Docs: *Log scale*.
 
+- Demo and gallery: presets *Rotaryshift*, *Rotaryshift, full width with edge and raised handle*, *Rotiferashift*, *Traverseshift* and *Log scale*, with light and dark pictures; the shift modes come first in the demo list and in the README.
+- New promo video (about 54 s): Rotaryshift, Rotiferashift, Stickshift, Traverseshift, then value, double, thresholds, segments and the log scale.
+
 ### Changed
 
-- Rotary, vertical: the direction `right` (default) now puts the long arm **up** and turns the dial clockwise, `left` puts it down and turns counterclockwise (it was the other way round). Horizontal is unchanged. The text of the long arm comes out of the handle from the right side on all four arm positions.
-- Rotary: the icons of the options (`show: icon`) on the dial stand upright in every position of the dial; they no longer turn with it.
+- Rotary and rotifera: while the handle slides away from the long arm (a slide, a press on the short arm, a step across the bar to another level), the fill of the long arm follows it and reaches under the handle; no gap of bare track is left beside the handle.
 
 ## [1.6.0] - 2026-12-13
 

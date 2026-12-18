@@ -386,6 +386,19 @@ describe("rotiferashift levels", () => {
     expect(knob.style.getPropertyValue("--tr-y")).toBe("0px");
   });
 
+  it("lets the fill of the long arm start nearer the middle of the handle while the handle sits off the bar, and at the old place again after", () => {
+    const shadow = mount();
+    const knob = shadow.querySelector(".knob");
+    const tr = shadow.querySelector(".tr");
+    const fromAtRest = Number.parseInt(rotaryVars(normalizeConfig({ type: "custom:slabton-card", mode: "rotifera", levels: LEVELS, start_level: 1 }))["--rt-fill-from"], 10);
+    pointer(knob, "pointerdown", { clientX: 0, clientY: 0 });
+    pointer(knob, "pointermove", { clientX: 0, clientY: -30 });
+    const fromOff = Number.parseInt(tr.style.getPropertyValue("--rt-fill-from"), 10);
+    expect(fromOff).toBeLessThan(fromAtRest);
+    pointer(knob, "pointerup", { clientX: 0, clientY: -30 });
+    expect(Number.parseInt(tr.style.getPropertyValue("--rt-fill-from"), 10)).toBe(fromAtRest);
+  });
+
   it("does not move the handle towards a cross arm that leads nowhere, and does nothing on release", () => {
     const shadow = mount();
     tap(shadow.querySelector(".pc-up"));

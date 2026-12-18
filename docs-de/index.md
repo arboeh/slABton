@@ -19,6 +19,45 @@ Mehrere Zustände schalten, per Swipe sperren / entsperren oder einen Wert anzei
   <source src="/assets/promo/slabton-promo.mp4" type="video/mp4">
 </video>
 
+## Rotaryshift
+
+Ein Wählrad für jede Optionsliste: ein großer runder Griff mit den Optionen drumherum. Ein Wisch oder Tipp auf den langen Arm wählt die nächste Option, auf den kurzen Arm die vorige; der lange Arm zeigt die aktive Option.
+
+![Rotaryshift](/assets/shots/rotaryshift-light.png#only-light)![Rotaryshift](/assets/shots/rotaryshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: rotary
+entity: input_select.heating_mode
+name: Heating mode
+rotaryshift:
+  direction: right
+  sign: led
+```
+
+## Rotiferashift
+
+Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select.
+
+![Rotiferashift](/assets/shots/rotiferashift-light.png#only-light)![Rotiferashift](/assets/shots/rotiferashift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: rotifera
+name: Heating
+start_level: 1
+handle_size: 130
+levels:
+  - name: Sound
+    entity: select.heating_sound
+  - name: Default
+    entity: input_select.heating_mode
+  - name: Settings
+    entity: select.heating_settings
+rotiferashift:
+  sign: led
+```
+
 ## Stickshift
 
 Eine feste Schaltkulisse mit einem Punkt je Zustand: ein Tipp auf einen Punkt springt direkt in diesen Zustand.
@@ -35,12 +74,40 @@ states:
   - { value: "On", icon: mdi:fire }
 ```
 
+## Traverseshift
+
+Ein Kreuz aus vier Armen um einen Griff: den Griff zu einem Arm ziehen oder den Arm antippen führt seine Aktion aus, der Griff fällt zurück in die Mitte.
+
+![Traverseshift](/assets/shots/traverseshift-light.png#only-light)![Traverseshift](/assets/shots/traverseshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: traverse
+name: Ceiling light
+handle_size: 56
+thickness: 32
+traverseshift:
+  arms: icon
+  up:
+    icon: mdi:plus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: 10 } }
+  down:
+    icon: mdi:minus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: -10 } }
+  left:
+    icon: mdi:lightbulb-off
+    tap_action: { action: perform-action, perform_action: light.turn_off, target: { entity_id: light.ceiling } }
+  right:
+    icon: mdi:lightbulb-on
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling } }
+```
+
 ## Funktionen
 
 - Griffformen: rund (Standard), oval, eckig
 - Griffposition: `flex` (folgt dem Wert), `fixed`, `switch`, `start`, `mid`, `end`
 - Horizontal und vertikal, `ltr` und `rtl`
-- Modi: `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock`
+- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen Ebenen wechselt, jede mit eigenem `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Analoguhr: Zifferblatt mit Stunden-, Minuten- und Sekundenzeiger im Griff (`clock.display: analog`)
 - Timer: Home-Assistant-`timer.*` oder Countdown auf ein `input_datetime` / `input_date`, Pulsieren bei Ablauf, Zeitzonen
 - Text in der Bar (`value_text.template`) mit einfachen Platzhaltern, ohne Templates
@@ -48,6 +115,7 @@ states:
 - Doppelte Bar (`double:`): zwei Entitäten als zwei Balken auf einer Bar, die sich an einem verschiebbaren Nullpunkt treffen (nur Anzeige)
 - Schwellenfarben (`thresholds:`) nach Wertbereich, runde Füllung (`bar_fill_rounded`), Skalenbeschriftung mit Null (`scale.labels`)
 - Skala in der Bar (`scale:`): Striche, Position, Größe, Farbe, Beschriftung; stündliche Striche im Modus Uhr
+- Log-Skala (`bar.scale: log`): eine logarithmische Bar für Bereiche über mehrere Größenordnungen, etwa Ladeleistung von 1 W bis 150 kW
 - Modus `value` bei `input_number` / `number`: Ziehen oder Pfeiltasten setzen den Wert (`step`, `drag: false`)
 - Schriftgröße und Farbe der Texte (`text:`)
 - Texte auf Deutsch und Englisch, Sprache folgt Home Assistant

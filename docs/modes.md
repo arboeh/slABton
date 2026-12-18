@@ -5,6 +5,23 @@ one), icon and text in a matching light or dark color, level 1 shadow and state 
 handle text (value, timer, clock) shrinks to fit the handle. Colors you set win; the details and the way back to the
 former look are in [Appearance](appearance.md#material-3-look).
 
+## Overview
+
+The shift modes first, then the rest.
+
+| Mode | What it does |
+| --- | --- |
+| [`rotary`](#mode-rotary) | Rotaryshift: a dial that steps through the options of a `select` |
+| [`rotifera`](#mode-rotifera) | Rotiferashift: a dial with a cross, switches between levels, each with its own `select` |
+| [Stickshift](#stickshift) | a fixed gate with one point per state (`stickshift: true` in mode `state`) |
+| [`traverse`](#mode-traverse) | Traverseshift: a cross of four arms, each with its own action |
+| [`state`](#mode-state) | cycle through the states of an entity |
+| [`lock`](#mode-lock) | swipe to lock and unlock |
+| [`value`](#mode-value) | show and set a value, also on a logarithmic scale (`bar.scale: log`) |
+| [`counter`](#mode-counter) | count up and down |
+| [`timer`](#mode-timer) | a timer or a countdown |
+| [`clock`](#mode-clock) | digital and analog clock |
+
 ## Mode `state`
 
 ![state mode](assets/shots/state-light.png#only-light)

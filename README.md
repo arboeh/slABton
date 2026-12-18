@@ -22,6 +22,51 @@ Switch through several states, swipe to lock / unlock, or show a value.
 
 ![slABton promo video](https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/promo/slabton-promo.gif)
 
+## Rotaryshift
+
+A dial for any option list: a big round handle with the options around it. Slide or tap the long arm for the next option, the short arm for the previous one; the long arm shows the active option.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotaryshift-dark.png">
+  <img alt="Rotaryshift" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotaryshift-light.png" width="720">
+</picture>
+
+```yaml
+type: custom:slabton-card
+mode: rotary
+entity: input_select.heating_mode
+name: Heating mode
+rotaryshift:
+  direction: right
+  sign: led
+```
+
+## Rotiferashift
+
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
+  <img alt="Rotiferashift" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-light.png" width="720">
+</picture>
+
+```yaml
+type: custom:slabton-card
+mode: rotifera
+name: Heating
+start_level: 1
+handle_size: 130
+levels:
+  - name: Sound
+    entity: select.heating_sound
+  - name: Default
+    entity: input_select.heating_mode
+  - name: Settings
+    entity: select.heating_settings
+rotiferashift:
+  sign: led
+```
+
 ## Stickshift
 
 A fixed gate with one point per state: tap a point and the entity jumps straight to that state.
@@ -39,6 +84,37 @@ states:
   - { value: "Off", icon: mdi:power }
   - { value: "Auto", icon: mdi:calendar-clock }
   - { value: "On", icon: mdi:fire }
+```
+
+## Traverseshift
+
+A cross of four arms around a handle: slide the handle towards an arm or tap the arm and its action runs, the handle falls back to the middle.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/traverseshift-dark.png">
+  <img alt="Traverseshift" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/traverseshift-light.png" width="720">
+</picture>
+
+```yaml
+type: custom:slabton-card
+mode: traverse
+name: Ceiling light
+handle_size: 56
+thickness: 32
+traverseshift:
+  arms: icon
+  up:
+    icon: mdi:plus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: 10 } }
+  down:
+    icon: mdi:minus
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling }, data: { brightness_step_pct: -10 } }
+  left:
+    icon: mdi:lightbulb-off
+    tap_action: { action: perform-action, perform_action: light.turn_off, target: { entity_id: light.ceiling } }
+  right:
+    icon: mdi:lightbulb-on
+    tap_action: { action: perform-action, perform_action: light.turn_on, target: { entity_id: light.ceiling } }
 ```
 
 ## Gallery
@@ -101,6 +177,10 @@ states:
   <img alt="Double bar: two entities on one bar, zero point moved" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-bar-light.png" width="480">
 </picture>
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/log-scale-dark.png">
+  <img alt="Logarithmic bar from 1 kW to 150 kW" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/log-scale-light.png" width="480">
+</picture>
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-dark.png">
   <img alt="Scale with labels at the ends and the zero point" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-light.png" width="480">
 </picture>
@@ -151,7 +231,8 @@ target:
 
 ## Features
 
-- Modes: `state`, `lock`, `value`, `counter`, `timer`, `clock` (digital and analog), `traverse` (Traverseshift: a cross of four arms, each with its own action), `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between levels, each with its own `select`)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar
