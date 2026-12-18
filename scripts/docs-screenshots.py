@@ -289,6 +289,43 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
             {"from": 4000, "color": "#f44336", "text_color": "#f44336"},
         ],
     },
+    # 1.7.0: shift modes (same cards as the demo examples with the same ids) and the logarithmic bar.
+    "rotaryshift": {
+        "mode": "rotary", "entity": HEATING, "name": "Heating mode",
+        "rotaryshift": {"direction": "right", "sign": "led"},
+    },
+    "rotaryshift-full": {
+        "mode": "rotary", "entity": HEATING, "name": "Heating mode", "bar_length": "full", "handle_effect": "raised",
+        "styles": {"bar-border": "2px solid var(--primary-color)", "handle-border": "2px solid var(--card-background-color)"},
+        "rotaryshift": {
+            "show": "icon",
+            "icons": {"Off": "mdi:power", "Auto": "mdi:calendar-clock", "On": "mdi:fire", "Idle": "mdi:sleep"},
+        },
+    },
+    "rotiferashift": {
+        "mode": "rotifera", "name": "Heating", "start_level": 1, "handle_size": 130,
+        "levels": [
+            {"name": "Sound", "entity": "select.heating_sound"},
+            {"name": "Default", "entity": HEATING},
+            {"name": "Settings", "entity": "select.heating_settings"},
+        ],
+        "rotiferashift": {"sign": "led"},
+    },
+    "traverseshift": {
+        "mode": "traverse", "name": "Ceiling light", "handle_size": 56, "thickness": 32,
+        "traverseshift": {
+            "arms": "icon",
+            "up": {"icon": "mdi:plus", "tap_action": {"action": "none"}},
+            "down": {"icon": "mdi:minus", "tap_action": {"action": "none"}},
+            "left": {"icon": "mdi:lightbulb-off", "tap_action": {"action": "none"}},
+            "right": {"icon": "mdi:lightbulb-on", "tap_action": {"action": "none"}},
+        },
+    },
+    "log-scale": {
+        "entity": "sensor.home_power", "mode": "value", "name": "Charging power", "icon": "mdi:flash",
+        "bar": {"scale": "log", "min": 1000, "max": 150000, "unit": "W", "decimals": 0},
+        "scale": {"labels": "all"},
+    },
 }
 ALL_SHOTS: dict[str, dict[str, Any]] = {**SHOTS, **GALLERY_SHOTS}
 

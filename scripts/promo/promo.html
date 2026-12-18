@@ -51,6 +51,7 @@
   .scene.row .copy { flex: 0 0 440px; }
   .stage.wide { zoom: 1.18; }
   .stage.tall { zoom: 1.3; }
+  .stage.big { zoom: 2.4; }
   slabton-card { display: block; filter: drop-shadow(0 14px 30px rgba(0,0,0,.55)); }
   ha-card { display: block; background: var(--card-background-color); border-radius: 14px; border: 1px solid rgba(255,255,255,.06); }
 </style>
@@ -62,33 +63,25 @@
     <div class="tag">Slider button bar card for Home Assistant</div>
   </div>
 
-  <div id="s-state" class="layer scene">
-    <div class="copy"><div class="kicker">State</div><div class="caption">Switch states<br>with <em>one swipe</em></div></div>
-    <div class="stage" id="stage-state"></div>
+  <div id="s-rotary" class="layer scene row">
+    <div class="copy"><div class="kicker">Rotaryshift</div><div class="caption">A dial for<br><em>any option list.</em></div></div>
+    <div class="stage wide" id="stage-rotary"></div>
   </div>
-  <div id="s-lock" class="layer scene">
-    <div class="copy"><div class="kicker">Lock</div><div class="caption">Swipe to <em>unlock</em></div></div>
-    <div class="stage" id="stage-lock"></div>
-  </div>
-  <div id="s-value" class="layer scene">
-    <div class="copy"><div class="kicker">Value</div><div class="caption">Any sensor,<br>as a <em>gauge</em></div></div>
-    <div class="stage" id="stage-value"></div>
+  <div id="s-rotifera" class="layer scene row">
+    <div class="copy"><div class="kicker">Rotiferashift</div><div class="caption">Levels across<br>the bar, <em>one dial.</em></div></div>
+    <div class="stage wide" id="stage-rotifera"></div>
   </div>
   <div id="s-new" class="layer scene">
     <div class="copy"><div class="kicker">Stickshift</div><div class="caption">One tap.<br>Straight to <em>the state.</em></div></div>
     <div class="stage" id="stage-new"></div>
   </div>
-  <div id="s-scale" class="layer scene">
-    <div class="copy"><div class="kicker">Scale</div><div class="caption">Ticks and labels,<br><em>in every mode.</em></div></div>
-    <div class="stage tall" id="stage-scale"></div>
+  <div id="s-traverse" class="layer scene row">
+    <div class="copy"><div class="kicker">Traverseshift</div><div class="caption">Four arms.<br><em>One handle.</em></div></div>
+    <div class="stage big" id="stage-traverse"></div>
   </div>
-  <div id="s-cover" class="layer scene">
-    <div class="copy"><div class="kicker">Covers and switches</div><div class="caption">Drag the position.<br><em>Zones and states</em> on the handle.</div></div>
-    <div class="stage" id="stage-cover"></div>
-  </div>
-  <div id="s-bars" class="layer scene row">
-    <div class="copy"><div class="kicker">Balance and battery</div><div class="caption">Fill from <em>the middle.</em><br>Charge flow, <em>target.</em></div></div>
-    <div class="stage wide" id="stage-bars"></div>
+  <div id="s-value" class="layer scene">
+    <div class="copy"><div class="kicker">Value</div><div class="caption">Any sensor,<br>as a <em>gauge</em></div></div>
+    <div class="stage" id="stage-value"></div>
   </div>
   <div id="s-double" class="layer scene row">
     <div class="copy"><div class="kicker">Double bar</div><div class="caption">Two values,<br>one bar, <em>a zero point.</em></div></div>
@@ -98,21 +91,14 @@
     <div class="copy"><div class="kicker">Threshold colors</div><div class="caption">The color follows<br><em>the value.</em></div></div>
     <div class="stage wide" id="stage-thresholds"></div>
   </div>
-  <div id="s-labels" class="layer scene row">
-    <div class="copy"><div class="kicker">Scale labels</div><div class="caption">Ends and <em>zero point,</em><br>round fill.</div></div>
-    <div class="stage wide" id="stage-labels"></div>
-  </div>
   <div id="s-segments" class="layer scene row">
     <div class="copy"><div class="kicker">Segments</div><div class="caption">A level meter<br>for <em>any value.</em></div></div>
     <div class="stage wide" id="stage-segments"></div>
   </div>
-  <div id="s-media" class="layer scene row">
-    <div class="copy"><div class="kicker">Volume, light, media keys</div><div class="caption">Set attributes<br>right <em>on the bar.</em></div></div>
-    <div class="stage wide" id="stage-media"></div>
-  </div>
-  <div id="s-more" class="layer scene row">
-    <div class="copy"><div class="kicker">And more</div><div class="caption">Counter. Timer.<br><em>Analog clock.</em></div></div>
-    <div class="stage wide" id="stage-more"></div>
+
+  <div id="s-log" class="layer scene row">
+    <div class="copy"><div class="kicker">Log scale</div><div class="caption">Watts to kilowatts,<br><em>one readable bar.</em></div></div>
+    <div class="stage wide" id="stage-log"></div>
   </div>
 
   <div id="outro" class="layer center">
@@ -133,36 +119,9 @@
       { value: "Idle", icon: "mdi:sleep", color: "#f0a020" },
     ];
     const CARDS = {
-      state: [{ entity: HEATING, name: "Heating", icon: "mdi:radiator", bar_state_color: true, thickness: 56, handle_size: 64, states: ICONS }],
-      lock: [{ entity: "lock.front_door", name: "Front door", mode: "lock", thickness: 56, handle_size: 64 }],
       value: [{ entity: "sensor.battery_soc", mode: "value", preset: "soc", name: "Battery", thickness: 56, handle_size: 64, scale: { ticks: 10, labels: true } }],
       new: [
         { entity: HEATING, name: "Stickshift", stickshift: true, thickness: 72, handle_size: 96, states: ICONS.slice(0, 3) },
-      ],
-      scale: [
-        { entity: HEATING, name: "Heating", icon: "mdi:radiator", thickness: 56, handle_size: 64, states: ICONS, scale: { ticks: 4, labels: true } },
-        { entity: "sensor.battery_soc", mode: "value", preset: "soc", name: "Battery", thickness: 56, handle_size: 64, scale: { ticks: 10, labels: true } },
-      ],
-      cover: [
-        {
-          entity: "cover.living_room", name: "Living room shutter", handle_content: "icon", thickness: 56, handle_size: 64,
-          switches: { end: { entity: "sensor.cover_living_room_mode", icon: "mdi:calendar-clock", tap_action: { action: "none" }, states: [
-            { value: "auto", icon: "mdi:calendar-clock", color: "#2fb67c" },
-            { value: "off", icon: "mdi:power", color: "#9198a1" },
-          ] } },
-          handle_zones: { end: { entity: "sensor.cover_living_room_mode", states: [
-            { value: "auto", icon: "mdi:calendar-clock", color: "#2fb67c" },
-            { value: "off", icon: "mdi:power", color: "#9198a1" },
-          ] } },
-        },
-      ],
-      bars: [
-        { entity: "input_number.balance", mode: "value", name: "Balance", icon: "mdi:scale-balance", thickness: 56, handle_size: 64, bar: { origin: "center" } },
-        {
-          entity: "sensor.battery_soc", mode: "value", name: "Battery", header_position: "none", thickness: 44, handle_shape: "none",
-          handle_content: "none", value_text: { template: "{value}", align: "center" }, fill_color: "#4caf50", border_radius: 12, decimals: 0, unit: "%",
-          bar: { charging_entity: "input_select.battery_state" }, target: { entity: "sensor.battery_charge_limit", placement: "center" },
-        },
       ],
       double: [
         {
@@ -190,10 +149,6 @@
           value_text: { template: "{value}", align: "center", valign: "center" },
         },
       ],
-      labels: [
-        { entity: "input_number.balance", mode: "value", name: "Balance", icon: "mdi:scale-balance", thickness: 56, handle_size: 64, decimals: 0,
-          bar: { origin: "center", min: -100, max: 100 }, scale: { ticks: 4, labels: "ends_zero", labels_placement: "outside" } },
-      ],
       segments: [
         { entity: "cover.living_room", name: "Living room shutter", handle_shape: "square", thickness: 56, handle_size: 64,
           bar: { segments: { count: 25, gap: 2, on_color: "#2196f3", off_color: "#757575" } } },
@@ -201,15 +156,29 @@
           handle_content: "none", min: 0, max: 12000, decimals: 0, border_radius: 10, fill_color: "#ff9800",
           value_text: { template: "{value}", align: "end", valign: "center" } },
       ],
-      media: [
-        { entity: "media_player.speaker", mode: "value", name: "Volume", icon: "mdi:volume-high", thickness: 56, handle_size: 64, bar: { attribute: "volume_level", unit: "%" } },
-        { entity: "light.ceiling", mode: "value", name: "Ceiling light", thickness: 56, handle_size: 64, bar: { attribute: "brightness", unit: "%" } },
-        { entity: "media_player.speaker", name: "Speaker", stickshift: true, thickness: 56, handle_size: 76 },
+      rotary: [
+        { mode: "rotary", entity: HEATING, name: "Heating mode", bar_length: "full", handle_effect: "raised",
+          styles: { "bar-border": "2px solid var(--primary-color)", "handle-border": "2px solid var(--card-background-color)" },
+          rotaryshift: { show: "icon", icons: { Off: "mdi:power", Auto: "mdi:calendar-clock", On: "mdi:fire", Idle: "mdi:sleep" } } },
       ],
-      more: [
-        { entity: "counter.guests", name: "Guests", value_text: { template: "{value} of 10" }, counter: { max: 10 } },
-        { entity: "timer.sauna", name: "Sauna", icon: "mdi:timer-outline" },
-        { mode: "clock", name: "Berlin", thickness: 44, handle_size: 96, clock: { display: "analog", time_zone: "Europe/Berlin", seconds: true, face: { numbers: "quarters" } } },
+      rotifera: [
+        { mode: "rotifera", name: "Heating", start_level: 1, handle_size: 130,
+          levels: [
+            { name: "Sound", entity: "select.heating_sound" },
+            { name: "Default", entity: HEATING },
+            { name: "Settings", entity: "select.heating_settings" },
+          ],
+          rotiferashift: { sign: "led" } },
+      ],
+      traverse: [
+        { mode: "traverse", name: "Ceiling light", handle_size: 56, thickness: 32,
+          traverseshift: { arms: "icon",
+            up: { icon: "mdi:plus", tap_action: { action: "none" } }, down: { icon: "mdi:minus", tap_action: { action: "none" } },
+            left: { icon: "mdi:lightbulb-off", tap_action: { action: "none" } }, right: { icon: "mdi:lightbulb-on", tap_action: { action: "none" } } } },
+      ],
+      log: [
+        { entity: "sensor.home_power", mode: "value", name: "Charging power", icon: "mdi:flash", thickness: 56, handle_size: 64,
+          bar: { scale: "log", min: 1000, max: 150000, unit: "W", decimals: 0 }, scale: { labels: "all" } },
       ],
     };
     const cards = [];

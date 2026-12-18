@@ -450,6 +450,24 @@ describe("rotaryshift stepping", () => {
     expect(knob.style.getPropertyValue("--tr-x")).toBe("0px");
   });
 
+  it("hands the slide to the bar: the fill of the long arm follows a handle that slides away from it and rests when it comes back", () => {
+    const shadow = mount();
+    const knob = shadow.querySelector(".knob");
+    const tr = shadow.querySelector(".tr");
+    pointer(knob, "pointerdown", { clientX: 0, clientY: 0 });
+    pointer(knob, "pointermove", { clientX: -20, clientY: 0 });
+    expect(tr.style.getPropertyValue("--rt-slide")).toBe("-20px");
+    pointer(knob, "pointerup", { clientX: -20, clientY: 0 });
+    expect(tr.style.getPropertyValue("--rt-slide")).toBe("0px");
+  });
+
+  it("styles the fill to reach under the handle in every direction, with the reach of the way as its extension", () => {
+    const css = mount().querySelector("style").textContent;
+    for (const dir of ["right", "left", "down", "up"]) expect(css).toContain(`.pc-${dir}.pc-on::before`);
+    expect(css).toContain("--rt-slide");
+    expect(css).toMatch(/\.knob \{ z-index: 2; \}/);
+  });
+
   it("does not step on a tap on the handle that became a slide back to the middle", () => {
     const knob = mount().querySelector(".knob");
     pointer(knob, "pointerdown", { clientX: 0, clientY: 0 });

@@ -25,7 +25,6 @@ from playwright.sync_api import Page, sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "docs" / "assets" / "promo"
 WIDTH, HEIGHT = 1280, 720
-MEDIA_KEYS = (2, 1, 3)  # point indexes of the media stickshift: pause, stop, play
 GIF_FILTER = (
     "fps=12,scale=800:-1:flags=lanczos,split[a][b];"
     "[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
@@ -72,8 +71,76 @@ def set_value(page: Page, entity_id: str, value: float) -> None:
     page.evaluate("(a) => call('input_number', 'set_value', { value: a[1] }, { entity_id: a[0] })", [entity_id, value])
 
 
-def timeline_new_scenes(page: Page) -> None:
-    """Double bar, threshold colors with the rounded fill, scale labels with the zero point (1.5.0)."""
+def arm(page: Page, selector: str, direction: str) -> None:
+    """Click the outer end of an arm (the handle covers its middle) in `direction`."""
+    area = box(page, selector)
+    inset = 6
+    x = area["x"] + (inset if direction == "left" else area["width"] - inset if direction == "right" else area["width"] / 2)
+    y = area["y"] + (inset if direction == "up" else area["height"] - inset if direction == "down" else area["height"] / 2)
+    page.mouse.click(x, y)
+
+
+def set_values(page: Page, entity_id: str, values: tuple[float, ...], wait_ms: int) -> None:
+    for value in values:
+        set_value(page, entity_id, value)
+        page.wait_for_timeout(wait_ms)
+
+
+def scene_rotary(page: Page) -> None:
+    page.evaluate("show('s-rotary')")  # the dial turns one option per tap on the long arm
+    page.wait_for_timeout(900)
+    for _ in range(4):
+        arm(page, "#s-rotary .pc-on", "right")
+        page.wait_for_timeout(900)
+    arm(page, "#s-rotary .pc-back", "left")
+    page.wait_for_timeout(900)
+    arm(page, "#s-rotary .pc-back", "left")
+    page.wait_for_timeout(800)
+
+
+def scene_rotifera(page: Page) -> None:
+    page.evaluate("show('s-rotifera')")  # levels across the bar: up and down switch the level, the long arm steps
+    page.wait_for_timeout(900)
+    arm(page, "#s-rotifera .pc-right", "right")
+    page.wait_for_timeout(900)
+    arm(page, "#s-rotifera .pc-up", "up")
+    page.wait_for_timeout(1000)
+    arm(page, "#s-rotifera .pc-right", "right")
+    page.wait_for_timeout(900)
+    arm(page, "#s-rotifera .pc-down", "down")
+    page.wait_for_timeout(1000)
+    arm(page, "#s-rotifera .pc-down", "down")
+    page.wait_for_timeout(1000)
+    arm(page, "#s-rotifera .pc-right", "right")
+    page.wait_for_timeout(900)
+
+
+def scene_stickshift(page: Page) -> None:
+    page.evaluate("show('s-new')")  # tap a point to jump straight to its state
+    page.wait_for_timeout(700)
+    for index in (2, 0, 1, 2, 0):
+        page.locator("#s-new .sx-pt").nth(index).click()
+        page.wait_for_timeout(750)
+    page.wait_for_timeout(500)
+
+
+def scene_traverse(page: Page) -> None:
+    page.evaluate("show('s-traverse')")  # the handle shows the icon of the arm in use
+    page.wait_for_timeout(900)
+    for direction in ("right", "up", "left", "down", "up", "right"):
+        arm(page, f"#s-traverse .pc-{direction}", direction)
+        page.wait_for_timeout(700)
+    page.wait_for_timeout(300)
+
+
+def scene_value(page: Page) -> None:
+    page.evaluate("show('s-value')")
+    page.wait_for_timeout(500)
+    set_values(page, "sensor.battery_soc", (72, 81, 90, 98, 78, 55, 87), 260)
+    page.wait_for_timeout(250)
+
+
+def scene_double(page: Page) -> None:
     page.evaluate("show('s-double')")
     page.wait_for_timeout(900)
     for battery, power in ((30, 1500), (82, 4200), (55, 5800), (12, 900), (64, 3200)):
@@ -82,126 +149,40 @@ def timeline_new_scenes(page: Page) -> None:
         page.wait_for_timeout(900)
     page.wait_for_timeout(300)
 
+
+def scene_thresholds(page: Page) -> None:
     page.evaluate("show('s-thresholds')")
     page.wait_for_timeout(800)
-    for power in (1200, 2600, 4800, 9400, 3200):
-        set_value(page, "sensor.home_power", power)
-        page.wait_for_timeout(750)
-    for battery in (22, 90, 64):
-        set_value(page, "sensor.battery_soc", battery)
-        page.wait_for_timeout(600)
+    set_values(page, "sensor.home_power", (1200, 2600, 4800, 9400, 3200), 750)
+    set_values(page, "sensor.battery_soc", (22, 90, 64), 600)
     page.wait_for_timeout(300)
 
-    page.evaluate("show('s-labels')")
-    page.wait_for_timeout(800)
-    drag(page, "s-labels", 0.1, 900)
-    page.wait_for_timeout(500)
-    drag(page, "s-labels", 0.95, 1000)
-    page.wait_for_timeout(500)
-    drag(page, "s-labels", 0.65, 800)
-    page.wait_for_timeout(500)
 
-
-def timeline(page: Page) -> None:
-    page.evaluate("show('intro')")
-    page.wait_for_timeout(1200)
-
-    page.evaluate("show('s-new')")  # stickshift: tap a point to jump straight to its state
-    page.wait_for_timeout(700)
-    for index in (2, 0, 1, 2, 0):
-        page.locator("#s-new .sx-pt").nth(index).click()
-        page.wait_for_timeout(750)
-    page.wait_for_timeout(500)
-
-    page.evaluate("show('s-state')")  # Auto -> On -> Off -> Idle
-    page.wait_for_timeout(600)
-    drag(page, "s-state", 0.67, 650)
-    page.wait_for_timeout(350)
-    drag(page, "s-state", 0.0, 800)
-    page.wait_for_timeout(350)
-    drag(page, "s-state", 1.0, 800)
-    page.wait_for_timeout(450)
-
-    page.evaluate("show('s-lock')")
-    page.wait_for_timeout(600)
-    drag(page, "s-lock", 1.0, 800)
-    page.wait_for_timeout(700)
-    drag(page, "s-lock", 0.0, 700)
-    page.wait_for_timeout(300)
-
-    page.evaluate("show('s-value')")
-    page.wait_for_timeout(500)
-    for value in (72, 81, 90, 98, 78, 55, 87):
-        page.evaluate(
-            "(v) => call('input_number', 'set_value', { value: v }, { entity_id: 'sensor.battery_soc' })", value
-        )
-        page.wait_for_timeout(190)
-    page.wait_for_timeout(250)
-
-    page.evaluate("show('s-scale')")  # scale on a state card and on a value card
-    page.wait_for_timeout(700)
-    drag(page, "s-scale", 0.67, 800, card=0)
-    page.wait_for_timeout(300)
-    for value in (35, 64, 92, 48):
-        page.evaluate(
-            "(v) => call('input_number', 'set_value', { value: v }, { entity_id: 'sensor.battery_soc' })", value
-        )
-        page.wait_for_timeout(450)
-    drag(page, "s-scale", 0.0, 800, card=0)
-    page.wait_for_timeout(500)
-
-    page.evaluate("show('s-cover')")  # cover position by drag, switch and handle zone show the auto mode
-    page.wait_for_timeout(700)
-    drag(page, "s-cover", 0.25, 900)
-    page.wait_for_timeout(500)
-    drag(page, "s-cover", 1.0, 900)
-    page.wait_for_timeout(600)
-
-    page.evaluate("show('s-bars')")  # balance fills from the middle; battery shows the charge flow and the target mark
-    page.wait_for_timeout(700)
-    drag(page, "s-bars", 0.9, 800, card=0)
-    page.wait_for_timeout(500)
-    drag(page, "s-bars", 0.15, 900, card=0)
-    page.wait_for_timeout(400)
-    page.evaluate("call('input_select', 'select_option', { option: 'discharging' }, { entity_id: 'input_select.battery_state' })")
-    page.wait_for_timeout(900)
-    page.evaluate("call('input_select', 'select_option', { option: 'charging' }, { entity_id: 'input_select.battery_state' })")
-    page.wait_for_timeout(900)
-
-    timeline_new_scenes(page)
-
+def scene_segments(page: Page) -> None:
     page.evaluate("show('s-segments')")  # segmented cover and a bare power bar
     page.wait_for_timeout(700)
     drag(page, "s-segments", 0.3, 900, card=0)
     page.wait_for_timeout(300)
-    for value in (7800, 10400, 2600, 5900):
-        page.evaluate(
-            "(v) => call('input_number', 'set_value', { value: v }, { entity_id: 'sensor.home_power' })", value
-        )
-        page.wait_for_timeout(420)
+    set_values(page, "sensor.home_power", (7800, 10400, 2600, 5900), 420)
     drag(page, "s-segments", 1.0, 900, card=0)
     page.wait_for_timeout(500)
 
-    page.evaluate("show('s-media')")  # attribute bars and media keys
-    page.wait_for_timeout(700)
-    drag(page, "s-media", 0.85, 800, card=0)
-    page.wait_for_timeout(300)
-    drag(page, "s-media", 0.3, 800, card=1)
-    page.wait_for_timeout(300)
-    for index in MEDIA_KEYS:
-        page.locator("#s-media .sx-pt").nth(index).click()
-        page.wait_for_timeout(750)
-    page.wait_for_timeout(300)
 
-    page.evaluate("show('s-more')")
+def scene_log(page: Page) -> None:
+    page.evaluate("show('s-log')")  # logarithmic bar: every decade gets the same width
     page.wait_for_timeout(800)
-    for _ in range(3):
-        page.evaluate("call('counter', 'increment', {}, { entity_id: 'counter.guests' })")
-        page.wait_for_timeout(280)
-    page.wait_for_timeout(400)
+    set_values(page, "sensor.home_power", (1500, 12000, 80000, 4000, 40000), 1000)
+    page.wait_for_timeout(300)
 
+
+def timeline(page: Page) -> None:
+    page.evaluate("show('intro')")
+    page.wait_for_timeout(1500)
+    for scene in (scene_rotary, scene_rotifera, scene_stickshift, scene_traverse, scene_value, scene_double,
+                  scene_thresholds, scene_segments, scene_log):
+        scene(page)
     page.evaluate("show('outro')")
-    page.wait_for_timeout(1100)
+    page.wait_for_timeout(1300)
 
 
 def ffmpeg(raw: pathlib.Path, *args: str, start: str) -> None:

@@ -26,6 +26,12 @@ describe("gradient: css over the range of a bar", () => {
     expect(gradientCss(stops, { min: -100, max: 100 }, { direction: "to right" })).toBe("linear-gradient(to right, green 50%, red 100%)");
   });
 
+  it("puts the points by decades on a log range", () => {
+    const decades = [{ value: 1000, color: "green" }, { value: 10000, color: "yellow" }, { value: 100000, color: "red" }];
+    expect(gradientCss(decades, { min: 1000, max: 100000, scale: "log" }, { direction: "to right" }))
+      .toBe("linear-gradient(to right, green 5%, yellow 52.5%, red 100%)");
+  });
+
   it("sets a point outside the range on the nearest end", () => {
     expect(gradientCss([{ value: -50, color: "blue" }, { value: 500, color: "red" }], { min: 0, max: 100 }, { direction: "to left" }))
       .toBe("linear-gradient(to left, blue 0%, red 100%)");

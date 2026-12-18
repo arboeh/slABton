@@ -117,6 +117,33 @@ A `cover` entity runs in the `value` mode without further options: drag sets the
 
 `call-service` (with `service` / `service_data`) is accepted as a deprecated alias of `perform-action` and may be removed in a later version.
 
+## Log scale (`bar.scale`)
+
+`bar.scale: log` maps the value logarithmically onto the bar: every power of ten gets the same length. For a range over several decades, such as the charging power of a wallbox from 1 kW to 150 kW, 1 kW, 10 kW and 100 kW stand evenly apart.
+
+```yaml
+type: custom:slabton-card
+entity: sensor.wallbox_power
+mode: value
+name: Charging power
+bar:
+  scale: log
+  min: 1000
+  max: 150000
+  unit: W
+  decimals: 0
+```
+
+- Values: `linear` (default) or `log`. `bar.scale` is not the top-level `scale:` block: `bar.scale` sets how a value maps onto the bar, `scale:` draws the tick marks and labels. Both can be used together.
+- `log` needs a `min` above 0 in the card config; the range an entity brings does not count. Otherwise the card warns in the console and stays linear.
+- Below `min` the bar runs linearly over its first 5 %: 0 is the empty bar at the start, `min` sits at 5 %, and from `min` on the scale is logarithmic up to `max`. Values above `max` sit at the end. A drag into the first 5 % gives `min`; 0 cannot be set by dragging.
+- Fill, handle, arrow keys, `target` marker, `bar.gradient` and `bar.segments` follow the log scale. `thresholds` colors follow the value, not the position.
+- `scale:` on a log bar: a tick at `min`, at every power of ten between, and at `max`. `scale.labels` works as usual; `scale.ticks` is ignored with a warning.
+- Arrow keys without `step`: 1 % of the bar length per press, the same distance on screen at every value. With `step`, the step is used as usual.
+- Not combined with `stickshift`, `bar.origin` other than the start, and the modes `traverse`, `rotary` and `rotifera` (a warning, linear). Outside the value mode the log scale needs `bar.entity`.
+- `double:`: the log scale only when both sides have a `min` above 0 and `double.zero` is not moved; both sides share the scale. Otherwise a warning and linear.
+- Not in the visual editor (YAML only). The editor shows a note when `bar.scale: log` has no `min` above 0.
+
 ## Setting an attribute
 
 With `mode: value` and a `bar.attribute` of the card's own entity, the bar can also **set** that attribute. Two attributes are known:

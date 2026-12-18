@@ -71,6 +71,9 @@ select, button {
   cursor: pointer;
 }
 
+/* A long option name must not push the select out of its column: it shrinks (min-width: 0 lets a flex child do so) and cuts the text. */
+select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+
 button:hover, select:hover { border-color: var(--primary-color); }
 button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 

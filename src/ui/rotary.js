@@ -71,6 +71,13 @@ export function rotaryGridOptions(config) {
   return { ...GRID.vertical, columns: wide, min_columns: wide };
 }
 
+/** Where the arm meets the circle of the handle, seen from the middle of the handle: the arm is as thick as `thickness`, so it is a bit before the rim at its corners; a handle moved `sideways` off the arm (a level step) meets it sooner. */
+function fillFrom(config, sideways) {
+  const radius = config.handle_size / 2;
+  const reach = Math.abs(sideways) + config.thickness / 2;
+  return `${Math.max(0, Math.floor(Math.sqrt(Math.max(0, radius ** 2 - reach ** 2))) - 1)}px`;
+}
+
 /** CSS custom properties: those of the cross (same names, so its styles apply), sized to the strip; the length of both arms. */
 export function rotaryVars(config) {
   const vars = traverseVars({ ...config, styles: {} });
@@ -81,9 +88,9 @@ export function rotaryVars(config) {
   const reach = { before: forwardIsEnd ? config.back_arm_length : config.arm_length, after: forwardIsEnd ? config.arm_length : config.back_arm_length };
   vars["--rt-path-before"] = `${reach.before}px`;
   vars["--rt-path-len"] = `${reach.before + reach.after}px`;
-  // Where the arm meets the circle of the handle: the arm is as thick as `thickness`, so it is a bit before the rim at its corners.
+  // The fill starts where the arm meets the round handle at rest.
+  vars["--rt-fill-from"] = fillFrom(config, 0);
   const radius = config.handle_size / 2;
-  vars["--rt-fill-from"] = `${Math.max(0, Math.floor(Math.sqrt(Math.max(0, radius ** 2 - (config.thickness / 2) ** 2))) - 1)}px`;
   vars["--rt-text-in"] = `${Math.max(0, config.arm_length - radius) + 6}px`;
   if (config.rotary.sign_color) vars["--rt-sign-color"] = config.rotary.sign_color;
   if (config.rotary.arm_font_size) vars["--rt-arm-font"] = `${config.rotary.arm_font_size}px`;
@@ -154,11 +161,23 @@ export function rotaryCss() {
     /* The long arm, the one that shows the active option, is filled in the color of the handle with the theme's text color on it. */
     .pc.pc-on, .pc.pc-on:hover { background: var(--slabton-handle-color, var(--primary-color, #03a9f4)); color: var(--slabton-handle-icon-color, var(--text-primary-color, #fff)); }
     .pc.pc-on:hover { filter: brightness(1.08); }
-    /* The fill starts where the round handle at rest meets the arm (a hair under it, so no gap shows), not at its middle: a handle that slides away does not leave a stub of it behind. */
-    .pc-right.pc-on { clip-path: inset(0 0 0 var(--rt-fill-from)); }
-    .pc-left.pc-on { clip-path: inset(0 var(--rt-fill-from) 0 0); }
-    .pc-down.pc-on { clip-path: inset(var(--rt-fill-from) 0 0 0); }
-    .pc-up.pc-on { clip-path: inset(0 0 var(--rt-fill-from) 0); }
+    /* The fill starts where the round handle at rest meets the arm (a hair under it, so no gap shows), not at its middle. A handle that slides
+       away from the arm (--rt-slide, signed, along the bar) takes the start of the fill with it: the fill reaches under the handle, which covers it. */
+    .knob { z-index: 2; }
+    .pc.pc-on { z-index: 1; --rt-reach: calc(var(--rt-fill-from) + var(--rt-away, 0px)); transition: clip-path 180ms ease-out; }
+    .pc.pc-on::before { content: ""; position: absolute; background: inherit; pointer-events: none; }
+    .pc-right.pc-on::before, .pc-left.pc-on::before { top: 0; bottom: 0; width: var(--rt-path-before); }
+    .pc-up.pc-on::before, .pc-down.pc-on::before { left: 0; right: 0; height: var(--rt-path-before); }
+    .pc-right.pc-on::before { right: 100%; } .pc-left.pc-on::before { left: 100%; }
+    .pc-down.pc-on::before { bottom: 100%; } .pc-up.pc-on::before { top: 100%; }
+    /* --rt-away: how far the handle has slid off the arm (signed so that it only ever shortens the start of the fill). */
+    .pc-right.pc-on, .pc-down.pc-on { --rt-away: min(0px, var(--rt-slide, 0px)); }
+    .pc-left.pc-on, .pc-up.pc-on { --rt-away: calc(-1 * max(0px, var(--rt-slide, 0px))); }
+    .pc-right.pc-on { clip-path: inset(0 0 0 var(--rt-reach)); }
+    .pc-left.pc-on { clip-path: inset(0 var(--rt-reach) 0 0); }
+    .pc-down.pc-on { clip-path: inset(var(--rt-reach) 0 0 0); }
+    .pc-up.pc-on { clip-path: inset(0 0 var(--rt-reach) 0); }
+    .tr:has(.knob.dragging) .pc.pc-on { transition: none; }
     .pc-c { padding: 0 6px; box-sizing: border-box; overflow: hidden; }
     /* The short arm only carries an arrow: no padding, so it sits in the middle of the part that shows. Its size is that of the other modes. */
     .pc-back .pc-c { padding: 0; }
@@ -497,6 +516,8 @@ export function mountRotary(shadow, config, host) {
     if (across) sideways = (direction === "down" || direction === "right" ? 1 : -1) * (follows ? Math.min(config.level_arm_length, Math.abs(horizontal ? dy : dx)) : config.level_arm_length);
     knob.style.setProperty("--tr-x", `${horizontal ? move : sideways}px`);
     knob.style.setProperty("--tr-y", `${horizontal ? sideways : move}px`);
+    knob.parentElement.style.setProperty("--rt-slide", `${move}px`);
+    knob.parentElement.style.setProperty("--rt-fill-from", fillFrom(config, sideways));
     // While the handle moves the dial turns to the option it would pick, the arm keeps the one that is set.
     const target = along ? targetOf(direction) : null;
     showKnob(target ?? current());

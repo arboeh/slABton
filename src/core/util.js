@@ -40,6 +40,44 @@ export function clamp(n, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
+/** `bar.scale`: how a value maps onto the bar. */
+export const BAR_SCALE_LINEAR = "linear";
+export const BAR_SCALE_LOG = "log";
+export const BAR_SCALES = Object.freeze([BAR_SCALE_LINEAR, BAR_SCALE_LOG]);
+
+/** True when `scale` is the log scale and `min`..`max` can carry it (`min` above 0, `max` above `min`); anything else maps linearly. */
+export function isLogScale(scale, min, max) {
+  return scale === BAR_SCALE_LOG && min > 0 && max > min;
+}
+
+/**
+ * Share of a log bar (from its start) kept for the values below `min`: 0 sits at the start of the bar, `min` at this share, and the
+ * log scale runs from there to `max`. So an empty bar (0) and a bar at `min` differ, and nothing below `min` needs a log of 0.
+ */
+export const LOG_ZERO_SHARE = 0.05;
+
+/**
+ * Position 0..1 of `value` on `min`..`max` (a value outside sits on the nearest end). `scale` "log" spreads the decades evenly from
+ * `min` (at `LOG_ZERO_SHARE`) to `max` (1); a value from 0 to `min` runs linearly over the first share, 0 or less gives 0. A range the
+ * log scale cannot carry maps linearly, and so does an unknown `scale` (`normalizeConfig` validates it first). An empty range gives 0.
+ */
+export function valueToFraction(value, min, max, scale = BAR_SCALE_LINEAR) {
+  if (!(max > min)) return 0;
+  if (!isLogScale(scale, min, max)) return clamp((value - min) / (max - min), 0, 1);
+  if (!(value > 0)) return 0;
+  if (value < min) return (value / min) * LOG_ZERO_SHARE;
+  return LOG_ZERO_SHARE + (1 - LOG_ZERO_SHARE) * clamp(Math.log(value / min) / Math.log(max / min), 0, 1);
+}
+
+/** Inverse of `valueToFraction`: the value at position `frac` (kept within 0..1) of `min`..`max`; on a log bar the first share gives 0..`min`. */
+export function fractionToValue(frac, min, max, scale = BAR_SCALE_LINEAR) {
+  const pos = clamp(frac, 0, 1);
+  if (!isLogScale(scale, min, max)) return min + pos * (max - min);
+  if (pos < LOG_ZERO_SHARE) return (pos / LOG_ZERO_SHARE) * min;
+  if (pos === 1) return max;
+  return min * (max / min) ** ((pos - LOG_ZERO_SHARE) / (1 - LOG_ZERO_SHARE));
+}
+
 /**
  * Position 0..1 of the fill origin (`bar.origin`) within `min`..`max`: `min` is the start, `center` the middle, a number
  * its place in the range (kept inside). An empty range gives 0 (no origin).

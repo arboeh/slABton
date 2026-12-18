@@ -1,10 +1,62 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  UNIT_CLOSE, UNIT_OPEN, axisFraction, clamp, escapeHtml, formatValue, isPlainObject, isUnavailable, pickEnum,
-  pointerToFraction, resolveHandlePosition, safeCss, safeUrl, splitUnit, str, stripUnitMarks, toNumber,
+  LOG_ZERO_SHARE,
+  UNIT_CLOSE, UNIT_OPEN, axisFraction, clamp, escapeHtml, formatValue, fractionToValue, isLogScale, isPlainObject, isUnavailable, pickEnum,
+  pointerToFraction, resolveHandlePosition, safeCss, safeUrl, splitUnit, str, stripUnitMarks, toNumber, valueToFraction,
 } from "../../src/core/util.js";
 
 afterEach(() => vi.restoreAllMocks());
+
+describe("valueToFraction and fractionToValue", () => {
+  it("map linearly by default and keep a value outside the range on the nearest end", () => {
+    expect(valueToFraction(25, 0, 100)).toBe(0.25);
+    expect(valueToFraction(-5, 0, 100)).toBe(0);
+    expect(valueToFraction(500, 0, 100, "linear")).toBe(1);
+    expect(fractionToValue(0.25, 0, 100)).toBe(25);
+    expect(fractionToValue(2, 0, 100)).toBe(100);
+    expect(fractionToValue(-1, 0, 100)).toBe(0);
+  });
+
+  it("give 0 for an empty range", () => {
+    expect(valueToFraction(5, 10, 10)).toBe(0);
+    expect(valueToFraction(5, 10, 0, "log")).toBe(0);
+  });
+
+  it("put every decade the same length apart on the log scale", () => {
+    const at = (decades) => LOG_ZERO_SHARE + (1 - LOG_ZERO_SHARE) * (decades / 3);
+    expect(valueToFraction(1, 1, 1000, "log")).toBeCloseTo(at(0), 10);
+    expect(valueToFraction(10, 1, 1000, "log")).toBeCloseTo(at(1), 10);
+    expect(valueToFraction(100, 1, 1000, "log")).toBeCloseTo(at(2), 10);
+    expect(valueToFraction(1000, 1, 1000, "log")).toBe(1);
+  });
+
+  it("keep 0 at the start of a log bar and a value below min in the first share, nothing goes negative", () => {
+    expect(valueToFraction(0.5, 1, 1000, "log")).toBeCloseTo(LOG_ZERO_SHARE / 2, 10);
+    expect(valueToFraction(0, 1, 1000, "log")).toBe(0);
+    expect(valueToFraction(-3, 1, 1000, "log")).toBe(0);
+    expect(valueToFraction(1e6, 1, 1000, "log")).toBe(1);
+  });
+
+  it("are the inverse of each other on the log scale, with exact ends", () => {
+    expect(fractionToValue(0, 1000, 150000, "log")).toBe(0);
+    expect(fractionToValue(LOG_ZERO_SHARE, 1000, 150000, "log")).toBeCloseTo(1000, 6);
+    expect(fractionToValue(LOG_ZERO_SHARE / 2, 1000, 150000, "log")).toBeCloseTo(500, 6);
+    expect(fractionToValue(1, 1000, 150000, "log")).toBe(150000);
+    expect(fractionToValue((1 + LOG_ZERO_SHARE) / 2, 1, 100, "log")).toBeCloseTo(10, 10);
+    for (const value of [0, 400, 1000, 2500, 10000, 99999, 150000]) {
+      expect(fractionToValue(valueToFraction(value, 1000, 150000, "log"), 1000, 150000, "log")).toBeCloseTo(value, 6);
+    }
+  });
+
+  it("map linearly when the log scale cannot carry the range (min not above 0)", () => {
+    expect(isLogScale("log", 0, 100)).toBe(false);
+    expect(isLogScale("log", -5, 100)).toBe(false);
+    expect(isLogScale("linear", 1, 100)).toBe(false);
+    expect(isLogScale("log", 1, 100)).toBe(true);
+    expect(valueToFraction(50, 0, 100, "log")).toBe(0.5);
+    expect(fractionToValue(0.5, 0, 100, "log")).toBe(50);
+  });
+});
 
 describe("escapeHtml", () => {
   it("escapes markup characters", () => {
