@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
 import { rotaryVars } from "../../src/ui/rotary.js";
+import { fillFrom } from "../../src/ui/rotary-view.js";
 import { LEVEL_ICON_FALLBACK, rotiferaCss } from "../../src/ui/rotifera.js";
 import { buildSchema } from "../../src/ui/editor.js";
 import { normalizeConfig } from "../../src/core/config.js";
-import { LEVEL_DOT_CLEAR_PX } from "../../src/core/rotifera.js";
+import { LEVEL_DOT_CLEAR_PX, LEVEL_DOT_PX, LEVEL_ICON_PX, MAX_LEVELS } from "../../src/core/rotifera.js";
 import { LONG_PRESS_MS, REPEAT_MS } from "../../src/ui/interaction.js";
 import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
 
@@ -49,6 +50,20 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+/**
+ * The declarations of the rules of `css` whose selector is exactly `selector`, as a map `property -> value`: a test reads what a rule says, not
+ * the way it is written (spacing, order of the declarations).
+ */
+function rule(css, selector) {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const found = [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((match) => match[1].trim().replace(/\s+/g, " ") === selector);
+  const declarations = found.flatMap((match) => match[2].split(";").map((part) => part.trim()).filter(Boolean));
+  return Object.fromEntries(declarations.map((part) => [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1).trim()]));
+}
+
+/** `count` levels on the three selects, for the tests of the marks: the name says which one it is. */
+const manyLevels = (count, extra = () => ({})) => Array.from({ length: count }, (_, index) => ({ name: `Level ${index + 1}`, entity: [SETTINGS, DEFAULT, SOUND][index % 3], ...extra(index) }));
 
 /** The name of the level behind a cross arm: the arms show icons only, so the name is read from the label of the arm. */
 const nameOf = (shadow, direction) => (shadow.querySelector(`.pc-${direction}`).getAttribute("aria-label") ?? "").replace(/^[^:]*: /, "");
@@ -185,14 +200,15 @@ describe("rotiferashift level dots", () => {
     // Horizontal, direction right: the long arm is the right one (90); the first side is above (0). The dots stay between the arm and the cross arm.
     const list = angles(mount());
     expect(between(list, 0, 90)).toBe(true);
-    expect(list[0]).toBeGreaterThan(list[1]);
-    expect(list[1]).toBeGreaterThan(list[2]);
+    // Left to right: the first level is the one next to the cross arm.
+    expect(list[0]).toBeLessThan(list[1]);
+    expect(list[1]).toBeLessThan(list[2]);
   });
 
   it("runs through the side below a horizontal bar with level_dots_side: end", () => {
     const list = angles(mount({ level_dots_side: "end" }));
     expect(between(list, 90, 180)).toBe(true);
-    expect(list[0]).toBeLessThan(list[1]);
+    expect(list[0]).toBeGreaterThan(list[1]);
   });
 
   it("lies left of a vertical bar by default and right of it with level_dots_side: end", () => {
@@ -241,16 +257,158 @@ describe("rotiferashift level dots", () => {
 
   it("keeps the middles of all dots on the same ring: the lit dot only grows round its middle", () => {
     const css = rotiferaCss();
-    expect(css).toMatch(/\.rf-dot\.on \{ opacity: 1; --rf-s: 1\.3; \}/);
-    expect(css).toMatch(/translateY\(calc\(-1 \* var\(--rf-r\)\)\) scale\(var\(--rf-s, 1\)\)/);
+    expect(rule(css, ".rf-dot.on")).toMatchObject({ opacity: "1", "--rf-s": "1.3" });
+    expect(rule(css, ".rf-dot").transform).toBe("rotate(var(--rf-a)) translateY(calc(-1 * var(--rf-r))) scale(var(--rf-s, 1))");
     expect(css).not.toMatch(/--rf-lift/);
   });
 
   it("places the ring at the rest place of the handle and moves only transform and opacity", () => {
     const css = rotiferaCss();
-    expect(css).toMatch(/\.rf-dots \{ position: absolute; left: var\(--rt-cx\); top: var\(--rt-cy\);/);
-    expect(css).toMatch(/\.rf-dot \{[^}]*transform: rotate\(var\(--rf-a\)\) translateY\(/);
-    expect(css).toMatch(/\.rf-dot \{[^}]*transition: opacity 150ms, transform 150ms;/);
+    expect(rule(css, ".rf-dots")).toMatchObject({ position: "absolute", left: "var(--rt-cx)", top: "var(--rt-cy)" });
+    expect(rule(css, ".rf-dot").transition).toBe("opacity 150ms, transform 150ms");
+  });
+});
+
+describe("rotiferashift level marks on the half circle", () => {
+  const marks = (shadow) => [...shadow.querySelectorAll(".rf-dot")];
+  const lit = (shadow) => marks(shadow).map((mark) => mark.classList.contains("on"));
+
+  it(`draws up to ${MAX_LEVELS} levels, one mark each, and lights the one of the active level`, () => {
+    const shadow = mount({ levels: manyLevels(MAX_LEVELS), start_level: 4 });
+    expect(marks(shadow)).toHaveLength(MAX_LEVELS);
+    expect(lit(shadow)).toEqual([false, false, false, false, true, false]);
+    expect(shadow.querySelectorAll(".pc-x")).toHaveLength(2);
+  });
+
+  it("draws a line behind the marks of each quarter: one up to three levels, two beyond", () => {
+    expect(mount({ levels: manyLevels(3) }).querySelectorAll(".rf-arc")).toHaveLength(1);
+    card.remove();
+    expect(mount({ levels: manyLevels(4) }).querySelectorAll(".rf-arc")).toHaveLength(2);
+  });
+
+  it("builds the bands as pieces of a ring with slightly rounded corners, for the eye only", () => {
+    const shadow = mount({ levels: manyLevels(MAX_LEVELS) });
+    expect(shadow.querySelectorAll(".rf-arc")).toHaveLength(2);
+    const [first] = shadow.querySelectorAll(".rf-arc");
+    expect(first.getAttribute("d")).toMatch(/^M -?[\d.]+ -?[\d.]+ A [\d.]+ [\d.]+ 0 0 [01] -?[\d.]+ -?[\d.]+ L -?[\d.]+ -?[\d.]+ A [\d.]+ [\d.]+ 0 0 [01] -?[\d.]+ -?[\d.]+ Z$/);
+    expect(shadow.querySelector(".rf-arcs").closest(".rf-dots").getAttribute("aria-hidden")).toBe("true");
+    expect(rule(rotiferaCss(), ".rf-arc")).toMatchObject({ fill: "currentColor", stroke: "currentColor", "stroke-linejoin": "round" });
+  });
+
+  it("runs the lines the way the marks run: clockwise on the side below a horizontal bar, anticlockwise above", () => {
+    const sweep = (shadow) => / A [\d.]+ [\d.]+ 0 0 ([01]) /.exec(shadow.querySelector(".rf-arc").getAttribute("d"))[1];
+    expect(sweep(mount())).toBe("0");
+    card.remove();
+    expect(sweep(mount({ level_dots_side: "end" }))).toBe("1");
+  });
+
+  it("draws neither marks nor lines with level_dots: hide", () => {
+    const shadow = mount({ level_dots: "hide", levels: manyLevels(4) });
+    expect(shadow.querySelector(".rf-dots")).toBeNull();
+    expect(shadow.querySelector(".rf-arcs")).toBeNull();
+  });
+
+  it("shows the icon of each level instead of a dot with level_dots: icons, a stock icon for a level without one", () => {
+    const shadow = mount({ level_dots: "icons", levels: manyLevels(3, (index) => (index === 0 ? { icon: "mdi:cog" } : {})), start_level: 0 });
+    const icons = [...shadow.querySelectorAll(".rf-dot .rf-i")].map((el) => el.getAttribute("icon"));
+    expect(icons).toEqual(["mdi:cog", LEVEL_ICON_FALLBACK, LEVEL_ICON_FALLBACK]);
+    expect(shadow.querySelector(".rf-dots").classList.contains("rf-icons")).toBe(true);
+    expect(shadow.querySelectorAll("i.rf-dot")).toHaveLength(0);
+    expect(lit(shadow)).toEqual([true, false, false]);
+    tap(shadow.querySelector(".pc-up"));
+    expect(lit(shadow)).toEqual([false, true, false]);
+  });
+
+  it("makes an icon mark bigger than a dot, and leaves the dot without icon holders", () => {
+    const size = (shadow) => /--rf-dot:\s*(\d+)px/.exec(shadow.querySelector(".rf-dots").getAttribute("style"))?.[1];
+    const dots = mount();
+    expect(Number(size(dots))).toBe(LEVEL_DOT_PX);
+    expect(dots.querySelectorAll(".rf-i")).toHaveLength(0);
+    card.remove();
+    expect(Number(size(mount({ level_dots: "icons" })))).toBe(LEVEL_ICON_PX);
+  });
+
+  it("makes the marks, and with them the band behind them, grow with the thickness of the bar", () => {
+    const size = (shadow) => Number(/--rf-dot:\s*(\d+)px/.exec(shadow.querySelector(".rf-dots").getAttribute("style"))?.[1]);
+    for (const level_dots of ["show", "icons"]) {
+      const thin = size(mount({ level_dots, thickness: 30 }));
+      card.remove();
+      const thick = size(mount({ level_dots, thickness: 80 }));
+      card.remove();
+      expect(thick).toBeGreaterThan(thin);
+    }
+  });
+
+  it("puts the ring further out for icons than for dots", () => {
+    const radius = (shadow) => Number(/--rf-r:\s*([\d.]+)px/.exec(shadow.querySelector(".rf-dots").getAttribute("style"))?.[1]);
+    const dots = radius(mount());
+    card.remove();
+    expect(radius(mount({ level_dots: "icons" }))).toBeGreaterThan(dots);
+  });
+
+  it("offers icons in the editor form of the dots", () => {
+    const field = buildSchema({ mode: "rotifera", levels: LEVELS }).flatMap((item) => item.schema ?? [item]).find((item) => item.name === "level_dots");
+    expect(field.selector.select.options.map((option) => option.value)).toContain("icons");
+  });
+});
+
+describe("rotiferashift fill of the long arm", () => {
+  const config = normalizeConfig({ type: "custom:slabton-card", mode: "rotifera", levels: LEVELS });
+  const px = (value) => Number.parseInt(value, 10);
+
+  it("starts where the arm meets the round handle at rest, as a rotaryshift does", () => {
+    expect(fillFrom(config, 0)).toBe("65px");
+    expect(rotaryVars(normalizeConfig({ mode: "rotary", entity: DEFAULT }))["--rt-fill-from"]).toBe("65px");
+  });
+
+  it("reaches the corner of the cross, not the round end of the arm, once the handle sits off the bar: no grey piece is left", () => {
+    expect(fillFrom(config, 40)).toBe(`${config.thickness / 2}px`);
+    expect(fillFrom(config, -40)).toBe(fillFrom(config, 40));
+  });
+
+  it("stays at the corner of the cross for a thick bar, where the handle circle no longer reaches the arm at all", () => {
+    const thick = { ...config, thickness: 76 };
+    expect(fillFrom(thick, 70)).toBe("38px");
+    expect(fillFrom(thick, 140)).toBe("38px");
+  });
+
+  it("moves from the rest place to the corner without a jump: it never grows while the handle leaves the bar and never passes the corner", () => {
+    let before = px(fillFrom(config, 0));
+    for (let away = 1; away <= config.level_arm_length; away += 1) {
+      const from = px(fillFrom(config, away));
+      expect(from).toBeLessThanOrEqual(before);
+      expect(from).toBeGreaterThanOrEqual(config.thickness / 2);
+      expect(before - from).toBeLessThanOrEqual(6);
+      before = from;
+    }
+  });
+});
+
+describe("rotiferashift band and marks bound to the handle", () => {
+  it("gives the cross arms no tint on hover or click",  () => {
+    const css = rotiferaCss();
+    expect(rule(css, ".pc.pc-x:hover, .pc.pc-x.fire")).toMatchObject({ background: "transparent", animation: "none" });
+  });
+
+  it("slide with the handle, across and along the bar: they follow --rt-kx and --rt-ky and stop moving while the handle is dragged", () => {
+    const css = rotiferaCss();
+    expect(rule(css, ".rf-dots")["z-index"]).toBe("2");
+    expect(rule(css, ".rf-dots").transform).toBe("translate(var(--rt-kx, 0px), var(--rt-ky, 0px))");
+    expect(css).toContain(".tr:has(.knob.dragging) .rf-dots { transition: none; }");
+  });
+});
+
+describe("rotiferashift icon marks on the ring", () => {
+  it("turn back by the angle of their mark, so the icons stand upright", () => {
+    expect(rotiferaCss()).toContain(".rf-icon .rf-i { display: flex; transform: rotate(calc(-1 * var(--rf-a))); }");
+  });
+});
+
+describe("rotiferashift icon of the cross arm", () => {
+  it("sits out at the end of the arm, beyond the groove, in both orientations", () => {
+    const css = rotiferaCss();
+    expect(css).toContain(".tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: max(calc(var(--tr-handle) / 2), var(--tr-thickness)); }");
+    expect(css).toContain(".tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: max(calc(var(--tr-knob-w) / 2), var(--tr-thickness)); }");
   });
 });
 
@@ -272,7 +430,7 @@ describe("rotiferashift slide of the cross arm", () => {
   });
 
   it("keeps the dot of an inactive level readable (opacity 0.5 or more)", () => {
-    expect(rotiferaCss()).toMatch(/\.rf-dot \{[^}]*opacity: 0\.5;/);
+    expect(Number(rule(rotiferaCss(), ".rf-dot").opacity)).toBeGreaterThanOrEqual(0.5);
   });
 
   it("keeps a gone arm out of reach: class gone, no tab stop, no label", () => {

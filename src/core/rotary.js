@@ -6,7 +6,9 @@
  * `normalizeRotary` reads the options; the helpers of `config.js` come in as `deps` (config.js imports this file; `traverse.js` is imported directly).
  */
 
-import { BAR_LENGTHS, DEFAULT_BAR_LENGTH, DEFAULT_HANDLE_EFFECT, HANDLE_EFFECTS, MODE } from "./constants.js";
+import {
+  BAR_LENGTHS, CARD_CHROME_PX, DEFAULT_BAR_LENGTH, DEFAULT_HANDLE_EFFECT, GRID, GRID_COLUMN_GAP_PX, GRID_COLUMN_PX, GRID_MAX_COLUMNS, HANDLE_EFFECTS, MODE,
+} from "./constants.js";
 import { isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, knobWidth } from "./traverse.js";
 
@@ -202,3 +204,14 @@ export const rotaryWidth = (config) => (config.orientation === "horizontal" ? ba
 
 /** Height of the bar in px: the handle when horizontal, the strip when vertical. */
 export const rotaryHeight = (config) => (config.orientation === "horizontal" ? config.handle_size : barLength(config, config.handle_size));
+
+/**
+ * Sections grid of a dial card whose bar is `barWidth` px wide: columns wide enough for the bar and the card's chrome, at least the default
+ * (a rotaryshift and a rotiferashift differ only in the width they pass).
+ */
+export function gridOptionsForWidth(barWidth) {
+  const needed = barWidth + CARD_CHROME_PX;
+  const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
+  const wide = Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
+  return { ...GRID.vertical, columns: wide, min_columns: wide };
+}

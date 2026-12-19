@@ -8,98 +8,25 @@
  * the lifecycle.
  */
 
-import { CARD_CHROME_PX, GRID, GRID_COLUMN_GAP_PX, GRID_COLUMN_PX, GRID_MAX_COLUMNS, TRAVERSE_ICONS } from "../core/constants.js";
+import { TRAVERSE_ICONS } from "../core/constants.js";
 import { resolveLanguage, t } from "../core/i18n.js";
-import {
-  MAX_OPTIONS, dialAngle, ignoredOptions, optionIcon, optionLabel, optionsOf, rotaryHeight, rotaryWidth, stepOption,
-} from "../core/rotary.js";
-import { CROSS_AXIS, levelDotLayout, levelStep, rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
+import { MAX_OPTIONS, dialAngle, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption } from "../core/rotary.js";
+import { CROSS_AXIS, levelStep } from "../core/rotifera.js";
 import { isUnavailable, warn } from "../core/util.js";
 import { createCrossInteraction } from "./interaction.js";
-import { headerHtml } from "./render.js";
-import { LEVEL_ICON_FALLBACK, crossPathsHtml, crossPiecesHtml, dotsHtml, rotiferaCss, rotiferaGridOptions } from "./rotifera.js";
-import { FIRE_MS, knobClass, traverseCss, traverseVars } from "./traverse.js";
+import {
+  AXIS, LABEL_EXTENT, LABEL_FONT, MIN_LABEL_FONT_PX, anchorOf, armsOf, dialMark, fillFrom, rotaryMarkup,
+} from "./rotary-view.js";
+import { LEVEL_ICON_FALLBACK } from "./rotifera.js";
+import { FIRE_MS, traverseCss } from "./traverse.js";
+
+// The numbers of the card (size, grid, custom properties) are in `rotary-view.js`; they are part of this module's interface.
+export { rotaryCardSize, rotaryGridOptions, rotaryVars } from "./rotary-view.js";
 
 /** How long the option the card sent stands in for the state, in ms; then the state shows again (the call failed or was refused). */
 export const PENDING_MS = 3000;
 /** A second tap on the handle within this many ms makes a double tap (previous option); a single tap waits this long. */
 export const DOUBLE_TAP_MS = 280;
-/** Height of the header line in px, for the card size. */
-const HEADER_HEIGHT_PX = 36;
-/** Place of the marks on the dial face, as parts of the handle size: centre of a label, its longest text, its usual text size. */
-const LABEL_RADIUS = 0.305;
-/** Icons are small and stand further out than texts (which run along the radius and would touch the rim). */
-const ICON_RADIUS = 0.32;
-const LABEL_EXTENT = 0.34;
-const LABEL_FONT = 0.13;
-/** Smallest text size on the dial in px, and the width of an average letter in em (letters are set tight, see the style). */
-const MIN_LABEL_FONT_PX = 9;
-const LETTER_EM = 0.5;
-/** Direction of each arm seen from the middle of the handle, in degrees clockwise from the top: where the active option is turned to. */
-const ARM_ANGLE = Object.freeze({ up: 0, right: 90, down: 180, left: -90 });
-/** The two directions of an orientation: the one that steps back, the one that steps on. */
-const AXIS = Object.freeze({ horizontal: { start: "left", end: "right" }, vertical: { start: "up", end: "down" } });
-
-const hasHeader = (config) => config.header_position !== "none" && Boolean(config.name || config.icon);
-
-/**
- * The arm the dial turns towards (long, with the label) and the one back (short), by the direction of the dial: `right` is clockwise, so
- * the long arm lies to the right (horizontal) or up (vertical); `left` to the left or down.
- */
-function armsOf(config) {
-  const axis = AXIS[config.orientation];
-  const horizontal = config.orientation === "horizontal";
-  const forward = (config.rotary.direction === "right") === horizontal ? axis.end : axis.start;
-  return { forward, back: forward === axis.end ? axis.start : axis.end };
-}
-
-/** Angle at which the active option stands: that of the long arm, so its label reads on in line with the arm. */
-const anchorOf = (config) => ARM_ANGLE[armsOf(config).forward];
-
-/** Masonry units for `getCardSize` (a rotiferashift is higher: the cross arms; the dots lie round the handle and add nothing). */
-export function rotaryCardSize(config, unitPx) {
-  const height = config.levels ? rotiferaHeight(config) : rotaryHeight(config);
-  return Math.ceil((height + CARD_CHROME_PX + (hasHeader(config) ? HEADER_HEIGHT_PX : 0)) / unitPx);
-}
-
-/** Sections grid: columns wide enough for the dial, at least the default. */
-export function rotaryGridOptions(config) {
-  if (config.levels) return rotiferaGridOptions(config);
-  const needed = rotaryWidth(config) + CARD_CHROME_PX;
-  const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
-  const wide = Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
-  return { ...GRID.vertical, columns: wide, min_columns: wide };
-}
-
-/** Where the arm meets the circle of the handle, seen from the middle of the handle: the arm is as thick as `thickness`, so it is a bit before the rim at its corners; a handle moved `sideways` off the arm (a level step) meets it sooner. */
-function fillFrom(config, sideways) {
-  const radius = config.handle_size / 2;
-  const reach = Math.abs(sideways) + config.thickness / 2;
-  return `${Math.max(0, Math.floor(Math.sqrt(Math.max(0, radius ** 2 - reach ** 2))) - 1)}px`;
-}
-
-/** CSS custom properties: those of the cross (same names, so its styles apply), sized to the strip; the length of both arms. */
-export function rotaryVars(config) {
-  const vars = traverseVars({ ...config, styles: {} });
-  const forwardIsEnd = armsOf(config).forward === AXIS[config.orientation].end;
-  vars["--rt-start"] = `${forwardIsEnd ? config.back_arm_length : config.arm_length}px`;
-  vars["--rt-end"] = `${forwardIsEnd ? config.arm_length : config.back_arm_length}px`;
-  // The way the axis can go while the handle slides: from the end of the short reach to the end of the long one, through the middle.
-  const reach = { before: forwardIsEnd ? config.back_arm_length : config.arm_length, after: forwardIsEnd ? config.arm_length : config.back_arm_length };
-  vars["--rt-path-before"] = `${reach.before}px`;
-  vars["--rt-path-len"] = `${reach.before + reach.after}px`;
-  // The fill starts where the arm meets the round handle at rest.
-  vars["--rt-fill-from"] = fillFrom(config, 0);
-  const radius = config.handle_size / 2;
-  vars["--rt-text-in"] = `${Math.max(0, config.arm_length - radius) + 6}px`;
-  if (config.rotary.sign_color) vars["--rt-sign-color"] = config.rotary.sign_color;
-  if (config.rotary.arm_font_size) vars["--rt-arm-font"] = `${config.rotary.arm_font_size}px`;
-  // A rotiferashift (it has `levels`) adds a cross arm on each side of the bar: the handle sits `--rt-cross` in from the edge across it.
-  vars["--tr-cross-w"] = `${config.levels ? rotiferaWidth(config) : rotaryWidth(config)}px`;
-  vars["--tr-cross-h"] = `${config.levels ? rotiferaHeight(config) : rotaryHeight(config)}px`;
-  if (config.levels) vars["--rt-cross"] = `${config.level_arm_length}px`;
-  return { ...vars, ...config.styles };
-}
 
 export function rotaryCss() {
   return `${traverseCss()}
@@ -173,6 +100,9 @@ export function rotaryCss() {
     /* --rt-away: how far the handle has slid off the arm (signed so that it only ever shortens the start of the fill). */
     .pc-right.pc-on, .pc-down.pc-on { --rt-away: min(0px, var(--rt-slide, 0px)); }
     .pc-left.pc-on, .pc-up.pc-on { --rt-away: calc(-1 * max(0px, var(--rt-slide, 0px))); }
+    /* The inner end of the long arm is square: where the fill reaches under the handle or into the crossing no round corner shows. */
+    .pc-right.pc-on { border-radius: 0 var(--tr-radius) var(--tr-radius) 0; } .pc-left.pc-on { border-radius: var(--tr-radius) 0 0 var(--tr-radius); }
+    .pc-down.pc-on { border-radius: 0 0 var(--tr-radius) var(--tr-radius); } .pc-up.pc-on { border-radius: var(--tr-radius) var(--tr-radius) 0 0; }
     .pc-right.pc-on { clip-path: inset(0 0 0 var(--rt-reach)); }
     .pc-left.pc-on { clip-path: inset(0 var(--rt-reach) 0 0); }
     .pc-down.pc-on { clip-path: inset(var(--rt-reach) 0 0 0); }
@@ -181,6 +111,11 @@ export function rotaryCss() {
     .pc-c { padding: 0 6px; box-sizing: border-box; overflow: hidden; }
     /* The short arm only carries an arrow: no padding, so it sits in the middle of the part that shows. Its size is that of the other modes. */
     .pc-back .pc-c { padding: 0; }
+    /* ...and it sits where the icons of the cross arms sit: in a box of the same size at the outer end, not in the middle of the whole arm. */
+    .pc-back.pc-left .pc-c { width: min(var(--rt-start), max(calc(var(--tr-knob-w) / 2), var(--tr-thickness))); }
+    .pc-back.pc-right .pc-c { width: min(var(--rt-end), max(calc(var(--tr-knob-w) / 2), var(--tr-thickness))); }
+    .pc-back.pc-up .pc-c { height: min(var(--rt-start), max(calc(var(--tr-handle) / 2), var(--tr-thickness))); }
+    .pc-back.pc-down .pc-c { height: min(var(--rt-end), max(calc(var(--tr-handle) / 2), var(--tr-thickness))); }
     /* The text keeps clear of the way of the axis: it takes the part of the arm beyond the end of that way. */
     .pc-on.pc-right .pc-c { padding-left: var(--rt-text-in); } .pc-on.pc-left .pc-c { padding-right: var(--rt-text-in); }
     .pc-on.pc-down .pc-c { padding-top: var(--rt-text-in); } .pc-on.pc-up .pc-c { padding-bottom: var(--rt-text-in); }
@@ -205,12 +140,10 @@ export function mountRotary(shadow, config, host) {
   const axis = AXIS[config.orientation];
   const directions = [axis.start, axis.end];
   const { forward, back } = armsOf(config);
-  const { wrap, sign: signKind, dial_font_size: dialFont } = config.rotary;
+  const { wrap } = config.rotary;
   const delta = { [forward]: 1, [back]: -1 };
   const reachOf = (direction) => (direction === forward ? config.arm_length : config.back_arm_length);
   const horizontal = config.orientation === "horizontal";
-  // bar_length full (horizontal only; a vertical one stays auto in the config): the long arm takes the width of the card.
-  const full = horizontal && config.bar_length === "full";
   // A level is what the dial shows: the select, the texts and icons of its options and the hold action. A rotaryshift has one level, made of
   // the options of the card; a rotiferashift has `levels`, and a cross (two more arms across the bar) that switches between them.
   const levels = config.levels ?? null;
@@ -219,33 +152,14 @@ export function mountRotary(shadow, config, host) {
   const crossDirections = cross ? [cross.previous, cross.next] : [];
   let levelIndex = levels ? config.start_level : 0;
   const level = () => sources[levelIndex];
-  // The dots of the levels: an arc round the handle that starts at the long arm (the active one); none with `hide`.
-  const dotRing = levels && config.level_dots !== "hide"
-    ? levelDotLayout(levels.length, ARM_ANGLE[forward], config.orientation, config.level_dots_side,
-      { handle: config.handle_size, thickness: config.thickness, arm: config.level_arm_length })
-    : null;
-  const piece = (direction) => `<button type="button" class="pc pc-${direction}${direction === forward ? " pc-on" : " pc-back"}" data-dir="${direction}"><span class="pc-c"><ha-icon class="pc-i"></ha-icon><span class="pc-t" hidden></span></span></button>`;
-  shadow.innerHTML = `
-    <style>${rotaryCss()}${levels ? rotiferaCss() : ""}</style>
-    <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
-      <div class="root">
-        ${headerHtml(config)}
-        <div class="tr ${horizontal ? "tr-h" : "tr-v"}${levels ? " tr-x" : ""}${full ? ` tr-full tr-full-${forward === axis.end ? "right" : "left"}` : ""}">
-          <div class="tr-bg"><i class="${horizontal ? "h" : "v"}"></i>${levels ? `<i class="${horizontal ? "v" : "h"}"></i>` : ""}</div>
-          ${directions.map(piece).join("")}
-          ${cross ? crossPiecesHtml(cross) : ""}
-          <i class="tr-edge ${horizontal ? "h" : "v"}"></i>${levels ? `<i class="tr-edge ${horizontal ? "v" : "h"}"></i>` : ""}
-          <div class="k-path"></div>${cross ? crossPathsHtml(cross) : ""}
-          ${dotsHtml(dotRing)}
-          <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
-        </div>
-      </div>
-    </ha-card>`;
+  shadow.innerHTML = rotaryMarkup(config, rotaryCss());
   const root = shadow.querySelector(".root");
   const knob = shadow.querySelector(".knob");
   const dial = shadow.querySelector(".k-dial");
   const sign = shadow.querySelector(".k-sign");
+  // The marks of the levels (dots, or holders of the icons with `level_dots: icons`), in the order of the levels.
   const dots = [...shadow.querySelectorAll(".rf-dot")];
+  shadow.querySelectorAll(".rf-i").forEach((el, index) => el.setAttribute("icon", sources[index].icon ?? LEVEL_ICON_FALLBACK));
   const pieces = Object.fromEntries([...directions, ...crossDirections].map((direction) => [direction, shadow.querySelector(`.pc-${direction}`)]));
   const armBox = shadow.querySelector(`.pc-${forward} .pc-c`);
   const armIcon = armBox.querySelector(".pc-i");
@@ -313,62 +227,14 @@ export function mountRotary(shadow, config, host) {
     armBox.classList.add("arrive");
   }
 
-  /** One mark of the dial face (a span): its text or icon along its radius, and the sign that takes its place while it is the active one. */
-  function markOf(option, index, count) {
-    const size = config.handle_size;
-    const angle = -spin * dialAngle(index, count);
-    const rad = (angle * Math.PI) / 180;
-    const doc = shadow.ownerDocument;
-    const item = doc.createElement("span");
-    item.className = "k-opt";
-    item.dataset.option = option;
-    const { icon, text } = partsOf(option);
-    if (icon) {
-      const el = doc.createElement("ha-icon");
-      el.className = "o-i";
-      el.setAttribute("icon", icon);
-      item.append(el);
-    } else {
-      const el = doc.createElement("span");
-      el.className = "o-t";
-      el.textContent = text;
-      // A long text is set smaller to fit its place on the radius.
-      const base = dialFont ?? LABEL_FONT * size;
-      const fit = (LABEL_EXTENT * size) / (Math.max(1, [...text].length) * LETTER_EM);
-      if (dialFont || fit < base) el.style.fontSize = `${Math.min(base, Math.max(MIN_LABEL_FONT_PX, fit)).toFixed(1)}px`;
-      item.append(el);
-    }
-    if (signKind === "arrow") {
-      const el = doc.createElement("ha-icon");
-      el.className = "o-s arrow";
-      el.setAttribute("icon", "mdi:arrow-right");
-      item.append(el);
-    } else {
-      const el = doc.createElement("i");
-      el.className = "o-s led";
-      item.append(el);
-    }
-    // The text runs along the radius, outwards; with the long arm to the left (or below when vertical) it runs inwards, so it reads upright.
-    // Vertical text always reads upwards (bottom to top), so it runs inwards when the long arm is below.
-    const inwards = armsOf(config).forward === (horizontal ? axis.start : axis.end);
-    item.classList.toggle("flip", inwards);
-    const radius = icon ? ICON_RADIUS : LABEL_RADIUS;
-    const x = (radius * size * Math.sin(rad)).toFixed(1);
-    const y = (-radius * size * Math.cos(rad)).toFixed(1);
-    const markRot = angle - 90 + (inwards ? 180 : 0);
-    item.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${angle - 90}deg)${inwards ? " rotate(180deg)" : ""}`;
-    // The icon turns back by the angle of its mark (and, in CSS, by the turn of the face), so it always stands upright.
-    item.style.setProperty("--mark-rot", `${markRot}deg`);
-    return item;
-  }
-
   /** The face has one mark per option; it is built again only when the options (or their texts) change. */
   function buildFace() {
     const list = options();
     const key = list.join("\u0000");
     if (key === faceKey) return;
     faceKey = key;
-    dial.replaceChildren(...list.map((option, index) => markOf(option, index, list.length)));
+    const doc = shadow.ownerDocument;
+    dial.replaceChildren(...list.map((option, index) => dialMark(doc, config, { option, index, count: list.length, parts: partsOf(option), spin })));
   }
 
   /** Turn the dial face so that the mark of `option` stands on the side of the long arm (the short way round). */
@@ -517,6 +383,9 @@ export function mountRotary(shadow, config, host) {
     knob.style.setProperty("--tr-x", `${horizontal ? move : sideways}px`);
     knob.style.setProperty("--tr-y", `${horizontal ? sideways : move}px`);
     knob.parentElement.style.setProperty("--rt-slide", `${move}px`);
+    // The band and the marks of the levels belong to the handle: they slide with it, across the bar and along it.
+    knob.parentElement.style.setProperty("--rt-kx", `${horizontal ? move : sideways}px`);
+    knob.parentElement.style.setProperty("--rt-ky", `${horizontal ? sideways : move}px`);
     knob.parentElement.style.setProperty("--rt-fill-from", fillFrom(config, sideways));
     // While the handle moves the dial turns to the option it would pick, the arm keeps the one that is set.
     const target = along ? targetOf(direction) : null;

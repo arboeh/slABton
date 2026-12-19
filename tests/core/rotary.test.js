@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
-import { MODE } from "../../src/core/constants.js";
+import { GRID, GRID_MAX_COLUMNS, MODE } from "../../src/core/constants.js";
 import {
-  MAX_OPTIONS, dialAngle, ignoredOptions, optionIcon, optionLabel, optionsOf, rotaryHeight, rotaryWidth, stepOption,
+  MAX_OPTIONS, dialAngle, gridOptionsForWidth, ignoredOptions, optionIcon, optionLabel, optionsOf, rotaryHeight, rotaryWidth, stepOption,
 } from "../../src/core/rotary.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -202,6 +202,25 @@ describe("limit of options", () => {
     expect(ignoredOptions(ten)).toBe(2);
     expect(ignoredOptions({ attributes: { options: ["A"] } })).toBe(0);
     expect(ignoredOptions(undefined)).toBe(0);
+  });
+});
+
+describe("sections grid for a dial", () => {
+  it("keeps the default width for a narrow bar and fixes min_columns to the columns", () => {
+    const grid = gridOptionsForWidth(40);
+    expect(grid.columns).toBe(GRID.vertical.columns);
+    expect(grid.min_columns).toBe(grid.columns);
+  });
+
+  it("grows with the bar, never narrows, and stops at the widest grid", () => {
+    let before = gridOptionsForWidth(0).columns;
+    for (let width = 100; width <= 20000; width += 100) {
+      const { columns, min_columns: minColumns } = gridOptionsForWidth(width);
+      expect(columns).toBeGreaterThanOrEqual(before);
+      expect(minColumns).toBe(columns);
+      before = columns;
+    }
+    expect(before).toBe(GRID_MAX_COLUMNS);
   });
 });
 

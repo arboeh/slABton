@@ -4,8 +4,8 @@
  * this module holds the parts that are pure markup and CSS, so that `rotary.js` stays the one place of the dial.
  */
 
-import { CARD_CHROME_PX, GRID, GRID_COLUMN_GAP_PX, GRID_COLUMN_PX, GRID_MAX_COLUMNS } from "../core/constants.js";
-import { rotiferaWidth } from "../core/rotifera.js";
+import { gridOptionsForWidth } from "../core/rotary.js";
+import { bandPath, rotiferaWidth } from "../core/rotifera.js";
 
 /** Icon of a cross arm whose level has none of its own. */
 export const LEVEL_ICON_FALLBACK = "mdi:layers-outline";
@@ -19,21 +19,28 @@ export const crossPiecesHtml = (axis) => [axis.previous, axis.next].map((directi
 export const crossPathsHtml = (axis) => [axis.previous, axis.next].map((direction) => `<div class="k-path k-path-x k-path-${direction}"></div>`).join("")
   + ["tl", "tr", "bl", "br"].map((corner) => `<i class="k-fl k-fl-${corner}"></i>`).join("");
 
+/** The band behind the marks of one quarter: a piece of a ring with sharp corners, its ends parallel to the arms beside it. */
+const arcHtml = (ring, arc) => `<path class="rf-arc" stroke-width="${2 * ring.band.round}" d="${bandPath(ring, arc)}"></path>`;
+
 /**
- * The dots round the handle: one per level at its angle (`--rf-a`) on the ring of radius `--rf-r` (see `levelDotLayout`), the active one lit
- * (by the card). Nothing without a ring (`level_dots: hide`). Only for the eye: the level is told in the status text.
+ * The marks round the handle: one per level at its angle (`--rf-a`) on the ring of radius `--rf-r` (see `levelDotLayout`), the active one lit
+ * (by the card), and a line behind each quarter of the arc. A mark is a dot, or with `icons` a holder for the icon of the level (the card sets
+ * the icon). Nothing without a ring (`level_dots: hide`). Only for the eye: the level is told in the status text.
  */
-export const dotsHtml = (ring) => (ring
-  ? `<div class="rf-dots" style="--rf-r: ${ring.radius.toFixed(1)}px" aria-hidden="true">${ring.angles.map((angle) => `<i class="rf-dot" style="--rf-a: ${angle.toFixed(1)}deg"></i>`).join("")}</div>`
-  : "");
+export function dotsHtml(ring, icons = false) {
+  if (!ring) return "";
+  const marks = ring.angles.map((angle) => {
+    const style = `--rf-a: ${angle.toFixed(1)}deg`;
+    return icons
+      ? `<span class="rf-dot rf-icon" style="${style}"><ha-icon class="rf-i"></ha-icon></span>`
+      : `<i class="rf-dot" style="${style}"></i>`;
+  });
+  const lines = ring.arcs.map((arc) => arcHtml(ring, arc));
+  return `<div class="rf-dots${icons ? " rf-icons" : ""}" style="--rf-r: ${ring.radius.toFixed(1)}px; --rf-dot: ${ring.mark}px" aria-hidden="true"><svg class="rf-arcs" width="1" height="1">${lines.join("")}</svg>${marks.join("")}</div>`;
+}
 
 /** Sections grid of a rotiferashift: columns wide enough for the bar with its cross arms, at least the default. */
-export function rotiferaGridOptions(config) {
-  const needed = rotiferaWidth(config) + CARD_CHROME_PX;
-  const columns = Math.ceil((needed + GRID_COLUMN_GAP_PX) / (GRID_COLUMN_PX + GRID_COLUMN_GAP_PX));
-  const wide = Math.min(GRID_MAX_COLUMNS, Math.max(GRID.vertical.columns, columns));
-  return { ...GRID.vertical, columns: wide, min_columns: wide };
-}
+export const rotiferaGridOptions = (config) => gridOptionsForWidth(rotiferaWidth(config));
 
 /**
  * Styles of the cross, added to those of the dial. The cross arms stand at the middle of the handle (`--rt-mid`, along the bar) and
@@ -71,9 +78,10 @@ export function rotiferaCss() {
     .tr-x.tr-h.no-up .k-fl-tl, .tr-x.tr-h.no-up .k-fl-tr, .tr-x.tr-h.no-down .k-fl-bl, .tr-x.tr-h.no-down .k-fl-br,
     .tr-x.tr-v.no-left .k-fl-tl, .tr-x.tr-v.no-left .k-fl-bl, .tr-x.tr-v.no-right .k-fl-tr, .tr-x.tr-v.no-right .k-fl-br { opacity: 0; }
     .k-fl { transition: opacity 160ms ease-out; }
-    /* What an arm shows: the icon of the level behind it, centred in the free part of the arm and as big as the arrow of the short arm along the bar. */
-    .tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: var(--rt-cross); }
-    .tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: var(--rt-cross); }
+    /* What an arm shows: the icon of the level behind it, as big as the arrow of the short arm along the bar. It sits out at the end of the arm,
+       beyond the groove (which starts half a handle in from the end), so that it does not hang over the groove. */
+    .tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: max(calc(var(--tr-handle) / 2), var(--tr-thickness)); }
+    .tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: max(calc(var(--tr-knob-w) / 2), var(--tr-thickness)); }
     /* The way across: a groove from the middle of the handle as far as the handle can go (--rt-cross), as along the bar. It starts at the edge of
        the groove along the bar, not in its middle (two grooves over each other would darken the crossing), and is round only at its outer end. */
     .k-path-x { width: var(--rt-gw); height: var(--rt-gw); }
@@ -85,6 +93,8 @@ export function rotiferaCss() {
     .tr-x.tr-v .k-path-right { left: calc(var(--rt-cross) + var(--tr-knob-w) / 2 + var(--rt-gw) / 2); border-radius: 0 9999px 9999px 0; }
     /* At the end of the levels the arm is gone: no arm, no groove, and the strip across stops at the middle of the handle. */
     .pc-x, .k-path-x { transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s; }
+    /* The cross arms take no tint on hover or click: it would lie over the track and the crossing as a darker patch (the knob flashes instead). */
+    .pc.pc-x:hover, .pc.pc-x.fire { background: transparent; animation: none; }
     .pc-x.gone, .k-path-x.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s 160ms; }
     /* The slide: a gone arm and groove move a little towards the handle while they fade out (not on the first render: .tr starts without .rf-ready). */
     .tr-x.tr-h .pc-up.gone, .tr-x.tr-h .k-path-up.gone { transform: translateY(8px); }
@@ -99,12 +109,22 @@ export function rotiferaCss() {
     /* The dots: one per level on an arc round the handle, at its place of rest (--rt-cx, --rt-cy). The ring lies just outside the handle, beside the bars
        (never on one: the radius and the first angle come from levelDotLayout). They take no room: only transform and opacity change. */
     .rf-dots { position: absolute; left: var(--rt-cx); top: var(--rt-cy); width: 0; height: 0; pointer-events: none;
-      --rf-dot: 8px; }
+      --rf-dot: 8px; z-index: 2; transform: translate(var(--rt-kx, 0px), var(--rt-ky, 0px)); transition: transform 180ms ease-out; }
+    /* The band and the marks go with the handle when it slides across the bar to another level (--rt-kx, --rt-ky, set by the card), as fast as it. */
+    .tr:has(.knob.dragging) .rf-dots { transition: none; }
     /* The halo in the color of the card keeps a dot readable where it lies over an arm. */
     .rf-dot { position: absolute; left: calc(var(--rf-dot) / -2); top: calc(var(--rf-dot) / -2); width: var(--rf-dot); height: var(--rf-dot); border-radius: 50%;
       background: currentColor; opacity: 0.5; box-shadow: 0 0 0 1.5px var(--card-background-color, #fff);
       transform: rotate(var(--rf-a)) translateY(calc(-1 * var(--rf-r))) scale(var(--rf-s, 1)); transition: opacity 150ms, transform 150ms; }
     /* The lit dot is bigger, but grows round its middle: the middles of all dots stay on the same ring. */
     .rf-dot.on { opacity: 1; --rf-s: 1.3; }
-    @media (prefers-reduced-motion: reduce) { .rf-dot, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
+    /* With level_dots: icons a mark is the icon of its level: without the dot and its halo, the others dimmed as the dots are. The size of a mark
+       (--rf-dot, set by the card from the thickness of the bar) and so the band behind them goes with the bar. */
+    .rf-dot.rf-icon { display: flex; align-items: center; justify-content: center; background: none; box-shadow: none; border-radius: 0; --mdc-icon-size: var(--rf-dot); }
+    /* The mark turns with its angle on the ring; the icon turns back by the same angle, so it stands upright (0 degrees). */
+    .rf-icon .rf-i { display: flex; transform: rotate(calc(-1 * var(--rf-a))); }
+    /* The band behind the marks of a quarter follows the ring; its ends are straight, parallel to the arms. It is only a guide, so it stays faint. */
+    .rf-arcs { position: absolute; left: 0; top: 0; overflow: visible; }
+    .rf-arc { fill: currentColor; stroke: currentColor; stroke-linejoin: round; opacity: 0.16; }
+    @media (prefers-reduced-motion: reduce) { .rf-dot, .rf-dots, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
 }

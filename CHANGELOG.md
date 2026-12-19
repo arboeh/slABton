@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- Rotiferashift: up to six levels (`levels`, 2 to 6; before 5). The marks of the levels sit on a half circle round the handle: up to three per quarter, with a faint band (square ends along the arms, softly rounded corners) behind each quarter. Levels 1 to 3 take the quarter that comes first in reading order, the rest the other. Docs: *Mode rotifera*.
+- Rotiferashift: `level_dots: icons` shows the icon of each level instead of a dot; the active one is full and larger, the others dimmed. Docs: *Mode rotifera*.
+
+### Changed
+
+- Rotary and rotifera: while the handle slides across the bar, the fill of the long arm reaches the corner of the crossing; no bare gap is left beside the handle.
+- Rotiferashift: the marks of the levels and their band slide with the handle across the bar.
+- Rotiferashift: the icons of the cross arms and the arrow of the short arm sit at the outer end of the arm; the cross arms take no tint on hover or click.
+- Rotiferashift: the size of the marks and of the band follows the thickness of the bar; the ring comes nearer to a small handle.
+- Rotiferashift: `level_arm_length` is at least 16 px; a shorter value warns and is raised to 16.
+
 ## [1.7.0] - 2026-12-18
 
 The shift modes: Rotaryshift (a dial), Rotiferashift (a dial with levels) and Traverseshift (a cross), and a logarithmic bar.

@@ -9,7 +9,7 @@
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, SHIFT_MODES, inferMode, isLegacyCoverConfig } from "../core/config.js";
 import { BAR_LENGTHS, MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
-import { LEVEL_DOTS, LEVEL_DOTS_SIDES, MAX_LEVELS } from "../core/rotifera.js";
+import { LEVEL_DOTS, LEVEL_DOTS_SIDES, MAX_LEVELS, MIN_LEVEL_ARM_PX } from "../core/rotifera.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
@@ -122,7 +122,7 @@ function rotiferaSchema(lang) {
       { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
       { name: "arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
       { name: "back_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
-      { name: "level_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
+      { name: "level_arm_length", selector: number(MIN_LEVEL_ARM_PX, MAX_ARM_LENGTH) },
       { name: "start_level", selector: number(0, MAX_LEVELS - 1) },
     ] },
     { type: "grid", name: "", schema: [

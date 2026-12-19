@@ -3,8 +3,8 @@ import { normalizeConfig } from "../../src/core/config.js";
 import { MODE } from "../../src/core/constants.js";
 import { rotaryHeight, rotaryWidth } from "../../src/core/rotary.js";
 import {
-  CROSS_AXIS, LEVEL_ARM_PX, LEVEL_DOTS, LEVEL_DOTS_SIDES, LEVEL_DOT_CLEAR_PX, LEVEL_DOT_EDGE_PX, LEVEL_DOT_GAP_PX, LEVEL_DOT_MAX_STEP_DEG, MAX_LEVELS, MIN_LEVELS, levelDotLayout, levelStep, rotiferaHeight,
-  rotiferaWidth,
+  CROSS_AXIS, LEVELS_PER_QUARTER, LEVEL_ARM_PX, LEVEL_DOTS, LEVEL_DOTS_SIDES, LEVEL_DOT_CLEAR_PX, LEVEL_DOT_EDGE_PX, LEVEL_DOT_GAP_PX, LEVEL_DOT_MAX_STEP_DEG,
+  LEVEL_BAND_EXTRA_PX, LEVEL_BAND_GAP_PX, LEVEL_DOT_PX, LEVEL_ICON_PX, MAX_LEVELS, MIN_LEVELS, MIN_LEVEL_ARM_PX, bandPath, levelDotLayout, levelMarkPx, levelStep, rotiferaHeight, rotiferaWidth,
 } from "../../src/core/rotifera.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -64,6 +64,19 @@ describe("rotiferashift config", () => {
   it("reads the cross arm length, within the limits of an arm", () => {
     expect(normalizeConfig({ ...base, level_arm_length: 50 }).level_arm_length).toBe(50);
     expect(normalizeConfig({ ...base, level_arm_length: 1 }).level_arm_length).toBeGreaterThanOrEqual(8);
+  });
+
+  it(`keeps the cross arm at ${MIN_LEVEL_ARM_PX} px or more, so the marks of the levels fit beside the bar, and says so when it is set shorter`, () => {
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, level_arm_length: MIN_LEVEL_ARM_PX }).level_arm_length).toBe(MIN_LEVEL_ARM_PX);
+    expect(warned(warn)).toBe("");
+    expect(normalizeConfig({ ...base, level_arm_length: 10 }).level_arm_length).toBe(MIN_LEVEL_ARM_PX);
+    expect(warned(warn)).toMatch(new RegExp(`level_arm_length 10 is shorter than the minimum of ${MIN_LEVEL_ARM_PX} px`));
+  });
+
+  it("follows a short back arm with the cross arm, but not below the minimum", () => {
+    expect(normalizeConfig({ ...base, back_arm_length: 10 }).level_arm_length).toBe(MIN_LEVEL_ARM_PX);
+    expect(normalizeConfig({ ...base, back_arm_length: 30 }).level_arm_length).toBe(30);
   });
 });
 
@@ -183,13 +196,17 @@ describe("level dots", () => {
 });
 
 describe("levelDotLayout", () => {
-  const SIZE = { handle: 140, thickness: 44, arm: 40 };
+  const SIZE = { handle: 140, thickness: 44, arm: 40, back: 40 };
   const rel = (angle, anchor) => Math.abs(((angle - anchor + 540) % 360) - 180);
-  const clearOfBars = (layout, anchor, size = SIZE) => layout.angles.every((angle) => {
-    const away = (rel(angle, anchor) * Math.PI) / 180;
-    return layout.radius * Math.sin(away) >= size.thickness / 2 + LEVEL_DOT_CLEAR_PX - 0.01
-      && layout.radius * Math.cos(away) >= size.thickness / 2 + LEVEL_DOT_CLEAR_PX - 0.01;
-  });
+  /** Distance in px of a mark at `angle` from the middle line of the nearest bar: the four arms stand at the anchor and every 90 degrees from it. */
+  const barDistance = (layout, angle, anchor) => {
+    const turned = (((angle - anchor) % 90) + 90) % 90;
+    return layout.radius * Math.sin((Math.min(turned, 90 - turned) * Math.PI) / 180);
+  };
+  const clearOfBars = (layout, anchor, size = SIZE) => {
+    const extra = Math.max(0, (size.mark ?? LEVEL_DOT_PX) - LEVEL_DOT_PX) / 2;
+    return layout.angles.every((angle) => barDistance(layout, angle, anchor) >= size.thickness / 2 + LEVEL_DOT_CLEAR_PX + extra - 0.01);
+  };
 
   it("puts the ring just outside the handle", () => {
     expect(levelDotLayout(3, 90, "horizontal", "end", SIZE).radius).toBeCloseTo(70 + LEVEL_DOT_GAP_PX, 5);
@@ -197,13 +214,14 @@ describe("levelDotLayout", () => {
   });
 
   it("goes through the middle of the side: above or below a horizontal bar, left or right of a vertical one", () => {
-    // Anchor at the right arm (90): above (start) the dots count down to the top (0), below (end) up to the bottom (180).
+    // Anchor at the right arm (90): above (start) the dots lie between the right arm and the top (0), below (end) up to the bottom (180); the
+    // levels run from left to right on both sides.
     const up = levelDotLayout(3, 90, "horizontal", "start", SIZE).angles;
     const down = levelDotLayout(3, 90, "horizontal", "end", SIZE).angles;
-    expect(up[0]).toBeLessThan(90);
-    expect(up[0]).toBeGreaterThan(up[1]);
-    expect(down[0]).toBeGreaterThan(90);
-    expect(down[0]).toBeLessThan(down[1]);
+    expect(up.every((angle) => angle > 0 && angle < 90)).toBe(true);
+    expect(up[0]).toBeLessThan(up[1]);
+    expect(down.every((angle) => angle > 90 && angle < 180)).toBe(true);
+    expect(down[0]).toBeGreaterThan(down[1]);
     const right = levelDotLayout(3, 0, "vertical", "end", SIZE).angles;
     const left = levelDotLayout(3, 0, "vertical", "start", SIZE).angles;
     expect(right.every((angle) => angle > 0 && angle < 90)).toBe(true);
@@ -211,26 +229,145 @@ describe("levelDotLayout", () => {
   });
 
   it("wraps into 0 to 360 and knows the left arm as -90 and as 270", () => {
-    expect(levelDotLayout(2, -90, "horizontal", "end", SIZE).angles).toEqual(levelDotLayout(2, 270, "horizontal", "end", SIZE).angles);
+    const negative = levelDotLayout(2, -90, "horizontal", "end", SIZE).angles;
+    const positive = levelDotLayout(2, 270, "horizontal", "end", SIZE).angles;
+    negative.forEach((angle, index) => expect(angle).toBeCloseTo(positive[index], 9));
     expect(levelDotLayout(3, 270, "horizontal", "start", SIZE).angles.every((angle) => angle > 270 && angle < 360)).toBe(true);
   });
 
-  it("starts just beside the bar of the arm and never lies on a bar, for every number of levels and many sizes", () => {
-    for (const size of [SIZE, { handle: 100, thickness: 34, arm: 40 }, { handle: 140, thickness: 44, arm: 8 }, { handle: 80, thickness: 80, arm: 24 }, { handle: 200, thickness: 120, arm: 60 }]) {
+  it("starts just beside the bar of the arm and never lies on a bar, for every number of levels, both sides, both bars and many sizes", () => {
+    const sizes = [SIZE, { ...SIZE, handle: 100, thickness: 34 }, { ...SIZE, arm: 16 }, { handle: 80, thickness: 80, arm: 24, back: 40 }, { handle: 200, thickness: 120, arm: 60, back: 60 }];
+    for (const size of sizes) {
       for (let count = MIN_LEVELS; count <= MAX_LEVELS; count += 1) {
-        const layout = levelDotLayout(count, 90, "horizontal", "end", size);
-        expect(layout.angles).toHaveLength(count);
-        expect(clearOfBars(layout, 90, size)).toBe(true);
+        for (const [anchor, orientation] of [[90, "horizontal"], [270, "horizontal"], [0, "vertical"], [180, "vertical"]]) {
+          for (const side of LEVEL_DOTS_SIDES) {
+            const layout = levelDotLayout(count, anchor, orientation, side, size);
+            expect(layout.angles).toHaveLength(count);
+            expect(layout.quarters).toHaveLength(count);
+            expect(clearOfBars(layout, anchor, size)).toBe(true);
+          }
+        }
       }
     }
   });
 
-  it("keeps the dots in order of the levels, at most LEVEL_DOT_MAX_STEP_DEG apart", () => {
-    const { angles } = levelDotLayout(MAX_LEVELS, 0, "vertical", "end", SIZE);
-    for (let index = 1; index < angles.length; index += 1) {
-      expect(angles[index] - angles[index - 1]).toBeGreaterThan(0);
-      expect(angles[index] - angles[index - 1]).toBeLessThanOrEqual(LEVEL_DOT_MAX_STEP_DEG + 1e-9);
+  it(`puts the levels 1 to ${LEVELS_PER_QUARTER} in the first quarter and the rest in the second, each quarter in the way of reading`, () => {
+    const layout = levelDotLayout(MAX_LEVELS, 90, "horizontal", "start", SIZE);
+    // Above a horizontal bar with the long arm on the right the levels 1 to 3 start at the short arm on the left: the second quarter comes first.
+    expect(layout.quarters).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(layout.direction).toBe(-1);
+    // Anticlockwise from the right arm (90) over the arm above (0) to the left arm (270): the way from the anchor grows, up to 180 degrees.
+    const along = layout.angles.map((angle) => (90 - angle + 360) % 360);
+    expect(along.every((value) => value > 0 && value < 180)).toBe(true);
+    expect(along.slice(0, 3).every((value) => value > 90 && value < 180)).toBe(true);
+    expect(along.slice(3).every((value) => value > 0 && value < 90)).toBe(true);
+    // Left to right through the whole half circle: the levels 1 2 3 from the short arm, then 4 5 6 up to the long arm.
+    const x = layout.angles.map((angle) => Math.sin((angle * Math.PI) / 180));
+    for (let index = 1; index < x.length; index += 1) expect(x[index]).toBeGreaterThan(x[index - 1]);
+  });
+
+  it("puts up to three levels in the quarter next to the long arm, and with the long arm on the left the levels 1 to 3 there", () => {
+    expect(levelDotLayout(3, 90, "horizontal", "start", SIZE).quarters).toEqual([0, 0, 0]);
+    // Long arm on the left (270), above the bar: reading from the left starts in the quarter next to the long arm.
+    expect(levelDotLayout(MAX_LEVELS, 270, "horizontal", "start", SIZE).quarters).toEqual([0, 0, 0, 1, 1, 1]);
+  });
+
+  it("runs the levels in the way of reading beside a vertical bar too: top to bottom", () => {
+    for (const side of LEVEL_DOTS_SIDES) {
+      for (const anchor of [0, 180]) {
+        const angles = levelDotLayout(MAX_LEVELS, anchor, "vertical", side, SIZE).angles;
+        const y = angles.map((angle) => -Math.cos((angle * Math.PI) / 180));
+        for (let index = 1; index < y.length; index += 1) expect(y[index]).toBeGreaterThan(y[index - 1]);
+      }
     }
+  });
+
+  it("keeps the places of a quarter with fewer than three marks next to its arm, the first level on the side of the cross arm", () => {
+    const [first, second] = levelDotLayout(2, 90, "horizontal", "start", SIZE).angles;
+    expect(rel(second, 90)).toBeLessThan(rel(first, 90));
+    expect(first).toBeLessThan(second);
+  });
+
+  it("has no second quarter up to three levels, and one arc per quarter that has marks", () => {
+    expect(levelDotLayout(3, 90, "horizontal", "start", SIZE).arcs).toHaveLength(1);
+    expect(levelDotLayout(4, 90, "horizontal", "start", SIZE).arcs).toHaveLength(2);
+    expect(levelDotLayout(3, 90, "horizontal", "start", SIZE).quarters.every((quarter) => quarter === 0)).toBe(true);
+  });
+
+  it("spreads three marks evenly over their quarter, a symmetrical distance from both arms", () => {
+    const { angles } = levelDotLayout(MAX_LEVELS, 90, "horizontal", "end", SIZE);
+    for (const [first, last] of [[0, 2], [3, 5]]) {
+      const gaps = [Math.abs(angles[first + 1] - angles[first]), Math.abs(angles[last] - angles[first + 1])];
+      expect(gaps[0]).toBeGreaterThan(0);
+      expect(gaps[0]).toBeCloseTo(gaps[1], 9);
+    }
+    // The marks nearest to the cross arm (the level 3 and the level 4) keep the same distance from it (at 180 here, below the bar).
+    expect(Math.abs(rel(angles[2], 180) - rel(angles[3], 180))).toBeLessThan(1e-9);
+  });
+
+  it("starts a quarter with fewer than three marks at its outer arm, at most LEVEL_DOT_MAX_STEP_DEG apart", () => {
+    const layout = levelDotLayout(5, 0, "vertical", "end", SIZE);
+    // Clockwise from the upper arm (0) over the right arm (90) to the lower one (180): the upper quarter comes first in the way of reading, the
+    // quarters hold 3 and 2 marks; the two marks of the lower one lie at the lower (short) arm, level 5 next to it.
+    expect(layout.quarters).toEqual([0, 0, 0, 1, 1]);
+    expect(layout.angles[4] - layout.angles[3]).toBeGreaterThan(0);
+    expect(layout.angles[4] - layout.angles[3]).toBeLessThanOrEqual(LEVEL_DOT_MAX_STEP_DEG + 1e-9);
+    expect(rel(layout.angles[4], 180)).toBeCloseTo(rel(layout.angles[0], 0), 9);
+    const two = levelDotLayout(2, 0, "vertical", "end", SIZE).angles;
+    expect(two[1] - two[0]).toBeLessThanOrEqual(LEVEL_DOT_MAX_STEP_DEG + 1e-9);
+  });
+
+  it("draws a band behind each quarter with straight ends parallel to the arms, the band as wide as a mark and its room", () => {
+    const layout = levelDotLayout(MAX_LEVELS, 90, "horizontal", "start", SIZE);
+    expect(layout.arcs).toHaveLength(2);
+    expect(layout.band.outer - layout.band.inner).toBeCloseTo(LEVEL_DOT_PX + LEVEL_BAND_EXTRA_PX, 9);
+    expect((layout.band.outer + layout.band.inner) / 2).toBeCloseTo(layout.radius, 9);
+    // The ends stand `cut` px (half the bar and a gap) from the middle line of the arm beside them, on both edges of the band.
+    expect(layout.band.cut).toBe(SIZE.thickness / 2 + LEVEL_BAND_GAP_PX);
+    for (const arc of layout.arcs) {
+      const numbers = bandPath(layout, arc).match(/-?\d+\.\d+/g).map(Number);
+      const origin = (arc.origin * Math.PI) / 180;
+      const distance = (x, y) => Math.abs(x * Math.cos(origin) + y * Math.sin(origin));
+      expect(distance(numbers[0], numbers[1])).toBeCloseTo(layout.band.cut + layout.band.round, 0);
+      expect(distance(numbers[numbers.length - 2], numbers[numbers.length - 1])).toBeCloseTo(layout.band.cut + layout.band.round, 0);
+    }
+    expect(bandPath(layout, layout.arcs[0])).toMatch(/^M .* A .* L .* A .* Z$/);
+    expect(layout.arcs[0].from).not.toBe(layout.arcs[0].to);
+  });
+
+  it("keeps the ends of the line off the bars, too", () => {
+    const layout = levelDotLayout(MAX_LEVELS, 90, "horizontal", "start", SIZE);
+    for (const arc of layout.arcs) {
+      for (const angle of [arc.from, arc.to]) expect(barDistance(layout, angle, 90)).toBeGreaterThanOrEqual(SIZE.thickness / 2 + 1);
+    }
+  });
+
+  it("makes room for a bigger mark: the ring lies further out, the marks keep their distance from the bars", () => {
+    const dots = levelDotLayout(MAX_LEVELS, 90, "horizontal", "end", SIZE);
+    const icons = levelDotLayout(MAX_LEVELS, 90, "horizontal", "end", { ...SIZE, mark: LEVEL_ICON_PX });
+    expect(icons.radius).toBeGreaterThan(dots.radius);
+    expect(clearOfBars(icons, 90, { ...SIZE, mark: LEVEL_ICON_PX })).toBe(true);
+  });
+
+  it("knows the size of a mark by level_dots", () => {
+    expect(levelMarkPx("show")).toBe(LEVEL_DOT_PX);
+    expect(levelMarkPx("icons")).toBe(LEVEL_ICON_PX);
+    // Both grow with the thickness of the bar, within limits.
+    expect(levelMarkPx("icons", 88)).toBe(2 * LEVEL_ICON_PX);
+    expect(levelMarkPx("icons", 10)).toBeLessThan(LEVEL_ICON_PX);
+    expect(levelMarkPx("show", 120)).toBeGreaterThan(LEVEL_DOT_PX);
+    expect(levelMarkPx("show", 10)).toBe(LEVEL_DOT_PX);
+    expect(levelMarkPx("show", 1000)).toBeLessThanOrEqual(16);
+    expect(LEVEL_ICON_PX).toBeGreaterThan(LEVEL_DOT_PX);
+  });
+
+  it("keeps the second quarter inside the card along the bar when the short arm is short", () => {
+    const size = { handle: 100, thickness: 60, arm: 60, back: 10 };
+    const limited = levelDotLayout(MAX_LEVELS, 90, "horizontal", "start", size);
+    const room = size.back + size.handle / 2 - LEVEL_DOT_EDGE_PX;
+    for (const angle of limited.angles) expect(Math.abs(limited.radius * Math.sin((angle * Math.PI) / 180))).toBeLessThanOrEqual(room + 1e-6);
+    // Up to three levels the short arm does not matter: there is no second quarter.
+    expect(levelDotLayout(3, 90, "horizontal", "start", size).radius).toBeGreaterThan(limited.radius);
   });
 
   it("keeps every dot inside the card across the bar, even for a thick bar and a short cross arm", () => {
@@ -247,11 +384,16 @@ describe("levelDotLayout", () => {
     }
   });
 
-  it("grows the ring for a very thick bar so the first dot is at most 30 degrees from the arm", () => {
+  it("grows the ring for a very thick bar so that the marks still fit between the bars", () => {
     const thick = { handle: 100, thickness: 80, arm: 60 };
     const layout = levelDotLayout(2, 90, "horizontal", "end", thick);
     expect(layout.radius).toBeGreaterThan(50 + 4);
-    expect(rel(layout.angles[0], 90)).toBeLessThanOrEqual(30 + 1e-9);
+    expect(Math.min(...layout.angles.map((angle) => rel(angle, 90)))).toBeLessThanOrEqual(40);
+  });
+
+  it("lets a small handle pull the ring further in than a big one", () => {
+    const radius = (handle) => levelDotLayout(3, 90, "horizontal", "end", { ...SIZE, handle }).radius;
+    expect(radius(30)).toBeLessThan(radius(SIZE.handle));
   });
 });
 
