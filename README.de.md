@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select.
+Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu sechs Ebenen. Die Markierungen am Halbkreis zeigen die Ebene, als Punkte oder als Icons (`level_dots: icons`); `levels[].color` färbt die aktive.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -181,6 +181,14 @@ traverseshift:
   <img alt="Logarithmische Bar von 1 kW bis 150 kW" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/log-scale-light.png" width="480">
 </picture>
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-log-dark.png">
+  <img alt="Doppelbalken mit einer logarithmischen Seite" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-log-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-icons-dark.png">
+  <img alt="Rotiferashift mit sechs Ebenen und Ebenen-Icons" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-icons-light.png" width="480">
+</picture>
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-dark.png">
   <img alt="Skala mit Beschriftung an den Enden und am Nullpunkt" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-light.png" width="480">
 </picture>
@@ -231,12 +239,12 @@ target:
 
 ## Funktionen
 
-- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen Ebenen wechselt, jede mit eigenem `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
+- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu sechs Ebenen wechselt, jede mit eigenem `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Log-Skala (`bar.scale: log`): eine logarithmische Bar für Bereiche über mehrere Größenordnungen, etwa Ladeleistung von 1 W bis 150 kW
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`
 - Aktionen Klick, Doppelklick, Halten und Ziehen; Pfeiltasten bei `input_number` / `number` / `cover`
 - Text in der Bar mit einfachen Platzhaltern (ohne Templates), Skala mit Beschriftung, innen oder außerhalb der Bar
-- Doppelte Bar (`double:`): zwei Entitäten als zwei Balken auf einer Bar, die sich an einem verschiebbaren Nullpunkt treffen (nur Anzeige)
+- Doppelte Bar (`double:`): zwei Entitäten als zwei Balken auf einer Bar, die sich an einem verschiebbaren Nullpunkt treffen (nur Anzeige); jede Seite linear oder logarithmisch (`double.start.scale`, `double.end.scale`)
 - Schwellenfarben (`thresholds:`) nach Wertbereich, runde Füllung (`bar_fill_rounded`), Skalenbeschriftung mit Null (`scale.labels`)
 - Covers (`cover.*`): Ziehen setzt die Position, Tippen öffnet oder schließt, Halten stoppt, die Fahrt wird live gezeigt
 - Bar-Wert aus einem Entity-Attribut (`bar.attribute`), zum Beispiel Cover-Position oder Climate-Temperatur

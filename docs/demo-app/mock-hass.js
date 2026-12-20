@@ -59,6 +59,9 @@
     "select.charger_mode": entity("select.charger_mode", "Solar", { options: ["Off", "Solar", "Min+Solar", "Fast"] }),
     // Level sensors at both ends of a bar (0 % and 100 %) for the text-outside examples.
     "sensor.level_empty": entity("sensor.level_empty", "0", { unit_of_measurement: "%" }),
+    // Discharging power of an EV (log side of the double-log example) and a sixth select for the rotifera icons example.
+    "sensor.ev_discharge_power": entity("sensor.ev_discharge_power", "2400", { unit_of_measurement: "W" }),
+    "select.heating_extra": entity("select.heating_extra", "Home", { options: ["Home", "Away", "Frost"] }),
     "sensor.level_full": entity("sensor.level_full", "100", { unit_of_measurement: "%" }),
     "input_number.balance": entity("input_number.balance", "30", { min: -100, max: 100, step: 1, unit_of_measurement: "%" }),
     // brightness 153 of 255 = 60 %.

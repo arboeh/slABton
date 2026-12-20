@@ -98,21 +98,18 @@ def scene_rotary(page: Page) -> None:
     page.wait_for_timeout(800)
 
 
+# Six levels, the card starts at the second: up climbs to the last level (its up arm is then gone), down comes back.
+ROTIFERA_STEPS = ("right", "up", "right", "up", "up", "right", "up", "down", "right", "down")
+ROTIFERA_LEVEL_CHANGES = ("up", "down")
+
+
 def scene_rotifera(page: Page) -> None:
     page.evaluate("show('s-rotifera')")  # levels across the bar: up and down switch the level, the long arm steps
     page.wait_for_timeout(900)
-    arm(page, "#s-rotifera .pc-right", "right")
-    page.wait_for_timeout(900)
-    arm(page, "#s-rotifera .pc-up", "up")
-    page.wait_for_timeout(1000)
-    arm(page, "#s-rotifera .pc-right", "right")
-    page.wait_for_timeout(900)
-    arm(page, "#s-rotifera .pc-down", "down")
-    page.wait_for_timeout(1000)
-    arm(page, "#s-rotifera .pc-down", "down")
-    page.wait_for_timeout(1000)
-    arm(page, "#s-rotifera .pc-right", "right")
-    page.wait_for_timeout(900)
+    for direction in ROTIFERA_STEPS:
+        arm(page, f"#s-rotifera .pc-{direction}", direction)
+        page.wait_for_timeout(1000 if direction in ROTIFERA_LEVEL_CHANGES else 850)
+    page.wait_for_timeout(300)
 
 
 def scene_stickshift(page: Page) -> None:
@@ -168,10 +165,18 @@ def scene_segments(page: Page) -> None:
     page.wait_for_timeout(500)
 
 
+# Double bar with a log side (discharging, 1 to 10000 W) and a linear side (charging, 0 to 11000 W): (discharging, charging) in W.
+DOUBLE_LOG_VALUES = ((3, 0), (60, 0), (900, 0), (7500, 0), (0, 2500), (0, 9500))
+
+
 def scene_log(page: Page) -> None:
-    page.evaluate("show('s-log')")  # logarithmic bar: every decade gets the same width
+    page.evaluate("show('s-log')")  # logarithmic bar: every decade gets the same width, also per side of the double bar
     page.wait_for_timeout(800)
-    set_values(page, "sensor.home_power", (1500, 12000, 80000, 4000, 40000), 1000)
+    set_values(page, "sensor.home_power", (1500, 12000, 80000, 4000), 850)
+    for discharging, charging in DOUBLE_LOG_VALUES:
+        set_value(page, "sensor.ev_discharge_power", discharging)
+        set_value(page, "sensor.battery_charge_limit", charging)
+        page.wait_for_timeout(800)
     page.wait_for_timeout(300)
 
 

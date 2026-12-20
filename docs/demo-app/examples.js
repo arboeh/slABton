@@ -54,6 +54,62 @@ rotiferashift:
 `,
   },
   {
+    id: "rotiferashift-icons",
+    label: "Rotiferashift, six levels with icons and colors",
+    yaml: `type: custom:slabton-card
+mode: rotifera
+name: Home
+start_level: 1
+handle_size: 130
+# Marks round the knob: the icon of each level, the active one larger. A level color tints its mark and band.
+level_dots: icons
+levels:
+  - name: Sound
+    icon: mdi:volume-high
+    color: "#9c27b0"
+    entity: select.heating_sound
+  - name: Heating
+    icon: mdi:radiator
+    color: "#f44336"
+    entity: input_select.heating_mode
+    show: icon
+    icons:
+      Off: mdi:power
+      Auto: mdi:calendar-clock
+      On: mdi:fire
+      Idle: mdi:sleep
+  - name: Settings
+    icon: mdi:tune-variant
+    color: "#ff9800"
+    entity: select.heating_settings
+  - name: Charger
+    icon: mdi:ev-station
+    color: "#4caf50"
+    entity: select.charger_mode
+    show: icon
+    icons:
+      Off: mdi:power
+      Solar: mdi:weather-sunny
+      Min+Solar: mdi:solar-power-variant
+      Fast: mdi:flash
+  - name: Battery
+    icon: mdi:battery
+    color: "#2196f3"
+    entity: input_select.battery_state
+    show: icon
+    icons:
+      charging: mdi:battery-charging
+      discharging: mdi:battery-minus
+      idle: mdi:battery
+  - name: Frost
+    icon: mdi:snowflake
+    color: "#00bcd4"
+    entity: select.heating_extra
+rotiferashift:
+  sign: led
+`,
+  },
+  {
     id: "stickshift",
     label: "State, stickshift",
     yaml: `type: custom:slabton-card
@@ -799,7 +855,7 @@ double:
     position: inside
   start:
     name: Discharging
-    entity: sensor.level_empty
+    entity: sensor.ev_discharge_power
     unit: W
     # A log side needs min above 0: 0 W is an empty side, 1 W starts at 5 % of the side, every decade after that is the same length.
     min: 1
@@ -835,5 +891,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "text-outside-start": "Text außen, große Schrift (0 %)", "text-outside-end": "Text außen, große Schrift (100 %)",
     "thresholds-text": "Schwellenfarben mit Textfarbe, runde Füllung",
     "double-log": "Doppelbalken, Log-Skala je Seite (E-Auto entladen / laden)",
+    "rotiferashift-icons": "Rotiferashift, sechs Ebenen mit Icons und Farben",
   },
 };

@@ -5,12 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-20
+
+Rotiferashift with six levels, log per side on the double bar.
+
 ### Added
 
 - Rotiferashift: up to six levels (`levels`, 2 to 6; before 5). The marks of the levels sit on a half circle round the handle: up to three per quarter, with a faint band (square ends along the arms, softly rounded corners) behind each quarter. Levels 1 to 3 take the quarter that comes first in reading order, the rest the other. Docs: *Mode rotifera*.
 - Rotiferashift: `level_dots: icons` shows the icon of each level instead of a dot; the active one is full and larger, the others dimmed. Docs: *Mode rotifera*.
 - Rotiferashift: `levels[].color` (a CSS color, e.g. `#e91e63`) tints the active mark and the band of its quarter. Docs: *Mode rotifera*.
 - `double:` sides take their own `scale` (`double.start.scale`, `double.end.scale`: `linear` or `log`), so one side can be logarithmic and the other linear. Docs: *Double bar*, *Log scale*.
+- Demo and gallery: new presets for the six-level rotiferashift with level icons and for the double bar with a log side; the rotiferashift picture is redrawn (half circle and band). Light and dark.
+- New promo video: the six-level rotiferashift with icons and colors, and the double bar with a log side; the other scenes as in 1.7.0.
 
 ### Changed
 

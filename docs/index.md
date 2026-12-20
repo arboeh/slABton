@@ -37,7 +37,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels; the marks show the level as dots or icons (`level_dots: icons`), and `levels[].color` tints the active one.
 
 ![Rotiferashift](assets/shots/rotiferashift-light.png#only-light)![Rotiferashift](assets/shots/rotiferashift-dark.png#only-dark)
 
@@ -107,12 +107,12 @@ traverseshift:
 - Handle shapes: round (default), oval, square
 - Handle position: `flex` (follows value), `fixed`, `switch`, `start`, `mid`, `end`
 - Horizontal and vertical, `ltr` and `rtl`
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to six levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Analog clock: dial with hour, minute and second hand in the handle (`clock.display: analog`)
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
 - Text in the bar (`value_text.template`) with simple placeholders, no templates
 - Bar value from a separate entity (`bar:`)
-- Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only)
+- Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only); each side linear or log (`double.start.scale`, `double.end.scale`)
 - Threshold colors (`thresholds:`) by value range, rounded fill (`bar_fill_rounded`), tick labels with zero (`scale.labels`)
 - Tick scale in the bar (`scale:`): ticks, position, size, color, labels; hourly ticks in clock mode
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW

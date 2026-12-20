@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels. The marks on the half circle show the level, as dots or as icons (`level_dots: icons`); `levels[].color` tints the active one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -181,6 +181,14 @@ traverseshift:
   <img alt="Logarithmic bar from 1 kW to 150 kW" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/log-scale-light.png" width="480">
 </picture>
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-log-dark.png">
+  <img alt="Double bar with a logarithmic side" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/double-log-light.png" width="480">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-icons-dark.png">
+  <img alt="Rotiferashift with six levels and level icons" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-icons-light.png" width="480">
+</picture>
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-dark.png">
   <img alt="Scale with labels at the ends and the zero point" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/scale-labels-light.png" width="480">
 </picture>
@@ -231,12 +239,12 @@ target:
 
 ## Features
 
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to six levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar
-- Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only)
+- Double bar (`double:`): two entities as two bars on one bar, meeting at a movable zero point (display only); each side linear or log (`double.start.scale`, `double.end.scale`)
 - Threshold colors (`thresholds:`) by value range, rounded fill (`bar_fill_rounded`), tick labels with zero (`scale.labels`)
 - Covers (`cover.*`): drag sets the position, tap opens or closes, hold stops, travel is shown live
 - Bar value from an entity attribute (`bar.attribute`), for example cover position or climate temperature

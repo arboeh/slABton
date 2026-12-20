@@ -311,6 +311,28 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         ],
         "rotiferashift": {"sign": "led"},
     },
+    # 1.8.0: six levels with icon marks and level colors (same card as the demo example `rotiferashift-icons`).
+    "rotiferashift-icons": {
+        "mode": "rotifera", "name": "Home", "start_level": 1, "handle_size": 130, "level_dots": "icons",
+        "levels": [
+            {"name": "Sound", "icon": "mdi:volume-high", "color": "#9c27b0", "entity": "select.heating_sound"},
+            {
+                "name": "Heating", "icon": "mdi:radiator", "color": "#f44336", "entity": HEATING, "show": "icon",
+                "icons": {"Off": "mdi:power", "Auto": "mdi:calendar-clock", "On": "mdi:fire", "Idle": "mdi:sleep"},
+            },
+            {"name": "Settings", "icon": "mdi:tune-variant", "color": "#ff9800", "entity": "select.heating_settings"},
+            {
+                "name": "Charger", "icon": "mdi:ev-station", "color": "#4caf50", "entity": "select.charger_mode", "show": "icon",
+                "icons": {"Off": "mdi:power", "Solar": "mdi:weather-sunny", "Min+Solar": "mdi:solar-power-variant", "Fast": "mdi:flash"},
+            },
+            {
+                "name": "Battery", "icon": "mdi:battery", "color": "#2196f3", "entity": "input_select.battery_state", "show": "icon",
+                "icons": {"charging": "mdi:battery-charging", "discharging": "mdi:battery-minus", "idle": "mdi:battery"},
+            },
+            {"name": "Frost", "icon": "mdi:snowflake", "color": "#00bcd4", "entity": "select.heating_extra"},
+        ],
+        "rotiferashift": {"sign": "led"},
+    },
     "traverseshift": {
         "mode": "traverse", "name": "Ceiling light", "handle_size": 56, "thickness": 32,
         "traverseshift": {
@@ -325,6 +347,21 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         "entity": "sensor.home_power", "mode": "value", "name": "Charging power", "icon": "mdi:flash",
         "bar": {"scale": "log", "min": 1000, "max": 150000, "unit": "W", "decimals": 0},
         "scale": {"labels": "all"},
+    },
+    # 1.8.0: log scale per side of the double bar, with the zero point off center (same card as the demo example `double-log`).
+    "double-log": {
+        "mode": "value", "name": "EV power", "thickness": 32, "decimals": 0,
+        "double": {
+            "zero": 30,
+            "value_text": {"position": "inside"},
+            "start": {
+                "name": "Discharging", "entity": "sensor.ev_discharge_power", "unit": "W",
+                "min": 1, "max": 10000, "scale": "log", "color": "#2196f3",
+            },
+            "end": {
+                "name": "Charging", "entity": "sensor.home_power", "min": 0, "max": 11000, "scale": "linear", "color": "#4caf50",
+            },
+        },
     },
 }
 ALL_SHOTS: dict[str, dict[str, Any]] = {**SHOTS, **GALLERY_SHOTS}
