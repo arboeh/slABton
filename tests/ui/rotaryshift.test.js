@@ -4,6 +4,7 @@ import { DOUBLE_TAP_MS, PENDING_MS, rotaryCardSize, rotaryCss, rotaryGridOptions
 import { FIRE_MS } from "../../src/ui/traverse.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { LONG_PRESS_MS, REPEAT_MS } from "../../src/ui/interaction.js";
+import { fillFrom } from "../../src/ui/rotary-view.js";
 import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
 
 const SELECT = "input_select.scene";
@@ -196,6 +197,25 @@ describe("rotaryshift render", () => {
     pointer(knob, "pointermove", { clientX: 2, clientY: 0 });
     expect(knob.style.getPropertyValue("--rt-rot")).toBe("180deg");
     pointer(knob, "pointerup", { clientX: 2, clientY: 0 });
+  });
+
+  it("starts the fill at the corner of the crossing once the handle slid out along the long arm, and keeps it at rest or towards the short arm", () => {
+    const shadow = mount();
+    const knob = shadow.querySelector(".knob");
+    const root = knob.parentElement;
+    const corner = `${Math.ceil(card._config.thickness / 2)}px`;
+    const rest = fillFrom(card._config, 0);
+    expect(rest).not.toBe(corner);
+
+    pointer(knob, "pointerdown", { clientX: 0, clientY: 0 });
+    pointer(knob, "pointermove", { clientX: 80, clientY: 0 });
+    expect(root.style.getPropertyValue("--rt-fill-from")).toBe(corner);
+    pointer(knob, "pointerup", { clientX: 80, clientY: 0 });
+
+    pointer(knob, "pointerdown", { clientX: 0, clientY: 0 });
+    pointer(knob, "pointermove", { clientX: -80, clientY: 0 });
+    expect(root.style.getPropertyValue("--rt-fill-from")).toBe(rest);
+    pointer(knob, "pointerup", { clientX: -80, clientY: 0 });
   });
 
   it("marks an option with its text, with show: icon with its icon (the text where it has none)", () => {
@@ -773,5 +793,72 @@ describe("rotaryshift content at the outer end of the arms", () => {
     expect(css).toContain(".pc-on.pc-left .pc-c { padding-right: var(--rt-text-in); padding-left: var(--rt-text-end); justify-content: flex-start; }");
     expect(css).toContain(".pc-on.pc-down .pc-c { padding-top: var(--rt-text-in); padding-bottom: var(--rt-text-end); justify-content: flex-end; }");
     expect(css).toContain(".pc-on.pc-up .pc-c { padding-bottom: var(--rt-text-in); padding-top: var(--rt-text-end); justify-content: flex-start; }");
+  });
+});
+
+describe("rotaryshift: arm text after the card changes size", () => {
+  const observers = [];
+  class FakeResizeObserver {
+    constructor(callback) {
+      this.callback = callback;
+      observers.push(this);
+    }
+
+    observe() {
+      this.observing = true;
+    }
+
+    disconnect() {
+      this.observing = false;
+    }
+  }
+  const resize = (width, height = 60) => observers.at(-1).callback([{ contentRect: { width, height } }]);
+
+  beforeEach(() => {
+    observers.length = 0;
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("measures the cut of the long arm text again when the size of the card changes, and only then", () => {
+    const shadow = mount();
+    const armBox = shadow.querySelector(".pc-right .pc-c");
+    const armText = armBox.querySelector(".pc-t");
+    let cut = true;
+    Object.defineProperty(armText, "scrollWidth", { configurable: true, get: () => (cut ? 100 : 10) });
+    Object.defineProperty(armText, "clientWidth", { configurable: true, get: () => 50 });
+
+    resize(300);
+    expect(armBox.classList.contains("wide")).toBe(false);
+    resize(300);
+    expect(armBox.classList.contains("wide")).toBe(false);
+
+    resize(200);
+    expect(armBox.classList.contains("wide")).toBe(true);
+    expect(armBox.classList.contains("tight")).toBe(true);
+
+    cut = false;
+    resize(400);
+    expect(armBox.classList.contains("wide")).toBe(false);
+    expect(armBox.classList.contains("tight")).toBe(false);
+  });
+
+  it("stops watching the size when the card leaves the page and watches again when it comes back", () => {
+    mount();
+    const observer = observers.at(-1);
+    expect(observer.observing).toBe(true);
+
+    card.remove();
+    expect(observer.observing).toBe(false);
+
+    document.body.append(card);
+    expect(observer.observing).toBe(true);
+    expect(observers).toHaveLength(1);
+  });
+
+  it("keeps working without a ResizeObserver", () => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal("ResizeObserver", undefined);
+    expect(() => mount()).not.toThrow();
   });
 });

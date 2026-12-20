@@ -141,7 +141,26 @@ bar:
 - `scale:` on a log bar: a tick at `min`, at every power of ten between, and at `max`. `scale.labels` works as usual; `scale.ticks` is ignored with a warning.
 - Arrow keys without `step`: 1 % of the bar length per press, the same distance on screen at every value. With `step`, the step is used as usual.
 - Not combined with `stickshift`, `bar.origin` other than the start, and the modes `traverse`, `rotary` and `rotifera` (a warning, linear). Outside the value mode the log scale needs `bar.entity`.
-- `double:`: the log scale only when both sides have a `min` above 0 and `double.zero` is not moved; both sides share the scale. Otherwise a warning and linear.
+- `double:`: the scale is set per side, `double.start.scale` and `double.end.scale` (`linear` or `log`). A side without its own value takes `bar.scale`, so `bar.scale: log` keeps both sides logarithmic. Each side maps on its own `min` to `max`: 0 is an empty side, `min` sits at 5 % of its half. `double.zero` may be moved. A logarithmic side needs a `min` above 0 in its config; otherwise the card warns (the key of the side is named) and only that side is linear. An invalid `scale` value warns and is linear.
+
+```yaml
+type: custom:slabton-card
+mode: value
+double:
+  zero: 30
+  start:
+    entity: sensor.ev_discharge_power
+    min: 100
+    max: 10000
+    scale: log
+    color: blue
+  end:
+    entity: sensor.ev_charge_power
+    min: 0
+    max: 150000
+    scale: linear
+    color: green
+```
 - Not in the visual editor (YAML only). The editor shows a note when `bar.scale: log` has no `min` above 0.
 
 ## Setting an attribute

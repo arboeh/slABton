@@ -170,14 +170,39 @@ describe("bar.scale (log scale)", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("keeps a double bar linear when a side starts at 0 or the zero point is moved", () => {
+  it("makes only the side that starts at 0 linear, with a warning", () => {
     const warn = warnSpy();
-    const flat = normalizeConfig(doubleConfig({ start: side("sensor.a", 0, 1000) }));
-    expect(flat.bar_scale).toBe("linear");
-    expect(flat.double.start).not.toHaveProperty("scale");
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" needs double\.start\.min above 0/));
-    expect(normalizeConfig(doubleConfig({ zero: 30 })).bar_scale).toBe("linear");
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/bar\.scale "log" cannot be combined with a moved double\.zero/));
+    const config = normalizeConfig(doubleConfig({ start: side("sensor.a", 0, 1000) }));
+    expect(config.double.start).not.toHaveProperty("scale");
+    expect(config.double.end.scale).toBe("log");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.scale "log" needs double\.start\.min above 0/));
+  });
+
+  it("keeps the log scale of both sides when the zero point is moved", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig(doubleConfig({ zero: 30 }));
+    expect(config.double.start.scale).toBe("log");
+    expect(config.double.end.scale).toBe("log");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("lets the scale of a side win over bar.scale, linear and log", () => {
+    const warn = warnSpy();
+    const own = normalizeConfig(doubleConfig({ start: { ...side("sensor.a", 1, 1000), scale: "linear" } }));
+    expect(own.double.start).not.toHaveProperty("scale");
+    expect(own.double.end.scale).toBe("log");
+    const alone = normalizeConfig({ mode: "value", double: { start: { ...side("sensor.a", 1, 1000), scale: "log" }, end: side("sensor.b", 0, 100), zero: 40 } });
+    expect(alone.double.start.scale).toBe("log");
+    expect(alone.double.end).not.toHaveProperty("scale");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("warns about an unknown scale of a side and keeps that side linear", () => {
+    const warn = warnSpy();
+    const config = normalizeConfig(doubleConfig({ end: { ...side("sensor.b", 1, 1000), scale: "sqrt" } }));
+    expect(config.double.end).not.toHaveProperty("scale");
+    expect(config.double.start.scale).toBe("log");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.end\.scale must be one of linear, log/));
   });
 });
 

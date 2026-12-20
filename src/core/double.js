@@ -13,8 +13,8 @@ import {
 } from "./constants.js";
 import { thresholdEntry } from "./modes/value.js";
 import {
-  axisFraction, clamp, formatValue, fractionToValue, isLogScale, isPlainObject, isUnavailable, parseNumericState, pickEnum, str, toNumber,
-  valueToFraction, warn,
+  BAR_SCALES, BAR_SCALE_LINEAR, BAR_SCALE_LOG, axisFraction, clamp, formatValue, fractionToValue, isLogScale, isPlainObject, isUnavailable,
+  parseNumericState, pickEnum, str, toNumber, valueToFraction, warn,
 } from "./util.js";
 
 const ATTRIBUTE_RE = /^[A-Za-z0-9_]{1,64}$/;
@@ -53,6 +53,17 @@ function gapOrNull(value, key) {
 export function textGap(value, key) {
   if (value == null || value === "") return OUTSIDE_TEXT_GAP_PX;
   return gapOrNull(value, key) ?? OUTSIDE_TEXT_GAP_PX;
+}
+
+/**
+ * `{ scale }` of a side that sets its own scale, else `{}` (a side without one takes `bar.scale`, see `withSideScales`). A value that is
+ * neither `linear` nor `log` warns and counts as `linear`.
+ */
+function sideScale(value, key) {
+  if (value == null || value === "") return {};
+  if (BAR_SCALES.includes(value)) return { scale: value };
+  warn(`${key} must be one of ${BAR_SCALES.join(", ")} and was ignored`);
+  return { scale: BAR_SCALE_LINEAR };
 }
 
 /** `{ text_gap }` of a side that sets its own gap, else `{}` (a side without a usable one takes the gap of `double.value_text`). */
@@ -138,6 +149,8 @@ function normalizeSide(raw, key, deps, blockHasLabel) {
     attribute,
     name: str(raw.name),
     ...sideRange(raw, key),
+    // Own scale of the side (`scale`); the key is only there when set, a side without it takes `bar.scale`.
+    ...sideScale(raw.scale, `${key}.scale`),
     unit: str(raw.unit),
     decimals: raw.decimals == null || raw.decimals === "" ? null : toNumber(raw.decimals, 0, 0, MAX_DECIMALS),
     color,
@@ -220,6 +233,31 @@ export function normalizeDouble(raw, mode, deps) {
     start: resolved.start,
     end: resolved.end,
   };
+}
+
+/**
+ * One side with its scale settled: its own `scale`, else `barScale`. The key `scale` stays only for `log` (a linear side has none, like
+ * before); `log` needs a `min` above 0 on this side, otherwise it warns and this side alone is linear.
+ */
+function resolveSideScale(side, key, barScale) {
+  const requested = side.scale ?? barScale;
+  const resolved = { ...side };
+  delete resolved.scale;
+  if (requested !== BAR_SCALE_LOG) return resolved;
+  if (!(side.min > 0)) {
+    warn(`double.${key}.scale "${requested}" needs double.${key}.min above 0 (is ${side.min}) and was ignored`);
+    return resolved;
+  }
+  return { ...resolved, scale: BAR_SCALE_LOG };
+}
+
+/**
+ * `double` with the scale of each side settled (own `scale`, else `bar.scale`): every side maps its own range `min`..`max`, whatever
+ * the zero point is. Returns a new block; null stays null.
+ */
+export function withSideScales(double, barScale) {
+  if (!double) return double;
+  return { ...double, ...Object.fromEntries(DOUBLE_SIDES.map((key) => [key, resolveSideScale(double[key], key, barScale)])) };
 }
 
 /** The other side of the bar. */

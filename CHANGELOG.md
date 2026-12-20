@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Rotiferashift: up to six levels (`levels`, 2 to 6; before 5). The marks of the levels sit on a half circle round the handle: up to three per quarter, with a faint band (square ends along the arms, softly rounded corners) behind each quarter. Levels 1 to 3 take the quarter that comes first in reading order, the rest the other. Docs: *Mode rotifera*.
 - Rotiferashift: `level_dots: icons` shows the icon of each level instead of a dot; the active one is full and larger, the others dimmed. Docs: *Mode rotifera*.
 - Rotiferashift: `levels[].color` (a CSS color, e.g. `#e91e63`) tints the active mark and the band of its quarter. Docs: *Mode rotifera*.
+- `double:` sides take their own `scale` (`double.start.scale`, `double.end.scale`: `linear` or `log`), so one side can be logarithmic and the other linear. Docs: *Double bar*, *Log scale*.
 
 ### Changed
 
@@ -19,8 +20,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - Rotiferashift: the size of the marks and of the band follows the thickness of the bar; the ring comes nearer to a small handle.
 - Rotiferashift: `level_arm_length` is at least 16 px; a shorter value warns and is raised to 16.
 - Rotiferashift: two marks in a quarter spread over the whole quarter (start and end), with equal gaps; the marks keep clear of the knob.
-- Rotary and rotifera: the text of the long arm uses the free room of the arm and ends half a thickness from its end; it is cut only when the room is too short.
+- Rotary and rotifera: the text of the long arm uses the free room of the arm and ends half a thickness from its end; it is cut only when the room is too short, and is fitted again when the card changes size.
 - Rotiferashift: the visual editor shows mode, orientation, handle size, thickness and level dots; `level_arm_length`, `start_level` and `level_dots_side` are set in YAML.
+- `bar.scale: log` on `double:`: a moved `double.zero` no longer falls back to linear; each side keeps its own scale. A side whose `min` is not above 0 is linear with a warning, the other side keeps its scale (before: the whole card was linear).
 
 ## [1.7.0] - 2026-12-18
 

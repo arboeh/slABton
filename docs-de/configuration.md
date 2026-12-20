@@ -142,7 +142,26 @@ bar:
 - `scale:` auf einer Log-Bar: ein Strich bei `min`, bei jeder Zehnerpotenz dazwischen und bei `max`. `scale.labels` funktioniert wie gewohnt; `scale.ticks` wird mit Warnung ignoriert.
 - Pfeiltasten ohne `step`: 1 % der Barlänge je Druck, auf dem Bildschirm also überall gleich weit. Mit `step` gilt der Schritt wie gewohnt.
 - Nicht kombinierbar mit `stickshift`, `bar.origin` außer dem Anfang und den Modi `traverse`, `rotary` und `rotifera` (Warnung, linear). Außerhalb des Modus `value` braucht die Log-Skala eine `bar.entity`.
-- `double:`: die Log-Skala nur, wenn beide Seiten ein `min` über 0 haben und `double.zero` nicht verschoben ist; beide Seiten teilen sich die Skala. Sonst Warnung und linear.
+- `double:`: die Skala wird je Seite gesetzt, `double.start.scale` und `double.end.scale` (`linear` oder `log`). Eine Seite ohne eigenen Wert nimmt `bar.scale`; so hält `bar.scale: log` beide Seiten logarithmisch. Jede Seite rechnet auf ihrem eigenen `min` bis `max`: 0 ist eine leere Seite, `min` steht bei 5 % ihrer Hälfte. `double.zero` darf verschoben werden. Eine logarithmische Seite braucht ein `min` über 0 in ihrer Konfiguration; sonst warnt die Karte (der Schlüssel der Seite wird genannt), und nur diese Seite ist linear. Ein ungültiger `scale`-Wert warnt und ist linear.
+
+```yaml
+type: custom:slabton-card
+mode: value
+double:
+  zero: 30
+  start:
+    entity: sensor.ladeleistung_entladen
+    min: 100
+    max: 10000
+    scale: log
+    color: blue
+  end:
+    entity: sensor.ladeleistung_laden
+    min: 0
+    max: 150000
+    scale: linear
+    color: green
+```
 - Nicht im visuellen Editor (nur YAML). Der Editor zeigt einen Hinweis, wenn `bar.scale: log` kein `min` über 0 hat.
 
 ## Ein Attribut setzen

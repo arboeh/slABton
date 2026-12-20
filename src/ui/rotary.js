@@ -436,7 +436,10 @@ export function mountRotary(shadow, config, host) {
     // The band and the marks of the levels belong to the handle: they slide with it, across the bar and along it.
     knob.parentElement.style.setProperty("--rt-kx", `${horizontal ? move : sideways}px`);
     knob.parentElement.style.setProperty("--rt-ky", `${horizontal ? sideways : move}px`);
-    knob.parentElement.style.setProperty("--rt-fill-from", fillFrom(config, sideways));
+    // The handle slid out along the long arm: the fill starts at the corner of the crossing then, as it does across the bar (no gray gap
+    // between the crossing and the round rest position of the handle). A slide towards the short arm is handled by --rt-away in the CSS.
+    const outward = Math.max(0, move * (forward === axis.end ? 1 : -1));
+    knob.parentElement.style.setProperty("--rt-fill-from", fillFrom(config, sideways || outward));
     // While the handle moves the dial turns to the option it would pick, the arm keeps the one that is set.
     const target = along ? targetOf(direction) : null;
     showKnob(target ?? current());
@@ -487,6 +490,22 @@ export function mountRotary(shadow, config, host) {
   if (cross) requestAnimationFrame(() => shadow.querySelector(".tr")?.classList.add("rf-ready"));
   // The first render may come before the card is laid out: measure the text of the arm again after the first paint.
   requestAnimationFrame(fitArmText);
+  // The card changes size (a narrower column, a resized window): the cut of the arm text is measured again. Only a change of the size of the
+  // card counts (not of the text), so the classes `wide` / `tight` that fitArmText sets cannot start a loop. No ResizeObserver (a test
+  // environment): the text is measured with each render only.
+  let lastSize = "";
+  const resizeObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      const size = `${Math.round(width)}x${Math.round(height)}`;
+      const isFirst = lastSize === "";
+      if (size === lastSize) return;
+      lastSize = size;
+      // The first report only tells the starting size; the first measure was done after the first paint.
+      if (!isFirst) fitArmText();
+    })
+    : null;
+  resizeObserver?.observe(root);
 
   return {
     update(next) {
@@ -501,8 +520,14 @@ export function mountRotary(shadow, config, host) {
       // The card left the page (or lost the gesture): a tap still waiting for its double does not step on afterwards.
       dropTap();
       interaction.cancel();
+      resizeObserver?.disconnect();
+    },
+    /** The card is back on the page: watch its size again (the first report is the size it has, so nothing is measured twice). */
+    resume() {
+      resizeObserver?.observe(root);
     },
     destroy() {
+      resizeObserver?.disconnect();
       interaction.destroy();
       for (const timer of timers) clearTimeout(timer);
       timers.clear();

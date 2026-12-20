@@ -784,6 +784,37 @@ thresholds:
   - { from: 4000, color: "#f44336", text_color: "#f44336" }
 `,
   },
+  {
+    id: "double-log",
+    label: "Double bar, log scale per side (EV discharging / charging)",
+    yaml: `type: custom:slabton-card
+mode: value
+name: EV power
+thickness: 32
+decimals: 0
+double:
+  # The zero point may lie anywhere; each side maps its own range, here one side log and one linear.
+  zero: 30
+  value_text:
+    position: inside
+  start:
+    name: Discharging
+    entity: sensor.level_empty
+    unit: W
+    # A log side needs min above 0: 0 W is an empty side, 1 W starts at 5 % of the side, every decade after that is the same length.
+    min: 1
+    max: 10000
+    scale: log
+    color: "#2196f3"
+  end:
+    name: Charging
+    entity: sensor.home_power
+    min: 0
+    max: 11000
+    scale: linear
+    color: "#4caf50"
+`,
+  },
 );
 
 // Translated example names (fallback: the English `label` above).
@@ -803,5 +834,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "gradient-handle": "Farbverlauf (ziehbar, mit Griff)", "var-size": "Größen aus Theme-Variablen",
     "text-outside-start": "Text außen, große Schrift (0 %)", "text-outside-end": "Text außen, große Schrift (100 %)",
     "thresholds-text": "Schwellenfarben mit Textfarbe, runde Füllung",
+    "double-log": "Doppelbalken, Log-Skala je Seite (E-Auto entladen / laden)",
   },
 };

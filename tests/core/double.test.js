@@ -583,3 +583,117 @@ describe("double: an unusable block without the card's own entity", () => {
     expect(() => normalizeConfig({ mode: "state", double: { start: side("sensor.a"), end: side("sensor.b") } })).toThrow(/entity is required/);
   });
 });
+
+describe("double: scale of each side (linear | log)", () => {
+  const logRange = { min: 1, max: 1000 };
+  const barLog = { bar: { scale: "log" } };
+  const quietWarn = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  it("is a known option of a side and has no key while it is not set", () => {
+    const warn = quietWarn();
+    const double = doubleOf(both({ start: { ...logRange, scale: "log" } }));
+    expect(double.start.scale).toBe("log");
+    expect(double.end).not.toHaveProperty("scale");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("lets one side run log and the other linear", () => {
+    const warn = quietWarn();
+    const double = doubleOf(both({ start: { ...logRange, scale: "log" }, end: { min: 0, max: 50, scale: "linear" } }));
+    expect(double.start.scale).toBe("log");
+    expect(double.end).not.toHaveProperty("scale");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("takes bar.scale for a side without its own value", () => {
+    const warn = quietWarn();
+    const double = doubleOf(both({ start: logRange, end: { min: 10, max: 5000 } }), barLog);
+    expect([double.start.scale, double.end.scale]).toEqual(["log", "log"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("lets the value of a side win over bar.scale", () => {
+    quietWarn();
+    const double = doubleOf(both({ start: logRange, end: { ...logRange, scale: "linear" } }), barLog);
+    expect(double.start.scale).toBe("log");
+    expect(double.end).not.toHaveProperty("scale");
+  });
+
+  it("warns about a side with log and no min above 0, and makes only this side linear", () => {
+    const warn = quietWarn();
+    const double = doubleOf(both({ start: { scale: "log" }, end: { ...logRange, scale: "log" } }));
+    expect(double.start).not.toHaveProperty("scale");
+    expect(double.end.scale).toBe("log");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.scale "log" needs double\.start\.min above 0 \(is 0\)/));
+  });
+
+  it("warns once for the side that bar.scale cannot carry, not for both", () => {
+    const warn = quietWarn();
+    const double = doubleOf(both({ end: logRange }), barLog);
+    expect(double.start).not.toHaveProperty("scale");
+    expect(double.end.scale).toBe("log");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.scale/));
+  });
+
+  it("warns about an unknown value and takes linear for it, even next to bar.scale log", () => {
+    const warn = quietWarn();
+    const double = doubleOf(both({ start: { ...logRange, scale: "sqrt" } }), barLog);
+    expect(double.start).not.toHaveProperty("scale");
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/double\.start\.scale must be one of linear, log/));
+  });
+
+  it("keeps log with a moved zero point", () => {
+    const warn = quietWarn();
+    const config = normalizeConfig(base(both({ block: { zero: 30 }, start: { ...logRange, scale: "log" }, end: { ...logRange, scale: "log" } })));
+    expect(config.double.zero).toBe(0.3);
+    expect([config.double.start.scale, config.double.end.scale]).toEqual(["log", "log"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not mutate the input", () => {
+    const raw = base(both({ start: { ...logRange, scale: "log" } }), barLog);
+    const copy = JSON.parse(JSON.stringify(raw));
+    normalizeConfig(raw);
+    expect(raw).toEqual(copy);
+  });
+
+  describe("measure and geometry", () => {
+    const mid = Math.sqrt(1000);
+    const logSide = { min: 1, max: 1000, scale: "log", decimals: null, unit: null, color: null, thresholds: [] };
+    const linearSide = { ...logSide, scale: undefined };
+
+    it("maps a log side by decades with the share for 0..min, and a linear side the usual way", () => {
+      const at = (side, value) => measureSide(side, makeState("sensor.cost", String(value))).frac;
+      expect(at(logSide, 0)).toBe(0);
+      expect(at(logSide, 1)).toBeCloseTo(0.05, 6);
+      expect(at(logSide, mid)).toBeCloseTo(0.525, 6);
+      expect(at(logSide, 1000)).toBeCloseTo(1, 6);
+      expect(at(logSide, 5000)).toBeCloseTo(1, 6);
+      expect(at(linearSide, mid)).toBeCloseTo((mid - 1) / 999, 6);
+    });
+
+    it("lays the sides out from a moved zero point, whatever their scales are", () => {
+      const startFrac = measureSide(logSide, makeState("sensor.cost", String(mid))).frac;
+      const endFrac = measureSide(linearSide, makeState("sensor.energy", "500.5")).frac;
+      const geometry = doubleGeometry(0.3, startFrac, endFrac, true, false);
+      expect(geometry.start.lo).toBeCloseTo(0.3 - 0.525 * 0.3, 6);
+      expect(geometry.start.hi).toBeCloseTo(0.3, 6);
+      expect(geometry.end.lo).toBeCloseTo(0.3, 6);
+      expect(geometry.end.hi).toBeCloseTo(0.3 + 0.5 * 0.7, 6);
+    });
+
+    it("puts the gradient points of a log side by decades on its half", () => {
+      const stops = [{ value: 1, color: "green" }, { value: 1000, color: "red" }];
+      const line = doubleGradientLine(doubleGeometry(0.5, 0.4, 0.6, true, false).start, true);
+      expect(gradientCss(stops, logSide, line)).toBe("linear-gradient(to left, green 52.5%, red 100%)");
+    });
+
+    it("gives the empty side with the value 0 and the full one at max, on both ends of a moved zero point", () => {
+      const geometry = doubleGeometry(0.7, 0, 1, true, false);
+      expect(geometry.start.hi - geometry.start.lo).toBe(0);
+      expect(geometry.end.hi).toBeCloseTo(1, 6);
+    });
+  });
+});

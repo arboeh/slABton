@@ -190,6 +190,7 @@ export class SlabtonCard extends HTMLElement {
   connectedCallback() {
     document.addEventListener("visibilitychange", this._onVisibility);
     this._watchLabels();
+    this._traverse?.resume?.();
     if (this._config && this._refs) this._update();
   }
 

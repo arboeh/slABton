@@ -20,9 +20,9 @@ import {
   STICKSHIFT_DEFAULT_OPACITY, STICKSHIFT_MAX_GATE_SIZE, STICKSHIFT_MIN_GATE_SIZE,
   STICKSHIFT_MIN_POINT_SIZE, STICKSHIFT_OPTIONS, STICKSHIFT_POINT_RATIO, TEXT_AREAS, TEXT_OPTIONS, TOGGLE_DOMAINS,
   LEGACY_TEXT_AREAS, LEGACY_VALUE_TEXT_KEYS, VALUE_SETTABLE_DOMAINS, VALUE_TEXT_AREA, VALUE_TEXT_OPTIONS, hasAction, isZeroPoint, settableAttribute,
-  DEFAULT_DOUBLE_ZERO, DOUBLE_SIDES,
+  DOUBLE_SIDES,
 } from "./constants.js";
-import { normalizeDouble, textGap, valueTextBlock } from "./double.js";
+import { normalizeDouble, textGap, valueTextBlock, withSideScales } from "./double.js";
 import { unknownPlaceholders } from "./placeholders.js";
 import { isValidTimeZone } from "./time.js";
 import { TRAVERSE_DEFAULTS, normalizeTraverse } from "./traverse.js";
@@ -776,17 +776,13 @@ function normalizeBarOrigin(raw, { mode, barEntity, stickshift }) {
   return origin;
 }
 
-/** Why a `double:` card cannot use the log scale (text for the warning), or null: both sides need a `min` above 0 and the zero point stays in the middle. */
-function doubleScaleBlocker(double) {
-  if (double.zero !== DEFAULT_DOUBLE_ZERO / 100) return "cannot be combined with a moved double.zero";
-  const side = DOUBLE_SIDES.find((key) => !(double[key].min > 0));
-  return side ? `needs double.${side}.min above 0 (is ${double[side].min})` : null;
-}
-
-/** Why the log scale cannot be used with this config (text for the warning), or null. */
+/**
+ * Why the log scale cannot be used with this config (text for the warning), or null. A `double:` card has no blocker here: each side
+ * checks its own `min` (`withSideScales`), and the zero point may lie anywhere.
+ */
 function barScaleBlocker({ mode, barEntity, stickshift, origin, range, double }) {
   if (stickshift) return "cannot be combined with stickshift";
-  if (double) return doubleScaleBlocker(double);
+  if (double) return null;
   if (mode !== MODE.VALUE && !barEntity) return "needs the value mode or bar.entity";
   if (origin !== BAR_ORIGIN_MIN) return `cannot be combined with bar.origin "${origin}"`;
   if (!(range.min > 0)) return `needs a min above 0 (is ${range.min}; set min, the range of an entity does not count)`;
@@ -809,12 +805,6 @@ function normalizeBarScale(raw, context) {
   if (!blocker) return raw;
   warn(`bar.scale "${raw}" ${blocker} and was ignored`);
   return BAR_SCALE_LINEAR;
-}
-
-/** `double` with the log scale on both sides (a side's own range is its bar; `scale` is only there for the log scale), unchanged otherwise. */
-function withDoubleScale(double, scale) {
-  if (!double || scale !== BAR_SCALE_LOG) return double;
-  return { ...double, start: { ...double.start, scale }, end: { ...double.end, scale } };
 }
 
 /** The shift modes: no value bar, so no `bar.scale`. */
@@ -1880,7 +1870,7 @@ export function normalizeConfig(rawConfig) {
     allow_unavailable_actions: normalizeAllowUnavailable(raw.allow_unavailable_actions, mode),
     drag: raw.drag !== false && layout.handle_shape !== HANDLE_NONE && isDragCapable(mode, domain, settable),
     // `double:` (two bars on one bar, display only), null without it.
-    double: withDoubleScale(double, barScale),
+    double: withSideScales(double, barScale),
     ...normalizeLock(raw),
     preset,
     ...range,

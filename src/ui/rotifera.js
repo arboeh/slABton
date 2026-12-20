@@ -85,6 +85,8 @@ export function rotiferaCss() {
        arm; a very short arm shortens the box to the arm. */
     .tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: min(var(--rt-cross), var(--rt-end-box)); }
     .tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: min(var(--rt-cross), var(--rt-end-box)); }
+    /* A short cross arm (down to level_arm_length 16) is shorter than the icon of a thick bar: the icon shrinks to the box instead of being cut by it. */
+    .pc-x .pc-i { --mdc-icon-size: min(calc(var(--tr-thickness) * 0.65), var(--rt-cross), var(--rt-end-box)); }
     /* The way across: a groove from the middle of the handle as far as the handle can go (--rt-cross), as along the bar. It starts at the edge of
        the groove along the bar, not in its middle (two grooves over each other would darken the crossing), and is round only at its outer end. */
     .k-path-x { width: var(--rt-gw); height: var(--rt-gw); }

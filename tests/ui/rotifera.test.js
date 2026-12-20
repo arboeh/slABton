@@ -470,6 +470,10 @@ describe("rotiferashift icon marks on the ring", () => {
   it("turn back by the angle of their mark, so the icons stand upright", () => {
     expect(rotiferaCss()).toContain(".rf-icon .rf-i { display: flex; transform: rotate(calc(-1 * var(--rf-a))); }");
   });
+
+  it("shrink the icon of a cross arm to its box, so a short arm (level_arm_length 16) does not cut it", () => {
+    expect(rotiferaCss()).toContain(".pc-x .pc-i { --mdc-icon-size: min(calc(var(--tr-thickness) * 0.65), var(--rt-cross), var(--rt-end-box)); }");
+  });
 });
 
 describe("rotiferashift icon of the cross arm", () => {
