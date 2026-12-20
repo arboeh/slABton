@@ -111,14 +111,30 @@ export function rotaryCss() {
     .pc-c { padding: 0 6px; box-sizing: border-box; overflow: hidden; }
     /* The short arm only carries an arrow: no padding, so it sits in the middle of the part that shows. Its size is that of the other modes. */
     .pc-back .pc-c { padding: 0; }
-    /* ...and it sits where the icons of the cross arms sit: in a box of the same size at the outer end, not in the middle of the whole arm. */
-    .pc-back.pc-left .pc-c { width: min(var(--rt-start), max(calc(var(--tr-knob-w) / 2), var(--tr-thickness))); }
-    .pc-back.pc-right .pc-c { width: min(var(--rt-end), max(calc(var(--tr-knob-w) / 2), var(--tr-thickness))); }
-    .pc-back.pc-up .pc-c { height: min(var(--rt-start), max(calc(var(--tr-handle) / 2), var(--tr-thickness))); }
-    .pc-back.pc-down .pc-c { height: min(var(--rt-end), max(calc(var(--tr-handle) / 2), var(--tr-thickness))); }
-    /* The text keeps clear of the way of the axis: it takes the part of the arm beyond the end of that way. */
-    .pc-on.pc-right .pc-c { padding-left: var(--rt-text-in); } .pc-on.pc-left .pc-c { padding-right: var(--rt-text-in); }
-    .pc-on.pc-down .pc-c { padding-top: var(--rt-text-in); } .pc-on.pc-up .pc-c { padding-bottom: var(--rt-text-in); }
+    /* ...and it sits where the icons of the cross arms sit: in a square box (as thick as the arm, so concentric with the round end) at the outer end,
+       not in the middle of the whole arm: the same distance from the round end whatever the length of the arm. */
+    .tr { --rt-icon-in: var(--slabton-arm-icon-inset, calc(var(--tr-thickness) / 2)); --rt-text-end: var(--slabton-arm-text-inset, calc(var(--tr-thickness) / 2)); --rt-end-box: calc(var(--rt-icon-in) * 2); }
+    .pc-back.pc-left .pc-c { width: min(var(--rt-start), var(--rt-end-box)); }
+    .pc-back.pc-right .pc-c { width: min(var(--rt-end), var(--rt-end-box)); }
+    .pc-back.pc-up .pc-c { height: min(var(--rt-start), var(--rt-end-box)); }
+    .pc-back.pc-down .pc-c { height: min(var(--rt-end), var(--rt-end-box)); }
+    /* The text of the long arm stands at the outer end too: it ends half a thickness from the round end (as the middle of an icon does) and runs
+       inwards; the padding on the inner side keeps it clear of the way of the axis (--rt-text-in). */
+    .pc-on.pc-right .pc-c { padding-left: var(--rt-text-in); padding-right: var(--rt-text-end); justify-content: flex-end; }
+    .pc-on.pc-left .pc-c { padding-right: var(--rt-text-in); padding-left: var(--rt-text-end); justify-content: flex-start; }
+    .pc-on.pc-down .pc-c { padding-top: var(--rt-text-in); padding-bottom: var(--rt-text-end); justify-content: flex-end; }
+    .pc-on.pc-up .pc-c { padding-bottom: var(--rt-text-in); padding-top: var(--rt-text-end); justify-content: flex-start; }
+    /* A text that does not fit into that part (the card sets .wide, see fitArmText) takes the whole free arm, from the rim of the handle at rest
+       to 6 px from the end: the handle only covers it while it is slid. */
+    .pc-on.pc-right .pc-c.wide { padding-left: 6px; } .pc-on.pc-left .pc-c.wide { padding-right: 6px; }
+    .pc-on.pc-down .pc-c.wide { padding-top: 0; } .pc-on.pc-up .pc-c.wide { padding-bottom: 0; }
+    /* Still cut (.tight): the text gives up its distance from the round end as well and keeps 6 px. */
+    .pc-on.pc-right .pc-c.tight { padding-right: 6px; } .pc-on.pc-left .pc-c.tight { padding-left: 6px; }
+    .pc-on.pc-down .pc-c.tight { padding-bottom: 6px; } .pc-on.pc-up .pc-c.tight { padding-top: 6px; }
+    /* The active arm with an icon and no text: the icon sits like the one of the short arm, its middle --rt-icon-in from the round end
+       (an icon is 24px unless set, so half of it is taken off). */
+    .pc-on.pc-right .pc-c.iconly { padding-right: max(0px, calc(var(--rt-icon-in) - 12px)); } .pc-on.pc-left .pc-c.iconly { padding-left: max(0px, calc(var(--rt-icon-in) - 12px)); }
+    .pc-on.pc-down .pc-c.iconly { padding-bottom: max(0px, calc(var(--rt-icon-in) - 12px)); } .pc-on.pc-up .pc-c.iconly { padding-top: max(0px, calc(var(--rt-icon-in) - 12px)); }
     .pc-left .pc-c, .pc-right .pc-c { flex-direction: row; gap: 5px; }
     .pc-up .pc-c, .pc-down .pc-c { gap: 5px; }
     .pc-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--rt-arm-font, calc(var(--tr-thickness) * 0.36)); font-weight: 600; }
@@ -159,6 +175,9 @@ export function mountRotary(shadow, config, host) {
   const sign = shadow.querySelector(".k-sign");
   // The marks of the levels (dots, or holders of the icons with `level_dots: icons`), in the order of the levels.
   const dots = [...shadow.querySelectorAll(".rf-dot")];
+  // The box of the marks and the bands behind the marks of each quarter: the card colors the lit mark and its band with the color of the level.
+  const dotsBox = shadow.querySelector(".rf-dots");
+  const bands = [...shadow.querySelectorAll(".rf-arc")];
   shadow.querySelectorAll(".rf-i").forEach((el, index) => el.setAttribute("icon", sources[index].icon ?? LEVEL_ICON_FALLBACK));
   const pieces = Object.fromEntries([...directions, ...crossDirections].map((direction) => [direction, shadow.querySelector(`.pc-${direction}`)]));
   const armBox = shadow.querySelector(`.pc-${forward} .pc-c`);
@@ -220,11 +239,27 @@ export function mountRotary(shadow, config, host) {
     armText.hidden = !text;
     armText.textContent = text;
     setIcon(armIcon, icon ?? (text ? null : TRAVERSE_ICONS[forward]));
+    armBox.classList.toggle("iconly", !text);
     if (option === shown) return;
     shown = option;
     armBox.classList.remove("arrive");
     void armBox.offsetWidth; // restart the move from the handle into the arm
     armBox.classList.add("arrive");
+  }
+
+  /**
+   * The text of the long arm waits beyond the way of the handle (`--rt-text-in`), which leaves room for few letters. A text that is cut there
+   * takes the whole free arm instead (`.wide`), and if that is not enough it also gives up its distance from the round end (`.tight`); only a text
+   * that is cut even then keeps its ellipsis. No layout (a detached card): nothing to do.
+   */
+  function fitArmText() {
+    armBox.classList.remove("wide", "tight");
+    if (armText.hidden) return;
+    const isCut = () => (horizontal ? armText.scrollWidth > armText.clientWidth : armText.scrollHeight > armText.clientHeight);
+    for (const step of ["wide", "tight"]) {
+      if (!isCut()) return;
+      armBox.classList.add(step);
+    }
   }
 
   /** The face has one mark per option; it is built again only when the options (or their texts) change. */
@@ -254,6 +289,7 @@ export function mountRotary(shadow, config, host) {
     buildFace();
     showKnob(current());
     showArm(current());
+    fitArmText();
   }
 
   function labelPieces() {
@@ -330,6 +366,20 @@ export function mountRotary(shadow, config, host) {
       el.tabIndex = index == null ? -1 : 0;
     }
     dots.forEach((dot, index) => dot.classList.toggle("on", index === levelIndex));
+    paintLevel();
+  }
+
+  /**
+   * The color of the active level (`levels[].color`) goes to the lit mark and to the band of its quarter (the CSS reads `--rf-c` on `.on`);
+   * the other marks and the other band keep the color of the text. A level without a color takes the variable away again.
+   */
+  function paintLevel() {
+    if (!dotsBox) return;
+    const { color } = level();
+    if (color) dotsBox.style.setProperty("--rf-c", color);
+    else dotsBox.style.removeProperty("--rf-c");
+    const quarter = dots[levelIndex]?.getAttribute("data-quarter");
+    bands.forEach((band) => band.classList.toggle("on", band.getAttribute("data-quarter") === quarter));
   }
 
   /** Update the state of the active level from the last hass: its entity, the pending option, whether the dial can be used. */
@@ -435,6 +485,8 @@ export function mountRotary(shadow, config, host) {
   renderCross();
   // The arms slide only after the first paint: the card does not animate in from its starting state.
   if (cross) requestAnimationFrame(() => shadow.querySelector(".tr")?.classList.add("rf-ready"));
+  // The first render may come before the card is laid out: measure the text of the arm again after the first paint.
+  requestAnimationFrame(fitArmText);
 
   return {
     update(next) {

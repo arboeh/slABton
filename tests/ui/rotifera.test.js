@@ -265,7 +265,75 @@ describe("rotiferashift level dots", () => {
   it("places the ring at the rest place of the handle and moves only transform and opacity", () => {
     const css = rotiferaCss();
     expect(rule(css, ".rf-dots")).toMatchObject({ position: "absolute", left: "var(--rt-cx)", top: "var(--rt-cy)" });
-    expect(rule(css, ".rf-dot").transition).toBe("opacity 150ms, transform 150ms");
+    // The color of a level fades in and out with the mark; no layout property is animated.
+    expect(rule(css, ".rf-dot").transition).toBe("opacity 150ms, transform 150ms, color 150ms");
+  });
+});
+
+describe("rotiferashift color of a level", () => {
+  const COLORED = [{ ...LEVELS[0], color: "red" }, LEVELS[1], { ...LEVELS[2], color: "var(--accent-color)" }];
+  const dotsBox = (shadow) => shadow.querySelector(".rf-dots");
+  const colorOf = (shadow) => dotsBox(shadow).style.getPropertyValue("--rf-c");
+  const litBands = (shadow) => [...shadow.querySelectorAll(".rf-arc.on")].map((band) => band.getAttribute("data-quarter"));
+
+  it("hands the color of the active level to the marks as --rf-c, and takes it away for a level without one", () => {
+    const shadow = mount({ levels: COLORED, start_level: 0 });
+    expect(colorOf(shadow)).toBe("red");
+    tap(shadow.querySelector(".pc-up"));
+    expect(colorOf(shadow)).toBe("");
+    tap(shadow.querySelector(".pc-up"));
+    expect(colorOf(shadow)).toBe("var(--accent-color)");
+    tap(shadow.querySelector(".pc-down"));
+    tap(shadow.querySelector(".pc-down"));
+    expect(colorOf(shadow)).toBe("red");
+  });
+
+  it("sets no color without one in any level: the marks and bands keep the color of the text", () => {
+    const shadow = mount();
+    expect(colorOf(shadow)).toBe("");
+    expect(dotsBox(shadow).getAttribute("style")).not.toContain("--rf-c");
+  });
+
+  it("colors only what shows the level: the lit mark and the band of its quarter, no other mark, not the handle or the arms", () => {
+    const css = rotiferaCss();
+    expect(rule(css, ".rf-dot.on").color).toBe("var(--rf-c, currentColor)");
+    expect(rule(css, ".rf-arc.on").color).toBe("var(--rf-c, currentColor)");
+    expect(rule(css, ".rf-dot").color).toBeUndefined();
+    expect(rule(css, ".rf-arc").color).toBeUndefined();
+    expect(rule(css, ".rf-arc").transition).toBe("color 150ms");
+  });
+
+  it("gives marks and bands their quarter, and lights the band of the quarter that holds the active level", () => {
+    const shadow = mount({ levels: manyLevels(MAX_LEVELS), start_level: 0 });
+    expect([...shadow.querySelectorAll(".rf-dot")].map((mark) => mark.getAttribute("data-quarter"))).toEqual(["1", "1", "1", "0", "0", "0"]);
+    expect([...shadow.querySelectorAll(".rf-arc")].map((band) => band.getAttribute("data-quarter")).sort()).toEqual(["0", "1"]);
+    expect(litBands(shadow)).toEqual(["1"]);
+    for (let step = 0; step < 3; step += 1) tap(shadow.querySelector(".pc-up"));
+    expect(litBands(shadow)).toEqual(["0"]);
+  });
+
+  it("lights the one band of up to three levels all the time", () => {
+    const shadow = mount({ levels: manyLevels(3), start_level: 0 });
+    expect(litBands(shadow)).toEqual(["0"]);
+    tap(shadow.querySelector(".pc-up"));
+    expect(litBands(shadow)).toEqual(["0"]);
+  });
+
+  it("colors the icon marks as well, and works without marks (level_dots: hide)", () => {
+    const icons = mount({ levels: COLORED, level_dots: "icons", start_level: 0 });
+    expect(colorOf(icons)).toBe("red");
+    card.remove();
+    const hidden = mount({ levels: COLORED, level_dots: "hide", start_level: 0 });
+    expect(hidden.querySelector(".rf-dots")).toBeNull();
+    tap(hidden.querySelector(".pc-up"));
+    expect(optionsOnDial(hidden)).toEqual(DEFAULT_OPTIONS);
+  });
+
+  it("drops a color that is no CSS color: the card keeps the color of the text and says so", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const shadow = mount({ levels: [{ ...LEVELS[0], color: "red;}" }, LEVELS[1], LEVELS[2]], start_level: 0 });
+    expect(colorOf(shadow)).toBe("");
+    expect(warn.mock.calls.map((call) => call[0]).join("\n")).toMatch(/levels\[0\]\.color is not accepted as a color/);
   });
 });
 
@@ -405,10 +473,10 @@ describe("rotiferashift icon marks on the ring", () => {
 });
 
 describe("rotiferashift icon of the cross arm", () => {
-  it("sits out at the end of the arm, beyond the groove, in both orientations", () => {
+  it("puts the icon of an arm into a box as thick as the arm at its outer end, not under the handle, in both orientations", () => {
     const css = rotiferaCss();
-    expect(css).toContain(".tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: max(calc(var(--tr-handle) / 2), var(--tr-thickness)); }");
-    expect(css).toContain(".tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: max(calc(var(--tr-knob-w) / 2), var(--tr-thickness)); }");
+    expect(css).toContain(".tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: min(var(--rt-cross), var(--rt-end-box)); }");
+    expect(css).toContain(".tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: min(var(--rt-cross), var(--rt-end-box)); }");
   });
 });
 
@@ -707,14 +775,16 @@ describe("rotiferashift options of a level", () => {
 describe("rotiferashift editor form", () => {
   const names = (schema) => schema.flatMap((item) => (item.schema ? names(item.schema) : [item.name]));
 
-  it("has the sizes, the cross arm length and the start level, but no entity (every level has its own)", () => {
+  it("has only the core: the mode, the orientation, the two sizes of the look and the level marks, no entity (every level has its own)", () => {
     const fields = names(buildSchema({ mode: "rotifera", levels: LEVELS }));
-    expect(fields).toEqual(expect.arrayContaining(["mode", "name", "icon", "orientation", "handle_size", "thickness", "arm_length", "back_arm_length", "level_arm_length", "start_level", "bar_length"]));
-    expect(fields).not.toContain("entity");
+    expect(fields).toEqual(["mode", "orientation", "handle_size", "thickness", "level_dots"]);
   });
 
-  it("has the fields of the level dots", () => {
-    expect(names(buildSchema({ mode: "rotifera", levels: LEVELS }))).toEqual(expect.arrayContaining(["level_dots", "level_dots_side"]));
+  it("leaves the rest to YAML: name, icon, arm lengths, start level, side of the marks, bar length", () => {
+    const fields = names(buildSchema({ mode: "rotifera", levels: LEVELS }));
+    for (const name of ["entity", "name", "icon", "arm_length", "back_arm_length", "level_arm_length", "start_level", "level_dots_side", "bar_length"]) {
+      expect(fields, name).not.toContain(name);
+    }
   });
 
   it("leaves a rotaryshift form as it was", () => {

@@ -723,6 +723,8 @@ Der Block [`text:`](appearance.md#textdarstellung) setzt diese Variablen. `style
 
 Nur Header, nur als `styles:`-Variablen (keine `text:`-Option): `--slabton-header-opacity` (Standard 1) `--slabton-header-icon-size` (Standard 20px) und `--slabton-header-gap` (Standard 8px): Abstand zwischen Header und Karteninhalt. Sie ändert nur diesen Abstand, nicht die Abstände im Inhalt. `card_mod` greift nicht in die Karte, daher unter `styles:` setzen.
 
+Rotary und Rotifera: zwei weitere `styles:`-Variablen setzen die Enden-Abstände an der aktiven Bar. `--slabton-arm-icon-inset` ist der Abstand der Icon-Mitte vom runden Ende eines Arms (kurzer Arm, Kreuzarme, aktiver Arm ohne Text). `--slabton-arm-text-inset` ist der Abstand des Textendes vom runden Ende am aktiven Arm. Beide stehen standardmäßig auf der halben Dicke. Ein Icon ist 24 px breit, ein Abstand unter 12 px setzt den Icon-Rand ans Ende. Traverse nutzt sie nicht.
+
 Einheit neben dem Wert: `--slabton-unit-size` (Standard `0.667`, Faktor der Textgröße) und `--slabton-unit-opacity` (Standard `0.7`), siehe [Einheit neben dem Wert](#einheit-neben-dem-wert).
 
 Griff-Textgröße: `--slabton-handle-text-size`, mit `styles:` und Einheit gesetzt:

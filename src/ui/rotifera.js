@@ -5,7 +5,7 @@
  */
 
 import { gridOptionsForWidth } from "../core/rotary.js";
-import { bandPath, rotiferaWidth } from "../core/rotifera.js";
+import { LEVEL_HALO_PX, LEVEL_LIT_SCALE, bandPath, rotiferaWidth } from "../core/rotifera.js";
 
 /** Icon of a cross arm whose level has none of its own. */
 export const LEVEL_ICON_FALLBACK = "mdi:layers-outline";
@@ -20,20 +20,22 @@ export const crossPathsHtml = (axis) => [axis.previous, axis.next].map((directio
   + ["tl", "tr", "bl", "br"].map((corner) => `<i class="k-fl k-fl-${corner}"></i>`).join("");
 
 /** The band behind the marks of one quarter: a piece of a ring with sharp corners, its ends parallel to the arms beside it. */
-const arcHtml = (ring, arc) => `<path class="rf-arc" stroke-width="${2 * ring.band.round}" d="${bandPath(ring, arc)}"></path>`;
+const arcHtml = (ring, arc) => `<path class="rf-arc" data-quarter="${arc.quarter}" stroke-width="${2 * ring.band.round}" d="${bandPath(ring, arc)}"></path>`;
 
 /**
  * The marks round the handle: one per level at its angle (`--rf-a`) on the ring of radius `--rf-r` (see `levelDotLayout`), the active one lit
  * (by the card), and a line behind each quarter of the arc. A mark is a dot, or with `icons` a holder for the icon of the level (the card sets
  * the icon). Nothing without a ring (`level_dots: hide`). Only for the eye: the level is told in the status text.
+ * Marks and bands know their quarter (`data-quarter`): the card colors the lit mark and the band of its quarter with the color of the level.
  */
 export function dotsHtml(ring, icons = false) {
   if (!ring) return "";
-  const marks = ring.angles.map((angle) => {
+  const marks = ring.angles.map((angle, index) => {
     const style = `--rf-a: ${angle.toFixed(1)}deg`;
+    const quarter = `data-quarter="${ring.quarters[index]}"`;
     return icons
-      ? `<span class="rf-dot rf-icon" style="${style}"><ha-icon class="rf-i"></ha-icon></span>`
-      : `<i class="rf-dot" style="${style}"></i>`;
+      ? `<span class="rf-dot rf-icon" ${quarter} style="${style}"><ha-icon class="rf-i"></ha-icon></span>`
+      : `<i class="rf-dot" ${quarter} style="${style}"></i>`;
   });
   const lines = ring.arcs.map((arc) => arcHtml(ring, arc));
   return `<div class="rf-dots${icons ? " rf-icons" : ""}" style="--rf-r: ${ring.radius.toFixed(1)}px; --rf-dot: ${ring.mark}px" aria-hidden="true"><svg class="rf-arcs" width="1" height="1">${lines.join("")}</svg>${marks.join("")}</div>`;
@@ -78,10 +80,11 @@ export function rotiferaCss() {
     .tr-x.tr-h.no-up .k-fl-tl, .tr-x.tr-h.no-up .k-fl-tr, .tr-x.tr-h.no-down .k-fl-bl, .tr-x.tr-h.no-down .k-fl-br,
     .tr-x.tr-v.no-left .k-fl-tl, .tr-x.tr-v.no-left .k-fl-bl, .tr-x.tr-v.no-right .k-fl-tr, .tr-x.tr-v.no-right .k-fl-br { opacity: 0; }
     .k-fl { transition: opacity 160ms ease-out; }
-    /* What an arm shows: the icon of the level behind it, as big as the arrow of the short arm along the bar. It sits out at the end of the arm,
-       beyond the groove (which starts half a handle in from the end), so that it does not hang over the groove. */
-    .tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: max(calc(var(--tr-handle) / 2), var(--tr-thickness)); }
-    .tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: max(calc(var(--tr-knob-w) / 2), var(--tr-thickness)); }
+    /* What an arm shows: the icon of the level behind it, as big as the arrow of the short arm along the bar. It sits in a square box at the outer
+       end (--rt-end-box, set by --slabton-arm-icon-inset), concentric with the round end, the same distance from it whatever the length of the
+       arm; a very short arm shortens the box to the arm. */
+    .tr-x.tr-h .pc-up .pc-c, .tr-x.tr-h .pc-down .pc-c { height: min(var(--rt-cross), var(--rt-end-box)); }
+    .tr-x.tr-v .pc-left .pc-c, .tr-x.tr-v .pc-right .pc-c { width: min(var(--rt-cross), var(--rt-end-box)); }
     /* The way across: a groove from the middle of the handle as far as the handle can go (--rt-cross), as along the bar. It starts at the edge of
        the groove along the bar, not in its middle (two grooves over each other would darken the crossing), and is round only at its outer end. */
     .k-path-x { width: var(--rt-gw); height: var(--rt-gw); }
@@ -114,10 +117,11 @@ export function rotiferaCss() {
     .tr:has(.knob.dragging) .rf-dots { transition: none; }
     /* The halo in the color of the card keeps a dot readable where it lies over an arm. */
     .rf-dot { position: absolute; left: calc(var(--rf-dot) / -2); top: calc(var(--rf-dot) / -2); width: var(--rf-dot); height: var(--rf-dot); border-radius: 50%;
-      background: currentColor; opacity: 0.5; box-shadow: 0 0 0 1.5px var(--card-background-color, #fff);
-      transform: rotate(var(--rf-a)) translateY(calc(-1 * var(--rf-r))) scale(var(--rf-s, 1)); transition: opacity 150ms, transform 150ms; }
-    /* The lit dot is bigger, but grows round its middle: the middles of all dots stay on the same ring. */
-    .rf-dot.on { opacity: 1; --rf-s: 1.3; }
+      background: currentColor; opacity: 0.5; box-shadow: 0 0 0 ${LEVEL_HALO_PX}px var(--card-background-color, #fff);
+      transform: rotate(var(--rf-a)) translateY(calc(-1 * var(--rf-r))) scale(var(--rf-s, 1)); transition: opacity 150ms, transform 150ms, color 150ms; }
+    /* The lit dot is bigger, but grows round its middle: the middles of all dots stay on the same ring. It takes the color of its level
+       (--rf-c, set by the card from \`levels[].color\`), the band behind its quarter too; without a color both keep the color of the text. */
+    .rf-dot.on { opacity: 1; --rf-s: ${LEVEL_LIT_SCALE}; color: var(--rf-c, currentColor); }
     /* With level_dots: icons a mark is the icon of its level: without the dot and its halo, the others dimmed as the dots are. The size of a mark
        (--rf-dot, set by the card from the thickness of the bar) and so the band behind them goes with the bar. */
     .rf-dot.rf-icon { display: flex; align-items: center; justify-content: center; background: none; box-shadow: none; border-radius: 0; --mdc-icon-size: var(--rf-dot); }
@@ -125,6 +129,7 @@ export function rotiferaCss() {
     .rf-icon .rf-i { display: flex; transform: rotate(calc(-1 * var(--rf-a))); }
     /* The band behind the marks of a quarter follows the ring; its ends are straight, parallel to the arms. It is only a guide, so it stays faint. */
     .rf-arcs { position: absolute; left: 0; top: 0; overflow: visible; }
-    .rf-arc { fill: currentColor; stroke: currentColor; stroke-linejoin: round; opacity: 0.16; }
-    @media (prefers-reduced-motion: reduce) { .rf-dot, .rf-dots, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
+    .rf-arc { fill: currentColor; stroke: currentColor; stroke-linejoin: round; opacity: 0.16; transition: color 150ms; }
+    .rf-arc.on { color: var(--rf-c, currentColor); }
+    @media (prefers-reduced-motion: reduce) { .rf-dot, .rf-dots, .rf-arc, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
 }

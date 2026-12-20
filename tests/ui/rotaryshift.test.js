@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
-import { DOUBLE_TAP_MS, PENDING_MS, rotaryCardSize, rotaryGridOptions, rotaryVars } from "../../src/ui/rotary.js";
+import { DOUBLE_TAP_MS, PENDING_MS, rotaryCardSize, rotaryCss, rotaryGridOptions, rotaryVars } from "../../src/ui/rotary.js";
 import { FIRE_MS } from "../../src/ui/traverse.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { LONG_PRESS_MS, REPEAT_MS } from "../../src/ui/interaction.js";
@@ -671,5 +671,107 @@ describe("rotaryshift blocked", () => {
     const shadow = mount({}, {});
     expect(shadow.querySelector(".root").classList.contains("blocked")).toBe(true);
     expect(shadow.querySelector(".pc-right .pc-t").textContent).toBe("");
+  });
+});
+
+describe("rotaryshift text of the long arm that is cut", () => {
+  // jsdom has no layout: the sizes of the text and of its box are set by hand, for the element of the text only.
+  const SIZES = ["scrollWidth", "clientWidth", "scrollHeight", "clientHeight"];
+  const originals = Object.fromEntries(SIZES.map((name) => [name, Object.getOwnPropertyDescriptor(Element.prototype, name)]));
+
+  function fakeLayout({ text, box }) {
+    const sizeOf = (element, size) => (element.classList.contains("pc-t") ? size : 0);
+    for (const name of SIZES) {
+      const size = name.startsWith("scroll") ? text : box;
+      Object.defineProperty(Element.prototype, name, { configurable: true, get() { return sizeOf(this, size); } });
+    }
+  }
+
+  function restoreLayout() {
+    for (const name of SIZES) {
+      if (originals[name]) Object.defineProperty(Element.prototype, name, originals[name]);
+      else delete Element.prototype[name];
+    }
+  }
+
+  afterEach(restoreLayout);
+
+  const armBox = (shadow, direction = "right") => shadow.querySelector(`.pc-${direction} .pc-c`);
+
+  it("takes the whole free arm (class wide) when the text does not fit beyond the way of the handle", () => {
+    fakeLayout({ text: 120, box: 40 });
+    expect(armBox(mount()).classList.contains("wide")).toBe(true);
+  });
+
+  it("leaves a text that fits where it is", () => {
+    fakeLayout({ text: 30, box: 40 });
+    expect(armBox(mount()).classList.contains("wide")).toBe(false);
+  });
+
+  it("measures again when the option changes, and takes the room back for a shorter text", () => {
+    fakeLayout({ text: 120, box: 40 });
+    const shadow = mount();
+    expect(armBox(shadow).classList.contains("wide")).toBe(true);
+    fakeLayout({ text: 30, box: 40 });
+    card.hass = withState(hass, SELECT, "Boost", { options: OPTIONS });
+    expect(armBox(shadow).classList.contains("wide")).toBe(false);
+  });
+
+  it("measures along the bar: the height of the text when the bar is vertical, the long arm on the left, too", () => {
+    fakeLayout({ text: 120, box: 40 });
+    expect(armBox(mount({ orientation: "vertical" }), "up").classList.contains("wide")).toBe(true);
+    card.remove();
+    expect(armBox(mount({ rotaryshift: { direction: "left" } }), "left").classList.contains("wide")).toBe(true);
+  });
+
+  it("does nothing without a text in the arm (show: icon) or without a layout", () => {
+    fakeLayout({ text: 120, box: 40 });
+    const icons = { Eco: "mdi:leaf" };
+    expect(armBox(mount({ rotaryshift: { icons, show: "icon" } })).classList.contains("wide")).toBe(false);
+    card.remove();
+    restoreLayout();
+    expect(armBox(mount()).classList.contains("wide")).toBe(false);
+  });
+
+  it("styles the wide text to start at the rim of the handle, in all four directions", () => {
+    const css = mount().querySelector("style").textContent;
+    expect(css).toContain(".pc-on.pc-right .pc-c.wide { padding-left: 6px; }");
+    expect(css).toContain(".pc-on.pc-left .pc-c.wide { padding-right: 6px; }");
+    expect(css).toContain(".pc-on.pc-down .pc-c.wide { padding-top: 0; }");
+    expect(css).toContain(".pc-on.pc-up .pc-c.wide { padding-bottom: 0; }");
+  });
+
+  it("lets a text that is cut even then give up its distance from the round end (.tight), in all four directions", () => {
+    const css = mount().querySelector("style").textContent;
+    expect(css).toContain(".pc-on.pc-right .pc-c.tight { padding-right: 6px; }");
+    expect(css).toContain(".pc-on.pc-left .pc-c.tight { padding-left: 6px; }");
+    expect(css).toContain(".pc-on.pc-down .pc-c.tight { padding-bottom: 6px; }");
+    expect(css).toContain(".pc-on.pc-up .pc-c.tight { padding-top: 6px; }");
+  });
+
+  it("seats the icon of the active arm (no text) with its middle --rt-icon-in from the round end, in all four directions", () => {
+    const css = mount().querySelector("style").textContent;
+    for (const [dir, side] of [["right", "right"], ["left", "left"], ["down", "bottom"], ["up", "top"]]) {
+      expect(css).toContain(`.pc-on.pc-${dir} .pc-c.iconly { padding-${side}: max(0px, calc(var(--rt-icon-in) - 12px)); }`);
+    }
+  });
+});
+
+describe("rotaryshift content at the outer end of the arms", () => {
+  const css = rotaryCss();
+
+  it("puts the arrow of the short arm into a box as thick as the arm, at the outer end", () => {
+    expect(css).toContain("--rt-icon-in: var(--slabton-arm-icon-inset, calc(var(--tr-thickness) / 2))");
+    expect(css).toContain("--rt-text-end: var(--slabton-arm-text-inset, calc(var(--tr-thickness) / 2))");
+    expect(css).toContain("--rt-end-box: calc(var(--rt-icon-in) * 2)");
+    expect(css).toContain(".pc-back.pc-left .pc-c { width: min(var(--rt-start), var(--rt-end-box)); }");
+    expect(css).toContain(".pc-back.pc-down .pc-c { height: min(var(--rt-end), var(--rt-end-box)); }");
+  });
+
+  it("ends the text of the long arm half a thickness from its round end and runs it inwards, in all four directions", () => {
+    expect(css).toContain(".pc-on.pc-right .pc-c { padding-left: var(--rt-text-in); padding-right: var(--rt-text-end); justify-content: flex-end; }");
+    expect(css).toContain(".pc-on.pc-left .pc-c { padding-right: var(--rt-text-in); padding-left: var(--rt-text-end); justify-content: flex-start; }");
+    expect(css).toContain(".pc-on.pc-down .pc-c { padding-top: var(--rt-text-in); padding-bottom: var(--rt-text-end); justify-content: flex-end; }");
+    expect(css).toContain(".pc-on.pc-up .pc-c { padding-bottom: var(--rt-text-in); padding-top: var(--rt-text-end); justify-content: flex-start; }");
   });
 });

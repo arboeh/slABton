@@ -722,6 +722,8 @@ The [`text:` block](appearance.md#text-appearance) sets these variables. `styles
 
 Header only as `styles:` variables (no `text:` option): `--slabton-header-opacity` (default 1) `--slabton-header-icon-size` (default 20px) and `--slabton-header-gap` (default 8px): distance between the header and the card content. It changes only that distance, not the gaps inside the content. `card_mod` does not reach into the card, so set it under `styles:`.
 
+Rotary and rotifera: two more `styles:` variables set the end distances on the active bar. `--slabton-arm-icon-inset` is the distance of the icon centre from the round end of an arm (short arm, cross arms, active arm without text). `--slabton-arm-text-inset` is the distance of the text end from the round end on the active arm. Both default to half the thickness. An icon is 24 px wide, so an inset under 12 px puts the icon edge at the end. Traverse does not use them.
+
 Unit next to the value: `--slabton-unit-size` (default `0.667`, factor of the text size) and `--slabton-unit-opacity` (default `0.7`), see [Unit next to the value](#unit-next-to-the-value).
 
 Handle text size: `--slabton-handle-text-size`, set with `styles:` and a unit:

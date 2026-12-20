@@ -11,7 +11,7 @@ import {
   textMap, warnUnusedKeys,
 } from "./rotary.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH } from "./traverse.js";
-import { isPlainObject, pickEnum, str, toNumber, warn } from "./util.js";
+import { isPlainObject, pickEnum, safeCss, str, toNumber, warn } from "./util.js";
 
 /** A rotiferashift has two to this many levels; more are ignored. */
 export const MIN_LEVELS = 2;
@@ -52,8 +52,6 @@ export const LEVEL_DOT_PX = 8;
 export const LEVEL_ICON_PX = 18;
 /** The thickness of the bar in px for which `LEVEL_DOT_PX` and `LEVEL_ICON_PX` are made: the marks grow and shrink in proportion to it. */
 export const LEVEL_REFERENCE_THICKNESS_PX = 44;
-/** Widest angle in degrees between two marks of a quarter that holds fewer than three; with three they spread over the whole quarter. */
-export const LEVEL_DOT_MAX_STEP_DEG = 12;
 /** Gap in px between the straight end of the band behind the marks and the edge of the arm beside it. */
 export const LEVEL_BAND_GAP_PX = 3;
 /** How much wider in px the band behind the marks is than a mark: the room a mark has to each side inside the band. */
@@ -62,13 +60,19 @@ export const LEVEL_BAND_EXTRA_PX = 8;
 export const LEVEL_BAND_ROUND_PX = 3;
 /** Room in px a dot needs beside a bar: half of the band behind it (a dot and its room) and a gap of 3 px to the bar. */
 export const LEVEL_DOT_CLEAR_PX = 11;
-/** Largest gap in px between the handle and the ring of dots. */
-export const LEVEL_DOT_GAP_PX = 10;
+/**
+ * Free space in px between the rim of the handle and what lies nearest to it: the inner edge of the band and of a lit mark with its halo. It is
+ * the same as the gap between the band and the arms beside it (`LEVEL_BAND_GAP_PX`), so the band stands as far from the circle as from the bars.
+ */
+export const LEVEL_DOT_GAP_PX = LEVEL_BAND_GAP_PX;
+/** How much bigger a lit mark is than the others (the scale of `.rf-dot.on`), and the halo in px a lit dot has round it. */
+export const LEVEL_LIT_SCALE = 1.3;
+export const LEVEL_HALO_PX = 1.5;
 /** Room in px kept free between the farthest dot and the edge of the card: half of the lit dot and its halo. */
 export const LEVEL_DOT_EDGE_PX = 7;
 /** Room an icon mark needs along the arc, as a multiple of its size. */
 const LEVEL_MARK_SPACING = 1.2;
-/** The first dot is at most this far (degrees) from the arm, so the radius grows for a thick bar. */
+/** The first mark is at most this far (degrees) from the arm, so the radius grows for a thick bar. */
 const LEVEL_DOT_MAX_START_DEG = 30;
 /** Angle in degrees (clockwise from the top) of the middle of each side, by orientation of the bar. */
 const DOTS_SIDE_ANGLE = Object.freeze({
@@ -78,7 +82,7 @@ const DOTS_SIDE_ANGLE = Object.freeze({
 
 /** Keys of the `rotiferashift:` block: the dial options all levels share (what a level shows is set in the level). */
 const BLOCK_KEYS = ["direction", "wrap", "sign", "dial_font_size", "arm_font_size", "sign_color"];
-const LEVEL_KEYS = ["name", "icon", "entity", "show", "labels", "icons", "hold_action"];
+const LEVEL_KEYS = ["name", "icon", "color", "entity", "show", "labels", "icons", "hold_action"];
 /** Options of a rotaryshift that live in a level here (or nowhere): said once at the card, then dropped. */
 const UNUSED_KEYS = Object.freeze([...ROTARY_UNUSED_KEYS, "entity", "hold_action", "rotaryshift", "labels", "icons", "show", "sign"]);
 /** Actions that act on an entity: without one of their own they act on the entity of their level. */
@@ -90,7 +94,15 @@ function levelAction(raw, entity, key, deps) {
   return action && ENTITY_ACTIONS.includes(action.action) && !action.entity ? { ...action, entity } : action;
 }
 
-/** One entry of `levels`: the select with the texts and icons of its options, a name and an icon for the arm that leads to it. */
+/** `color` of a level: a CSS color for its mark and band; anything the card would not put into a style warns and is dropped. */
+function levelColor(raw, key) {
+  if (raw == null || raw === "") return null;
+  const color = safeCss(raw, null);
+  if (color === null) warn(`${key} is not accepted as a color and was ignored`);
+  return color;
+}
+
+/** One entry of `levels`: the select with the texts and icons of its options, a name and an icon for the arm that leads to it, a color. */
 function normalizeLevel(raw, index, deps) {
   const key = `levels[${index}]`;
   if (!isPlainObject(raw)) throw new Error(`slabton-card: ${key} must be a map`);
@@ -105,6 +117,7 @@ function normalizeLevel(raw, index, deps) {
   return {
     name: str(raw.name),
     icon: str(raw.icon),
+    color: levelColor(raw.color, `${key}.color`),
     entity,
     show: pickEnum(raw.show, ROTARY_SHOWS, ROTARY_DEFAULTS.show, `${key}.show`),
     labels: textMap(raw, "labels", key),
@@ -215,9 +228,10 @@ function firstInReading(anchorAngle, direction, orientation) {
  * and `mark`.
  * The half circle runs from the arm at `anchorAngle` (the long arm) through the middle of `side` over the cross arm to the short arm. Up to three
  * levels lie in the quarter next to the long arm. With more, the levels run through the whole half circle in the way of reading (left to right
- * beside a horizontal bar, top to bottom beside a vertical one): the levels 1 to 3 in the quarter that comes first, the rest in the other. Three
- * marks in a quarter spread evenly over it; fewer start at the outer arm of their quarter (the long arm or the short one), at most
- * `LEVEL_DOT_MAX_STEP_DEG` apart (more for a big mark). Every mark keeps clear of the bars beside it.
+ * beside a horizontal bar, top to bottom beside a vertical one): the levels 1 to 3 in the quarter that comes first, the rest in the other. The
+ * marks of a quarter spread evenly over all of it, from its outer arm (the long arm or the short one) to the cross arm: two share its room evenly (the same gap to the ends of the band and between them),
+ * a single one lies in its middle. Every mark keeps clear of the bars beside it, the band and the lit marks the same distance from the handle as the band keeps from the arms (`LEVEL_DOT_GAP_PX` = `LEVEL_BAND_GAP_PX`).
+ * Each of `arcs` knows its `quarter`, so the card can tell which band belongs to which marks.
  * `size`: `handle`, `thickness` and `arm` (cross arm length) in px; `back` (length of the short arm in px, when it limits the second quarter);
  * `mark` (size of a mark in px, a dot by default).
  */
@@ -225,17 +239,21 @@ export function levelDotLayout(count, anchorAngle, orientation, side, size) {
   const mark = size.mark ?? LEVEL_DOT_PX;
   const extra = Math.max(0, mark - LEVEL_DOT_PX) / 2;
   const clear = size.thickness / 2 + LEVEL_DOT_CLEAR_PX + extra;
-  const nearest = size.handle / 2 + Math.min(LEVEL_DOT_GAP_PX, size.arm / 2) + extra;
-  // The ring sits as near to the handle as three marks still fit between the two bars (a small handle lets it come further in).
+  // The band behind the marks is as wide as a mark plus its room; the card must hold the band, not only the marks.
+  const half = (mark + LEVEL_BAND_EXTRA_PX) / 2;
+  // What reaches furthest in towards the handle is the band, or a lit mark (it grows) with its halo: that edge keeps a gap from the handle.
+  const reach = Math.max(half, (mark * LEVEL_LIT_SCALE) / 2 + LEVEL_HALO_PX);
+  const nearest = size.handle / 2 + LEVEL_DOT_GAP_PX + reach;
+  // The ring sits as near to the handle as the marks of the fullest quarter (three at most) still fit between the two bars (a small handle lets it
+  // come further in; with fewer marks it comes in as far as the gap allows, so the band stands as far from the handle as from the arms).
+  const inQuarter = Math.min(count, LEVELS_PER_QUARTER);
   const fits = (ring) => {
     const first = toDegrees(Math.asin(Math.min(1, clear / ring)));
-    return 90 - 2 * first >= 2 * toDegrees((LEVEL_MARK_SPACING * mark) / ring);
+    return 90 - 2 * first >= (inQuarter - 1) * toDegrees((LEVEL_MARK_SPACING * mark) / ring);
   };
   const farthest = clear / Math.sin((LEVEL_DOT_MAX_START_DEG * Math.PI) / 180);
   let wanted = Math.max(nearest, clear);
   while (wanted < farthest && !fits(wanted)) wanted += 1;
-  // The band behind the marks is as wide as a mark plus its room; the card must hold the band, not only the marks.
-  const half = (mark + LEVEL_BAND_EXTRA_PX) / 2;
   // The card reaches `arm + handle / 2` from the knob across the bar and `back + handle / 2` towards the short arm: the marks (a lit one and its
   // halo) and the band must stay inside; a thick bar or a short arm gives way (the marks then crowd the bar, but are never cut off).
   const edge = Math.max(LEVEL_DOT_EDGE_PX + extra, half);
@@ -245,11 +263,19 @@ export function levelDotLayout(count, anchorAngle, orientation, side, size) {
   const radius = Math.max(clear, Math.min(wanted, Math.sqrt(clear * clear + room ** 2)));
   const start = toDegrees(Math.asin(clear / radius));
   const range = Math.max(0, 90 - 2 * start);
-  const markStep = toDegrees((LEVEL_MARK_SPACING * mark) / radius);
-  const stepOf = (marks) => {
-    if (marks < 2) return 0;
-    const fit = range / (marks - 1);
-    return marks === LEVELS_PER_QUARTER ? fit : Math.min(Math.max(LEVEL_DOT_MAX_STEP_DEG, markStep), fit);
+  const cut = size.thickness / 2 + LEVEL_BAND_GAP_PX;
+  const bandStart = toDegrees(Math.asin(Math.min(1, cut / radius)));
+  const degreesPerPx = toDegrees(1 / radius);
+  // Where the mark at `place` of `marks` in a quarter lies, in degrees from the outer arm: a single mark in the middle, three or more spread over
+  // the whole quarter (first and last at its ends). Two marks share the room of the band evenly: the same gap from the band's end to the first
+  // mark, between the two, and from the second to the band's other end (never nearer to an arm than a mark may come).
+  const angleOf = (marks, place) => {
+    if (marks === 2) {
+      const gapPx = ((90 - 2 * bandStart) / degreesPerPx - 2 * mark) / 3;
+      const evenly = bandStart + (gapPx * (place + 1) + mark * (place + 0.5)) * degreesPerPx;
+      return Math.min(90 - start, Math.max(start, evenly));
+    }
+    return start + (marks < 2 ? range / 2 : (range * place) / (marks - 1));
   };
   const gap = ((DOTS_SIDE_ANGLE[orientation][side] - anchorAngle + 540) % 360) - 180;
   const direction = gap < 0 ? -1 : 1;
@@ -262,8 +288,6 @@ export function levelDotLayout(count, anchorAngle, orientation, side, size) {
     counts[first] = LEVELS_PER_QUARTER;
     counts[1 - first] = count - LEVELS_PER_QUARTER;
   }
-  const cut = size.thickness / 2 + LEVEL_BAND_GAP_PX;
-  const bandStart = toDegrees(Math.asin(Math.min(1, cut / radius)));
   const angles = [];
   const quarters = [];
   const arcs = [];
@@ -272,16 +296,15 @@ export function levelDotLayout(count, anchorAngle, orientation, side, size) {
     if (marks <= 0) continue;
     // The places of the marks are counted from the outer arm of the quarter: the long arm, or (seen from the cross arm) the short one.
     const frame = quarter === 0 ? { origin: anchorAngle, turn: direction } : { origin: anchorAngle + direction * 180, turn: -direction };
-    const step = stepOf(marks);
     // The levels of a quarter run in the way of reading; if the places run against it, the first level takes the last place.
     const reversed = readingSign(orientation, frame.origin + frame.turn * 45, frame.turn) < 0;
     for (let index = 0; index < marks; index += 1) {
       const place = reversed ? marks - 1 - index : index;
-      angles.push(wrapAngle(frame.origin + frame.turn * (start + step * place)));
+      angles.push(wrapAngle(frame.origin + frame.turn * angleOf(marks, place)));
       quarters.push(quarter);
     }
     const origin = anchorAngle + direction * 90 * quarter;
-    arcs.push({ origin: wrapAngle(origin), direction, from: wrapAngle(origin + direction * bandStart), to: wrapAngle(origin + direction * (90 - bandStart)) });
+    arcs.push({ quarter, origin: wrapAngle(origin), direction, from: wrapAngle(origin + direction * bandStart), to: wrapAngle(origin + direction * (90 - bandStart)) });
   }
   return { radius, angles, quarters, arcs, direction, mark, band: { inner: radius - half, outer: radius + half, cut, round: LEVEL_BAND_ROUND_PX } };
 }

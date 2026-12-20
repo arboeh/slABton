@@ -518,3 +518,45 @@ describe("rotaryshift form", () => {
     expect(t("de", "editor.bar_length")).toMatch(/Balkenlänge/);
   });
 });
+
+describe("rotiferashift form", () => {
+  const LEVELS = [{ name: "Settings", entity: "input_select.a", color: "red" }, { name: "Sound", entity: "select.b" }];
+  /** Every option the form has no field for any more: it stays valid in YAML and the form hands it back untouched. */
+  const YAML_ONLY = Object.freeze({
+    name: "Header",
+    icon: "mdi:layers",
+    arm_length: 100,
+    back_arm_length: 50,
+    level_arm_length: 44,
+    start_level: 1,
+    level_dots_side: "end",
+    bar_length: "full",
+    rotiferashift: { direction: "left", wrap: false },
+  });
+  const config = () => ({ type: "custom:slabton-card", mode: "rotifera", levels: LEVELS, ...YAML_ONLY });
+
+  it("shows only the core fields, in the order mode, orientation, sizes, level marks", () => {
+    expect(names(buildSchema({ mode: "rotifera", levels: LEVELS }))).toEqual(["mode", "orientation", "handle_size", "thickness", "level_dots"]);
+  });
+
+  it("labels every field in both languages", () => {
+    for (const language of ["en", "de"]) {
+      const { form } = setup(config(), { states: {}, locale: { language } });
+      for (const item of flat(form.schema)) {
+        const label = form.computeLabel(item);
+        expect(label, `${language} ${item.name}`).toBeTruthy();
+        expect(label, `${language} ${item.name}`).not.toBe(item.name);
+      }
+    }
+  });
+
+  it("hands the levels (with their colors) and every option without a field back when a core field changes", () => {
+    const { edit } = setup(config());
+    expect(edit({ thickness: 30, level_dots: "icons" })).toEqual({ ...config(), thickness: 30, level_dots: "icons" });
+  });
+
+  it("keeps the options without a field in the form data, so a change does not lose them", () => {
+    const { form } = setup(config());
+    expect(form.data).toEqual(config());
+  });
+});

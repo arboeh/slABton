@@ -589,10 +589,11 @@ start_level: 1
 - **Per level:** `entity` (required, `select` or `input_select`), `name`, `icon`, `show`, `labels`, `icons` and
   `hold_action`. Tap, double tap, hold and the arrow keys on the dial act on the entity of the current level.
   `hold_action` runs from the long arm; `toggle` and `more-info` without an entity act on the level's entity.
+- **Color:** `color` (optional, a CSS color such as `#e91e63`) tints the active mark and the band of its quarter; without it they keep the current text color. The handle, the fill and the thresholds keep their colors.
 - **Cross arms:** a tap, a slide or an arrow key across the bar changes the level; holding an arm does the same as a tap.
   The arm shows only the icon of the level behind it (`icon`, a stock icon without one); the name (`name`, else the
   `friendly_name` of its entity, else its number) is the accessible label. Changing the level works even while the entity of the level is unavailable.
-- **Marks:** a half circle of marks round the knob shows the level that is on. It starts at the active (long) arm, runs over the cross arm on the chosen side (`level_dots_side`) to the short arm, and has two quarters: levels 1 to 3 in the quarter that comes first in reading order, the rest in the other (with up to three levels only that quarter is used). A faint band runs behind each quarter; it grows with the thickness of the bar and its ends run parallel to the arms. `level_dots` chooses the mark: `show` (dots, default), `icons` (the icon of each level, or a stock icon; the active one is full and larger, the others dimmed) or `hide` (no marks). Write `hide`, not `off` or `no`: unquoted, YAML 1.1 turns those into `false`, which is not a valid value and falls back to `show`. `level_dots_side: end` puts the half circle bottom or right instead of top or left (default `start`). The marks move with the handle, only the active one grows, and they never lie on a bar.
+- **Marks:** a half circle of marks round the knob shows the level that is on. It starts at the active (long) arm, runs over the cross arm on the chosen side (`level_dots_side`) to the short arm, and has two quarters: levels 1 to 3 in the quarter that comes first in reading order, the rest in the other (with up to three levels only that quarter is used). Two marks in a quarter sit at its two ends, one alone in the middle; three spread evenly over it as well. With a small handle the arms limit the room, so the gaps of two marks can differ by about 1 px. A faint band runs behind each quarter; it grows with the thickness of the bar and its ends run parallel to the arms. `level_dots` chooses the mark: `show` (dots, default), `icons` (the icon of each level, or a stock icon; the active one is full and larger, the others dimmed) or `hide` (no marks). Write `hide`, not `off` or `no`: unquoted, YAML 1.1 turns those into `false`, which is not a valid value and falls back to `show`. `level_dots_side: end` puts the half circle bottom or right instead of top or left (default `start`). The marks move with the handle, only the active one grows, and they never lie on a bar.
 - **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first).
   A level change never changes an entity.
 - **Shared dial options:** `direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size` and `sign_color` go in the
@@ -602,11 +603,11 @@ start_level: 1
   `back_arm_length` (40 px here, so the short arm and the cross arms are equally long). The card is `handle_size` plus two
   cross arms high on a horizontal bar; the marks sit on a half circle round the knob and need no row of their own. The minimum is 16 px; a shorter value warns and is raised to 16.
 - **Visual editor:** the quick start tile **Rotiferashift** asks for a `select` or `input_select` and writes two levels with
-  that entity. The levels are YAML; the form shows the sizes, `level_arm_length`, `start_level`, `level_dots` and `level_dots_side` (see [Visual editor](configuration.md#visual-editor)).
+  that entity. The levels are YAML; the form shows mode (Advanced), orientation, `handle_size`, `thickness` and `level_dots`; the other sizes, `start_level` and `level_dots_side` are YAML (see [Visual editor](configuration.md#visual-editor)).
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `levels` | required | List of 2 to 6 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
+| `levels` | required | List of 2 to 6 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action`, `color` |
 | `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
 | `level_dots` | `show` | `show` (dots), `icons` (icons of the levels) or `hide`: the marks round the knob |
 | `level_dots_side` | `start` | `start` (top or left) or `end` (bottom or right); other values warn and take the default |
