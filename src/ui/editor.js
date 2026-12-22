@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Visual editor built on Home Assistant's `ha-form` (schema editor, no custom inputs). It shows the core
  * options only (entity, name, icon, range and unit of the value mode, thickness, fill color, scale on/off);

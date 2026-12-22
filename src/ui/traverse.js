@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Traverseshift (mode `traverse`): DOM, styles and behaviour of the cross card. A cross of four pieces with the handle in the
  * middle; a slide or a tap towards a piece runs the action of that direction, the handle falls back. The card element owns the

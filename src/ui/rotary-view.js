@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Rotaryshift and rotiferashift: what is only markup and numbers, so that `rotary.js` keeps the behaviour. Which arm is the long one, the
  * custom properties of the card, the card size, the start of the fill, the marks of the dial face and the HTML of the card. No state, no

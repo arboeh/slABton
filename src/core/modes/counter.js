@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `counter`: shows a Home Assistant `counter.*` entity. The bar fills
  * with the value between min and max. Range priority: `counter.min/max`,

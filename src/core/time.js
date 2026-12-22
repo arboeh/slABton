@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Time helpers: durations, time zones (Intl only, no library) and the
  * countdown target of input_datetime / input_date entities. All functions are

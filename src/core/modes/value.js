@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `value`: shows a number on a bar between `min` and `max`; presets
  * (thermometer, energy, soc) only provide defaults for range, unit and icon

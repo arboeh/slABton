@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Rotiferashift (mode `rotifera`): what the cross adds to the dial of `rotary.js`: two cross arms that switch the level, the dots that
  * show which level is on, and their styles. The dial, its gestures and the level state live in `mountRotary` (it reads `config.levels`);

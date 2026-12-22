@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Shared constants: action and mode identifiers (no string literals scattered
  * over the modules), sizing defaults and a few state lists.

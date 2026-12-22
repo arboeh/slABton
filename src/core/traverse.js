@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `traverse` (traverseshift): a cross of four bar pieces with a handle in the middle. A slide or a tap towards a piece
  * runs the action of that direction, then the handle falls back to the middle. Needs no entity.

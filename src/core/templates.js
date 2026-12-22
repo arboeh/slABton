@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Quick start catalog (no DOM): the templates the visual editor offers for a card that has not been set up yet.
  * A template is data. `build(entity)` expands it into a plain card config (without `type`): the card never

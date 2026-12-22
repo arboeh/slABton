@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Quick start picker of the visual editor: tiles for the templates of the catalog (core/templates.js), each with a
  * live preview (a real, inert slabton-card fed with a fixed example), and for a template that needs an entity one

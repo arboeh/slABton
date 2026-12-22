@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Predefined bar animations. Selected through the `animation` option and
  * applied as a class on the root element. Reduced motion disables all of them.

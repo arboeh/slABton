@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-22
+
+License change: from MPL 2.0 to AGPL-3.0-only. No change in behavior.
+
+### Changed
+
+- License: slABton is under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`, before MPL 2.0). Versions up to 1.8.0 stay available under MPL 2.0.
+- Name and logo: the name *slABton* and the AB logo are not for your own products or forks; rename forks. Naming the project to show where the code comes from stays allowed.
+- Source files carry an SPDX identifier and a copyright line.
+
 ## [1.8.0] - 2026-12-20
 
 Rotiferashift with six levels, log per side on the double bar.

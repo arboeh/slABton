@@ -1,6 +1,6 @@
 {
   "name": "slabton-card",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "type": "module",
   "description": "Slider button bar card for Home Assistant: movable handle, states, swipe-to-lock, value display",
@@ -8,7 +8,7 @@
     "node": ">=22.12"
   },
   "author": "arboeh",
-  "license": "MPL-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/arboeh/slABton.git"

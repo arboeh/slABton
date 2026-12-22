@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `lock`: swipe-to-unlock / swipe-to-lock. The handle rests at the
  * start while locked and at the end while unlocked; dragging it across the

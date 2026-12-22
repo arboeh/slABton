@@ -9,7 +9,7 @@ title: slABton
 [![codecov](https://codecov.io/gh/arboeh/slABton/graph/badge.svg)](https://codecov.io/gh/arboeh/slABton)
 [![HACS](https://github.com/arboeh/slABton/actions/workflows/hacs.yml/badge.svg)](https://github.com/arboeh/slABton/actions/workflows/hacs.yml)
 [![Release](https://img.shields.io/github/v/release/arboeh/slABton)](https://github.com/arboeh/slABton/releases)
-[![Lizenz: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](https://github.com/arboeh/slABton/blob/main/LICENSE)
+[![Lizenz: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](https://github.com/arboeh/slABton/blob/main/LICENSE)
 
 Slider-Button-Bar-Karte für Home Assistant: eine Bar mit verschiebbarem Griff-Button.
 Mehrere Zustände schalten, per Swipe sperren / entsperren oder einen Wert anzeigen.

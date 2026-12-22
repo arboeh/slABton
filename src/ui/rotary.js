@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Rotaryshift (mode `rotary`): DOM, styles and behaviour of the dial card. Two arms with a big handle in the middle; the handle is a
  * dial face: up to 8 options stand evenly round it (like the marks of a rotary switch) and the face turns the active one

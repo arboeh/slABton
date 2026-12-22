@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `rotary` (rotaryshift): a dial. Two bar pieces (arms) with a big handle in the middle that dial through the options of a
  * `select` or `input_select`. A tap on the handle or a slide / tap towards the long arm (right, or up when vertical, with the direction

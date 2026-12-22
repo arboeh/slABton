@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Pointer-event gesture handling for a handle (or switch) element:
  * tap, double tap, hold and drag along the bar axis, plus keyboard control.

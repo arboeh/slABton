@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Config schema, defaults and validation. `normalizeConfig` turns the raw
  * user config into a fully resolved, validated copy (the input is never

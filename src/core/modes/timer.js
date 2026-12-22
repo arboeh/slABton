@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `timer`. Two sources:
  *  - `timer.*` (Home Assistant timer): the bar drains from the full duration

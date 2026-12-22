@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Minimal translation helper. Two dictionaries (en, de; JSON files in
  * `locales/`); the language comes from Home Assistant (`hass.locale.language`,

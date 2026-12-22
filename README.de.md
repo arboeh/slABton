@@ -11,7 +11,7 @@
 [![Docs](https://github.com/arboeh/slABton/actions/workflows/docs.yml/badge.svg)](https://slabton.de/de/)
 [![HACS](https://github.com/arboeh/slABton/actions/workflows/hacs.yml/badge.svg)](https://github.com/arboeh/slABton/actions/workflows/hacs.yml)
 [![Release](https://img.shields.io/github/v/release/arboeh/slABton)](https://github.com/arboeh/slABton/releases)
-[![Lizenz: MPL 2.0](https://img.shields.io/badge/license-MPL%202.0-blue.svg)](LICENSE)
+[![Lizenz: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
 
 Slider-Button-Bar-Karte für Home Assistant: eine Bar mit verschiebbarem Griff-Button.
 Mehrere Zustände schalten, per Swipe sperren / entsperren oder einen Wert anzeigen.
@@ -332,7 +332,9 @@ Quellcode-Aufbau und das Hinzufügen einer Sprache stehen in der [Referenz](http
 
 ## Lizenz
 
-[Mozilla Public License 2.0](LICENSE) (MPL-2.0)
+[GNU Affero General Public License v3.0 only](LICENSE) (AGPL-3.0-only). Versionen bis 1.8.0 bleiben unter der [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/) (MPL-2.0) nutzbar.
+
+Name und Logo: den Namen *slABton* und das AB-Logo nicht für eigene Produkte oder Forks verwenden; Forks umbenennen. Die Nennung des Projekts zur Herkunftsangabe ist erlaubt.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/logo-dark.svg">

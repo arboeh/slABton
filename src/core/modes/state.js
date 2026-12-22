@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `state`: multi-state switch. Click cycles through the state list;
  * dragging snaps to the nearest state. Works with select/input_select

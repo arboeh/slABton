@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Pure, dependency-free helpers. Everything that comes from the card config
  * passes through here before it reaches the DOM, CSS or a service call.

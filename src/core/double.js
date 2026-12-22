@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * `double:` block (value mode): two entities as two bars on one bar that meet at a movable zero point. Config
  * normalizing, the reading of one side and the geometry of both sides on the bar. Pure functions, no DOM.

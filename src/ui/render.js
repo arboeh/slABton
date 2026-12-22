@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * DOM construction and view updates. The structure is built once per config;
  * afterwards only CSS variables, attributes and text content change, so the

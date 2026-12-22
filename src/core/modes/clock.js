@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Mode `clock`: clock in a time zone. The handle shows the time as text
  * (`display: digital`) or as a dial (`display: analog`, see `view().dial`);

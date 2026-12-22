@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Text placeholders for `bar_text` and `timer.info`. Deliberately not a
  * template language: a fixed list of names in single curly braces, replaced

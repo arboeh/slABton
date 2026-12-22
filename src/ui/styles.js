@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * CSS generation. Layout sizes and configured colors travel as CSS custom
  * properties set on the host element, so themes, `styles:` overrides and

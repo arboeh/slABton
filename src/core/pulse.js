@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 arboeh
 /*
  * Pulse tracking for the timer mode: remembers the previous timer sample and
  * decides when the bar pulses (a timer ran out), for how long, and when a tap
