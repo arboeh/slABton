@@ -83,7 +83,7 @@ const DOTS_SIDE_ANGLE = Object.freeze({
 });
 
 /** Keys of the `rotiferashift:` block: the dial options all levels share (what a level shows is set in the level). */
-const BLOCK_KEYS = ["direction", "wrap", "sign", "dial_font_size", "arm_font_size", "sign_color"];
+const BLOCK_KEYS = ["direction", "wrap", "sign", "dial_font_size", "arm_font_size", "sign_color", "direct_select"];
 const LEVEL_KEYS = ["name", "icon", "color", "entity", "show", "labels", "icons", "hold_action"];
 /** Options of a rotaryshift that live in a level here (or nowhere): said once at the card, then dropped. */
 const UNUSED_KEYS = Object.freeze([...ROTARY_UNUSED_KEYS, "entity", "hold_action", "rotaryshift", "labels", "icons", "show", "sign"]);

@@ -489,8 +489,8 @@ traverseshift:
 - `cycle` und `cycle_back` haben hier keine Bedeutung: sie werden mit Warnung ignoriert. `toggle` und `more-info` brauchen eine Entity,
   an der Aktion (`entity:`) oder an der Karte; ohne sie werden sie mit Warnung ignoriert.
 - Optionen anderer Modi (etwa `bar`, `scale`, `thresholds`, `stickshift`, `double`, `animation`) werden mit Warnung ignoriert.
-- Der visuelle Editor bietet die Schnellstart-Kachel **Traverseshift** (ohne Frage). Ihr Formular enthält Entity (optional), Name,
-  Icon, Griffgröße, Dicke, Armlänge und Griff-Form. Die vier Richtungen setzt man in YAML.
+- Der visuelle Editor bietet die Schnellstart-Kachel **Traverseshift** (ohne Frage). Ihr Formular enthält Entity (optional),
+  Griffgröße, Dicke und Griff-Form. `name`, `icon`, `arm_length` und die vier Richtungen setzt man in YAML.
 - Icons auf den Armen gehören nicht zu dieser Version.
 
 ## Modus `rotary`
@@ -514,8 +514,13 @@ rotaryshift:
 
 - **Schritt:** Den Griff ziehen oder einen Arm antippen wählt auf dem langen Arm die nächste Option (in Drehrichtung von
   `rotaryshift.direction`), auf dem kurzen Arm die vorherige. Danach fällt der Griff in die Mitte zurück.
-- **Tippen auf den Griff:** ein Tipp wählt die nächste Option, ein Doppeltipp (zweiter Tipp innerhalb von 280 ms) die vorherige.
-  Ein einzelner Tipp wirkt nach 280 ms.
+- **Tipp auf eine Marke (Direktwahl):** ein Tipp auf eine andere Option am Zifferblatt wählt sie sofort. Es zählt der ganze
+  Sektor der Marke, nicht nur Icon oder Text. Dafür braucht es `handle_size` ab 80 und `rotaryshift.direct_select: true`
+  (Standard). Während das Zifferblatt dreht (320 ms), nimmt der Ring keinen Tipp an. Mit der Maus wird der Zeiger über einer
+  wählbaren Marke zur Hand. Ab vier Optionen ist am Handy ein `handle_size` von mindestens 120 sinnvoll.
+- **Tippen auf den Griff:** ein Tipp in die Mitte oder auf den Sektor der aktiven Option (dort sitzt die Markierung) wählt die
+  nächste Option, ein Doppeltipp (zweiter Tipp innerhalb von 280 ms) die vorherige. Ein einzelner Tipp wirkt nach 280 ms. Die
+  Mitte ist ein Kreis von mindestens 44 px (36 % von `handle_size`). Ohne Direktwahl oder unter 80 px gilt das für den ganzen Griff.
 - **Halten:** Halten auf dem Griff wiederholt den nächsten Schritt (nach 500 ms, dann alle 300 ms). Halten auf dem langen Arm
   führt dessen `hold_action` einmal aus, wenn gesetzt; sonst wiederholt es die Schritte.
 - **Umlauf:** mit `rotaryshift.wrap: true` (Standard) folgt auf die letzte Option die erste und umgekehrt. Bei `false` stoppen die Enden.
@@ -533,7 +538,8 @@ rotaryshift:
 - `handle_shape` ist immer rund; ein anderer Wert warnt und wird ignoriert. Optionen anderer Modi warnen und werden ignoriert.
 - Bis zu 8 Optionen: die ersten 8 zählen, der Rest wird mit Warnung ignoriert.
 - Der visuelle Editor bietet die Schnellstart-Kachel **Rotaryshift** (fragt nach einer `select`- oder `input_select`-Entity,
-  schreibt `mode: rotary`); der Block `rotaryshift:` wird in YAML gesetzt.
+  schreibt `mode: rotary`); der Block `rotaryshift:` wird in YAML gesetzt. Ihr Formular enthält Entity, Modus (Erweitert),
+  Ausrichtung, `handle_size` und `thickness`; `name`, `icon`, die Armlängen und `bar_length` setzt man in YAML.
 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
@@ -548,6 +554,7 @@ rotaryshift:
 | `styles: handle-border` | keiner | Rand des Griffs, eine CSS-Border wie `1px solid white` (auch bei traverse) |
 | `rotaryshift.direction` | `right` | Drehrichtung: `right` (im Uhrzeigersinn; der lange Arm liegt rechts, bei senkrechtem Balken oben) oder `left` (gegen den Uhrzeigersinn; der lange Arm liegt links, bei senkrechtem Balken unten) |
 | `rotaryshift.wrap` | `true` | Die Enden führen zum jeweils anderen Ende; `false` stoppt dort |
+| `rotaryshift.direct_select` | `true` | Ein Tipp auf eine Marke wählt diese Option (ab `handle_size` 80) |
 | `rotaryshift.show` | `text` | Was eine Option zeigt: `text` oder `icon` (ohne Icon zeigt sie den Text) |
 | `rotaryshift.sign` | `led` | Markierung der aktiven Option am Rand des Zifferblatts: `led` oder `arrow` |
 | `rotaryshift.labels` | keine | Map `Option: Text`; ersetzt den Text einer Option |
@@ -594,7 +601,9 @@ start_level: 1
 - **Markierungen:** ein Halbkreis aus Markierungen um den Griff zeigt, auf welcher Ebene man ist. Er beginnt am aktiven (langen) Arm, läuft über den Querarm der gewählten Seite (`level_dots_side`) bis zum kurzen Arm und hat zwei Viertel: Ebenen 1 bis 3 im Viertel, das in Leserichtung zuerst kommt, die übrigen im anderen (bei bis zu drei Ebenen nur dieses Viertel). Zwei Markierungen in einem Viertel sitzen an seinen beiden Enden, eine allein in der Mitte; drei verteilen sich ebenfalls gleichmäßig über es. Bei kleinem Griff begrenzen die Arme den Platz, dann können sich die Abstände von zwei Markierungen um etwa 1 px unterscheiden. Hinter jedem Viertel liegt ein blasses Band; es wächst mit der Balkendicke, und seine Enden verlaufen parallel zu den Armen. `level_dots` wählt die Markierung: `show` (Punkte, Standard), `icons` (das Icon jeder Ebene, sonst ein Standard-Icon; die aktive voll und größer, die übrigen gedämpft) oder `hide` (keine Markierungen). `hide` schreiben, nicht `off` oder `no`: ohne Anführungszeichen macht YAML 1.1 daraus `false`, das ungültig ist und auf `show` zurückfällt. `level_dots_side: end` legt den Halbkreis unten bzw. rechts statt oben bzw. links (Standard `start`). Die Markierungen wandern mit dem Griff, nur die aktive wächst; sie liegen nie auf einer Bar.
 - **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene).
   Ein Ebenenwechsel ändert nie eine Entity.
-- **Gemeinsame Wählrad-Optionen:** `direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size` und `sign_color` stehen im Block
+- **Direktwahl:** ein Tipp auf eine Marke wählt diese Option der aktiven Ebene, wie im [Modus rotary](#modus-rotary); die
+  Ebenen-Markierungen um den Griff sind nicht antippbar. Nach einem Ebenenwechsel wartet der Ring, bis das Zifferblatt steht.
+- **Gemeinsame Wählrad-Optionen:** `direction`, `wrap`, `direct_select`, `sign`, `dial_font_size`, `arm_font_size` und `sign_color` stehen im Block
   `rotiferashift:` und gelten für alle Ebenen. Kartenebene-`entity`, `hold_action`, `labels`, `icons`, `show`, `sign` und der Block
   `rotaryshift:` werden mit Warnung ignoriert.
 - **Größe:** `level_arm_length` ist die Länge eines Querarms über den Griff hinaus; der Standard ist der Standard von
@@ -612,7 +621,7 @@ start_level: 1
 | `level_dots_side` | `start` | `start` (oben bzw. links) oder `end` (unten bzw. rechts); andere Werte warnen und nehmen den Standard |
 | `level_arm_length` | `40` | Länge eines Querarms über den Griff hinaus in px (16 bis 120) |
 | `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
-| `rotiferashift.direction`, `.wrap`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
+| `rotiferashift.direction`, `.wrap`, `.direct_select`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
 
 Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
 

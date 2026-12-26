@@ -9,10 +9,10 @@
  */
 
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, SHIFT_MODES, inferMode, isLegacyCoverConfig } from "../core/config.js";
-import { BAR_LENGTHS, MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
+import { MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
 import { LEVEL_DOTS } from "../core/rotifera.js";
-import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, TRAVERSE_SHAPES } from "../core/traverse.js";
+import { TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
 import { BAR_SCALE_LOG, isPlainObject, safeCss, toNumber, warn } from "../core/util.js";
@@ -74,38 +74,42 @@ function valueFields(config, mode) {
   return fields.length ? [{ type: "grid", name: "", schema: fields }] : [];
 }
 
-/** Form of a traverseshift: entity (optional), look and sizes. */
+/**
+ * Form of a traverseshift: entity (optional), the two sizes of the look and the handle shape. Name, icon, `arm_length` and the
+ * `traverseshift:` block are YAML, as for the dials.
+ */
 function traverseSchema(lang) {
   return [
     { name: "entity", selector: { entity: {} } },
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
-    { name: "name", selector: text() },
-    { name: "icon", selector: { icon: {} } },
     { type: "grid", name: "", schema: [
       { name: "handle_size", selector: number(MIN_HANDLE_SIZE, MAX_HANDLE_SIZE) },
       { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
-      { name: "arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
     ] },
     { name: "handle_shape", labelKey: "editor.traverse_shape", selector: select(TRAVERSE_SHAPES) },
   ];
 }
 
-/** Form of a rotaryshift: the select, orientation, look and sizes (the labels, icons and the rest are YAML; the handle is always round). */
-function rotarySchema(lang) {
+/** The fields both dials share: the orientation and the two sizes of the look. */
+function dialFields() {
   return [
-    { name: "entity", required: true, selector: { entity: { domain: ["select", "input_select"] } } },
-    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
-    { name: "name", selector: text() },
-    { name: "icon", selector: { icon: {} } },
     { name: "orientation", labelKey: "editor.rotary_orientation", selector: select(ROTARY_ORIENTATIONS) },
     { type: "grid", name: "", schema: [
       { name: "handle_size", selector: number(MIN_HANDLE_SIZE, MAX_HANDLE_SIZE) },
       { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
-      { name: "arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
-      { name: "back_arm_length", selector: number(MIN_ARM_LENGTH, MAX_ARM_LENGTH) },
     ] },
-    // `full` only acts on a horizontal bar (the height of a card is not known); on a vertical one the card warns and keeps `auto`.
-    { name: "bar_length", selector: select(BAR_LENGTHS) },
+  ];
+}
+
+/**
+ * Form of a rotaryshift: only the core, the select, the orientation and the two sizes of the look. Name, icon, the arm lengths, the bar
+ * length and the `rotaryshift:` block are YAML: they stay valid there, and the form hands them back untouched.
+ */
+function rotarySchema(lang) {
+  return [
+    { name: "entity", required: true, selector: { entity: { domain: ["select", "input_select"] } } },
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
+    ...dialFields(),
   ];
 }
 
@@ -117,11 +121,7 @@ function rotarySchema(lang) {
 function rotiferaSchema(lang) {
   return [
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
-    { name: "orientation", labelKey: "editor.rotary_orientation", selector: select(ROTARY_ORIENTATIONS) },
-    { type: "grid", name: "", schema: [
-      { name: "handle_size", selector: number(MIN_HANDLE_SIZE, MAX_HANDLE_SIZE) },
-      { name: "thickness", selector: number(MIN_THICKNESS, MAX_THICKNESS) },
-    ] },
+    ...dialFields(),
     { name: "level_dots", selector: select(LEVEL_DOTS) },
   ];
 }
