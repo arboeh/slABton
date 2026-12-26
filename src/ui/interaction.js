@@ -317,7 +317,7 @@ export function createCrossInteraction(opts) {
     gesture = null;
     watchPage(false);
     if (fire && done.dir && !done.held) opts.onFire(done.dir);
-    else if (fire && !done.dir && !done.moved && !done.held && done.via === "handle") opts.onHandleTap?.();
+    else if (fire && !done.dir && !done.moved && !done.held && done.via === "handle") opts.onHandleTap?.(done.x, done.y);
     opts.onPreview?.(null, 0, 0);
   }
 

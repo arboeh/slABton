@@ -24,7 +24,7 @@ Mehrere Zustände schalten, per Swipe sperren / entsperren oder einen Wert anzei
 
 ## Rotaryshift
 
-Ein Wählrad für jede Optionsliste: ein großer runder Griff mit den Optionen drumherum. Ein Wisch oder Tipp auf den langen Arm wählt die nächste Option, auf den kurzen Arm die vorige; der lange Arm zeigt die aktive Option.
+Ein Wählrad für jede Optionsliste: ein großer runder Griff mit den Optionen drumherum. Ein Wisch oder Tipp auf den langen Arm wählt die nächste Option, auf den kurzen Arm die vorige; der lange Arm zeigt die aktive Option. Ein Tipp auf die Marke einer Option am Wählrad wählt sie direkt (ab `handle_size: 80`; `direct_select: false` schaltet das ab).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotaryshift-dark.png">
@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu sechs Ebenen. Die Markierungen am Halbkreis zeigen die Ebene, als Punkte oder als Icons (`level_dots: icons`); `levels[].color` färbt die aktive.
+Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu sechs Ebenen. Die Markierungen am Halbkreis zeigen die Ebene, als Punkte oder als Icons (`level_dots: icons`); `levels[].color` färbt die aktive. Ein Tipp auf eine Marke des Wählrads wählt diese Option der Ebene direkt, wie beim Rotaryshift.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">

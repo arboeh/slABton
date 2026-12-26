@@ -5,14 +5,16 @@
  * dial face: up to 8 options stand evenly round it (like the marks of a rotary switch) and the face turns the active one
  * towards the long arm, in line with it; there its label gives way to a lit sign (LED or arrow). A tap on the handle picks the next option of a select, a double tap the previous one, holding it runs through all options on; a slide
  * or a tap towards the long arm (in the direction of the dial) the next, towards the short arm the previous; then the handle falls
- * back. The active option also shows in the long arm. The bar, handle and gestures are those of the traverseshift (`traverse.js`,
+ * back. On a handle of `DIRECT_MIN_HANDLE_PX` or more, a tap on the sector of another option selects it at once (`direct_select`). The active option also shows in the long arm. The bar, handle and gestures are those of the traverseshift (`traverse.js`,
  * `createCrossInteraction`); this module owns what is specific to the dial. The card element owns the hass, the action runner and
  * the lifecycle.
  */
 
 import { TRAVERSE_ICONS } from "../core/constants.js";
 import { resolveLanguage, t } from "../core/i18n.js";
-import { MAX_OPTIONS, dialAngle, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption } from "../core/rotary.js";
+import {
+  DIRECT_MIN_HANDLE_PX, MAX_OPTIONS, dialAngle, dialHit, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption,
+} from "../core/rotary.js";
 import { CROSS_AXIS, levelStep } from "../core/rotifera.js";
 import { isUnavailable, warn } from "../core/util.js";
 import { createCrossInteraction } from "./interaction.js";
@@ -29,6 +31,8 @@ export { rotaryCardSize, rotaryGridOptions, rotaryVars } from "./rotary-view.js"
 export const PENDING_MS = 3000;
 /** A second tap on the handle within this many ms makes a double tap (previous option); a single tap waits this long. */
 export const DOUBLE_TAP_MS = 280;
+/** How long the dial face takes to turn to another option, in ms; meanwhile the ring takes no tap. */
+export const SPIN_MS = 320;
 
 export function rotaryCss() {
   return `${traverseCss()}
@@ -52,20 +56,22 @@ export function rotaryCss() {
     .tr.tr-full-left .pc-left .pc-c { right: calc(var(--tr-knob-w) / 2); width: auto; }
     .tr.tr-full-left .k-path { left: calc(100% - var(--rt-end) - var(--tr-knob-w) / 2 - var(--rt-path-before)); }
     /* The dial face on the handle: the marks stand around the middle at their angle, the face turns the active one towards the long arm. */
-    .k-dial { position: absolute; inset: 0; pointer-events: none; transform: rotate(var(--rt-rot, 0deg)); transition: transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+    .k-dial { position: absolute; inset: 0; pointer-events: none; transform: rotate(var(--rt-rot, 0deg)); transition: transform ${SPIN_MS}ms cubic-bezier(0.3, 0.7, 0.2, 1); }
     .k-opt {
       position: absolute; left: 50%; top: 50%; display: flex; align-items: center; justify-content: center; white-space: nowrap; line-height: 1;
       opacity: 0.85; font-size: max(${MIN_LABEL_FONT_PX}px, calc(var(--tr-handle) * ${LABEL_FONT})); font-weight: 700; letter-spacing: -0.04em;
       --mdc-icon-size: calc(var(--tr-handle) * 0.2); transition: opacity 150ms;
     }
     /* The icon of an option stands upright whatever the mark's angle and the turn of the face: it turns back by both, on the same curve as the face. */
-    .k-opt .o-i { transform: rotate(calc(-1 * var(--rt-rot, 0deg) - var(--mark-rot, 0deg))); transition: transform 320ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+    .k-opt .o-i { transform: rotate(calc(-1 * var(--rt-rot, 0deg) - var(--mark-rot, 0deg))); transition: transform ${SPIN_MS}ms cubic-bezier(0.3, 0.7, 0.2, 1); }
     .k-opt .o-t { min-width: 0; max-width: calc(var(--tr-handle) * ${LABEL_EXTENT}); overflow: hidden; text-overflow: clip; }
     .k-opt .o-s { display: none; }
     /* The active option gives its label to the sign: a lit LED or an arrow that points at the arm. */
     .k-opt.on { opacity: 1; }
     .k-opt.on > :not(.o-s) { display: none; }
     .k-opt.on .o-s { display: block; }
+    /* A mouse over a mark that a tap selects (the card sets .pick): a hand instead of the grab of the handle. */
+    .knob.pick:not(.dragging) { cursor: pointer; }
     .o-s { color: var(--rt-sign-color, currentColor); }
     .o-s.led { width: calc(var(--tr-handle) * 0.1); height: calc(var(--tr-handle) * 0.1); border-radius: 50%; background: currentColor;
       box-shadow: 0 0 calc(var(--tr-handle) * 0.09) calc(var(--tr-handle) * 0.035) currentColor; }
@@ -203,9 +209,14 @@ export function mountRotary(shadow, config, host) {
   let lang = "en";
   let pending = null;
   let tapTimer = null;
+  // Where the mouse rests on the handle (client px), for its cursor.
+  let hover = null;
   let shown = null;
   let faceKey = null;
   let turn = 0;
+  // When the face comes to rest after its last turn; the first position is set without one.
+  let spinEnd = 0;
+  let placed = false;
   let hass = null;
   // Entities that have more options than the dial turns through: said once each.
   const warnedIgnored = new Set();
@@ -281,10 +292,14 @@ export function mountRotary(shadow, config, host) {
     const index = list.indexOf(option);
     if (index >= 0) {
       const target = anchor + spin * dialAngle(index, list.length);
-      turn = target + 360 * Math.round((turn - target) / 360);
+      const next = target + 360 * Math.round((turn - target) / 360);
+      if (placed && next !== turn) spinEnd = Date.now() + SPIN_MS;
+      placed = true;
+      turn = next;
       knob.style.setProperty("--rt-rot", `${turn}deg`);
     }
     knob.querySelector(".k-sr").textContent = spoken();
+    paintCursor();
   }
 
   function render() {
@@ -331,6 +346,12 @@ export function mountRotary(shadow, config, host) {
     dropTap();
     const option = targetOf(direction);
     if (option == null) return;
+    flash(pieces[direction]);
+    send(option);
+  }
+
+  /** Send `option` to the select of the level; it stands in for the state until that reports it back. */
+  function send(option) {
     const mine = { option };
     pending = mine;
     const timer = setTimeout(() => {
@@ -340,7 +361,6 @@ export function mountRotary(shadow, config, host) {
       render();
     }, PENDING_MS);
     timers.add(timer);
-    flash(pieces[direction]);
     flash(knob);
     const { entity } = level();
     host.run({
@@ -456,8 +476,48 @@ export function mountRotary(shadow, config, host) {
     host.run(action);
   }
 
-  /** A tap on the handle: one tap steps on once the double-tap time has passed, a second tap within it steps back instead. */
-  function handleTap() {
+  /**
+   * Index of the mark in whose sector `x` / `y` (client px) lies. Null in the middle of the handle, and where no tap selects at all: on a
+   * handle that is too small or with `direct_select: false`.
+   */
+  function markAt(x, y) {
+    if (!config.rotary.direct_select || config.handle_size < DIRECT_MIN_HANDLE_PX) return null;
+    const rect = knob.getBoundingClientRect();
+    // No layout (a detached card): the marks are nowhere.
+    if (!rect.width) return null;
+    return dialHit({
+      dx: x - rect.left - rect.width / 2, dy: y - rect.top - rect.height / 2, size: rect.width, count: options().length, spin, turn,
+    });
+  }
+
+  /**
+   * The option a tap at `x` / `y` selects directly: the one of the mark under it. Null for a tap that steps instead: see `markAt`, and the
+   * sector of the active option (where the sign is).
+   */
+  function directOption(x, y) {
+    const index = markAt(x, y);
+    const option = index == null ? null : options()[index];
+    return option === current() ? null : option;
+  }
+
+  /** A hand while the mouse rests where a tap selects; the face may turn under a resting mouse, so this runs with each turn too. */
+  function paintCursor() {
+    knob.classList.toggle("pick", !blocked && hover != null && directOption(hover.x, hover.y) != null);
+  }
+
+  /**
+   * A tap on the handle: on the mark of another option it selects that one at once. Else one tap steps on once the double-tap time has
+   * passed, a second tap within it steps back instead.
+   */
+  function handleTap(x, y) {
+    // While the face still turns, what is under the finger is not what was aimed at: a tap on the ring does nothing.
+    if (Date.now() < spinEnd && markAt(x, y) != null) return;
+    const option = directOption(x, y);
+    if (option != null) {
+      dropTap();
+      if (!blocked) send(option);
+      return;
+    }
     if (tapTimer) {
       dropTap();
       step(back);
@@ -483,6 +543,15 @@ export function mountRotary(shadow, config, host) {
     onHandleTap: handleTap,
     onHandleHold: () => step(forward),
     onHold: holdAction,
+  });
+
+  knob.addEventListener("pointermove", (event) => {
+    hover = { x: event.clientX, y: event.clientY };
+    paintCursor();
+  });
+  knob.addEventListener("pointerleave", () => {
+    hover = null;
+    paintCursor();
   });
 
   labelPieces();

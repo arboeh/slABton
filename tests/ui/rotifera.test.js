@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
-import { rotaryVars } from "../../src/ui/rotary.js";
+import { SPIN_MS, rotaryVars } from "../../src/ui/rotary.js";
 import { fillFrom } from "../../src/ui/rotary-view.js";
 import { LEVEL_ICON_FALLBACK, rotiferaCss } from "../../src/ui/rotifera.js";
 import { buildSchema } from "../../src/ui/editor.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { LEVEL_DOT_CLEAR_PX, LEVEL_DOT_PX, LEVEL_ICON_PX, MAX_LEVELS } from "../../src/core/rotifera.js";
 import { LONG_PRESS_MS, REPEAT_MS } from "../../src/ui/interaction.js";
-import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
+import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
 
 const DEFAULT = "input_select.default";
 const SETTINGS = "input_select.settings";
@@ -795,5 +795,26 @@ describe("rotiferashift editor form", () => {
     const fields = names(buildSchema({ mode: "rotary", entity: DEFAULT }));
     expect(fields).toContain("entity");
     expect(fields).not.toContain("level_arm_length");
+  });
+});
+
+describe("rotiferashift direct select", () => {
+  const tapAt = (shadow, clientX, clientY) => {
+    const knob = shadow.querySelector(".knob");
+    pointer(knob, "pointerdown", { clientX, clientY });
+    pointer(knob, "pointerup", { clientX, clientY });
+  };
+
+  it("selects in the select of the active level, also after a level change", () => {
+    const shadow = mount();
+    mockRect(shadow.querySelector(".knob"), { width: 140, height: 140 });
+    // Default: Two is set and stands right, six options: Five stands left.
+    tapAt(shadow, 15, 70);
+    expectCall("input_select", DEFAULT, "Five");
+    key(shadow, "ArrowUp");
+    vi.advanceTimersByTime(SPIN_MS);
+    // Sound (the cross arm at the end): Mid stands right, five options: the third after it is at 144 degrees left of the top.
+    tapAt(shadow, 38, 26);
+    expectCall("select", SOUND, "Max");
   });
 });

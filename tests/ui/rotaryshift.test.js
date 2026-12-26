@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
-import { DOUBLE_TAP_MS, PENDING_MS, rotaryCardSize, rotaryCss, rotaryGridOptions, rotaryVars } from "../../src/ui/rotary.js";
+import { DOUBLE_TAP_MS, PENDING_MS, SPIN_MS, rotaryCardSize, rotaryCss, rotaryGridOptions, rotaryVars } from "../../src/ui/rotary.js";
 import { FIRE_MS } from "../../src/ui/traverse.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { LONG_PRESS_MS, REPEAT_MS } from "../../src/ui/interaction.js";
 import { fillFrom } from "../../src/ui/rotary-view.js";
-import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
+import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
 
 const SELECT = "input_select.scene";
 const OPTIONS = ["Off", "Eco", "Comfort", "Boost"];
@@ -860,5 +860,168 @@ describe("rotaryshift: arm text after the card changes size", () => {
     vi.unstubAllGlobals();
     vi.stubGlobal("ResizeObserver", undefined);
     expect(() => mount()).not.toThrow();
+  });
+});
+
+describe("rotaryshift direct select", () => {
+  // 140 px handle, middle at 70/70; Eco is set, so (direction right) Off stands below, Eco right, Comfort on top, Boost left.
+  const TOP = [70, 15];
+  const RIGHT = [125, 70];
+  const LEFT = [15, 70];
+  const MIDDLE = [70, 70];
+  const open = (config = {}, size = 140, states = sceneState()) => {
+    const shadow = mount(config, states);
+    mockRect(shadow.querySelector(".knob"), { width: size, height: size });
+    return shadow;
+  };
+  const tapAt = (shadow, [clientX, clientY]) => {
+    const knob = shadow.querySelector(".knob");
+    pointer(knob, "pointerdown", { clientX, clientY });
+    pointer(knob, "pointerup", { clientX, clientY });
+  };
+
+  it("selects the option of the tapped sector at once", () => {
+    const shadow = open();
+    tapAt(shadow, TOP);
+    expectOption("Comfort");
+    expect(shadow.querySelector(".k-opt.on").dataset.option).toBe("Comfort");
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the sectors of the turned face", () => {
+    const shadow = open();
+    tapAt(shadow, TOP);
+    vi.advanceTimersByTime(SPIN_MS);
+    tapAt(shadow, TOP);
+    expectOption("Boost");
+  });
+
+  it("ignores a tap on the ring while the face still spins, the middle still steps", () => {
+    const shadow = open();
+    tapAt(shadow, TOP);
+    vi.advanceTimersByTime(SPIN_MS - 1);
+    tapAt(shadow, TOP);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expectOption("Comfort");
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+    tapAt(shadow, TOP);
+    tapAt(shadow, MIDDLE);
+    tapAt(shadow, TOP);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(hass.callService).toHaveBeenCalledTimes(3);
+  });
+
+  it("jumps over several options also without wrap", () => {
+    tapAt(open({ rotaryshift: { wrap: false } }, 140, sceneState("Off")), LEFT);
+    expectOption("Comfort");
+  });
+
+  it("keeps next and previous on the middle and on the sector of the sign", () => {
+    for (const point of [MIDDLE, RIGHT]) {
+      const shadow = open();
+      tapAt(shadow, point);
+      expect(hass.callService).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(DOUBLE_TAP_MS);
+      expectOption("Comfort");
+      card.remove();
+      const again = open();
+      tapAt(again, point);
+      tapAt(again, point);
+      expectOption("Off");
+      card.remove();
+    }
+  });
+
+  it("drops a waiting tap on the middle when a sector is tapped", () => {
+    const shadow = open();
+    tapAt(shadow, MIDDLE);
+    tapAt(shadow, LEFT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expectOption("Boost");
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows direction left and a vertical dial", () => {
+    tapAt(open({ rotaryshift: { direction: "left" } }), RIGHT);
+    expectOption("Boost");
+    card.remove();
+    tapAt(open({ orientation: "vertical" }), LEFT);
+    expectOption("Comfort");
+  });
+
+  it("is on from a handle of 80 px, off below", () => {
+    tapAt(open({ handle_size: 80, thickness: 40 }, 80), [40, 6]);
+    expectOption("Comfort");
+    card.remove();
+    tapAt(open({ handle_size: 79, thickness: 40 }, 79), [40, 6]);
+    expect(hass.callService).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expectOption("Comfort");
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+  });
+
+  it("is off with direct_select: false", () => {
+    tapAt(open({ rotaryshift: { direct_select: false } }), LEFT);
+    expect(hass.callService).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expectOption("Comfort");
+  });
+
+  it("shows a hand over a mark that a tap would select, else the cursor of the handle", () => {
+    const shadow = open();
+    const knob = shadow.querySelector(".knob");
+    const hover = ([clientX, clientY]) => pointer(knob, "pointermove", { clientX, clientY });
+    hover(TOP);
+    expect(knob.classList.contains("pick")).toBe(true);
+    hover(MIDDLE);
+    expect(knob.classList.contains("pick")).toBe(false);
+    hover(RIGHT);
+    expect(knob.classList.contains("pick")).toBe(false);
+    hover(LEFT);
+    pointer(knob, "pointerleave", {});
+    expect(knob.classList.contains("pick")).toBe(false);
+    expect(rotaryCss()).toContain(".knob.pick:not(.dragging) { cursor: pointer; }");
+  });
+
+  it("follows the state with the hand: the mark under the resting mouse becomes the active one", () => {
+    const shadow = open();
+    const knob = shadow.querySelector(".knob");
+    pointer(knob, "pointermove", { clientX: TOP[0], clientY: TOP[1] });
+    card.hass = withState(hass, SELECT, "Comfort", { options: OPTIONS });
+    // Comfort turned to the right, the top now holds Boost.
+    expect(knob.classList.contains("pick")).toBe(true);
+    pointer(knob, "pointermove", { clientX: RIGHT[0], clientY: RIGHT[1] });
+    expect(knob.classList.contains("pick")).toBe(false);
+  });
+
+  it("shows no hand below 80 px, switched off or blocked", () => {
+    const cases = [
+      [{ handle_size: 79, thickness: 40 }, 79, sceneState()],
+      [{ rotaryshift: { direct_select: false } }, 140, sceneState()],
+      [{}, 140, sceneState("unavailable")],
+    ];
+    for (const [config, size, states] of cases) {
+      const knob = open(config, size, states).querySelector(".knob");
+      pointer(knob, "pointermove", { clientX: size / 2, clientY: 2 });
+      expect(knob.classList.contains("pick")).toBe(false);
+      card.remove();
+    }
+  });
+
+  it("sends nothing while the dial is blocked", () => {
+    tapAt(open({}, 140, sceneState("unavailable")), TOP);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("does not select while the handle is slid", () => {
+    const shadow = open();
+    const knob = shadow.querySelector(".knob");
+    pointer(knob, "pointerdown", { clientX: 70, clientY: 15 });
+    pointer(knob, "pointermove", { clientX: 30, clientY: 15 });
+    pointer(knob, "pointerup", { clientX: 30, clientY: 15 });
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expectOption("Off");
   });
 });

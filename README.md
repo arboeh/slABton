@@ -24,7 +24,7 @@ Switch through several states, swipe to lock / unlock, or show a value.
 
 ## Rotaryshift
 
-A dial for any option list: a big round handle with the options around it. Slide or tap the long arm for the next option, the short arm for the previous one; the long arm shows the active option.
+A dial for any option list: a big round handle with the options around it. Slide or tap the long arm for the next option, the short arm for the previous one; the long arm shows the active option. A tap on the mark of an option on the dial selects it directly (from `handle_size: 80`; `direct_select: false` turns it off).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotaryshift-dark.png">
@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels. The marks on the half circle show the level, as dots or as icons (`level_dots: icons`); `levels[].color` tints the active one.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels. The marks on the half circle show the level, as dots or as icons (`level_dots: icons`); `levels[].color` tints the active one. A tap on a mark of the dial selects that option of the level directly, as in rotaryshift.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
 import { GRID, GRID_MAX_COLUMNS, MODE } from "../../src/core/constants.js";
 import {
+  DIRECT_MIN_HANDLE_PX, dialHit, directCenterRadius,
   MAX_OPTIONS, dialAngle, gridOptionsForWidth, ignoredOptions, optionIcon, optionLabel, optionsOf, rotaryHeight, rotaryWidth, stepOption,
 } from "../../src/core/rotary.js";
 
@@ -37,15 +38,15 @@ describe("rotaryshift config", () => {
   it("starts horizontal, wrapping, showing the text", () => {
     const config = normalizeConfig(base);
     expect(config.orientation).toBe("horizontal");
-    expect(config.rotary).toEqual({ direction: "right", wrap: true, show: "text", sign: "led", dial_font_size: null, arm_font_size: null, sign_color: null, labels: {}, icons: {} });
+    expect(config.rotary).toEqual({ direction: "right", wrap: true, show: "text", sign: "led", dial_font_size: null, arm_font_size: null, sign_color: null, direct_select: true, labels: {}, icons: {} });
   });
 
   it("reads orientation and the rotaryshift block", () => {
     const config = normalizeConfig({
-      ...base, orientation: "vertical", rotaryshift: { direction: "left", wrap: false, show: "icon", sign: "arrow", dial_font_size: null, arm_font_size: null, sign_color: null, labels: { Eco: "Sparen" }, icons: { Eco: "mdi:leaf" } },
+      ...base, orientation: "vertical", rotaryshift: { direction: "left", wrap: false, show: "icon", sign: "arrow", dial_font_size: null, arm_font_size: null, sign_color: null, direct_select: true, labels: { Eco: "Sparen" }, icons: { Eco: "mdi:leaf" } },
     });
     expect(config.orientation).toBe("vertical");
-    expect(config.rotary).toEqual({ direction: "left", wrap: false, show: "icon", sign: "arrow", dial_font_size: null, arm_font_size: null, sign_color: null, labels: { Eco: "Sparen" }, icons: { Eco: "mdi:leaf" } });
+    expect(config.rotary).toEqual({ direction: "left", wrap: false, show: "icon", sign: "arrow", dial_font_size: null, arm_font_size: null, sign_color: null, direct_select: true, labels: { Eco: "Sparen" }, icons: { Eco: "mdi:leaf" } });
   });
 
   it("throws on an unknown orientation or show, and warns on the rest", () => {
@@ -240,5 +241,42 @@ describe("icon of an option and the angle of the sign", () => {
     expect(dialAngle(7, 8)).toBe(315);
     expect(dialAngle(0, 1)).toBe(0);
     expect(dialAngle(-1, 4)).toBe(0);
+  });
+});
+
+describe("direct select: config and geometry", () => {
+  it("is on by default, can be switched off, and warns on anything but a bool", () => {
+    expect(normalizeConfig(base).rotary.direct_select).toBe(true);
+    expect(normalizeConfig({ ...base, rotaryshift: { direct_select: false } }).rotary.direct_select).toBe(false);
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, rotaryshift: { direct_select: "no" } }).rotary.direct_select).toBe(true);
+    expect(warn.mock.calls.map((call) => call[0]).join("\n")).toMatch(/rotaryshift\.direct_select/);
+  });
+
+  it("needs a handle of 80 px and keeps a middle of at least 44 px across", () => {
+    expect(DIRECT_MIN_HANDLE_PX).toBe(80);
+    expect(directCenterRadius(80)).toBe(22);
+    expect(directCenterRadius(200)).toBe(36);
+  });
+
+  const face = { size: 140, count: 4, spin: 1, turn: 180 };
+
+  it("gives no mark for the middle", () => {
+    expect(dialHit({ ...face, dx: 0, dy: 0 })).toBeNull();
+    expect(dialHit({ ...face, dx: 0, dy: -25 })).toBeNull();
+  });
+
+  it("gives the mark whose sector holds the point, with the turn of the face and the spin", () => {
+    expect(dialHit({ ...face, dx: 0, dy: -55 })).toBe(2);
+    expect(dialHit({ ...face, dx: 55, dy: 0 })).toBe(1);
+    expect(dialHit({ ...face, dx: 0, dy: 55 })).toBe(0);
+    expect(dialHit({ ...face, dx: -55, dy: 0 })).toBe(3);
+    expect(dialHit({ ...face, dx: 30, dy: -50 })).toBe(2);
+    expect(dialHit({ ...face, spin: -1, turn: -180, dx: 55, dy: 0 })).toBe(3);
+    expect(dialHit({ ...face, turn: 180 + 720, dx: 0, dy: -55 })).toBe(2);
+  });
+
+  it("has no mark on a dial without options", () => {
+    expect(dialHit({ ...face, count: 0, dx: 0, dy: -55 })).toBeNull();
   });
 });

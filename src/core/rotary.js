@@ -26,14 +26,19 @@ export const ROTARY_SIGNS = Object.freeze(["led", "arrow"]);
  * towards the left, or down when vertical). The long arm, with the label, lies that way.
  */
 export const ROTARY_DIRECTIONS = Object.freeze(["right", "left"]);
-export const ROTARY_DEFAULTS = Object.freeze({ wrap: true, show: "text", sign: "led", direction: "right" });
+export const ROTARY_DEFAULTS = Object.freeze({ wrap: true, show: "text", sign: "led", direction: "right", direct_select: true });
+/** Smallest `handle_size` on which a tap on a mark of the dial selects that option (`direct_select`): below it the marks are too close. */
+export const DIRECT_MIN_HANDLE_PX = 80;
+/** The middle of the handle (next / previous): a radius of this part of the handle, at least this many px (a touch target of 44 px across). */
+const DIRECT_CENTER_PART = 0.18;
+const DIRECT_CENTER_MIN_PX = 22;
 /** Default look: a big handle (the dial face with up to 8 marks) and a long arm (`arm_length`) for the label. */
 export const ROTARY_SIZES = Object.freeze({ handle_size: 140, thickness: 44, arm_length: 110 });
 /** The arm against the turning direction (the way back) is short: it only carries an arrow. Default length in px, `back_arm_length` changes it. */
 export const BACK_ARM_PX = 30;
 /** A dial turns through this many options at most; more are ignored. */
 export const MAX_OPTIONS = 8;
-const BLOCK_KEYS = ["direction", "wrap", "show", "sign", "labels", "icons", "dial_font_size", "arm_font_size", "sign_color"];
+const BLOCK_KEYS = ["direction", "wrap", "show", "sign", "labels", "icons", "dial_font_size", "arm_font_size", "sign_color", "direct_select"];
 /** Limits of the text sizes in px (`dial_font_size`, `arm_font_size`); without them the size follows the handle and the thickness. */
 const MIN_FONT_PX = 8;
 const MAX_FONT_PX = 48;
@@ -67,6 +72,7 @@ export function normalizeBlock(raw, scope = "rotaryshift", keys = BLOCK_KEYS) {
     if (!keys.includes(key)) warn(`${scope}.${key} is not a known option and was ignored`);
   }
   if (block.wrap != null && typeof block.wrap !== "boolean") warn(`${scope}.wrap must be true or false and was ignored`);
+  if (block.direct_select != null && typeof block.direct_select !== "boolean") warn(`${scope}.direct_select must be true or false and was ignored`);
   return {
     direction: pickEnum(block.direction, ROTARY_DIRECTIONS, ROTARY_DEFAULTS.direction, `${scope}.direction`),
     wrap: typeof block.wrap === "boolean" ? block.wrap : ROTARY_DEFAULTS.wrap,
@@ -75,6 +81,7 @@ export function normalizeBlock(raw, scope = "rotaryshift", keys = BLOCK_KEYS) {
     dial_font_size: toNumber(block.dial_font_size, null, MIN_FONT_PX, MAX_FONT_PX),
     arm_font_size: toNumber(block.arm_font_size, null, MIN_FONT_PX, MAX_FONT_PX),
     sign_color: safeCss(block.sign_color, null),
+    direct_select: typeof block.direct_select === "boolean" ? block.direct_select : ROTARY_DEFAULTS.direct_select,
     labels: textMap(block, "labels", scope),
     icons: textMap(block, "icons", scope),
   };
@@ -197,6 +204,22 @@ export function stepOption(options, current, delta, wrap) {
 export function dialAngle(index, count) {
   if (count < 2 || index < 0) return 0;
   return Math.round((360 * index) / count);
+}
+
+/** Radius of the middle of a handle of `size` px, where a tap steps on or back instead of selecting a mark. */
+export const directCenterRadius = (size) => Math.max(DIRECT_CENTER_MIN_PX, DIRECT_CENTER_PART * size);
+
+/**
+ * The mark of the dial under a point, as the index of its option: the whole sector of the mark counts, not only its text or icon.
+ * `dx` / `dy` are the point from the middle of the handle in px, `size` the handle, `spin` the way the options stand round the face
+ * (1 or -1) and `turn` the turn of the face in degrees. Null in the middle of the handle and without options.
+ */
+export function dialHit({ dx, dy, size, count, spin, turn }) {
+  if (count < 1 || Math.hypot(dx, dy) <= directCenterRadius(size)) return null;
+  // Clockwise from the top, as the marks and the turn of the face are measured.
+  const angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
+  const distance = (index) => Math.abs((((angle - turn + spin * dialAngle(index, count)) % 360) + 540) % 360 - 180);
+  return Array.from({ length: count }, (_, index) => index).reduce((best, index) => (distance(index) < distance(best) ? index : best), 0);
 }
 
 const barLength = (config, size) => size + config.arm_length + config.back_arm_length;

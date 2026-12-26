@@ -484,7 +484,7 @@ traverseshift:
   on the action (`entity:`) or on the card; without one they are ignored with a warning.
 - Options of other modes (for example `bar`, `scale`, `thresholds`, `stickshift`, `double`, `animation`) are ignored with a warning.
 - The visual editor offers the quick start tile **Traverseshift** (no question). Its form has the entity (optional), name,
-  icon, handle size, thickness, arm length and handle shape. The four directions are set in YAML.
+  handle size, thickness and handle shape. `name`, `icon`, `arm_length` and the four directions are set in YAML.
 - Arrows on the arms are not part of this version.
 
 ## Mode `rotary`
@@ -508,8 +508,13 @@ rotaryshift:
 
 - **Step:** a slide of the handle, or a tap on an arm, picks the next option on the long arm (in the direction of
   `rotaryshift.direction`) or the previous one on the short arm. The handle falls back to the middle afterwards.
-- **Tap on the handle:** a single tap picks the next option, a double tap (a second tap within 280 ms) the previous one.
-  A single tap takes effect after 280 ms.
+- **Tap on a mark (direct select):** a tap on another option of the dial selects it at once. The whole sector of the mark
+  counts, not only its icon or text. It needs `handle_size` 80 or more and `rotaryshift.direct_select: true` (default).
+  While the face turns (320 ms) the ring takes no tap. With a mouse the cursor is a pointer over a mark that would be
+  selected. With four or more options use a `handle_size` of at least 120 on a phone.
+- **Tap on the handle:** a single tap in the middle or on the sector of the active option (where the sign is) picks the next
+  option, a double tap (a second tap within 280 ms) the previous one. A single tap takes effect after 280 ms. The middle is
+  a circle of at least 44 px (36 % of `handle_size`). With direct select off or a handle below 80 px the whole handle does this.
 - **Hold:** holding the handle repeats the next step (after 500 ms, then every 300 ms). Holding the long arm runs its
   `hold_action` once when one is set; without one it repeats the steps.
 - **Wrap:** with `rotaryshift.wrap: true` (default) the last option is followed by the first and back. With `false` the ends stop.
@@ -535,7 +540,8 @@ rotaryshift:
 - `handle_shape` is always round; another value warns and is ignored. Options of other modes warn and are ignored.
 - Up to 8 options: the first 8 count, the rest is ignored with a warning.
 - The visual editor offers the quick start tile **Rotaryshift** (asks for a `select` or `input_select`, writes `mode: rotary`);
-  the `rotaryshift:` block is set in YAML.
+  the `rotaryshift:` block is set in YAML. Its form has the entity, mode (Advanced), orientation, `handle_size` and
+  `thickness`; `name`, `icon`, the arm lengths and `bar_length` are set in YAML.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -550,6 +556,7 @@ rotaryshift:
 | `styles: handle-border` | none | Edge of the handle, a CSS border like `1px solid white` (also in traverse) |
 | `rotaryshift.direction` | `right` | Way the dial turns: `right` (clockwise; next option right, or up when vertical, the long arm lies there) or `left` (counterclockwise; left, or down when vertical) |
 | `rotaryshift.wrap` | `true` | The ends continue at the other end; `false` stops there |
+| `rotaryshift.direct_select` | `true` | A tap on a mark selects that option (from `handle_size` 80) |
 | `rotaryshift.show` | `text` | What an option shows: `text` or `icon` (an option without an icon shows its text) |
 | `rotaryshift.sign` | `led` | Marks the active option at the edge of the dial: `led` or `arrow` |
 | `rotaryshift.labels` | none | Map `option: text`; replaces the text of an option |
@@ -596,7 +603,9 @@ start_level: 1
 - **Marks:** a half circle of marks round the knob shows the level that is on. It starts at the active (long) arm, runs over the cross arm on the chosen side (`level_dots_side`) to the short arm, and has two quarters: levels 1 to 3 in the quarter that comes first in reading order, the rest in the other (with up to three levels only that quarter is used). Two marks in a quarter sit at its two ends, one alone in the middle; three spread evenly over it as well. With a small handle the arms limit the room, so the gaps of two marks can differ by about 1 px. A faint band runs behind each quarter; it grows with the thickness of the bar and its ends run parallel to the arms. `level_dots` chooses the mark: `show` (dots, default), `icons` (the icon of each level, or a stock icon; the active one is full and larger, the others dimmed) or `hide` (no marks). Write `hide`, not `off` or `no`: unquoted, YAML 1.1 turns those into `false`, which is not a valid value and falls back to `show`. `level_dots_side: end` puts the half circle bottom or right instead of top or left (default `start`). The marks move with the handle, only the active one grows, and they never lie on a bar.
 - **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first).
   A level change never changes an entity.
-- **Shared dial options:** `direction`, `wrap`, `sign`, `dial_font_size`, `arm_font_size` and `sign_color` go in the
+- **Direct select:** a tap on a mark selects that option of the active level, as in [Mode rotary](#mode-rotary); the marks
+  of the levels round the knob are not tappable. After a change of level the ring waits for the face to come to rest.
+- **Shared dial options:** `direction`, `wrap`, `direct_select`, `sign`, `dial_font_size`, `arm_font_size` and `sign_color` go in the
   `rotiferashift:` block and apply to all levels. Card-level `entity`, `hold_action`, `labels`, `icons`, `show`, `sign`
   and the `rotaryshift:` block are ignored with a warning.
 - **Size:** `level_arm_length` is the length of a cross arm beyond the handle; its default is the default of
@@ -613,7 +622,7 @@ start_level: 1
 | `level_dots_side` | `start` | `start` (top or left) or `end` (bottom or right); other values warn and take the default |
 | `level_arm_length` | `40` | Length of a cross arm beyond the handle in px (16 to 120) |
 | `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
-| `rotiferashift.direction`, `.wrap`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | as `rotaryshift:` | Dial options shared by all levels |
+| `rotiferashift.direction`, `.wrap`, `.direct_select`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | as `rotaryshift:` | Dial options shared by all levels |
 
 Other sizes and the handle options are as in [Mode rotary](#mode-rotary).
 

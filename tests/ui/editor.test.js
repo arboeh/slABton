@@ -486,7 +486,14 @@ describe("traverseshift form", () => {
   it("asks for the entity as an option, not as a must, and has no scale or fill color", () => {
     const entity = flat(schema()).find((item) => item.name === "entity");
     expect(entity.required).toBeUndefined();
-    expect(names(schema())).toEqual(["entity", "mode", "name", "icon", "handle_size", "thickness", "arm_length", "handle_shape"]);
+    expect(names(schema())).toEqual(["entity", "mode", "handle_size", "thickness", "handle_shape"]);
+  });
+
+  it("hands name, icon and arm length back untouched when a core field changes", () => {
+    const config = { type: "custom:slabton-card", mode: "traverse", name: "Header", icon: "mdi:layers", arm_length: 40 };
+    const { form, edit } = setup(config);
+    expect(form.data).toEqual(config);
+    expect(edit({ thickness: 30 })).toEqual({ ...config, thickness: 30 });
   });
 
   it("offers the round, square and oval handle shapes, with its own label", () => {
@@ -499,11 +506,11 @@ describe("traverseshift form", () => {
 describe("rotaryshift form", () => {
   const schema = () => buildSchema({ mode: "rotary" });
 
-  it("needs a select or input_select entity and offers orientation and sizes, but no shape", () => {
+  it("needs a select or input_select entity and shows only the core: orientation and the two sizes of the look", () => {
     const entity = flat(schema()).find((item) => item.name === "entity");
     expect(entity.required).toBe(true);
     expect(entity.selector.entity.domain).toEqual(["select", "input_select"]);
-    expect(names(schema())).toEqual(["entity", "mode", "name", "icon", "orientation", "handle_size", "thickness", "arm_length", "back_arm_length", "bar_length"]);
+    expect(names(schema())).toEqual(["entity", "mode", "orientation", "handle_size", "thickness"]);
   });
 
   it("offers horizontal and vertical", () => {
@@ -511,11 +518,14 @@ describe("rotaryshift form", () => {
     expect(orientation.selector.select.options.map((option) => option.value)).toEqual(["horizontal", "vertical"]);
   });
 
-  it("offers the bar length auto or full, labelled in both languages", () => {
-    const field = flat(schema()).find((item) => item.name === "bar_length");
-    expect(field.selector.select.options.map((option) => option.value)).toEqual(["auto", "full"]);
-    expect(t("en", "editor.bar_length")).toMatch(/Bar length/);
-    expect(t("de", "editor.bar_length")).toMatch(/Balkenlänge/);
+  it("hands every option without a field back when a core field changes", () => {
+    const config = {
+      type: "custom:slabton-card", mode: "rotary", entity: "input_select.a", name: "Header", icon: "mdi:layers",
+      arm_length: 100, back_arm_length: 50, bar_length: "full", rotaryshift: { direct_select: false },
+    };
+    const { form, edit } = setup(config);
+    expect(form.data).toEqual(config);
+    expect(edit({ thickness: 30 })).toEqual({ ...config, thickness: 30 });
   });
 });
 

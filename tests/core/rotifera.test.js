@@ -494,3 +494,12 @@ describe("cross", () => {
     expect(rotiferaWidth(config)).toBe(rotaryWidth(config) + 80);
   });
 });
+
+describe("rotiferashift direct select", () => {
+  it("reads direct_select from the rotiferashift block, on by default", () => {
+    expect(normalizeConfig(base).rotary.direct_select).toBe(true);
+    const warn = warnSpy();
+    expect(normalizeConfig({ ...base, rotiferashift: { direct_select: false } }).rotary.direct_select).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
