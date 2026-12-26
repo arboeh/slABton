@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-26
+
+A tap on the mark of a dial selects that option. **Behavior change** for dial cards with `handle_size` 80 or more: a tap on the outer ring selects, it no longer steps to the next option.
+
 ### Added
 
 - Rotaryshift and rotiferashift: a tap on the mark of an option selects it directly (from `handle_size: 80`). `direct_select: false` in the `rotaryshift:` / `rotiferashift:` block turns it off. The mouse cursor is a pointer over a mark that a tap would select. Docs: *Mode rotary*.

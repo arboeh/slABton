@@ -6,13 +6,13 @@
       configuration: "Configuration", example: "Example", yamlLabel: "Card configuration in YAML",
       copy: "Copy YAML", copied: "Copied", selectCopy: "Select and copy", card: "Card", calls: "Service calls",
       dark: "Dark", light: "Light", notAMap: "The configuration must be a YAML map.",
-      hint: "Demo data only, no Home Assistant needed. Drag, tap, double tap and hold work as in a dashboard.",
+      hint: "Demo data only, no Home Assistant needed. Drag, tap, double tap and hold work as in a dashboard. On a dial, tap a mark to select it.",
     },
     de: {
       configuration: "Konfiguration", example: "Beispiel", yamlLabel: "Kartenkonfiguration in YAML",
       copy: "YAML kopieren", copied: "Kopiert", selectCopy: "Markieren und kopieren", card: "Karte", calls: "Service-Aufrufe",
       dark: "Dunkel", light: "Hell", notAMap: "Die Konfiguration muss ein YAML-Objekt sein.",
-      hint: "Nur Demo-Daten, Home Assistant ist nicht nötig. Ziehen, Tippen, Doppeltippen und Halten funktionieren wie im Dashboard.",
+      hint: "Nur Demo-Daten, Home Assistant ist nicht nötig. Ziehen, Tippen, Doppeltippen und Halten funktionieren wie im Dashboard. Am Wählrad wählt ein Tipp auf eine Marke direkt.",
     },
   };
   const DEFAULT_LANGUAGE = "en";
