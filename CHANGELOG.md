@@ -5,6 +5,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-28
+
+Rotiferashift with a ring of up to ten levels round the handle. **Behavior change**: the half circle of marks, the colour per level and the `level_dots` options are replaced by the ring. Cards that still set `level_dots`, `level_dots_side` or `levels[].color` load, warn in the console and ignore those keys.
+
+### Added
+
+- Rotiferashift: the levels sit on a ring round the handle, up to ten (`levels`, 2 to 10). The whole ring turns: the active level always stands on the active cross arm, highlighted. Each other level shows its icon, else its name as text on the arc. Empty places stay visible. Docs: *Mode rotifera*.
+- `level_wrap` (`false` default): at the ends the levels continue, on the cross arms and on the ring, also over empty places. Docs: *Mode rotifera*.
+- `level_direction` (`rtl` default, or `ltr`): order of the levels round the ring.
+- `level_arm_side` (`start` default, or `end`): which cross arm carries the active level.
+- `level_ring` (`follow` default, or `fixed`): the ring moves with the handle when it slides across the bar, or stays in place. The ring turns in both cases.
+- `level_values` (`hide` default, or `show`): a small arm outside the place of each inactive level shows the value of that level's select, as its icon or text. A level without a value has no arm.
+- A tap on a level in the ring, or on its arm, switches to that level; `rotiferashift.direct_select: false` turns it off, like the tap on a dial option.
+- Styles: `--slabton-ring-color-1` to `-4` (colour groups: levels 1 to 3, 4 and 5, 6 to 8, 9 and 10), `--slabton-ring-separator-color`, `--slabton-ring-opacity`, `--slabton-ring-text-color`, `--slabton-ring-font-size` (upper limit of the text size on the ring), `--slabton-level-active-color`, `--slabton-level-active-text-color`, `--slabton-petal-color`, `--slabton-petal-text-color`, `--slabton-petal-width`, `--slabton-petal-length`. Docs: *Styling*.
+- Visual editor: `level_values` (show / hide) replaces the `level_dots` field.
+
+### Changed
+
+- **Behavior change:** the cross arms no longer retract. At the first and the last level the arm stays, dimmed, and runs no action.
+- The active cross arm shows the active level, filled; before, a cross arm showed the neighbour level.
+- **Behavior change** (rotaryshift and rotiferashift): text on the dial is never upside down; an option that would read from right to left is turned round in place.
+- Cross arms are as long as `level_arm_length` (default `back_arm_length`), at least to the edge of the ring, with a round outer end; the end towards the ring is flat.
+- The ring keeps a minimal distance to the handle and to the cross arms. The card takes the size the ring and the leaves need.
+
+### Removed
+
+- `levels[].color`, `level_dots` and `level_dots_side`: ignored with a warning. Colours now come from `styles:` (`--slabton-ring-color-*`), the level markers from the ring itself, and `level_values` shows the values of the other levels.
+
 ## [1.9.0] - 2026-12-26
 
 A tap on the mark of a dial selects that option. **Behavior change** for dial cards with `handle_size` 80 or more: a tap on the outer ring selects, it no longer steps to the next option.

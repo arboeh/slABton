@@ -15,13 +15,15 @@ import { resolveLanguage, t } from "../core/i18n.js";
 import {
   DIRECT_MIN_HANDLE_PX, MAX_OPTIONS, dialAngle, dialHit, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption,
 } from "../core/rotary.js";
-import { CROSS_AXIS, levelStep } from "../core/rotifera.js";
+import { LEVEL_PLACES,
+  CROSS_AXIS, LEVEL_ARM, LEVEL_ARM_ANGLE, levelSign, levelStep, levelTurn, oppositeLevel, ringOf, slotAngle, PLACE_COLORS,
+} from "../core/rotifera.js";
 import { isUnavailable, warn } from "../core/util.js";
 import { createCrossInteraction } from "./interaction.js";
 import {
   AXIS, LABEL_EXTENT, LABEL_FONT, MIN_LABEL_FONT_PX, anchorOf, armsOf, dialMark, fillFrom, rotaryMarkup,
 } from "./rotary-view.js";
-import { LEVEL_ICON_FALLBACK } from "./rotifera.js";
+import { fitRingText, placeWidth } from "./rotifera.js";
 import { FIRE_MS, traverseCss } from "./traverse.js";
 
 // The numbers of the card (size, grid, custom properties) are in `rotary-view.js`; they are part of this module's interface.
@@ -65,6 +67,7 @@ export function rotaryCss() {
     /* The icon of an option stands upright whatever the mark's angle and the turn of the face: it turns back by both, on the same curve as the face. */
     .k-opt .o-i { transform: rotate(calc(-1 * var(--rt-rot, 0deg) - var(--mark-rot, 0deg))); transition: transform ${SPIN_MS}ms cubic-bezier(0.3, 0.7, 0.2, 1); }
     .k-opt .o-t { min-width: 0; max-width: calc(var(--tr-handle) * ${LABEL_EXTENT}); overflow: hidden; text-overflow: clip; }
+    .k-opt.turned .o-t { transform: rotate(180deg); }
     .k-opt .o-s { display: none; }
     /* The active option gives its label to the sign: a lit LED or an arrow that points at the arm. */
     .k-opt.on { opacity: 1; }
@@ -181,12 +184,18 @@ export function mountRotary(shadow, config, host) {
   const knob = shadow.querySelector(".knob");
   const dial = shadow.querySelector(".k-dial");
   const sign = shadow.querySelector(".k-sign");
-  // The marks of the levels (dots, or holders of the icons with `level_dots: icons`), in the order of the levels.
-  const dots = [...shadow.querySelectorAll(".rf-dot")];
-  // The box of the marks and the bands behind the marks of each quarter: the card colors the lit mark and its band with the color of the level.
-  const dotsBox = shadow.querySelector(".rf-dots");
-  const bands = [...shadow.querySelectorAll(".rf-arc")];
-  shadow.querySelectorAll(".rf-i").forEach((el, index) => el.setAttribute("icon", sources[index].icon ?? LEVEL_ICON_FALLBACK));
+  // The ring of a rotiferashift: the box with the places of the levels (one each, in the order of the levels).
+  const ringBox = shadow.querySelector(".rf-dots");
+  const places = [...shadow.querySelectorAll(".rf-place")];
+  const segments = [...shadow.querySelectorAll(".rf-seg")];
+  const ring = levels ? ringOf(config) : null;
+  // The cross arm that carries the active level, the angle it stands at and the way the places run round the ring.
+  const activeArm = cross ? LEVEL_ARM[config.orientation][config.level_arm_side] : null;
+  const armAngle = activeArm ? LEVEL_ARM_ANGLE[activeArm] : 0;
+  const way = levelSign(config.level_direction);
+  shadow.querySelectorAll(".rf-frame").forEach((frame) => frame.setAttribute("transform", `rotate(${armAngle}) scale(${way} 1)`));
+  // How many places the ring has turned since the start: the places of the levels are counted from the active one.
+  let ringTurn = 0;
   const pieces = Object.fromEntries([...directions, ...crossDirections].map((direction) => [direction, shadow.querySelector(`.pc-${direction}`)]));
   const armBox = shadow.querySelector(`.pc-${forward} .pc-c`);
   const armIcon = armBox.querySelector(".pc-i");
@@ -243,7 +252,7 @@ export function mountRotary(shadow, config, host) {
   /** What the status says: the active option; with levels the level in front of it. */
   const spoken = () => (levels ? t(lang, "rotifera.status", { level: levelName(levelIndex), option: labelOf(current()) }) : labelOf(current()));
   /** Index of the level behind the cross arm `direction`, or null at the end of the levels. */
-  const neighbourOf = (direction) => (cross ? levelStep(levelIndex, direction === cross.next ? 1 : -1, sources.length) : null);
+  const neighbourOf = (direction) => (cross ? levelStep(levelIndex, direction === cross.next ? 1 : -1, sources.length, config.level_wrap) : null);
   const isCross = (direction) => crossDirections.includes(direction);
 
   /** The long arm shows `option` as icon or text; with nothing to show it keeps the arrow of its direction. */
@@ -285,6 +294,14 @@ export function mountRotary(shadow, config, host) {
     dial.replaceChildren(...list.map((option, index) => dialMark(doc, config, { option, index, count: list.length, parts: partsOf(option), spin })));
   }
 
+  /** No text on the face stands on its head: one that would read from right to left (or downwards) after the turn is turned round in place. */
+  function keepUpright() {
+    for (const el of dial.children) {
+      const angle = (((Number.parseFloat(el.style.getPropertyValue("--mark-rot")) + turn) % 360) + 360) % 360;
+      el.classList.toggle("turned", angle >= 90 && angle < 270);
+    }
+  }
+
   /** Turn the dial face so that the mark of `option` stands on the side of the long arm (the short way round). */
   function showKnob(option) {
     for (const el of dial.children) el.classList.toggle("on", el.dataset.option === option);
@@ -298,6 +315,7 @@ export function mountRotary(shadow, config, host) {
       turn = next;
       knob.style.setProperty("--rt-rot", `${turn}deg`);
     }
+    keepUpright();
     knob.querySelector(".k-sr").textContent = spoken();
     paintCursor();
   }
@@ -372,36 +390,125 @@ export function mountRotary(shadow, config, host) {
     render();
   }
 
-  /** Fill the cross arms (the icon of the level behind each; at the end of the levels the arm is gone) and light the dot of the level. */
+  /** A cross arm shows the level that stands on it: its icon, else its name as text; an empty place leaves the arm empty. */
+  function paintArm(el, index) {
+    const icon = index == null ? null : sources[index].icon;
+    const text = index == null || icon ? "" : levelName(index);
+    setIcon(el.querySelector(".pc-i"), icon);
+    const label = el.querySelector(".pc-t");
+    label.hidden = !text;
+    label.textContent = text;
+  }
+
+  /**
+   * The place of the level `index` shows its icon or, without one, its name as text on the arc of the ring (set to fit the place). The text goes
+   * in with `textContent`, never as markup.
+   */
+  function paintPlace(index) {
+    const place = places[index];
+    const { icon } = sources[index];
+    const holder = place.querySelector(".rf-ic");
+    holder.hidden = !icon;
+    const mark = holder.querySelector(".rf-i");
+    if (icon) mark.setAttribute("icon", icon);
+    else mark.removeAttribute("icon");
+    place.toggleAttribute("data-icon", Boolean(icon));
+    const { text, size } = icon ? { text: "", size: 0 } : fitRingText(levelName(index), placeWidth(ring));
+    place.querySelector("textPath").textContent = text;
+    const label = place.querySelector(".rf-tx");
+    label.setAttribute("font-size", size.toFixed(1));
+    // The size the text was fitted to is its largest: a smaller `--slabton-ring-font-size` is kept.
+    label.style.setProperty("font-size", `min(var(--slabton-ring-font-size, ${size.toFixed(1)}px), ${size.toFixed(1)}px)`);
+  }
+
+  /**
+   * The value an inactive level has set, on the petal of its place (`level_values: show`): its option as icon or text, like the dial shows it.
+   * A level without a usable state (unavailable, or an option it does not list) has no petal.
+   */
+  function paintPetal(index) {
+    const petal = places[index].querySelector(".rf-petal");
+    const { entity, show, icons, labels } = sources[index];
+    const stateObj = hass?.states?.[entity];
+    const option = config.level_values === "show" && stateObj && !isUnavailable(stateObj) && optionsOf(stateObj).includes(stateObj.state) ? stateObj.state : null;
+    petal.hidden = option == null;
+    if (option == null) return;
+    const icon = show === "icon" ? optionIcon(option, icons) : null;
+    setIcon(petal.querySelector(".rf-pi"), icon);
+    const text = petal.querySelector(".rf-pt");
+    text.hidden = Boolean(icon);
+    text.textContent = icon ? "" : optionLabel(option, labels);
+  }
+
+  /**
+   * Put every place at its angle: the level `index` is `index - start - ringTurn` places from the active arm, clockwise (`level_direction: ltr`) or
+   * against it. The ring turns at once, without a transition.
+   */
+  function renderRing() {
+    if (!ringBox) return;
+    // The sectors of the band stand still (by place); each takes the color of the level that is on it now.
+    segments.forEach((segment, slot) => {
+      const level = (((slot + config.start_level + ringTurn) % LEVEL_PLACES) + LEVEL_PLACES) % LEVEL_PLACES;
+      segment.dataset.color = String(PLACE_COLORS[level]);
+    });
+    places.forEach((place, index) => {
+      const slot = index - config.start_level - ringTurn;
+      const angle = armAngle + way * slotAngle(ring, slot);
+      const wrapped = ((angle % 360) + 360) % 360;
+      const onArm = ((slot % 10) + 10) % 10;
+      const below = wrapped > 90 && wrapped < 270;
+      place.style.setProperty("--rf-a", `${angle.toFixed(1)}deg`);
+      place.dataset.slot = String(onArm);
+      place.classList.toggle("rf-arm", onArm === 0 || onArm === 5);
+      place.classList.toggle("rf-active", index === levelIndex);
+      place.classList.toggle("rf-flip", wrapped > 180);
+      place.querySelector("textPath").setAttribute("href", `#${ringBox.dataset.ring}-${below ? "f" : "n"}`);
+    });
+  }
+
+  /**
+   * Show the ring turning by `count` places (+ forward): everything already stands at its new place, so band, separators and places start
+   * turned back by that much and turn to rest together, as one piece. The icons turn against it and stay upright.
+   */
+  function spinRing(count) {
+    if (!ringBox || !count || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const turnAngle = way * count * (360 / LEVEL_PLACES);
+    const timing = { duration: SPIN_MS, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" };
+    const spin = (element, from, to) => element.animate?.([{ transform: `rotate(${from}deg)` }, { transform: `rotate(${to}deg)` }], timing);
+    ringBox.querySelectorAll(".rf-spin").forEach((part) => spin(part, turnAngle, 0));
+    places.forEach((place) => {
+      const angle = Number.parseFloat(place.style.getPropertyValue("--rf-a"));
+      spin(place.querySelector(".rf-ic"), -angle - turnAngle, -angle);
+      // The level that moves onto an arm rides along until it gets there.
+      if (place.classList.contains("rf-arm")) place.animate?.([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], timing);
+    });
+  }
+
+  /**
+   * Fill the cross arms (the active one carries the active level, the other the level half a ring away; an arm at the end of the levels is
+   * dimmed) and put the places of the ring where they belong.
+   */
   function renderCross() {
     if (!cross) return;
-    const tr = shadow.querySelector(".tr");
+    const other = crossDirections.find((direction) => direction !== activeArm);
+    const onArm = { [activeArm]: levelIndex, [other]: oppositeLevel(levelIndex, sources.length) };
     for (const direction of crossDirections) {
       const el = pieces[direction];
       const index = neighbourOf(direction);
       const toPrevious = direction === cross.previous;
-      el.classList.toggle("gone", index == null);
-      shadow.querySelector(`.k-path-${direction}`).classList.toggle("gone", index == null);
-      tr.classList.toggle(`no-${direction}`, index == null);
-      if (index != null) setIcon(el.querySelector(".pc-i"), sources[index].icon ?? LEVEL_ICON_FALLBACK);
+      el.classList.toggle("limit", index == null);
+      el.classList.toggle("pc-active", direction === activeArm);
+      shadow.querySelector(`.k-path-${direction}`).classList.toggle("limit", index == null);
+      paintArm(el, onArm[direction]);
       el.setAttribute("aria-label", index == null ? "" : t(lang, toPrevious ? "rotifera.previous" : "rotifera.next", { name: levelName(index) }));
+      if (index == null) el.setAttribute("aria-disabled", "true");
+      else el.removeAttribute("aria-disabled");
       el.tabIndex = index == null ? -1 : 0;
     }
-    dots.forEach((dot, index) => dot.classList.toggle("on", index === levelIndex));
-    paintLevel();
-  }
-
-  /**
-   * The color of the active level (`levels[].color`) goes to the lit mark and to the band of its quarter (the CSS reads `--rf-c` on `.on`);
-   * the other marks and the other band keep the color of the text. A level without a color takes the variable away again.
-   */
-  function paintLevel() {
-    if (!dotsBox) return;
-    const { color } = level();
-    if (color) dotsBox.style.setProperty("--rf-c", color);
-    else dotsBox.style.removeProperty("--rf-c");
-    const quarter = dots[levelIndex]?.getAttribute("data-quarter");
-    bands.forEach((band) => band.classList.toggle("on", band.getAttribute("data-quarter") === quarter));
+    places.forEach((_, index) => {
+      paintPlace(index);
+      paintPetal(index);
+    });
+    renderRing();
   }
 
   /** Update the state of the active level from the last hass: its entity, the pending option, whether the dial can be used. */
@@ -417,22 +524,40 @@ export function mountRotary(shadow, config, host) {
     root.classList.toggle("blocked", blocked);
   }
 
-  /** Switch to the level behind the cross arm `direction`: its select takes the dial; nothing is sent. At the end of the levels nothing happens. */
-  function changeLevel(direction) {
-    const index = neighbourOf(direction);
-    if (index == null) return;
+  /** Switch to the level `index`: its select takes the dial and the ring turns `places` places on; nothing is sent. */
+  function switchLevel(index, count) {
     dropTap();
     // What belonged to the old level (an option sent and not yet reported back, the face, the text of the arm) does not carry over.
     pending = null;
     shown = null;
     faceKey = null;
+    ringTurn += count;
     levelIndex = index;
-    flash(pieces[direction]);
     flash(knob);
     syncState();
     labelPieces();
     render();
     renderCross();
+    spinRing(count);
+  }
+
+  /** Switch to the level behind the cross arm `direction`. At the end of the levels nothing happens. */
+  function changeLevel(direction) {
+    const index = neighbourOf(direction);
+    if (index == null) return;
+    flash(pieces[direction]);
+    switchLevel(index, levelTurn(levelIndex, index, direction === cross.next ? 1 : -1));
+  }
+
+  /** A level tapped on the ring (`direct_select`): switch to it. With `level_wrap` the ring takes the short way round. */
+  function pickLevel(event) {
+    const place = event.target.closest(".rf-place");
+    if (!place || !config.rotary.direct_select) return;
+    const index = Number(place.dataset.level);
+    if (index === levelIndex) return;
+    let steps = index - levelIndex;
+    if (config.level_wrap && Math.abs(steps) > LEVEL_PLACES / 2) steps -= Math.sign(steps) * LEVEL_PLACES;
+    switchLevel(index, steps);
   }
 
   /** A direction fired (tap, slide release, key, repeat): a cross arm switches the level, an arm along the bar steps the option. */
@@ -553,6 +678,8 @@ export function mountRotary(shadow, config, host) {
     hover = null;
     paintCursor();
   });
+
+  ringBox?.addEventListener("click", pickLevel);
 
   labelPieces();
   render();

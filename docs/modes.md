@@ -590,37 +590,55 @@ levels:
 start_level: 1
 ```
 
-- **Levels:** `levels` lists two to six levels from back to front: the first is at the bottom (horizontal bar) or left (vertical
-  bar), the last at the top or right. The cross arm up or right leads to the next level, the arm down or left back to the previous one. Levels do not wrap: at the first and the last
-  level the arm on that side is gone (it fades out and slides a little towards the handle; not with reduced motion).
+- **Levels:** `levels` lists two to ten levels. They sit on a ring round the handle, one place per level: level 1 on place 1,
+  level 2 on place 2 and so on. The ring has ten places: four quarter bands of two places, plus two places on the cross arms.
+  The whole ring turns, so the active level always stands on the active cross arm, highlighted. Empty places stay visible.
+- **Cross arms:** up or right leads to the next level, down or left back to the previous one. By default the levels do not
+  wrap: at the first and the last level the arm on that side stays, dimmed, and runs no action. With `level_wrap: true` the
+  ends continue, also over empty places.
+- **Arm side and order:** `level_arm_side: start` (default, top or left) or `end` chooses the cross arm that carries the active level.
+  `level_direction: rtl` (default) puts level 2 left of level 1, so the upper arm turns the ring clockwise; `ltr` reverses it.
+- **Ring:** `level_ring: follow` (default) lets the ring move with the handle when it slides across the bar, `fixed` keeps it in
+  place. The ring turns
+  in both cases, as one piece, with a short animation (off with reduced motion).
+- **Ring text and icons:** a level shows its `icon` on the ring; without one, its `name` as text on the arc, upright at the bottom.
+- **Values:** `level_values: show` puts on each inactive level a small arm radially outside its place, in the style of the
+  cross arms, with the value of that level's select (icon or text, as for the dial: `show`, `icons`, `labels`). A level without
+  a value has no arm. The active level has no arm (its value stands in the handle), and the level on the opposite cross arm
+  has none either.
 - **Per level:** `entity` (required, `select` or `input_select`), `name`, `icon`, `show`, `labels`, `icons` and
   `hold_action`. Tap, double tap, hold and the arrow keys on the dial act on the entity of the current level.
   `hold_action` runs from the long arm; `toggle` and `more-info` without an entity act on the level's entity.
-- **Color:** `color` (optional, a CSS color such as `#e91e63`) tints the active mark and the band of its quarter; without it they keep the current text color. The handle, the fill and the thresholds keep their colors.
+- **Colours:** the ring has four colour groups: levels 1 to 3 (group 1), levels 4 and 5 (group 2), levels 6 to 8 (group 3),
+  levels 9 and 10 (group 4). The colours belong to the levels and turn with them. Set them with `styles:`
+  (`--slabton-ring-color-1` to `-4`, all variables: [Styling](appearance.md#level-ring)); the handle, the fill and the thresholds keep their colours.
 - **Cross arms:** a tap, a slide or an arrow key across the bar changes the level; holding an arm does the same as a tap.
-  The arm shows only the icon of the level behind it (`icon`, a stock icon without one); the name (`name`, else the
-  `friendly_name` of its entity, else its number) is the accessible label. Changing the level works even while the entity of the level is unavailable.
-- **Marks:** a half circle of marks round the knob shows the level that is on. It starts at the active (long) arm, runs over the cross arm on the chosen side (`level_dots_side`) to the short arm, and has two quarters: levels 1 to 3 in the quarter that comes first in reading order, the rest in the other (with up to three levels only that quarter is used). Two marks in a quarter sit at its two ends, one alone in the middle; three spread evenly over it as well. With a small handle the arms limit the room, so the gaps of two marks can differ by about 1 px. A faint band runs behind each quarter; it grows with the thickness of the bar and its ends run parallel to the arms. `level_dots` chooses the mark: `show` (dots, default), `icons` (the icon of each level, or a stock icon; the active one is full and larger, the others dimmed) or `hide` (no marks). Write `hide`, not `off` or `no`: unquoted, YAML 1.1 turns those into `false`, which is not a valid value and falls back to `show`. `level_dots_side: end` puts the half circle bottom or right instead of top or left (default `start`). The marks move with the handle, only the active one grows, and they never lie on a bar.
-- **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first).
-  A level change never changes an entity.
-- **Direct select:** a tap on a mark selects that option of the active level, as in [Mode rotary](#mode-rotary); the marks
-  of the levels round the knob are not tappable. After a change of level the ring waits for the face to come to rest.
+  The name (`name`, else the `friendly_name` of its entity, else its number) is the accessible label. Changing the level works even while the entity of the level is unavailable.
+- **Direct select:** a tap on a dial option selects it, as in [Mode rotary](#mode-rotary); a tap on a level in the ring, or on its
+  value arm, switches to that level. `rotiferashift.direct_select: false` turns both off.
+- **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first),
+  and the active arm shows it. A level change never changes an entity.
 - **Shared dial options:** `direction`, `wrap`, `direct_select`, `sign`, `dial_font_size`, `arm_font_size` and `sign_color` go in the
   `rotiferashift:` block and apply to all levels. Card-level `entity`, `hold_action`, `labels`, `icons`, `show`, `sign`
   and the `rotaryshift:` block are ignored with a warning.
 - **Size:** `level_arm_length` is the length of a cross arm beyond the handle; its default is the default of
-  `back_arm_length` (40 px here, so the short arm and the cross arms are equally long). The card is `handle_size` plus two
-  cross arms high on a horizontal bar; the marks sit on a half circle round the knob and need no row of their own. The minimum is 16 px; a shorter value warns and is raised to 16.
+  `back_arm_length` (40 px here). A cross arm is at least as long as the edge of the ring, with a round outer end; the end
+  towards the ring is flat. The card takes the size the ring and the value arms need. The minimum is 16 px; a shorter value warns and is raised to 16.
+- **Removed:** `levels[].color`, `level_dots` and `level_dots_side` are ignored with a warning. Colours are in `styles:`, and
+  `level_values` sets the value arms.
 - **Visual editor:** the quick start tile **Rotiferashift** asks for a `select` or `input_select` and writes two levels with
-  that entity. The levels are YAML; the form shows mode (Advanced), orientation, `handle_size`, `thickness` and `level_dots`; the other sizes, `start_level` and `level_dots_side` are YAML (see [Visual editor](configuration.md#visual-editor)).
+  that entity. The levels are YAML; the form shows mode (Advanced), orientation, `handle_size`, `thickness` and `level_values`; the other sizes and the `level_*` options are YAML (see [Visual editor](configuration.md#visual-editor)).
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `levels` | required | List of 2 to 6 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action`, `color` |
+| `levels` | required | List of 2 to 10 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
 | `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
-| `level_dots` | `show` | `show` (dots), `icons` (icons of the levels) or `hide`: the marks round the knob |
-| `level_dots_side` | `start` | `start` (top or left) or `end` (bottom or right); other values warn and take the default |
-| `level_arm_length` | `40` | Length of a cross arm beyond the handle in px (16 to 120) |
+| `level_wrap` | `false` | `true`: the ends continue, on the cross arms and on the ring |
+| `level_direction` | `rtl` | `rtl` or `ltr`: order of the levels round the ring |
+| `level_arm_side` | `start` | `start` (top or left) or `end` (bottom or right): the cross arm of the active level |
+| `level_ring` | `follow` | `follow` (the places slide with the handle) or `fixed` (they stay) |
+| `level_values` | `hide` | `show`: a small arm outside each inactive level shows its value |
+| `level_arm_length` | `40` | Length of a cross arm beyond the handle in px (16 to 120), at least to the ring edge |
 | `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
 | `rotiferashift.direction`, `.wrap`, `.direct_select`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | as `rotaryshift:` | Dial options shared by all levels |
 

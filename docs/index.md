@@ -37,7 +37,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels; the marks show the level as dots or icons (`level_dots: icons`), and `levels[].color` tints the active one.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. A tap on a level or on a dial option selects it.
 
 ![Rotiferashift](assets/shots/rotiferashift-light.png#only-light)![Rotiferashift](assets/shots/rotiferashift-dark.png#only-dark)
 
@@ -107,7 +107,7 @@ traverseshift:
 - Handle shapes: round (default), oval, square
 - Handle position: `flex` (follows value), `fixed`, `switch`, `start`, `mid`, `end`
 - Horizontal and vertical, `ltr` and `rtl`
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to six levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Analog clock: dial with hour, minute and second hand in the handle (`clock.display: analog`)
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
 - Text in the bar (`value_text.template`) with simple placeholders, no templates

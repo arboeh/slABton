@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels. The marks on the half circle show the level, as dots or as icons (`level_dots: icons`); `levels[].color` tints the active one. A tap on a mark of the dial selects that option of the level directly, as in rotaryshift.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. The ring turns, and a tap on a level or on a mark of the dial selects it directly. `level_values: show` puts the value of each level next to its place on the ring.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -239,7 +239,7 @@ target:
 
 ## Features
 
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to six levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`

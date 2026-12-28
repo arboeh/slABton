@@ -539,14 +539,14 @@ describe("rotiferashift form", () => {
     back_arm_length: 50,
     level_arm_length: 44,
     start_level: 1,
-    level_dots_side: "end",
+    level_arm_side: "end",
     bar_length: "full",
     rotiferashift: { direction: "left", wrap: false },
   });
   const config = () => ({ type: "custom:slabton-card", mode: "rotifera", levels: LEVELS, ...YAML_ONLY });
 
-  it("shows only the core fields, in the order mode, orientation, sizes, level marks", () => {
-    expect(names(buildSchema({ mode: "rotifera", levels: LEVELS }))).toEqual(["mode", "orientation", "handle_size", "thickness", "level_dots"]);
+  it("shows only the core fields, in the order mode, orientation, sizes, level values", () => {
+    expect(names(buildSchema({ mode: "rotifera", levels: LEVELS }))).toEqual(["mode", "orientation", "handle_size", "thickness", "level_values"]);
   });
 
   it("labels every field in both languages", () => {
@@ -560,9 +560,9 @@ describe("rotiferashift form", () => {
     }
   });
 
-  it("hands the levels (with their colors) and every option without a field back when a core field changes", () => {
+  it("hands the levels and every option without a field back when a core field changes", () => {
     const { edit } = setup(config());
-    expect(edit({ thickness: 30, level_dots: "icons" })).toEqual({ ...config(), thickness: 30, level_dots: "icons" });
+    expect(edit({ thickness: 30, level_values: "show" })).toEqual({ ...config(), thickness: 30, level_values: "show" });
   });
 
   it("keeps the options without a field in the form data, so a change does not lose them", () => {

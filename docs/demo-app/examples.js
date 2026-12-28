@@ -55,22 +55,23 @@ rotiferashift:
   },
   {
     id: "rotiferashift-icons",
-    label: "Rotiferashift, six levels with icons and colors",
+    label: "Rotiferashift, six levels on the ring with icons and values",
     yaml: `type: custom:slabton-card
 mode: rotifera
 name: Home
 start_level: 1
 handle_size: 130
-# Marks round the knob: the icon of each level, the active one larger. A level color tints its mark and band.
-level_dots: icons
+# The level ring round the knob: the active level always stands on the upper cross arm, the others turn round it.
+# The icon of each level sits on its place (a level without one shows its name on the ring).
+level_wrap: true
+# A petal at each inactive level shows the option it has set.
+level_values: show
 levels:
   - name: Sound
     icon: mdi:volume-high
-    color: "#9c27b0"
     entity: select.heating_sound
   - name: Heating
     icon: mdi:radiator
-    color: "#f44336"
     entity: input_select.heating_mode
     show: icon
     icons:
@@ -80,11 +81,9 @@ levels:
       Idle: mdi:sleep
   - name: Settings
     icon: mdi:tune-variant
-    color: "#ff9800"
     entity: select.heating_settings
   - name: Charger
     icon: mdi:ev-station
-    color: "#4caf50"
     entity: select.charger_mode
     show: icon
     icons:
@@ -94,7 +93,6 @@ levels:
       Fast: mdi:flash
   - name: Battery
     icon: mdi:battery
-    color: "#2196f3"
     entity: input_select.battery_state
     show: icon
     icons:
@@ -103,7 +101,6 @@ levels:
       idle: mdi:battery
   - name: Frost
     icon: mdi:snowflake
-    color: "#00bcd4"
     entity: select.heating_extra
 rotiferashift:
   sign: led

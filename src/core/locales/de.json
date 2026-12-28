@@ -41,7 +41,7 @@
   "editor.thickness": "Balkendicke in px",
   "editor.handle_size": "Griffgröße in px",
   "editor.traverse_shape": "Griffform",
-  "editor.level_dots": "Ebenenmarken (show: Punkte, icons: Icons der Ebenen, hide: aus)",
+  "editor.level_values": "Werte der Ebenen am Ring (show: Blatt mit dem Wert jeder inaktiven Ebene, hide: aus)",
   "editor.rotary_orientation": "Ausrichtung",
   "editor.fill_color": "Füllfarbe",
   "editor.min": "Minimum",

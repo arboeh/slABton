@@ -745,6 +745,33 @@ Skala-Beschriftung: `--slabton-scale-label-size` und `--slabton-scale-label-colo
 Analoguhr: `--slabton-dial-color` (Striche und Ziffern), `--slabton-hands-color` (Stunden- und Minutenzeiger, Nabe)
 und `--slabton-second-hand-color` (Standard: Fehlerfarbe).
 
+### Ebenenring
+
+Ring und Wert-Arme der [Rotiferashift](modes.md#modus-rotifera). Gesetzt werden sie mit `styles:`.
+
+| Variable | Standard | Setzt |
+| --- | --- | --- |
+| `--slabton-ring-color-1` bis `-4` | Textfarbe | Band der Ebenen 1 bis 3, 4 und 5, 6 bis 8, 9 und 10 |
+| `--slabton-ring-opacity` | `0.16` | Deckkraft des Bands |
+| `--slabton-ring-separator-color` | Kartenfarbe | 1-px-Linie zwischen den Plätzen |
+| `--slabton-ring-text-color` | Textfarbe | Namen und Icons am Ring |
+| `--slabton-ring-font-size` | eingepasst, höchstens 10px | Obergrenze der Namensgröße |
+| `--slabton-level-active-color` | Griff-Farbe, sonst Primärfarbe | Füllung des aktiven Querarms |
+| `--slabton-level-active-text-color` | On-Farbe des Griffs | Icon oder Name auf diesem Arm |
+| `--slabton-petal-color` | Textfarbe mit 14 % | Wert-Arme |
+| `--slabton-petal-text-color` | Textfarbe | Icon oder Text auf den Wert-Armen |
+| `--slabton-petal-width` | `22px` | Breite eines Wert-Arms |
+| `--slabton-petal-length` | `36px` | Länge eines Wert-Arms |
+
+Die Karte hält Platz für die Standardgröße der Wert-Arme frei; größere können über den Kartenrand ragen.
+
+```yaml
+styles:
+  ring-color-1: "#ff9800"
+  ring-color-2: "#03a9f4"
+  ring-opacity: "0.3"
+```
+
 ### Material-3-Optik
 
 Bar und Griff folgen in jedem Modus Material 3; gesetzte Farben gewinnen gegen diese Standards:

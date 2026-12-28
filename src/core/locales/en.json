@@ -41,7 +41,7 @@
   "editor.thickness": "Bar thickness in px",
   "editor.handle_size": "Handle size in px",
   "editor.traverse_shape": "Handle shape",
-  "editor.level_dots": "Level marks (show: dots, icons: icons of the levels, hide: off)",
+  "editor.level_values": "Values of the levels on the ring (show: petal with the value of each inactive level, hide: off)",
   "editor.rotary_orientation": "Orientation",
   "editor.fill_color": "Fill color",
   "editor.min": "Minimum",

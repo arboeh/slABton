@@ -11,7 +11,7 @@
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, SHIFT_MODES, inferMode, isLegacyCoverConfig } from "../core/config.js";
 import { MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
-import { LEVEL_DOTS } from "../core/rotifera.js";
+import { LEVEL_VALUES } from "../core/rotifera.js";
 import { TRAVERSE_SHAPES } from "../core/traverse.js";
 import { DEFAULT_LANGUAGE, hasTranslation, resolveLanguage, t } from "../core/i18n.js";
 import { HA_MANAGED_KEYS, isUntouchedConfig } from "../core/templates.js";
@@ -114,15 +114,15 @@ function rotarySchema(lang) {
 }
 
 /**
- * Form of a rotiferashift: only the core, the orientation, the two sizes of the look and the level marks. There is no entity field: every level
- * has its own select, and the levels (a list of maps) are YAML. So are the name and icon, the arm lengths, the start level, the side of the
- * marks and the bar length: they stay valid in YAML, and the form hands them back untouched.
+ * Form of a rotiferashift: only the core, the orientation, the two sizes of the look and whether the ring shows the value of each level. There
+ * is no entity field: every level has its own select, and the levels (a list of maps) are YAML. So are the name and icon, the arm lengths, the
+ * start level, the direction and arm side of the ring, the wrap and the bar length: they stay valid in YAML, and the form hands them back untouched.
  */
 function rotiferaSchema(lang) {
   return [
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
     ...dialFields(),
-    { name: "level_dots", selector: select(LEVEL_DOTS) },
+    { name: "level_values", selector: select(LEVEL_VALUES) },
   ];
 }
 
