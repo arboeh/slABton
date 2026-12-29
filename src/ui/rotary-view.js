@@ -117,7 +117,12 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
   const item = doc.createElement("span");
   item.className = "k-opt";
   item.dataset.option = option;
-  const { icon, text } = parts;
+  const { text } = parts;
+  // A long text is set smaller to fit its place on the radius.
+  const base = dialFont ?? LABEL_FONT * size;
+  const fit = (LABEL_EXTENT * size) / (Math.max(1, [...text].length) * LETTER_EM);
+  // A name that does not fit even at the smallest size gives way to the icon of its level.
+  const icon = parts.icon ?? (fit < MIN_LABEL_FONT_PX ? (parts.fallbackIcon ?? null) : null);
   if (icon) {
     const el = doc.createElement("ha-icon");
     el.className = "o-i";
@@ -127,10 +132,8 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
     const el = doc.createElement("span");
     el.className = "o-t";
     el.textContent = text;
-    // A long text is set smaller to fit its place on the radius.
-    const base = dialFont ?? LABEL_FONT * size;
-    const fit = (LABEL_EXTENT * size) / (Math.max(1, [...text].length) * LETTER_EM);
-    if (dialFont || fit < base) el.style.fontSize = `${Math.min(base, Math.max(MIN_LABEL_FONT_PX, fit)).toFixed(1)}px`;
+    const floor = parts.level ? 0 : MIN_LABEL_FONT_PX;
+    if (dialFont || fit < base) el.style.fontSize = `${Math.min(base, Math.max(floor, fit)).toFixed(1)}px`;
     item.append(el);
   }
   if (signKind === "arrow") {
@@ -142,6 +145,13 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
     const el = doc.createElement("i");
     el.className = "o-s led";
     item.append(el);
+  }
+  // The levels of a planumshift can carry a badge (a dot, see `paintBadges` of the dial): it is built hidden, the card shows it.
+  if (config.mode === MODE.PLANUM) {
+    const badge = doc.createElement("i");
+    badge.className = "o-b";
+    badge.hidden = true;
+    item.append(badge);
   }
   // The text runs along the radius, outwards; with the long arm to the left (or below when vertical) it runs inwards, so it reads upright.
   // Vertical text always reads upwards (bottom to top), so it runs inwards when the long arm is below.

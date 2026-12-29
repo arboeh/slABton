@@ -43,6 +43,16 @@ describe("traverseshift render", () => {
     expect(shadow.querySelector(".pc-left").getAttribute("aria-label")).toBe("Left");
   });
 
+  it("names an arm with an icon and no text on hover (title); without icons there is none", () => {
+    const shadow = mount({ traverseshift: { arms: "icon", up: { name: "Brighter" } } });
+    expect(shadow.querySelector(".pc-up").getAttribute("title")).toBe("Brighter");
+    expect(shadow.querySelector(".pc-left").getAttribute("title")).toBe("Left");
+    card.remove();
+    // The default shows no icon on the arms: nothing to name.
+    const plain = mount({ traverseshift: { up: { name: "Brighter" } } });
+    expect([...plain.querySelectorAll(".pc")].some((el) => el.hasAttribute("title"))).toBe(false);
+  });
+
   it("translates the labels", () => {
     hass = createHass({}, { locale: { language: "de" } });
     card = document.createElement("slabton-card");

@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. The ring turns, and a tap on a level or on a mark of the dial selects it directly. `level_values: show` puts the value of each level next to its place on the ring, `rotiferashift.ring_width` widens the ring.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. The ring turns, and a tap on a level or on a mark of the dial selects it directly. `level_values: show` puts the value of each level next to its place on the ring, `rotiferashift.ring_width` widens the ring, and `remember_level: true` shows the level chosen last after a reload.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -69,7 +69,7 @@ rotiferashift:
 
 ## Planumshift
 
-A dial of levels with a fixed ring of buttons: turn the handle to the next level, and the ring round it shows that level's items (switches, lights, cameras). A tap switches a switch or light, a tap on another item opens its more-info.
+A dial of levels with a fixed ring of buttons: turn the handle to the next level, and the ring round it shows that level's items (switches, lights, cameras). A tap switches a switch or light, a tap on another item opens its more-info. Rules (`states:`) colour an item or a level by its state, and a badge marks a level that needs attention.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-dark.png">
@@ -285,6 +285,7 @@ target:
 
 - Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
+- Rules (`states:`) on planumshift items and levels and on rotiferashift levels: colour, icon and pulse or blink by state; badge dots on the planumshift dial; hover texts on places that show only an icon
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar

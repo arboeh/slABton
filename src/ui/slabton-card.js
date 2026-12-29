@@ -12,6 +12,7 @@
  * validated (config.js) before they reach the DOM, CSS or a service call.
  */
 
+import { withRememberedLevel } from "../core/remember.js";
 import { VERSION } from "../version.js";
 import { HANDLE_NONE, normalizeConfig } from "../core/config.js";
 import { doubleGeometry, measureSide } from "../core/double.js";
@@ -29,6 +30,7 @@ import * as stateMode from "../core/modes/state.js";
 import * as timerMode from "../core/modes/timer.js";
 import * as valueMode from "../core/modes/value.js";
 import { planumEntities } from "../core/planum.js";
+import { rotiferaEntities } from "../core/rotifera.js";
 import { renderTemplate } from "../core/placeholders.js";
 import { STUB_DOMAINS } from "../core/templates.js";
 import { mountRotary, rotaryCardSize, rotaryGridOptions, rotaryVars } from "./rotary.js";
@@ -139,7 +141,7 @@ export class SlabtonCard extends HTMLElement {
     for (const key of this._varKeys) this.style.removeProperty(key);
     for (const [key, value] of Object.entries(vars)) this.style.setProperty(key, value);
     this._varKeys = Object.keys(vars);
-    this._traverse = (rotary ? mountRotary : mountTraverse)(this.shadowRoot, config, { run: (action) => this._runAction(action) });
+    this._traverse = (rotary ? mountRotary : mountTraverse)(this.shadowRoot, withRememberedLevel(config), { run: (action) => this._runAction(action) });
     if (this._hass) this._traverse.update(this._hass);
   }
 
@@ -281,9 +283,10 @@ export class SlabtonCard extends HTMLElement {
   // --- state helpers ------------------------------------------------------
 
   _entities() {
-    // A rotiferashift has no entity of its own: every level brings one.
-    if (this._config.mode === MODE.ROTIFERA) return this._config.levels.map((level) => level.entity);
-    // A planumshift follows the entities of the items of all its levels (the ring shows the active level; the others stay current).
+    // A rotiferashift has no entity of its own: every level brings one (and its rules may read more).
+    if (this._config.mode === MODE.ROTIFERA) return rotiferaEntities(this._config);
+    // A planumshift follows the entities of the items of all its levels (the ring shows the active level; the others stay current), and those
+    // of the rules of its items and levels.
     if (this._config.mode === MODE.PLANUM) return planumEntities(this._config);
     if (isCrossMode(this._config.mode)) return [this._config.entity].filter(Boolean);
     const switches = Object.values(this._config.switches).map((s) => s.entity);

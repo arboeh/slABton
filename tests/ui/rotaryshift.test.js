@@ -255,6 +255,19 @@ describe("rotaryshift render", () => {
     expect(iconOnly.querySelector(".pc-right .pc-t").hidden).toBe(true);
   });
 
+  it("names the arms on hover (title): the short arm always, the long arm only when it shows an icon", () => {
+    const icons = { Eco: "mdi:leaf" };
+    const text = mount({ rotaryshift: { icons } });
+    expect(text.querySelector(".pc-left").getAttribute("title")).toBe("Previous");
+    expect(text.querySelector(".pc-right").hasAttribute("title")).toBe(false);
+    card.remove();
+    const iconOnly = mount({ rotaryshift: { icons, show: "icon" } });
+    expect(iconOnly.querySelector(".pc-right").getAttribute("title")).toBe("Eco");
+    card.hass = withState(hass, SELECT, "Off", { options: OPTIONS });
+    // No icon for the option now: the arm shows its text and needs no hover text.
+    expect(iconOnly.querySelector(".pc-right").hasAttribute("title")).toBe(false);
+  });
+
   it("keeps the text when show is icon but the option has no icon", () => {
     const shadow = mount({ rotaryshift: { show: "icon", icons: { Off: "mdi:power" } } });
     expect(shadow.querySelector(".pc-right .pc-t").textContent).toBe("Eco");

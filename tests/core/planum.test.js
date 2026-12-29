@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
 import { halfRingGeometry } from "../../src/core/ring.js";
 import {
-  ITEM_PLACES, MAX_PLANUM_LEVELS, STATUS, expectedStatus, itemActions, itemView, placeAngles, planumEntities,
-  planumOptions, planumPad, planumSources, statusOf,
+  ITEM_PLACES, MAX_PLANUM_LEVELS, STATUS, expectedStatus, itemActions, itemRule, itemSubject, itemView, levelBadge, levelIcon, placeAngles,
+  planumEntities, planumOptions, planumPad, planumSources, statusOf, levelColor,
 } from "../../src/core/planum.js";
 
 const LAMP = "light.lamp";
@@ -223,10 +223,159 @@ describe("planumshift items", () => {
   });
 });
 
+describe("planumshift rules (states)", () => {
+  const DOOR = "binary_sensor.door";
+  const item = (raw) => config({ levels: [{ items: [raw] }, { items: [] }] }).levels[0].items[0];
+  const withDoor = (state) => states({ [DOOR]: { entity_id: DOOR, state, attributes: {} } });
+
+  it("gives every item a list of rules, empty without states", () => {
+    expect(item({ entity: LAMP }).states).toEqual([]);
+    expect(item({ entity: LAMP, states: [{ value: "on", color: "green" }] }).states).toHaveLength(1);
+  });
+
+  it("reads the state of a single entity for a value, the status for a group", () => {
+    const single = item({ entity: SENSOR });
+    expect(itemSubject(single, states())).toEqual({ own: "21.5", first: "21.5" });
+    const group = item({ entities: [LAMP, PLUG] });
+    expect(itemSubject(group, states())).toEqual({ own: STATUS.MIXED, first: "on" });
+    expect(itemSubject(item({ entities: [LAMP] }), states()).own).toBe(STATUS.ON);
+    const action = item({ name: "Go", tap_action: { action: "navigate", navigation_path: "/x" } });
+    expect(itemSubject(action, states())).toEqual({ own: STATUS.OFF, first: undefined });
+  });
+
+  it("takes the first rule that fits and lets it change color, icon, animation and badge of the view", () => {
+    const sensor = item({
+      entity: SENSOR,
+      icon: "mdi:thermometer",
+      states: [
+        { from: 30, color: "red", icon: "mdi:fire", animation: "blink", badge: true },
+        { from: 20, color: "orange", animation: "pulse" },
+      ],
+    });
+    expect(itemRule(sensor, states())).toMatchObject({ color: "orange" });
+    expect(itemView(sensor, states())).toMatchObject({ color: "orange", animation: "pulse", badge: false, icon: "mdi:thermometer" });
+    const hot = states({ [SENSOR]: { state: "31", attributes: {} } });
+    expect(itemView(sensor, hot)).toMatchObject({ color: "red", animation: "blink", badge: true, icon: "mdi:fire", text: "" });
+    const cool = states({ [SENSOR]: { state: "10", attributes: {} } });
+    expect(itemView(sensor, cool)).toMatchObject({ color: null, animation: null, badge: false });
+  });
+
+  it("shows the text of an item whose rule has no icon, and the state for a hint", () => {
+    const view = itemView(item({ entity: SENSOR, states: [{ from: 1, color: "red" }] }), states());
+    expect(view).toMatchObject({ icon: null, text: "21.5 °C", state: "21.5 °C", color: "red" });
+  });
+
+  it("judges a rule with an entity of its own by that entity, not by the item", () => {
+    const lamp = item({ entity: LAMP, states: [{ entity: DOOR, value: "on", color: "red" }] });
+    expect(itemView(lamp, withDoor("off")).color).toBeNull();
+    expect(itemView(lamp, withDoor("on")).color).toBe("red");
+  });
+
+  it("lets a rule match the status unavailable of a group, and the state unavailable of a single entity", () => {
+    const gone = states({ [PLUG]: { state: "unavailable", attributes: {} } });
+    expect(itemView(item({ entity: PLUG, states: [{ value: "unavailable", color: "gray" }] }), gone).color).toBe("gray");
+    expect(itemView(item({ entities: [PLUG], states: [{ value: "unavailable", color: "gray" }] }), gone).color).toBe("gray");
+  });
+
+  it("collects the entities of the rules of items and levels with the entities of the items", () => {
+    const result = config({
+      levels: [
+        { states: [{ entity: DOOR, value: "on", icon: "mdi:door" }], items: [{ entity: LAMP, states: [{ entity: SENSOR, from: 1, color: "red" }] }] },
+        { items: [] },
+      ],
+    });
+    expect(planumEntities(result).sort()).toEqual([DOOR, LAMP, SENSOR].sort());
+  });
+
+  it("marks a level with a badge by the first item in the order of the places whose rule asks for one", () => {
+    const result = config({
+      levels: [
+        {
+          items: [
+            { entity: LAMP, states: [{ value: "off", color: "red", badge: true }] },
+            { entity: PLUG, states: [{ value: "off", color: "blue", badge: true }, { value: "on", badge: true }] },
+            { entity: SENSOR, states: [{ from: 1, color: "green" }] },
+          ],
+        },
+        { items: [{ entity: SENSOR, states: [{ from: 100, badge: true }] }] },
+      ],
+    });
+    const [first, second] = result.levels;
+    // The lamp is on: no rule fits it, so the plug (off) gives the badge.
+    expect(levelBadge(first, states())).toEqual({ color: "blue" });
+    expect(levelBadge(first, states({ [LAMP]: { state: "off", attributes: {} } }))).toEqual({ color: "red" });
+    // A rule that fits but has no badge does not count; a badge without a color is { color: null }.
+    expect(levelBadge(second, states())).toBeNull();
+    expect(levelBadge(second, states({ [SENSOR]: { state: "120", attributes: {} } }))).toEqual({ color: null });
+  });
+
+  it("changes the icon of a level with the state of an entity", () => {
+    const result = config({
+      levels: [
+        { name: "Cam", icon: "mdi:cctv", states: [{ entity: DOOR, value: "on", icon: "mdi:door-open" }], items: [] },
+        { name: "B", items: [] },
+      ],
+    });
+    expect(levelIcon(result.levels[0], withDoor("off"))).toBe("mdi:cctv");
+    expect(levelIcon(result.levels[0], withDoor("on"))).toBe("mdi:door-open");
+    expect(levelIcon(result.levels[1], withDoor("on"))).toBeNull();
+    const sources = planumSources(result, withDoor("on"));
+    expect(sources[0].icon).toBe("mdi:door-open");
+    expect(sources[0].icons).toEqual({ 0: "mdi:door-open" });
+    expect(planumSources(result)[0].icon).toBe("mdi:cctv");
+  });
+
+  it("needs an entity in the rule of a level, and knows no animation there", () => {
+    expect(() => config({ levels: [{ states: [{ value: "on", icon: "mdi:x" }], items: [] }, { items: [] }] })).toThrow(/levels\[0\]\.states\[0\]\.entity is required/);
+    config({ levels: [{ states: [{ entity: DOOR, value: "on", animation: "blink" }], items: [] }, { items: [] }] });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("levels[0].states[0].animation is not a known option"));
+  });
+});
+
 describe("planumshift actions without an entity", () => {
   it.each(["more-info", "toggle"])("drops a level's %s hold_action, with a note", (action) => {
     const result = config({ levels: [{ items: [], hold_action: { action } }, { items: [] }] });
     expect(result.levels[0].hold_action).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("levels[0].hold_action acts on an entity"));
+  });
+});
+
+describe("planumshift colors of levels and places", () => {
+  const DOOR = "binary_sensor.door";
+  const MOVE = "sensor.position";
+  const at = (door, position) => states({ [DOOR]: { state: door, attributes: {} }, [MOVE]: { state: position, attributes: {} } });
+  const levels = [
+    {
+      color: "green",
+      icon: "mdi:cctv",
+      states: [{ entity: MOVE, value: "back", icon: "mdi:arrow-down" }, { entity: DOOR, value: "on", color: "red" }],
+      items: [{ entity: LAMP, color: "blue" }],
+    },
+    { items: [] },
+  ];
+
+  it("keeps the fixed colors of a level and of a place", () => {
+    const result = config({ levels });
+    expect(result.levels[0].color).toBe("green");
+    expect(result.levels[0].items[0].color).toBe("blue");
+    expect(result.levels[1].color).toBeNull();
+  });
+
+  it("takes the color of a level from the first rule that sets one, else its own", () => {
+    const [level, plain] = config({ levels }).levels;
+    expect(levelColor(level, at("off", "back"))).toBe("green");
+    expect(levelColor(level, at("on", "back"))).toBe("red");
+    // The rule of the icon does not hide the rule of the color.
+    expect(levelIcon(level, at("on", "back"))).toBe("mdi:arrow-down");
+    expect(levelColor(plain, at("on", "back"))).toBeNull();
+    expect(planumEntities(config({ levels }))).toEqual(expect.arrayContaining([DOOR, MOVE]));
+  });
+
+  it("drops a color that is no color, with a note", () => {
+    const result = config({ levels: [{ color: "url(x)", items: [{ entity: LAMP, color: "a;b" }] }, { items: [] }] });
+    expect(result.levels[0].color).toBeNull();
+    expect(result.levels[0].items[0].color).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("levels[0].color is not accepted"));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("levels[0].items[0].color is not accepted"));
   });
 });

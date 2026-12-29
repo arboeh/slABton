@@ -14,6 +14,7 @@ import {
   isZeroPoint,
 } from "../core/constants.js";
 import { axisFraction, escapeHtml, fixedText, splitUnit, stripUnitMarks } from "../core/util.js";
+import { setHint } from "./hint.js";
 
 const SWITCH_POS = { start: 0, mid: 0.5, end: 1 };
 const ON_STATES = ["on", "open", "unlocked", "home"];
@@ -572,6 +573,9 @@ export function stickshiftSignature(states) {
 /** What a point shows (icon, text, color): a change of it only redraws the content, the button stays. */
 const pointDisplayKey = (s) => [s.icon, s.text, s.label, s.value, s.color].join("\u0001");
 
+/** Hover text of a point that shows an icon and no text: its label (a media key: its translated name), else its value. */
+const pointHint = (state) => (state.icon ? (state.label ?? state.value) : null);
+
 /** Content of a point: the state's icon, else its text, label or value. Text only, never markup. */
 function pointContent(doc, state) {
   const el = state.icon ? doc.createElement("ha-icon") : doc.createElement("span");
@@ -616,6 +620,7 @@ export function renderPoints(refs, config, states) {
     button.type = "button";
     button.className = state.momentary ? "sx-pt momentary" : "sx-pt";
     button.setAttribute("aria-label", state.label ?? state.value);
+    setHint(button, pointHint(state));
     button.style.setProperty("--slabton-sx-e", String(axisFraction(i / last, horizontal, reversed)));
     button.appendChild(pointContent(doc, state));
     sx.appendChild(button);
@@ -635,6 +640,7 @@ export function updatePointContent(refs, states) {
     if (refs.pointDisplay[i] === key) return;
     refs.pointDisplay[i] = key;
     button.replaceChildren(pointContent(doc, states[i]));
+    setHint(button, pointHint(states[i]));
   });
 }
 

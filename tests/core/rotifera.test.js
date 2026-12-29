@@ -5,8 +5,8 @@ import { rotaryHeight, rotaryWidth } from "../../src/core/rotary.js";
 import {
   CROSS_AXIS, LEVEL_ARM, LEVEL_ARM_ANGLE, LEVEL_ARM_SIDES, LEVEL_DIRECTIONS, LEVEL_PLACES, LEVEL_RINGS, LEVEL_VALUES, MAX_LEVELS, MIN_LEVELS,
   MIN_LEVEL_ARM_PX, PETAL_GAP_PX, PETAL_LENGTH_PX, PLACES_PER_QUARTER, RING_BAND_GAP_PX, RING_BAND_PX, RING_EDGE_PX, RING_GAP_PX, RING_PLACE_MIN_PX,
-  bandPath, levelArmMinimum, levelSign, levelSlot, levelStep, levelTurn, oppositeLevel, ringArcs, ringLayout, ringReach, rotiferaBarHeight,
-  rotiferaBarWidth, rotiferaHeight, rotiferaPad, rotiferaWidth, slotAngle,
+  bandPath, levelArmMinimum, levelRule, levelSign, levelSlot, levelStep, levelTurn, oppositeLevel, ringArcs, ringLayout, ringReach, rotiferaBarHeight,
+  rotiferaBarWidth, rotiferaEntities, rotiferaHeight, rotiferaPad, rotiferaWidth, slotAngle,
 } from "../../src/core/rotifera.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -465,5 +465,47 @@ describe("rotiferashift direct select", () => {
     const warn = warnSpy();
     expect(normalizeConfig({ ...base, rotiferashift: { direct_select: false } }).rotary.direct_select).toBe(false);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("rotiferashift rules of a level (states)", () => {
+  const SETTINGS = "input_select.settings";
+  const withRules = (states) => normalizeConfig({ ...base, levels: [{ ...LEVELS[0], states }, LEVELS[1], LEVELS[2]] });
+  const stateOf = (entity, state) => ({ [entity]: { entity_id: entity, state, attributes: {} } });
+
+  it("gives every level a list of rules, empty without states", () => {
+    expect(normalizeConfig(base).levels.map((level) => level.states)).toEqual([[], [], []]);
+  });
+
+  it("reads color, icon and animation of a rule, and knows no badge on a ring place", () => {
+    const warn = warnSpy();
+    const [rule] = withRules([{ value: "Beta", color: "red", icon: "mdi:alert", animation: "blink", badge: true }]).levels[0].states;
+    expect(rule).toMatchObject({ entity: null, value: "Beta", color: "red", icon: "mdi:alert", animation: "blink", badge: false });
+    expect(warned(warn)).toContain("levels[0].states[0].badge is not a known option");
+  });
+
+  it("judges a rule without an entity by the select of its level, for a value and for a from", () => {
+    const config = withRules([{ value: "Beta", color: "red" }, { from: 5, color: "orange" }]);
+    const level = config.levels[0];
+    expect(levelRule(level, stateOf(SETTINGS, "Beta"))).toMatchObject({ color: "red" });
+    expect(levelRule(level, stateOf(SETTINGS, "7"))).toMatchObject({ color: "orange" });
+    expect(levelRule(level, stateOf(SETTINGS, "Alpha"))).toBeNull();
+    expect(levelRule(level, {})).toBeNull();
+    expect(levelRule(config.levels[1], stateOf(SETTINGS, "Beta"))).toBeNull();
+  });
+
+  it("lets a rule read another entity", () => {
+    const level = withRules([{ entity: "binary_sensor.door", value: "on", color: "red" }]).levels[0];
+    expect(levelRule(level, { ...stateOf(SETTINGS, "Alpha"), ...stateOf("binary_sensor.door", "on") })).toMatchObject({ color: "red" });
+    expect(levelRule(level, { ...stateOf(SETTINGS, "Beta"), ...stateOf("binary_sensor.door", "off") })).toBeNull();
+  });
+
+  it("watches the select of each level and the entities of the rules, once each", () => {
+    const config = withRules([{ entity: "binary_sensor.door", value: "on", color: "red" }, { entity: "select.sound", value: "Mid", icon: "mdi:x" }]);
+    expect(rotiferaEntities(config).sort()).toEqual(["binary_sensor.door", "input_select.default", "input_select.settings", "select.sound"]);
+  });
+
+  it("refuses a rule that has neither value nor from", () => {
+    expect(() => withRules([{ color: "red" }])).toThrow(/levels\[0\]\.states\[0\] needs exactly one of value and from/);
   });
 });

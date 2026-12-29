@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-29
+
+Rules (`states:`) for the planumshift and the rotiferashift: a place of the ring changes its colour, icon or animation with its state, and a badge marks the levels with an item that needs attention. Places that show only an icon get a hover text, and `remember_level` keeps the level chosen last after a reload.
+
+### Added
+
+- `states:` rules on planumshift items and levels, and on rotiferashift levels. A rule says when it applies (`value`: a state, or `from`: a number the state reaches) and what it changes: `color`, `icon`, `animation` (`pulse` or `blink`), and on items `badge`. The first rule that fits wins; up to ten rules per list. Animations stop with reduced motion; colour and badge stay. Docs: *Mode planum*, *Mode rotifera*, *Rules (states)*.
+- Planumshift badge: a dot between the mark of a level and the centre of the handle, in the colour of the first item rule with `badge: true` (the theme's error colour without `color`). It shows on levels that are not active, too.
+- Planumshift: fixed `color` on a level (colours its handle and ring while it is active) and on an item (its place). The icon of a level can follow an entity through a rule.
+- `remember_level: true` (planumshift and rotiferashift, default `false`): the level chosen last is shown again after a reload. It is kept per browser. Docs: *Mode planum*, *Mode rotifera*.
+- Hover texts (native `title`, SVG title on ring places) on places that show only an icon: dial marks, ring places, traverse arms, stickshift points and media keys. The text is "name: state", with the state formatted by Home Assistant in the user's language. Touch shows no text. Docs: *Hover text*.
+
+### Changed
+
+- **Behavior change** (rotiferashift): at the first and the last level the cross arm that would lead past the end is removed, with its groove and rounded corners on that side. The arm that carries the active level stays, dimmed, and runs no action. Version 2.0.0 kept the arm on both sides.
+- Ring segments take their opacity one by one, so a rule colour fills its segment fully.
+- A cross arm that ends inside the ring: the ring follows its rounded end with a gap of 1 px and closes behind it. Longer arms are unchanged.
+- Planumshift dial: a level name too long for its mark (under 9 px) shows the level's icon; without one, the text gets smaller.
+
+### Fixed
+
+- Rotiferashift with six or more levels: the cross arm that carries the opposite level is no longer hidden, so that level shows again.
+- A hole in the ring where a cross arm had been removed.
+- Planumshift: an action place without an entity shows no state in its hover text.
+- Hover text of the replacement icons on a small dial handle: the dead centre for hover is 0.18 times the handle size (at least 22 px). Taps are unchanged.
+
 ## [2.0.0] - 2026-12-29
 
 Planumshift: a dial of levels with a fixed ring of buttons, for example one level per camera. Rotiferashift with a ring of up to ten levels round the handle. **Behavior change**: the half circle of marks, the colour per level and the `level_dots` options are replaced by the ring. Cards that still set `level_dots`, `level_dots_side` or `levels[].color` load, warn in the console and ignore those keys.

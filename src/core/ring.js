@@ -141,16 +141,22 @@ export function segmentPath(layout, from, to) {
     + ` L ${ringPoint(inner, to)} A ${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 0 ${ringPoint(inner, from)} Z`;
 }
 
+/** How far the two arms of the bar reach from the middle of the handle at rest, in px: `start` (left or top) and `end`. */
+export function armReach(config, knob) {
+  // The arm the dial turns to is the long one: the handle rests `back` (or `arm`) px from the start of the bar.
+  const forwardIsEnd = (config.rotary.direction === "right") === (config.orientation === "horizontal");
+  const start = (forwardIsEnd ? config.back_arm_length : config.arm_length) + knob / 2;
+  const end = (forwardIsEnd ? config.arm_length : config.back_arm_length) + knob / 2;
+  return { start, end };
+}
+
 /**
  * Room in px a card keeps round its bar so that a ring reaching `reach` px from the middle of the handle fits: `{ top, right, bottom, left }`.
  * `held` is what the card already has across the bar, from the middle of the handle; `knob` the width of the handle.
  */
 export function ringPad(config, { reach, held, knob }) {
   const horizontal = config.orientation === "horizontal";
-  // The arm the dial turns to is the long one: the handle rests `back` (or `arm`) px from the start of the bar.
-  const forwardIsEnd = (config.rotary.direction === "right") === horizontal;
-  const start = (forwardIsEnd ? config.back_arm_length : config.arm_length) + knob / 2;
-  const end = (forwardIsEnd ? config.arm_length : config.back_arm_length) + knob / 2;
+  const { start, end } = armReach(config, knob);
   const room = (have) => Math.max(0, Math.ceil(reach - have));
   const [across, before, after] = [room(held), room(start), room(end)];
   return horizontal ? { top: across, right: after, bottom: across, left: before } : { top: before, right: across, bottom: after, left: across };

@@ -593,13 +593,14 @@ start_level: 1
   Ebene 2 auf Platz 2 usw. Der Ring hat zehn Plätze: vier Viertelbänder zu je zwei Plätzen, dazu zwei Plätze auf den Querarmen.
   Der ganze Ring dreht sich, daher steht die aktive Ebene immer auf dem aktiven Querarm, hervorgehoben. Leere Plätze bleiben sichtbar.
 - **Querarme:** der Arm nach oben bzw. rechts führt zur nächsten Ebene, der nach unten bzw. links zurück zur vorherigen. Standardmäßig
-  laufen die Ebenen nicht um: an der ersten und an der letzten Ebene bleibt der Arm auf dieser Seite, gedimmt, ohne Aktion. Mit
+  laufen die Ebenen nicht um: an der ersten und an der letzten Ebene entfällt der Querarm, der über das Ende führt, samt seiner Rille auf dieser Seite; der Arm der aktiven Ebene bleibt, gedimmt, ohne Aktion. Mit
   `level_wrap: true` führen die Enden weiter, auch über leere Plätze.
 - **Armseite und Reihenfolge:** `level_arm_side: start` (Standard, oben bzw. links) oder `end` bestimmt den Querarm, der die aktive Ebene trägt.
   `level_direction: rtl` (Standard) setzt Ebene 2 links neben Ebene 1, der obere Arm dreht den Ring im Uhrzeigersinn; `ltr` kehrt es um.
 - **Ring:** `level_ring: follow` (Standard) lässt den Ring mit dem Griff wandern, wenn dieser quer zur Bar gleitet, `fixed` lässt ihn stehen. Der Ring dreht in beiden
   Fällen als ein Stück, mit kurzer Animation (aus bei reduzierter Bewegung).
 - **Ring-Text und Icons:** eine Ebene zeigt auf dem Ring ihr `icon`; ohne Icon ihren `name` als Text auf dem Bogen, unten aufrecht.
+- **Regeln:** `states:` an einer Ebene ändert ihren Platz am Ring, solange die Regel passt: `icon`, `color` und `animation` (`pulse` oder `blink`). Die Regel liest das Select der Ebene oder eine eigene `entity`. Einzelheiten unter [Regeln (states)](reference.md#regeln-states).
 - **Werte:** `level_values: show` setzt an jede inaktive Ebene einen kleinen Arm radial außen an ihrem Platz, im Stil der
   Querarme, mit dem Wert des Selects dieser Ebene (Icon oder Text, wie beim Wählrad: `show`, `icons`, `labels`). Eine Ebene ohne
   Wert hat keinen Arm. Die aktive Ebene hat keinen Arm (ihr Wert steht im Griff), die Ebene auf dem gegenüberliegenden Querarm ebenfalls nicht.
@@ -614,7 +615,7 @@ start_level: 1
 - **Direktwahl:** ein Tipp auf eine Option am Wählrad wählt sie, wie im [Modus rotary](#modus-rotary); ein Tipp auf eine Ebene
   am Ring oder auf ihren Wert-Arm wechselt zu dieser Ebene. `rotiferashift.direct_select: false` schaltet beides ab.
 - **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene);
-  der aktive Arm zeigt sie. Ein Ebenenwechsel ändert nie eine Entity.
+  der aktive Arm zeigt sie. Mit `remember_level: true` zeigt die Karte stattdessen die zuletzt gewählte Ebene, siehe [Gemerkte Ebene](reference.md#gemerkte-ebene). Ein Ebenenwechsel ändert nie eine Entity.
 - **Gemeinsame Wählrad-Optionen:** `direction`, `wrap`, `direct_select`, `sign`, `dial_font_size`, `arm_font_size` und `sign_color` stehen im Block
   `rotiferashift:` und gelten für alle Ebenen. Kartenebene-`entity`, `hold_action`, `labels`, `icons`, `show`, `sign` und der Block
   `rotaryshift:` werden mit Warnung ignoriert.
@@ -629,8 +630,9 @@ start_level: 1
 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
-| `levels` | Pflicht | Liste aus 2 bis 10 Ebenen: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
+| `levels` | Pflicht | Liste aus 2 bis 10 Ebenen: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action`, `states` |
 | `start_level` | `0` | Index (ab 0) der Ebene, die die Karte nach einem Neuladen zeigt |
+| `remember_level` | `false` | `true`: die zuletzt gewählte Ebene wird nach einem Neuladen gezeigt (je Browser gespeichert) |
 | `level_wrap` | `false` | `true`: die Enden führen weiter, auf den Querarmen und am Ring |
 | `level_direction` | `rtl` | `rtl` oder `ltr`: Reihenfolge der Ebenen am Ring |
 | `level_arm_side` | `start` | `start` (oben bzw. links) oder `end` (unten bzw. rechts): der Querarm der aktiven Ebene |
@@ -667,14 +669,14 @@ levels:
 - **Ebenen:** `levels` listet zwei bis acht Ebenen; mehr werden mit Warnung verworfen. Drehen am Wählrad zeigt die nächste oder
   vorige Ebene, an Home Assistant geht nichts. Eine Ebene zeigt ihr `icon` am Wählrad, ohne Icon ihren `name` (siehe
   `planumshift.show`). Halten am langen Arm führt das `hold_action` der Ebene aus.
-- **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene).
+- **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene). `remember_level: true` zeigt stattdessen die zuletzt gewählte Ebene.
 - **Ring:** zehn Plätze, zwei Halbkreise zu je fünf: oben und unten bei einer waagerechten Bar, links und rechts bei einer senkrechten.
   Der Ring dreht sich nicht. Die Plätze füllen sich in Listenreihenfolge im Uhrzeigersinn: Plätze 1 bis 5 von links auf dem oberen
   Halbkreis (senkrecht von unten auf der linken Seite), Plätze 6 bis 10 von rechts auf dem unteren Halbkreis (senkrecht von oben auf der rechten Seite).
 - **Elemente:** `items` einer Ebene hat bis zu zehn Plätze. `null` lässt einen Platz leer (er bleibt sichtbar und tut nichts), eine
   kürzere Liste lässt den Rest leer.
 - **Schlüssel eines Elements:** `entity` oder `entities` (eine Liste aus bis zu 20 Entitäten, die ein Knopf gemeinsam schaltet),
-  `name` (sonst der `friendly_name` der Entität), `icon`, `icon_off` (solange das Element aus ist), `tap_action`. Ein Element braucht
+  `name` (sonst der `friendly_name` der Entität), `icon`, `icon_off` (solange das Element aus ist), `tap_action`, `color` (feste Farbe seines Platzes), `states` (Regeln, siehe unten). Ein Element braucht
   eine Entität, `entities` oder eine `tap_action`.
 - **Tippen und Halten:** ein Schalt-Element (alle Entitäten aus `switch`, `input_boolean` oder `light`) schaltet beim Tippen: sind alle
   an, gehen alle aus, sonst gehen alle an; ein gemischtes Element geht an. Jedes andere Element öffnet beim Tippen das More-info.
@@ -682,29 +684,33 @@ levels:
 - **Zustände:** an zeigt das Segment in der Griff-Farbe, aus ein blasses, gemischt (einige Entitäten an) ein halb getöntes.
   Ein Element, dessen Entitäten alle `unavailable` sind, ist grau und tut nichts. Ein Anzeige-Element ohne Icon zeigt den Zustand
   seiner Entität als Text. Nach einem Tipp zeigt sich der erwartete Zustand sofort; kommt die Meldung nicht innerhalb von 3 s, gilt wieder der echte.
+- **Regeln (`states:`):** eine Regel an einem Element ändert seinen Platz, solange sie passt: `color` füllt das Segment voll, `icon` ersetzt `icon` / `icon_off`, `animation` (`pulse` oder `blink`) bewegt den Platz, `badge: true` markiert die Ebene. Eine Regel mit `entity` liest diese Entität; ohne sie den eigenen Zustand des Elements (bei einer Gruppe ihren Status). Eine Regel an einer Ebene setzt `icon` und `color` der Ebene am Wählrad und am Ring und nennt eine `entity`. Einzelheiten unter [Regeln (states)](reference.md#regeln-states).
+- **Badge:** hat eine Ebene ein Element, dessen Regel `badge: true` setzt, zeigt sie einen Punkt zwischen ihrer Marke und der Griffmitte, in der `color` der Regel (sonst der Fehlerfarbe des Themes). Zählt ist das erste solche Element in der Reihenfolge der Plätze. Der Punkt erscheint auch bei Ebenen, die nicht aktiv sind.
 - **Ring folgt:** `level_ring: follow` (Standard) lässt den Ring mit dem Griff über die Bar gleiten, `fixed` hält ihn am Ruheplatz.
 - **Mitte:** das Karten-Icon steht in der Griffmitte; `center_icon: false` blendet es aus.
+- **Hover:** eine Marke am Wählrad oder ein Ringplatz, der nur ein Icon zeigt, hat einen Hover-Text mit Name und Zustand, siehe [Hover-Text](reference.md#hover-text).
 - **Wählrad:** die Optionen stehen im Block `planumshift:`: `direction`, `wrap`, `show` (Standard `icon`, oder `text`),
   `direct_select`, `dial_font_size`, `arm_font_size` und `ring_width` (Breite des Ringbands, Standard 26 px, 26 bis 48 px).
-  Ein Tipp auf eine Marke des Wählrads wählt diese Ebene (`direct_select`, ab `handle_size` 80).
+  Ein Tipp auf eine Marke des Wählrads wählt diese Ebene (`direct_select`, ab `handle_size` 80). Ein Ebenenname, der für seine Marke zu lang ist (unter 9 px), zeigt das Icon der Ebene; ohne Icon wird die Schrift kleiner.
 - **Nicht verfügbar:** das Wählrad wird nie durch eine Entität gesperrt, die Karte hat keine. Nur die Elemente zeigen ihren Zustand.
 - **Größe:** `back_arm_length` ist der kurze Arm entlang der Bar, wie bei Rotary. `level_arm_length` wirkt in diesem Modus nicht.
   Die Karte nimmt die Größe, die der Ring braucht; ein größeres `ring_width` macht sie größer.
 - **Visueller Editor:** die Schnellstart-Kachel **Planumshift** fragt nichts und schreibt zwei leere Ebenen; die Elemente setzt man in YAML.
   Das Formular zeigt Modus (Erweitert), Ausrichtung, `handle_size` und `thickness`.
-- **Farben:** die Tasten nehmen ihre Farben aus den Variablen unter [Planumshift-Ring](appearance.md#planumshift-ring).
+- **Farben:** die Tasten nehmen ihre Farben aus den Variablen unter [Planumshift-Ring](appearance.md#planumshift-ring). Eine feste `color` der Ebene färbt Griff und Ring, solange die Ebene aktiv ist; die `color` eines Elements seinen Platz. Reihenfolge: Regel am Element, `color` am Element, Regel an der Ebene, `color` der Ebene.
 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
-| `levels` | Pflicht | Liste aus 2 bis 8 Ebenen: `name`, `icon`, `hold_action`, `items` (bis 10 Plätze, `null` = leer) |
+| `levels` | Pflicht | Liste aus 2 bis 8 Ebenen: `name`, `icon`, `color`, `hold_action`, `items` (bis 10 Plätze, `null` = leer), `states` |
 | `start_level` | `0` | Index (ab 0) der Ebene, die die Karte nach einem Neuladen zeigt |
 | `level_ring` | `follow` | `follow` (der Ring gleitet mit dem Griff) oder `fixed` (er bleibt stehen) |
+| `remember_level` | `false` | `true`: die zuletzt gewählte Ebene wird nach einem Neuladen gezeigt (je Browser gespeichert) |
 | `center_icon` | `true` | `false`: kein Karten-Icon in der Griffmitte |
 | `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
 | `planumshift.direction`, `.wrap`, `.direct_select`, `.dial_font_size`, `.arm_font_size` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
 | `planumshift.show` | `icon` | `icon` oder `text`: was eine Ebene am Wählrad zeigt |
 | `planumshift.ring_width` | `26` | Breite des Ringbands in px (26 bis 48) |
-| Element `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action` | keine | Siehe *Schlüssel eines Elements* oben |
+| Element `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action`, `color`, `states` | keine | Siehe *Schlüssel eines Elements* und *Regeln (states)* oben |
 
 Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
 

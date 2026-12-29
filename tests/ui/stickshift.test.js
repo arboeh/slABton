@@ -289,6 +289,11 @@ describe("stickshift card", () => {
     [0, 1 / 3, 2 / 3, 1].forEach((expected, i) => expect(e[i]).toBeCloseTo(expected, 3));
   });
 
+  it("gives a point with text no hover text: it names itself", () => {
+    const { el } = create();
+    expect(points(el).some((b) => b.hasAttribute("title"))).toBe(false);
+  });
+
   it("drops the bar in stickshift mode and keeps it without", () => {
     expect(q(create().el, ".root").classList.contains("sx-on")).toBe(true);
     expect(q(create({ stickshift: undefined }).el, ".root").classList.contains("sx-on")).toBe(false);
@@ -645,6 +650,13 @@ describe("stickshift media keys card", () => {
     ]);
     const german = create(playerState(), {}, { language: "de" }).el;
     expect(points(german).map((b) => b.getAttribute("aria-label"))).toEqual(["Vorheriger Titel", "Stopp", "Pause", "Abspielen", "Nächster Titel"]);
+  });
+
+  it("names each key on hover (title): its translated name, in the language of the card", () => {
+    const { el } = create();
+    expect(points(el).map((b) => b.getAttribute("title"))).toEqual(["Previous track", "Stop", "Pause", "Play", "Next track"]);
+    const german = create(playerState(), {}, { language: "de" }).el;
+    expect(points(german).map((b) => b.getAttribute("title"))).toEqual(["Vorheriger Titel", "Stopp", "Pause", "Abspielen", "Nächster Titel"]);
   });
 
   it("marks the point of the player state and puts the handle on it, rev and ff never", () => {

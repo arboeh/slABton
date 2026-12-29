@@ -595,7 +595,7 @@ start_level: 1
   level 2 on place 2 and so on. The ring has ten places: four quarter bands of two places, plus two places on the cross arms.
   The whole ring turns, so the active level always stands on the active cross arm, highlighted. Empty places stay visible.
 - **Cross arms:** up or right leads to the next level, down or left back to the previous one. By default the levels do not
-  wrap: at the first and the last level the arm on that side stays, dimmed, and runs no action. With `level_wrap: true` the
+  wrap: at the first and the last level the cross arm that would lead past the end is removed, with its groove on that side; the arm that carries the active level stays, dimmed, and runs no action. With `level_wrap: true` the
   ends continue, also over empty places.
 - **Arm side and order:** `level_arm_side: start` (default, top or left) or `end` chooses the cross arm that carries the active level.
   `level_direction: rtl` (default) puts level 2 left of level 1, so the upper arm turns the ring clockwise; `ltr` reverses it.
@@ -603,6 +603,7 @@ start_level: 1
   place. The ring turns
   in both cases, as one piece, with a short animation (off with reduced motion).
 - **Ring text and icons:** a level shows its `icon` on the ring; without one, its `name` as text on the arc, upright at the bottom.
+- **Rules:** `states:` on a level changes its place on the ring while the rule fits: `icon`, `color` and `animation` (`pulse` or `blink`). The rule reads the level's select, or its own `entity`. Details in [Rules (states)](reference.md#rules-states).
 - **Values:** `level_values: show` puts on each inactive level a small arm radially outside its place, in the style of the
   cross arms, with the value of that level's select (icon or text, as for the dial: `show`, `icons`, `labels`). A level without
   a value has no arm. The active level has no arm (its value stands in the handle), and the level on the opposite cross arm
@@ -618,7 +619,7 @@ start_level: 1
 - **Direct select:** a tap on a dial option selects it, as in [Mode rotary](#mode-rotary); a tap on a level in the ring, or on its
   value arm, switches to that level. `rotiferashift.direct_select: false` turns both off.
 - **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first),
-  and the active arm shows it. A level change never changes an entity.
+  and the active arm shows it. With `remember_level: true` the level chosen last is shown instead, see [Remembered level](reference.md#remembered-level). A level change never changes an entity.
 - **Shared dial options:** `direction`, `wrap`, `direct_select`, `sign`, `dial_font_size`, `arm_font_size` and `sign_color` go in the
   `rotiferashift:` block and apply to all levels. Card-level `entity`, `hold_action`, `labels`, `icons`, `show`, `sign`
   and the `rotaryshift:` block are ignored with a warning.
@@ -632,8 +633,9 @@ start_level: 1
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `levels` | required | List of 2 to 10 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action` |
+| `levels` | required | List of 2 to 10 levels: `entity`, `name`, `icon`, `show`, `labels`, `icons`, `hold_action`, `states` |
 | `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
+| `remember_level` | `false` | `true`: the level chosen last is shown after a reload (kept per browser) |
 | `level_wrap` | `false` | `true`: the ends continue, on the cross arms and on the ring |
 | `level_direction` | `rtl` | `rtl` or `ltr`: order of the levels round the ring |
 | `level_arm_side` | `start` | `start` (top or left) or `end` (bottom or right): the cross arm of the active level |
@@ -670,7 +672,7 @@ levels:
 - **Levels:** `levels` lists two to eight levels; more are dropped with a warning. Turning the dial shows the next or previous
   level, nothing is sent to Home Assistant. A level shows its `icon` on the dial, or its `name` when it has none (see
   `planumshift.show`). Holding the long arm runs the level's `hold_action`.
-- **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first).
+- **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first). `remember_level: true` shows the level chosen last instead.
 - **Ring:** ten places, two half circles of five: above and below a horizontal bar, left and right of a vertical one. The ring
   does not turn. The places are filled in the order of the list, clockwise: places 1 to 5 from the left on the upper half
   (or from the bottom on the left side when vertical), places 6 to 10 from the right on the lower half (or from the top on
@@ -678,7 +680,7 @@ levels:
 - **Items:** `items` of a level holds up to ten places. `null` leaves a place empty (it stays visible and does nothing),
   a shorter list leaves the rest empty.
 - **Item keys:** `entity` or `entities` (a list of up to 20 entities that one button switches together), `name` (else the
-  friendly name of the entity), `icon`, `icon_off` (shown while the item is off), `tap_action`. An item needs an entity,
+  friendly name of the entity), `icon`, `icon_off` (shown while the item is off), `tap_action`, `color` (fixed colour of its place), `states` (rules, see below). An item needs an entity,
   entities or a `tap_action`.
 - **Tap and hold:** a switch item (every entity in `switch`, `input_boolean` or `light`) switches on a tap: all its entities
   go on, or all off when all are on; a mixed item goes on. Any other item opens more-info on a tap. `tap_action` replaces
@@ -686,29 +688,33 @@ levels:
 - **States:** on shows the segment in the handle color, off a faint one, mixed (some of the entities on) a half tinted one.
   An item whose entities are all `unavailable` is grey and runs nothing. A display item without an icon shows the state of
   its entity as text. After a tap the expected state shows at once; without the state report within 3 s it falls back to the real one.
+- **Rules (`states:`):** a rule on an item changes its place while it fits: `color` fills the segment fully, `icon` replaces `icon` / `icon_off`, `animation` (`pulse` or `blink`) moves the place, `badge: true` marks the level. A rule with `entity` reads that entity; without one it reads the item's own state (a group: its status). A rule on a level sets its `icon` and `color` on the dial and the ring, and names an `entity`. Details in [Rules (states)](reference.md#rules-states).
+- **Badge:** a level with an item whose rule has `badge: true` shows a dot between its mark and the centre of the handle, in the rule's `color` (else the theme's error colour). The first such item in the order of the places decides the colour. The dot also shows on levels that are not active.
 - **Ring follow:** `level_ring: follow` (default) lets the ring slide with the handle across the bar, `fixed` keeps it at the rest place.
 - **Centre:** the card icon stands in the middle of the handle; `center_icon: false` hides it.
+- **Hover:** a dial mark or a ring place that shows only an icon has a hover text with its name and state, see [Hover text](reference.md#hover-text).
 - **Dial:** the options are the `planumshift:` block: `direction`, `wrap`, `show` (`icon` default, or `text`), `direct_select`,
   `dial_font_size`, `arm_font_size` and `ring_width` (the width of the ring band, 26 px default, 26 to 48 px). A tap on a
-  mark of the dial selects that level (`direct_select`, from `handle_size` 80).
+  mark of the dial selects that level (`direct_select`, from `handle_size` 80). A level name too long for its mark (under 9 px) shows the level's icon; without one, the text gets smaller.
 - **Unavailable:** the dial is never locked by an entity, the card has none. Only the items show their state.
 - **Size:** `back_arm_length` is the short arm along the bar, as in rotary. `level_arm_length` has no effect in this mode.
   The card takes the size the ring needs, a larger `ring_width` makes it bigger.
 - **Visual editor:** the quick start tile **Planumshift** asks nothing and writes two empty levels; the items are set in YAML.
   The form shows mode (Advanced), orientation, `handle_size` and `thickness`.
-- **Colours:** the buttons take their colours from the variables in [Planumshift ring](appearance.md#planumshift-ring).
+- **Colours:** the buttons take their colours from the variables in [Planumshift ring](appearance.md#planumshift-ring). A fixed `color` of a level colours its handle and ring while the level is active; an item's `color` colours its place. Order: item rule, item `color`, level rule, level `color`.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `levels` | required | List of 2 to 8 levels: `name`, `icon`, `hold_action`, `items` (up to 10 places, `null` = empty) |
+| `levels` | required | List of 2 to 8 levels: `name`, `icon`, `color`, `hold_action`, `items` (up to 10 places, `null` = empty), `states` |
 | `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
 | `level_ring` | `follow` | `follow` (the ring slides with the handle) or `fixed` (it stays) |
+| `remember_level` | `false` | `true`: the level chosen last is shown after a reload (kept per browser) |
 | `center_icon` | `true` | `false`: no card icon in the middle of the handle |
 | `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
 | `planumshift.direction`, `.wrap`, `.direct_select`, `.dial_font_size`, `.arm_font_size` | as `rotaryshift:` | Dial options for all levels |
 | `planumshift.show` | `icon` | `icon` or `text`: what a level shows on the dial |
 | `planumshift.ring_width` | `26` | Width of the ring band in px (26 to 48) |
-| item `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action` | none | See *Item keys* above |
+| item `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action`, `color`, `states` | none | See *Item keys* and *Rules (states)* above |
 
 Other sizes and the handle options are as in [Mode rotary](#mode-rotary).
 

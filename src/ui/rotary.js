@@ -10,22 +10,26 @@
  * the lifecycle.
  */
 
+import { saveLevel } from "../core/remember.js";
 import { MODE, TRAVERSE_ICONS } from "../core/constants.js";
 import { resolveLanguage, t } from "../core/i18n.js";
-import { planumOptions, planumSources } from "../core/planum.js";
+import { levelBadge, levelColor, levelIcon, planumOptions, planumSources } from "../core/planum.js";
 import {
   DIRECT_MIN_HANDLE_PX, MAX_OPTIONS, dialAngle, dialHit, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption,
 } from "../core/rotary.js";
 import { LEVEL_PLACES,
-  CROSS_AXIS, LEVEL_ARM, LEVEL_ARM_ANGLE, levelSign, levelStep, levelTurn, oppositeLevel, ringOf, slotAngle, PLACE_COLORS,
+  CROSS_AXIS, LEVEL_ARM, LEVEL_ARM_ANGLE, levelRule, levelSign, levelStep, levelTurn, oppositeLevel, ringOf, slotAngle, PLACE_COLORS,
 } from "../core/rotifera.js";
+import { RULE_ANIMATIONS } from "../core/rules.js";
 import { isUnavailable, warn } from "../core/util.js";
+import { hintText, setHint } from "./hint.js";
 import { createCrossInteraction } from "./interaction.js";
+import { openRing } from "./rotifera.js";
 import {
   AXIS, LABEL_EXTENT, LABEL_FONT, MIN_LABEL_FONT_PX, anchorOf, armsOf, dialMark, fillFrom, rotaryMarkup,
 } from "./rotary-view.js";
 import { mountPlanumItems } from "./planum.js";
-import { fitRingText, placeWidth, setIcon } from "./ring.js";
+import { armEnds, fitRingText, placeWidth, setIcon } from "./ring.js";
 import { FIRE_MS, traverseCss } from "./traverse.js";
 
 // The numbers of the card (size, grid, custom properties) are in `rotary-view.js`; they are part of this module's interface.
@@ -164,6 +168,9 @@ export function rotaryCss() {
     @media (prefers-reduced-motion: reduce) { .k-dial, .k-opt, .k-opt .o-i { transition: none; } .pc-c.arrive { animation: none; } }`;
 }
 
+/** The middle of the handle that shows no hover text, as a part of the handle. */
+const HINT_CENTER_PART = 0.18;
+
 /** Build the dial inside `shadow` and bind its gestures. Same contract as `mountTraverse`. */
 export function mountRotary(shadow, config, host) {
   const axis = AXIS[config.orientation];
@@ -180,13 +187,15 @@ export function mountRotary(shadow, config, host) {
   const planum = config.mode === MODE.PLANUM;
   const levels = planum ? null : (config.levels ?? null);
   const planeOptions = planum ? planumOptions(config) : null;
-  const sources = planum ? planumSources(config) : (levels ?? [{ entity: config.entity, ...config.rotary, hold_action: config.hold_action }]);
+  // The levels of a planumshift take their icon from the states (`levels[].states`): its sources are made again with each hass.
+  let sources = planum ? planumSources(config) : (levels ?? [{ entity: config.entity, ...config.rotary, hold_action: config.hold_action }]);
   const cross = levels ? CROSS_AXIS[config.orientation] : null;
   const crossDirections = cross ? [cross.previous, cross.next] : [];
   let levelIndex = levels || planum ? config.start_level : 0;
   const level = () => sources[levelIndex];
   shadow.innerHTML = rotaryMarkup(config, rotaryCss());
   const root = shadow.querySelector(".root");
+  const track = shadow.querySelector(".tr");
   const knob = shadow.querySelector(".knob");
   const dial = shadow.querySelector(".k-dial");
   const sign = shadow.querySelector(".k-sign");
@@ -250,8 +259,15 @@ export function mountRotary(shadow, config, host) {
 
   /** The name of the level at `index`: its own, else the name of its select, else its number. */
   const levelName = (index) => sources[index].name ?? hass?.states?.[sources[index].entity]?.attributes?.friendly_name ?? String(index + 1);
-  /** What the status says: the active option; with levels the level in front of it. */
-  const spoken = () => (levels ? t(lang, "rotifera.status", { level: levelName(levelIndex), option: labelOf(current()) }) : labelOf(current()));
+  /** The badge of the level `index` of a planumshift (`{ color }`), or null: none on the other modes. */
+  const badgeOf = (index) => (planum ? levelBadge(config.levels[index], hass?.states) : null);
+  /** What the status says: the active option; with levels the level in front of it; a planumshift adds the levels that carry a badge. */
+  function spoken() {
+    if (levels) return t(lang, "rotifera.status", { level: levelName(levelIndex), option: labelOf(current()) });
+    if (!planum) return labelOf(current());
+    const flagged = sources.flatMap((_, index) => (badgeOf(index) ? [levelName(index)] : []));
+    return flagged.length === 0 ? labelOf(current()) : `${labelOf(current())}. ${t(lang, "planum.attention", { levels: flagged.join(", ") })}`;
+  }
   /** Index of the level behind the cross arm `direction`, or null at the end of the levels. */
   const neighbourOf = (direction) => (cross ? levelStep(levelIndex, direction === cross.next ? 1 : -1, sources.length, config.level_wrap) : null);
   const isCross = (direction) => crossDirections.includes(direction);
@@ -263,6 +279,8 @@ export function mountRotary(shadow, config, host) {
     armText.textContent = text;
     setIcon(armIcon, icon ?? (text ? null : TRAVERSE_ICONS[forward]));
     armBox.classList.toggle("iconly", !text);
+    // An arm that shows an icon only says what it shows when the mouse rests on it.
+    setHint(pieces[forward], text || !option ? null : labelOf(option));
     if (option === shown) return;
     shown = option;
     armBox.classList.remove("arrive");
@@ -285,14 +303,25 @@ export function mountRotary(shadow, config, host) {
     }
   }
 
+  /**
+   * What the mark of `option` shows. A level of a planumshift also brings its icon along for the case that its name does not fit, and its
+   * name is then set as small as it takes instead of being cut.
+   */
+  function markParts(option) {
+    const parts = partsOf(option);
+    return planum ? { ...parts, level: true, fallbackIcon: levelIcon(config.levels[Number(option)], hass?.states) } : parts;
+  }
+
   /** The face has one mark per option; it is built again only when the options (or their texts) change. */
   function buildFace() {
     const list = options();
-    const key = list.join("\u0000");
+    // The icons are part of the key: the icon of a level can change with a state (`levels[].states` of a planumshift).
+    const marks = list.map(markParts);
+    const key = list.map((option, index) => `${option}\u0001${marks[index].icon ?? ""}\u0001${marks[index].fallbackIcon ?? ""}`).join("\u0000");
     if (key === faceKey) return;
     faceKey = key;
     const doc = shadow.ownerDocument;
-    dial.replaceChildren(...list.map((option, index) => dialMark(doc, config, { option, index, count: list.length, parts: partsOf(option), spin })));
+    dial.replaceChildren(...list.map((option, index) => dialMark(doc, config, { option, index, count: list.length, parts: marks[index], spin })));
   }
 
   /** No text on the face stands on its head: one that would read from right to left (or downwards) after the turn is turned round in place. */
@@ -321,8 +350,30 @@ export function mountRotary(shadow, config, host) {
     paintCursor();
   }
 
+  /** A planumshift: the dot of a level that needs attention shows on its mark, whether the level is active or not. */
+  function paintBadges() {
+    if (!planum) return;
+    for (const mark of dial.querySelectorAll(".k-opt")) {
+      const badge = mark.querySelector(".o-b");
+      const flagged = badgeOf(Number(mark.dataset.option));
+      badge.hidden = !flagged;
+      if (flagged?.color) badge.style.setProperty("--bd", flagged.color);
+      else badge.style.removeProperty("--bd");
+    }
+  }
+
+  /** A planumshift: the color of the active level takes the handle; without one the card keeps its own (`handle_color`, theme). */
+  function paintLevelColor() {
+    if (!planum) return;
+    const color = levelColor(config.levels[levelIndex], hass?.states);
+    if (color) root.style.setProperty("--slabton-handle-color", color);
+    else root.style.removeProperty("--slabton-handle-color");
+  }
+
   function render() {
     buildFace();
+    paintBadges();
+    paintLevelColor();
     showKnob(current());
     showArm(current());
     fitArmText();
@@ -331,7 +382,10 @@ export function mountRotary(shadow, config, host) {
   function labelPieces() {
     for (const direction of directions) {
       const el = pieces[direction];
-      el.setAttribute("aria-label", t(lang, direction === forward ? "rotary.next" : "rotary.previous"));
+      const label = t(lang, direction === forward ? "rotary.next" : "rotary.previous");
+      el.setAttribute("aria-label", label);
+      // The short arm only carries an arrow; the long arm says what it shows (see `showArm`).
+      if (direction !== forward) setHint(el, label);
       if (blocked) el.setAttribute("aria-disabled", "true");
       else el.removeAttribute("aria-disabled");
     }
@@ -373,6 +427,7 @@ export function mountRotary(shadow, config, host) {
   function selectLevel(index) {
     if (!Number.isInteger(index) || index < 0 || index >= sources.length || index === levelIndex) return;
     levelIndex = index;
+    saveLevel(config, index);
     flash(knob);
     render();
     items.setLevel(index);
@@ -412,7 +467,11 @@ export function mountRotary(shadow, config, host) {
     const label = el.querySelector(".pc-t");
     label.hidden = !text;
     label.textContent = text;
+    setHint(el, icon ? levelName(index) : null);
   }
+
+  /** The rule of `states:` of the level at `index` that fits now (a rotiferashift), or null. */
+  const ruleOf = (index) => (levels && index < sources.length ? levelRule(sources[index], hass?.states) : null);
 
   /**
    * The place of the level `index` shows its icon or, without one, its name as text on the arc of the ring (set to fit the place). The text goes
@@ -420,7 +479,8 @@ export function mountRotary(shadow, config, host) {
    */
   function paintPlace(index) {
     const place = places[index];
-    const { icon } = sources[index];
+    // The icon of a rule that fits takes the place of the icon of the level (`levels[].states`).
+    const icon = ruleOf(index)?.icon ?? sources[index].icon;
     const holder = place.querySelector(".rf-ic");
     holder.hidden = !icon;
     const mark = holder.querySelector(".rf-i");
@@ -433,6 +493,18 @@ export function mountRotary(shadow, config, host) {
     label.setAttribute("font-size", size.toFixed(1));
     // The size the text was fitted to is its largest: a smaller `--slabton-ring-font-size` is kept.
     label.style.setProperty("font-size", `min(var(--slabton-ring-font-size, ${size.toFixed(1)}px), ${size.toFixed(1)}px)`);
+    // Only a place that a tap reaches (`direct_select`) has a mouse target, so only it can say what it is: "Level: option".
+    setHint(place.querySelector(".rf-hit"), config.rotary.direct_select && icon ? hintText(levelName(index), levelState(index)) : null);
+  }
+
+  /** The option the select of the level `index` has set, as the dial shows it; null without a usable state. */
+  function levelState(index) {
+    const { entity, labels } = sources[index];
+    const stateObj = hass?.states?.[entity];
+    if (!stateObj || isUnavailable(stateObj)) return null;
+    // A label of the config goes first, else the option as Home Assistant shows it.
+    const own = Object.hasOwn(labels, stateObj.state);
+    return (own ? null : hass.formatEntityState?.(stateObj)) ?? optionLabel(stateObj.state, labels);
   }
 
   /**
@@ -463,8 +535,15 @@ export function mountRotary(shadow, config, host) {
     segments.forEach((segment, slot) => {
       const level = (((slot + config.start_level + ringTurn) % LEVEL_PLACES) + LEVEL_PLACES) % LEVEL_PLACES;
       segment.dataset.color = String(PLACE_COLORS[level]);
+      // A rule of the level on it (`levels[].states`) fills it with its color, and can make it fade or flash.
+      const rule = ruleOf(level);
+      segment.classList.toggle("rf-ruled", Boolean(rule?.color));
+      if (rule?.color) segment.style.setProperty("--rf-rc", rule.color);
+      else segment.style.removeProperty("--rf-rc");
+      for (const name of RULE_ANIMATIONS) segment.classList.toggle(`rf-${name}`, rule?.animation === name);
     });
     places.forEach((place, index) => {
+      place.classList.toggle("rf-ruled", Boolean(ruleOf(index)?.color));
       const slot = index - config.start_level - ringTurn;
       const angle = armAngle + way * slotAngle(ring, slot);
       const wrapped = ((angle % 360) + 360) % 360;
@@ -505,19 +584,33 @@ export function mountRotary(shadow, config, host) {
     if (!cross) return;
     const other = crossDirections.find((direction) => direction !== activeArm);
     const onArm = { [activeArm]: levelIndex, [other]: oppositeLevel(levelIndex, sources.length) };
+    const gone = [];
     for (const direction of crossDirections) {
       const el = pieces[direction];
       const index = neighbourOf(direction);
       const toPrevious = direction === cross.previous;
+      // At the end of the levels an arm that carries no level stays out of the picture altogether (with its groove, the piece of the bar
+      // across and the corners at its side): the bar ends flush there. The arm of the active level stays, dimmed.
+      const cut = index == null && onArm[direction] == null && direction !== activeArm;
+      const groove = shadow.querySelector(`.k-path-${direction}`);
       el.classList.toggle("limit", index == null);
+      el.classList.toggle("cut", cut);
+      if (cut) el.setAttribute("aria-hidden", "true");
+      else el.removeAttribute("aria-hidden");
       el.classList.toggle("pc-active", direction === activeArm);
-      shadow.querySelector(`.k-path-${direction}`).classList.toggle("limit", index == null);
+      groove.classList.toggle("limit", index == null);
+      // No way to go there: the groove and the corners of the crossing go on that side, also under the arm of the active level.
+      groove.classList.toggle("cut", index == null);
+      track.classList.toggle(`tr-end-${direction}`, index == null);
+      track.classList.toggle(`tr-cut-${direction}`, cut);
+      if (cut) gone.push(direction);
       paintArm(el, onArm[direction]);
       el.setAttribute("aria-label", index == null ? "" : t(lang, toPrevious ? "rotifera.previous" : "rotifera.next", { name: levelName(index) }));
       if (index == null) el.setAttribute("aria-disabled", "true");
       else el.removeAttribute("aria-disabled");
       el.tabIndex = index == null ? -1 : 0;
     }
+    openRing(shadow, ring, gone, armEnds(config, ring));
     places.forEach((_, index) => {
       paintPlace(index);
       paintPetal(index);
@@ -553,6 +646,7 @@ export function mountRotary(shadow, config, host) {
     faceKey = null;
     ringTurn += count;
     levelIndex = index;
+    saveLevel(config, index);
     flash(knob);
     syncState();
     labelPieces();
@@ -627,12 +721,25 @@ export function mountRotary(shadow, config, host) {
    */
   function markAt(x, y) {
     if (!config.rotary.direct_select || config.handle_size < DIRECT_MIN_HANDLE_PX) return null;
+    return sectorAt(x, y);
+  }
+
+  /** Index of the mark whose sector `x` / `y` (client px) lies in, whether or not a tap selects it; null in the middle and without layout. */
+  function sectorAt(x, y, center) {
     const rect = knob.getBoundingClientRect();
     // No layout (a detached card): the marks are nowhere.
     if (!rect.width) return null;
     return dialHit({
-      dx: x - rect.left - rect.width / 2, dy: y - rect.top - rect.height / 2, size: rect.width, count: options().length, spin, turn,
+      dx: x - rect.left - rect.width / 2, dy: y - rect.top - rect.height / 2, size: rect.width, count: options().length, spin, turn, center,
     });
+  }
+
+  /** The mouse rests on the mark of an option that shows an icon only: the handle names it (the marks themselves take no pointer). */
+  function paintHint() {
+    // Only the very middle names nothing: on a small handle the icons stand inside the part a tap keeps for stepping.
+    const index = hover ? sectorAt(hover.x, hover.y, HINT_CENTER_PART * config.handle_size) : null;
+    const option = index == null ? undefined : options()[index];
+    setHint(knob, option !== undefined && dial.children[index]?.querySelector(".o-i") ? labelOf(option) : null);
   }
 
   /**
@@ -648,6 +755,7 @@ export function mountRotary(shadow, config, host) {
   /** A hand while the mouse rests where a tap selects; the face may turn under a resting mouse, so this runs with each turn too. */
   function paintCursor() {
     knob.classList.toggle("pick", !blocked && hover != null && directOption(hover.x, hover.y) != null);
+    paintHint();
   }
 
   /**
@@ -729,6 +837,7 @@ export function mountRotary(shadow, config, host) {
     update(next) {
       hass = next;
       lang = resolveLanguage(next);
+      if (planum) sources = planumSources(config, next?.states);
       syncState();
       labelPieces();
       render();

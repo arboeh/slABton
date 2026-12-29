@@ -227,8 +227,9 @@ Details of [Mode rotary](modes.md#mode-rotary):
 
 Details of [Mode rotifera](modes.md#mode-rotifera):
 
-- Config: `normalizeRotifera` (`src/core/rotifera.js`) reads `levels` (2 to `MAX_LEVELS` = 10; more are dropped with a warning), `start_level` (`normalizeStartLevel`, a whole number in range, else 0 with a warning), `level_wrap`, `level_direction` (`ltr`, `rtl`), `level_arm_side` (`start`, `end`), `level_ring` (`follow`, `fixed`), `level_values` (`show`, `hide`), `level_arm_length` and `back_arm_length` (both default `LEVEL_ARM_PX` = 40, limits `MIN_ARM_LENGTH` / `MAX_ARM_LENGTH`, shared with traverse; `level_arm_length` is at least `MIN_LEVEL_ARM_PX` = 16, a shorter value warns and is raised) and the `rotiferashift:` block (`BLOCK_KEYS`, read by `normalizeBlock` as in rotary). Enum values are checked by `pickEnum` / `pickOrWarn`. The card has `entity: null`; each level has its own, checked with `checkEntity` and `ROTARY_DOMAINS`.
-- Level keys: `name`, `icon`, `entity`, `show`, `labels`, `icons`, `hold_action` (`LEVEL_KEYS`); other keys warn. `color`, `level_dots` and `level_dots_side` are removed and warn (the colours are `--slabton-ring-color-1..4`, set in `styles:`). `hold_action` `toggle` / `more-info` without an entity get the level's entity (`levelAction`). Card-level `UNUSED_KEYS` lists the rotary keys and `entity`, `hold_action`, `rotaryshift`, `labels`, `icons`, `show`, `sign`.
+- Config: `normalizeRotifera` (`src/core/rotifera.js`) reads `levels` (2 to `MAX_LEVELS` = 10; more are dropped with a warning), `start_level` (`normalizeStartLevel`, a whole number in range, else 0 with a warning), `remember_level` (`normalizeRememberLevel`, see [Remembered level](#remembered-level)), `level_wrap`, `level_direction` (`ltr`, `rtl`), `level_arm_side` (`start`, `end`), `level_ring` (`follow`, `fixed`), `level_values` (`show`, `hide`), `level_arm_length` and `back_arm_length` (both default `LEVEL_ARM_PX` = 40, limits `MIN_ARM_LENGTH` / `MAX_ARM_LENGTH`, shared with traverse; `level_arm_length` is at least `MIN_LEVEL_ARM_PX` = 16, a shorter value warns and is raised) and the `rotiferashift:` block (`BLOCK_KEYS`, read by `normalizeBlock` as in rotary). Enum values are checked by `pickEnum` / `pickOrWarn`. The card has `entity: null`; each level has its own, checked with `checkEntity` and `ROTARY_DOMAINS`.
+- Level keys: `name`, `icon`, `entity`, `show`, `labels`, `icons`, `hold_action`, `states` (`LEVEL_KEYS`); other keys warn. Rules: [Rules (states)](#rules-states).
+- Ends (2.1.0): a cross arm that leads past the first or last level is not drawn, with its groove and the corner rounding of that side; the arm of the active level stays, dimmed. Before 2.1.0 the arm of that side stayed dimmed. `color`, `level_dots` and `level_dots_side` are removed and warn (the colours are `--slabton-ring-color-1..4`, set in `styles:`). `hold_action` `toggle` / `more-info` without an entity get the level's entity (`levelAction`). Card-level `UNUSED_KEYS` lists the rotary keys and `entity`, `hold_action`, `rotaryshift`, `labels`, `icons`, `show`, `sign`.
 - Level state: a closure variable of `mountRotary` (`src/ui/rotary.js`), not stored. `CROSS_AXIS` maps the orientation to the arm directions (`previous`, `next`): horizontal down / up, vertical left / right. `level_wrap` decides at the ends (no wrap: the arm is dimmed and runs nothing).
 - Ring: `ringLayout` (`src/core/rotifera.js`) gives the radius and the ten places; level *i* sits on place *i* at the start. The ring turns as one piece in a `.rf-spin` group (Web Animations, 320 ms; off with reduced motion); the cross arms sit above it in the mask `.rf-under`. `ringTurn` counts the turns, `spinRing` and `pickLevel` (`src/ui/rotary.js`) move the ring and choose the place of a level. `renderRing` and `renderCross` draw it. `level_ring: fixed` keeps the ring at the rest place of the handle instead of moving with it (`--rt-kx`, `--rt-ky`).
 - Ring markup and text (`src/ui/rotifera.js`): `ringHtml` and `crossPiecesHtml` build the markup from numbers, ids and enum classes only; names and icons go in by `textContent` and `setAttribute`. Ring text is an SVG `textPath` on the arc (lower half reversed, so it reads upright); `fitRingText` shortens it to the place, with a tolerance of 0.01 px.
@@ -242,21 +243,22 @@ Details of [Mode rotifera](modes.md#mode-rotifera):
 - Dispatch: `MODE.ROTIFERA` (`src/core/constants.js`), the mode switch in `config.js`, `isCrossMode` / `isDialMode` in `slabton-card.js`; the entity list for `hass` updates holds all level entities.
 - Editor: `rotiferaSchema` in `src/ui/editor.js` (no `entity`): mode (Advanced), `orientation`, `handle_size`, `thickness` and the select `level_values` (label `editor.level_values`; `editor.level_dots` is removed). The `level_*` options other than `level_values` are YAML only. Tile `rotiferashift` in `src/core/templates.js`.
 - Tests: `tests/core/rotifera.test.js`, `tests/ui/rotifera.test.js`; changed: `tests/core/rotary.test.js`, `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
-- Known limits: the `allow_unavailable_actions` option is not verified for this mode in this release; touch behaviour of the ring and the cross arms is checked only on a real device. The active level and the level on the opposite cross arm have no value arm. Names on the ring are cut at small handles (`handle_size` 56 to 100), long values on the value arms too. The active cross arm is dimmed at the end of the levels. The width of the band is the block option `ring_width` (`ringWidth` in `src/core/rotifera.js`, 26 to 48 px, config `ring_band`), not a CSS variable: the layout and the card size are computed from it.
+- Known limits: the `allow_unavailable_actions` option is not verified for this mode in this release; touch behaviour of the ring and the cross arms is checked only on a real device. The active level and the level on the opposite cross arm have no value arm. Names on the ring are cut at small handles (`handle_size` 56 to 100), long values on the value arms too. The active cross arm is dimmed at the end of the levels. A rule icon (`states:`) reaches the ring place only, not the cross arms. The width of the band is the block option `ring_width` (`ringWidth` in `src/core/rotifera.js`, 26 to 48 px, config `ring_band`), not a CSS variable: the layout and the card size are computed from it.
 
 ## Planumshift
 
 Details of [Mode planum](modes.md#mode-planum):
 
-- Config: `normalizePlanum` (`src/core/planum.js`, called from `normalizeConfig` in `config.js`) reads `levels` (`MIN_LEVELS` 2 to `MAX_PLANUM_LEVELS` = `MAX_OPTIONS` 8; more are dropped with a warning), `start_level` (`normalizeStartLevel`), `level_ring` (`follow`, `fixed`), `center_icon` (boolean), `back_arm_length` and the `planumshift:` block (`BLOCK_KEYS`, `normalizeBlock`; `ring_width` through `ringWidth`, 26 to 48 px, config `ring_band`). The card has `entity: null`.
-- Levels and items: a level has `name`, `icon`, `hold_action`, `items` (`LEVEL_KEYS`; `ITEM_PLACES` = 10 places, `null` = empty). An item has `entity` or `entities` (`ITEM_KEYS`, `MAX_ITEM_ENTITIES` = 20), `name`, `icon`, `icon_off`, `tap_action`. Unknown keys warn. `kind` is `switch` when every entity is in `SWITCH_DOMAINS` (`switch`, `input_boolean`, `light`), else `display`.
+- Config: `normalizePlanum` (`src/core/planum.js`, called from `normalizeConfig` in `config.js`) reads `levels` (`MIN_LEVELS` 2 to `MAX_PLANUM_LEVELS` = `MAX_OPTIONS` 8; more are dropped with a warning), `start_level` (`normalizeStartLevel`), `remember_level` (see [Remembered level](#remembered-level)), `level_ring` (`follow`, `fixed`), `center_icon` (boolean), `back_arm_length` and the `planumshift:` block (`BLOCK_KEYS`, `normalizeBlock`; `ring_width` through `ringWidth`, 26 to 48 px, config `ring_band`). The card has `entity: null`.
+- Levels and items: a level has `name`, `icon`, `color`, `hold_action`, `items`, `states` (`LEVEL_KEYS`; `ITEM_PLACES` = 10 places, `null` = empty). An item has `entity` or `entities` (`ITEM_KEYS`, `MAX_ITEM_ENTITIES` = 20), `name`, `icon`, `icon_off`, `tap_action`, `color`, `states`.
+- Rules and badge: `itemRule`, `levelBadge`, `levelColor` and `levelIcon` in `src/core/planum.js`, `levelRule` in `src/core/rotifera.js`; see [Rules (states)](#rules-states). Colour order: item rule, item `color`, level rule, level `color`. Unknown keys warn. `kind` is `switch` when every entity is in `SWITCH_DOMAINS` (`switch`, `input_boolean`, `light`), else `display`.
 - Pure logic (`src/core/planum.js`): `statusOf` (on, off, mixed, unavailable), `itemView`, `itemActions` (a switch taps `homeassistant.turn_on` / `turn_off` on its usable entities; otherwise more-info; hold is more-info), `expectedStatus` for the pending state. `PENDING_MS` = 3000.
 - Dial: `ui/rotary.js` takes the planum sources (`planumSources`, the options are the texts `"0"` to `"n-1"` of the levels, `planumOptions`); `selectLevel` sends nothing and calls `items.setLevel`. `current()` returns the active level on this mode.
 - Ring: `planumRing` (`halfRingGeometry` in `src/core/ring.js`, shared with rotifera), `placeAngles` with `RING_TURN` (horizontal 0, vertical 270). Markup `planumRingHtml` and CSS `planumCss` (`src/ui/planum.js`); the items are painted by `mountPlanumItems` there and run their actions through `host.run`. Labels and icons go in by `textContent` and `setAttribute`.
 - Size: `planumPad` (`ringPad`), `planumWidth`, `planumHeight` (`src/core/planum.js`) feed `rotary-view.js` (`rotaryCardSize`, `rotaryGridOptions`, `padStyle`, `rotaryMarkup`).
 - Dispatch: `MODE.PLANUM` (`src/core/constants.js`), `SHIFT_MODES` in `config.js`. Editor: `planumSchema` in `src/ui/editor.js` (mode, `dialFields`). Tile `planumshift` in `src/core/templates.js`, texts `editor.template.planumshift` and `_desc` in the locales.
 - Tests: `tests/core/ring.test.js`, `tests/core/planum.test.js`, `tests/ui/planumshift.test.js`; changed: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
-- Known limits: no `allow_unavailable_actions` (no card entity). `unknown` counts as off, not grey, on purpose (push-style entities stand on `unknown`). `level_arm_length` has no effect. The touch behaviour of the ring is checked on a real device only.
+- Known limits: no `allow_unavailable_actions` (no card entity). `unknown` counts as off, not grey, on purpose (push-style entities stand on `unknown`). `level_arm_length` has no effect. The touch behaviour of the ring is checked on a real device only. Rule animations run on the segment only, the icon stays still. A rule that fits hides the instant tap feedback until Home Assistant reports the new state.
 
 ## Log scale
 
@@ -273,6 +275,33 @@ Details of [Log scale](configuration.md#log-scale-barscale):
 - Demo: preset `log` in `docs/demo-app/examples.js` (1000 to 150000 W).
 - Tests: `tests/core/config.test.js`, `tests/core/double.test.js`, `tests/core/modes/value.test.js`, `tests/ui/editor.test.js`, `tests/ui/render.test.js`.
 - Naming: the option `bar.scale` and the block `scale:` (tick marks) are different things; the docs explain the difference, the code keeps both names.
+
+## Rules (states)
+
+Details of `states:` on planumshift items and levels and on rotiferashift levels (see [Mode planum](modes.md#mode-planum) and [Mode rotifera](modes.md#mode-rotifera)). Code: `src/core/rules.js` (`normalizeRules`, `matchRule`, `ruleEntities`, pure).
+
+- A rule has exactly one of `value` and `from`. `value` compares the text of the state (YAML `on` / `off` as "on" / "off", numbers as their text). `from` needs a numeric state at or above the number; `unavailable`, `unknown` and an empty state never fit.
+- Keys: `entity`, `value` or `from`, `color`, `icon`, `animation` (`pulse` or `blink`), `badge` (boolean, items only). Other keys warn. No templates, nothing is evaluated.
+- Effects per place: a planumshift item takes `color`, `icon`, `animation`, `badge`; a planumshift level takes `color` and `icon` and needs its own `entity`; a rotiferashift level takes `color`, `icon`, `animation`, with `entity` optional (default: the level's select). An effect the place does not take warns.
+- The first rule that fits wins, looked up per effect: an icon rule and a colour rule do not hide each other. Order counts: higher thresholds first. At most 10 rules per list; more warn and are dropped.
+- Without `entity`, an item's `value` reads its status (`on`, `off`, `mixed`, `unavailable` for a group; the state of a single entity), and its `from` reads its first entity.
+- `color` must be a plain CSS colour (`safeCss`); another value warns and is ignored. A rule's colour fills its segment fully; a fixed colour only changes the tone (on full, off faint, mixed half).
+- `animation` stops under reduced motion; colour and badge stay. Entities of rules are watched: a change redraws the card.
+- `badge: true` on an item: the level's dot takes the colour of the first such item in the order of the places (`levelBadge`).
+
+## Hover text
+
+- Places that show only an icon get a native tooltip: `title`, or an SVG `<title>` on ring places. Text is "name: state", the state formatted by Home Assistant in the user's language (`hass.formatEntityState`); the raw state is the fallback.
+- Where: dial marks (rotary, rotifera, planumshift levels), ring places (planumshift items), traverse arms, stickshift points, media keys. A place with visible text gets none. An action item without an entity shows its name only.
+- One function sets it (`setHint` and `hintText`, `src/ui/hint.js`), with `textContent` and `setAttribute` only. Touch shows no tooltip.
+
+## Remembered level
+
+Details of `remember_level` (see [Mode planum](modes.md#mode-planum) and [Mode rotifera](modes.md#mode-rotifera)). Code: `src/core/remember.js`.
+
+- Stored in `localStorage` per browser. The key is made of the mode and the names of the levels: cards set up alike share the level, renamed levels start over.
+- A stored value must be a whole number below the number of levels; otherwise, or with storage blocked, `start_level` applies.
+- Only the level is stored. No entity is changed and no helper is created in Home Assistant.
 
 ## Development
 

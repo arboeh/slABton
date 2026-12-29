@@ -113,8 +113,8 @@ rotiferashift:
 mode: planum
 name: Cameras
 center_icon: false
-planumshift: {show: text}
 # Level "all" arms the cameras, one level per camera for its switches. Hold the long arm: live picture.
+# Colors: fixed per level and place, or by a state (states:). A badge marks the level that needs a look.
 levels:
 - name: all
   icon: mdi:view-grid
@@ -146,6 +146,7 @@ levels:
   - {entity: input_boolean.audio_detection, icon: 'mdi:ear-hearing', icon_off: 'mdi:ear-hearing-off'}
 - name: lawn
   icon: mdi:grass
+  color: "#43a047"
   hold_action: {action: more-info, entity: camera.lawn}
   items:
   - null
@@ -160,6 +161,11 @@ levels:
   - null
 - name: garden
   icon: mdi:flower
+  color: "#fb8c00"
+  # Red while the camera is armed; another icon while it looks to the back.
+  states:
+  - {entity: switch.garden_cam_armed, value: "on", color: "#db4437"}
+  - {entity: select.garden_cam_position, value: back, icon: mdi:grass}
   hold_action: {action: more-info, entity: camera.garden}
   items:
   - entity: switch.garden_cam_armed
@@ -200,7 +206,11 @@ levels:
   - {entity: switch.door_cam_snapshots, icon: 'mdi:camera', icon_off: 'mdi:camera-off'}
   - {entity: switch.door_cam_audio_detection, icon: 'mdi:microphone', icon_off: 'mdi:microphone-off'}
   - {entity: camera.door, icon: 'mdi:video', icon_off: 'mdi:video'}
-  - {entity: binary_sensor.door_cam_stream_alert, icon: 'mdi:alert-circle', icon_off: 'mdi:check-circle-outline'}
+  - entity: binary_sensor.door_cam_stream_alert
+    icon: mdi:alert-circle
+    icon_off: mdi:check-circle-outline
+    states:
+    - {value: "on", color: "#db4437", animation: pulse, badge: true}
   - null
   - null
 - name: hall
