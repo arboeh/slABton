@@ -222,3 +222,11 @@ describe("planumshift items", () => {
     expect(expectedStatus(item({ entity: PLUG }), STATUS.UNAVAILABLE)).toBeNull();
   });
 });
+
+describe("planumshift actions without an entity", () => {
+  it.each(["more-info", "toggle"])("drops a level's %s hold_action, with a note", (action) => {
+    const result = config({ levels: [{ items: [], hold_action: { action } }, { items: [] }] });
+    expect(result.levels[0].hold_action).toBeNull();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("levels[0].hold_action acts on an entity"));
+  });
+});

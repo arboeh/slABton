@@ -270,3 +270,22 @@ describe("clipped texts keep their descenders", () => {
     }
   });
 });
+
+describe("planumshift rebuild", () => {
+  it("drops the pending state and the listeners of the old ring", () => {
+    const shadow = mount();
+    // Past the frames of the first paint: only the timers of a tap are counted.
+    vi.advanceTimersByTime(100);
+    const old = seg(shadow, 1);
+    tap(old);
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(1);
+
+    card.setConfig({ type: "custom:slabton-card", mode: "planum", levels: LEVELS });
+    // The frames of the new card pass; the pending state of the old one would outlast them.
+    vi.advanceTimersByTime(100);
+    expect(vi.getTimerCount()).toBe(0);
+    tap(old);
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+  });
+});
