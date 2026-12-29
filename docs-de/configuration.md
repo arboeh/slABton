@@ -9,7 +9,7 @@ entity: input_select.heizung_modus
 
 Der Modus folgt der Entity-Domain: `lock` / `alarm_control_panel` ergeben `lock`,
 `sensor` / `number` / `input_number` ergeben `value`, `counter` ergibt `counter`, `timer` ergibt `timer`,
-alles andere `state`. `input_datetime` / `input_date`, `clock`, `rotary` und `rotifera` brauchen ein ausdrückliches `mode:`.
+alles andere `state`. `input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` und `planum` brauchen ein ausdrückliches `mode:`.
 
 > Geändert in diesem Release: `counter.*`- und `timer.*`-Entities liefen bisher im Modus `state`.
 > Mit `mode: state` bleibt das alte Verhalten.
@@ -41,6 +41,7 @@ Optionen ein:
 | Traverseshift | keine | `mode: traverse`; die Richtungen (`traverseshift:`) setzt man in YAML |
 | Rotaryshift | eine `select.*`- oder `input_select.*`-Entity | `entity`, `mode: rotary`; die Optionen des Wählrads (`rotaryshift:`) setzt man in YAML |
 | Rotiferashift | eine `select.*`- oder `input_select.*`-Entity | `mode: rotifera`, zwei `levels` mit dieser Entity; die übrigen Ebenen, Namen und Wählrad-Optionen setzt man in YAML |
+| Planumshift | keine | `mode: planum`, zwei leere `levels`; Ebenen und Elemente setzt man in YAML |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Code-Editor änderbar; das Formular zeigt nur die Kernoptionen (siehe [Visueller Editor](#visueller-editor)). Nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
@@ -59,17 +60,18 @@ Optionen ein:
 - **Traverseshift** fragt nichts und schreibt nur `mode: traverse`; die vier Richtungen (`traverseshift:`) setzt man danach in YAML, siehe [Modus traverse](modes.md#modus-traverse).
 - **Rotaryshift** listet `select.*` und `input_select.*` und schreibt nur `entity` und `mode: rotary`, siehe [Modus rotary](modes.md#modus-rotary).
 - **Rotiferashift** listet `select.*` und `input_select.*`; die gewählte Entity wird die ersten zwei Ebenen, der Rest ist YAML, siehe [Modus rotifera](modes.md#modus-rotifera).
+- **Planumshift** fragt nichts und schreibt `mode: planum` mit zwei leeren Ebenen; die Elemente setzt man in YAML, siehe [Modus planum](modes.md#modus-planum).
 - **Doppelte Bar** schreibt beide Seiten in `double:`; die zweite Frage ist optional. Ohne sie lesen beide Seiten die erste Entity: für eine zweite `double.end.entity` in YAML ändern. Bereich 0 bis 100, sofern `min` und `max` nicht gesetzt sind, siehe [Doppelte Bar](appearance.md#doppelte-bar).
 
 ## Visueller Editor
 
 Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. Beim Speichern im Formular bleiben YAML-Optionen erhalten, die es nicht zeigt.
 
-- Im Formular aller Modi außer traverse, rotary und rotifera: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
+- Im Formular aller Modi außer traverse, rotary, rotifera und planum: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
 - Sektion **Erweitert**: `mode`.
 - Modus `traverse`: `entity` (optional), `handle_size`, `thickness` und `handle_shape` stehen im Formular; `name`, `icon`, `arm_length` und der Block `traverseshift:` (Richtungen) nur in YAML.
 - Modus `rotary`: `entity` (Pflicht, `select` oder `input_select`), `orientation`, `handle_size` und `thickness` stehen im Formular; `name`, `icon`, `arm_length`, `back_arm_length`, `bar_length`, der Block `rotaryshift:`, `handle_effect` und die Ränder (`styles: bar-border`, `styles: handle-border`) nur in YAML.
-- Modus `rotifera`: `orientation`, `handle_size`, `thickness` und `level_dots` stehen im Formular; `level_arm_length`, `start_level`, `level_dots_side`, `levels` und der Block `rotiferashift:` nur in YAML.
+- Modus `rotifera`: `orientation`, `handle_size`, `thickness` und `level_values` stehen im Formular; `levels`, `start_level`, `level_arm_length`, die Optionen `level_wrap`, `level_direction`, `level_arm_side`, `level_ring` und der Block `rotiferashift:` nur in YAML.
 - Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
 - Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
 - Unter dem Formular verlinkt ein Hinweis auf diese Seite.

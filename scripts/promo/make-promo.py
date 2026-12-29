@@ -1,4 +1,4 @@
-"""Record the slABton promo video (about 60 s) from the real card.
+"""Record the slABton promo video (about 70 s) from the real card.
 
 Usage (after `npm run build`; needs playwright and ffmpeg on PATH):
     python scripts/promo/make-promo.py
@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "docs" / "assets" / "promo"
 WIDTH, HEIGHT = 1280, 720
 GIF_FILTER = (
-    "fps=12,scale=800:-1:flags=lanczos,split[a][b];"
+    "fps=11,scale=800:-1:flags=lanczos,split[a][b];"
     "[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=bayer:bayer_scale=4"
 )
 
@@ -98,17 +98,62 @@ def scene_rotary(page: Page) -> None:
     page.wait_for_timeout(800)
 
 
-# Six levels, the card starts at the second: up climbs to the last level (its up arm is then gone), down comes back.
-ROTIFERA_STEPS = ("right", "up", "right", "up", "up", "right", "up", "down", "right", "down")
-ROTIFERA_LEVEL_CHANGES = ("up", "down")
+def slide(page: Page, scene: str, direction: str, move_ms: int = 450, hold_ms: int = 300) -> None:
+    """Drag the handle of a cross card towards the arm in `direction`, hold, and let it fall back."""
+    handle = box(page, f"#{scene} .knob")
+    target = box(page, f"#{scene} .pc-{direction}")
+    x, y = handle["x"] + handle["width"] / 2, handle["y"] + handle["height"] / 2
+    end_x = x if direction in ("up", "down") else target["x"] + (0 if direction == "left" else target["width"])
+    end_y = y if direction in ("left", "right") else target["y"] + (0 if direction == "up" else target["height"])
+    page.mouse.move(x, y)
+    page.mouse.down()
+    began = time.monotonic()
+    while (progress := (time.monotonic() - began) * 1000 / move_ms) < 1:
+        eased = 1 - (1 - progress) ** 3
+        page.mouse.move(x + (end_x - x) * eased, y + (end_y - y) * eased)
+    page.mouse.move(end_x, end_y)
+    page.wait_for_timeout(hold_ms)
+    page.mouse.up()
+
+
+# Six levels on the ring: the ring turns when the cross arms switch the level, the long arm steps the dial.
+# Slides along the bar step the dial, slides across it switch the level.
+ROTIFERA_SLIDES = ("right", "up", "right", "up", "down", "down")
+
+
+def tap(page: Page, selector: str) -> None:
+    area = box(page, selector)
+    page.mouse.click(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
 
 
 def scene_rotifera(page: Page) -> None:
-    page.evaluate("show('s-rotifera')")  # levels across the bar: up and down switch the level, the long arm steps
+    page.evaluate("show('s-rotifera')")  # slide the handle across the bar to switch the level, or tap one on the ring
     page.wait_for_timeout(900)
-    for direction in ROTIFERA_STEPS:
-        arm(page, f"#s-rotifera .pc-{direction}", direction)
-        page.wait_for_timeout(1000 if direction in ROTIFERA_LEVEL_CHANGES else 850)
+    for direction in ROTIFERA_SLIDES:
+        slide(page, "s-rotifera", direction)
+        page.wait_for_timeout(700 if direction in ("up", "down") else 500)
+    for pick in (1, 2):  # tap another level on the ring
+        tap(page, f"#s-rotifera .rf-place:not(.rf-arm):not(.rf-active) .rf-hit >> visible=true >> nth={pick}")
+        page.wait_for_timeout(1000)
+    page.wait_for_timeout(200)
+
+
+def scene_planum(page: Page) -> None:
+    page.evaluate("show('s-planum')")  # one level per camera: the dial turns, the ring switches
+    page.wait_for_timeout(1000)
+    for slot in (0, 1):
+        tap(page, f"#s-planum .pl-ph[data-slot='{slot}'] .pl-ic")
+        page.wait_for_timeout(700)
+    arm(page, "#s-planum .pc-on", "right")
+    page.wait_for_timeout(1000)
+    for slot in (1, 3, 4):
+        tap(page, f"#s-planum .pl-ph[data-slot='{slot}'] .pl-ic")
+        page.wait_for_timeout(650)
+    arm(page, "#s-planum .pc-on", "right")
+    page.wait_for_timeout(1000)
+    for slot in (1, 2):
+        tap(page, f"#s-planum .pl-ph[data-slot='{slot}'] .pl-ic")
+        page.wait_for_timeout(800)
     page.wait_for_timeout(300)
 
 
@@ -122,11 +167,11 @@ def scene_stickshift(page: Page) -> None:
 
 
 def scene_traverse(page: Page) -> None:
-    page.evaluate("show('s-traverse')")  # the handle shows the icon of the arm in use
+    page.evaluate("show('s-traverse')")  # slide the handle into an arm: its action runs, the handle falls back
     page.wait_for_timeout(900)
-    for direction in ("right", "up", "left", "down", "up", "right"):
-        arm(page, f"#s-traverse .pc-{direction}", direction)
-        page.wait_for_timeout(700)
+    for direction in ("up", "right", "down", "left"):
+        slide(page, "s-traverse", direction)
+        page.wait_for_timeout(550)
     page.wait_for_timeout(300)
 
 
@@ -183,7 +228,7 @@ def scene_log(page: Page) -> None:
 def timeline(page: Page) -> None:
     page.evaluate("show('intro')")
     page.wait_for_timeout(1500)
-    for scene in (scene_rotary, scene_rotifera, scene_stickshift, scene_traverse, scene_value, scene_double,
+    for scene in (scene_rotary, scene_rotifera, scene_planum, scene_stickshift, scene_traverse, scene_value, scene_double,
                   scene_thresholds, scene_segments, scene_log):
         scene(page)
     page.evaluate("show('outro')")
@@ -199,7 +244,8 @@ def encode(raw: pathlib.Path, trim: str) -> None:
     ffmpeg(raw, "-vf", "format=yuv420p", "-c:v", "libx264", "-crf", "17", "-preset", "slow",
            "-movflags", "+faststart", "-an", str(OUT / "slabton-promo.mp4"), start=trim)
     ffmpeg(raw, "-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-an", str(OUT / "slabton-promo.webm"), start=trim)
-    ffmpeg(raw, "-vf", GIF_FILTER, str(OUT / "slabton-promo.gif"), start=trim)
+    # From the mp4, not the raw recording: its noise would grow the gif past 10 MB.
+    ffmpeg(OUT / "slabton-promo.mp4", "-vf", GIF_FILTER, str(OUT / "slabton-promo.gif"), start="0")
     ffmpeg(raw, "-frames:v", "1", str(OUT / "slabton-promo-poster.png"), start=f"{float(trim) + 5.0:.2f}")
 
 

@@ -55,22 +55,23 @@ rotiferashift:
   },
   {
     id: "rotiferashift-icons",
-    label: "Rotiferashift, six levels with icons and colors",
+    label: "Rotiferashift, six levels on the ring with icons and values",
     yaml: `type: custom:slabton-card
 mode: rotifera
 name: Home
 start_level: 1
 handle_size: 130
-# Marks round the knob: the icon of each level, the active one larger. A level color tints its mark and band.
-level_dots: icons
+# The level ring round the knob: the active level always stands on the upper cross arm, the others turn round it.
+# The icon of each level sits on its place (a level without one shows its name on the ring).
+level_wrap: true
+# A petal at each inactive level shows the option it has set.
+level_values: show
 levels:
   - name: Sound
     icon: mdi:volume-high
-    color: "#9c27b0"
     entity: select.heating_sound
   - name: Heating
     icon: mdi:radiator
-    color: "#f44336"
     entity: input_select.heating_mode
     show: icon
     icons:
@@ -80,11 +81,9 @@ levels:
       Idle: mdi:sleep
   - name: Settings
     icon: mdi:tune-variant
-    color: "#ff9800"
     entity: select.heating_settings
   - name: Charger
     icon: mdi:ev-station
-    color: "#4caf50"
     entity: select.charger_mode
     show: icon
     icons:
@@ -94,7 +93,6 @@ levels:
       Fast: mdi:flash
   - name: Battery
     icon: mdi:battery
-    color: "#2196f3"
     entity: input_select.battery_state
     show: icon
     icons:
@@ -103,10 +101,129 @@ levels:
       idle: mdi:battery
   - name: Frost
     icon: mdi:snowflake
-    color: "#00bcd4"
     entity: select.heating_extra
 rotiferashift:
   sign: led
+`,
+  },
+  {
+    id: "planumshift",
+    label: "Planumshift (camera controls, one level per camera)",
+    yaml: `type: custom:slabton-card
+mode: planum
+name: Cameras
+center_icon: false
+planumshift: {show: text}
+# Level "all" arms the cameras, one level per camera for its switches. Hold the long arm: live picture.
+levels:
+- name: all
+  icon: mdi:view-grid
+  items:
+  - entities: [switch.lawn_cam_detect, switch.lawn_cam_motion, switch.lawn_cam_recordings, switch.lawn_cam_snapshots]
+    icon: mdi:grass
+    icon_off: mdi:eye-off
+  - entity: switch.garden_cam_armed
+    icon: mdi:flower
+    icon_off: mdi:eye-off
+    tap_action:
+      action: perform-action
+      perform_action: script.camera_privacy
+      data: {camera: garden}
+  - entities: [switch.door_cam_stream, switch.door_cam_detect]
+    icon: mdi:door
+    icon_off: mdi:eye-off
+    tap_action:
+      action: perform-action
+      perform_action: script.camera_privacy
+      data: {camera: door}
+  - entities: [switch.hall_cam_stream, switch.hall_cam_detect]
+    icon: mdi:coat-rack
+    icon_off: mdi:eye-off
+    tap_action:
+      action: perform-action
+      perform_action: script.camera_privacy
+      data: {camera: hall}
+  - {entity: input_boolean.audio_detection, icon: 'mdi:ear-hearing', icon_off: 'mdi:ear-hearing-off'}
+- name: lawn
+  icon: mdi:grass
+  hold_action: {action: more-info, entity: camera.lawn}
+  items:
+  - null
+  - {entity: switch.lawn_cam_detect, icon: 'mdi:motion-sensor', icon_off: 'mdi:motion-sensor-off'}
+  - {entity: switch.lawn_cam_motion, icon: 'mdi:run', icon_off: 'mdi:run'}
+  - {entity: switch.lawn_cam_recordings, icon: 'mdi:record-rec', icon_off: 'mdi:record'}
+  - {entity: switch.lawn_cam_snapshots, icon: 'mdi:camera', icon_off: 'mdi:camera-off'}
+  - {entity: switch.lawn_cam_audio_detection, icon: 'mdi:microphone', icon_off: 'mdi:microphone-off'}
+  - {entity: camera.lawn, icon: 'mdi:video', icon_off: 'mdi:video'}
+  - null
+  - null
+  - null
+- name: garden
+  icon: mdi:flower
+  hold_action: {action: more-info, entity: camera.garden}
+  items:
+  - entity: switch.garden_cam_armed
+    icon: mdi:shield-check
+    icon_off: mdi:shield-off
+    tap_action:
+      action: perform-action
+      perform_action: script.camera_privacy
+      data: {camera: garden}
+  - {entity: switch.garden_cam_detect, icon: 'mdi:motion-sensor', icon_off: 'mdi:motion-sensor-off'}
+  - {entity: switch.garden_cam_motion, icon: 'mdi:run', icon_off: 'mdi:run'}
+  - {entity: switch.garden_cam_recordings, icon: 'mdi:record-rec', icon_off: 'mdi:record'}
+  - {entity: switch.garden_cam_snapshots, icon: 'mdi:camera', icon_off: 'mdi:camera-off'}
+  - {entity: switch.garden_cam_audio_detection, icon: 'mdi:microphone', icon_off: 'mdi:microphone-off'}
+  - {entity: camera.garden, icon: 'mdi:video', icon_off: 'mdi:video'}
+  - {entity: binary_sensor.garden_cam_stream_alert, icon: 'mdi:alert-circle', icon_off: 'mdi:check-circle-outline'}
+  - entity: select.garden_cam_position
+    icon: mdi:pan-horizontal
+    tap_action:
+      action: perform-action
+      perform_action: select.select_next
+      target: {entity_id: select.garden_cam_position}
+  - null
+- name: door
+  icon: mdi:door
+  hold_action: {action: more-info, entity: camera.door}
+  items:
+  - entities: [switch.door_cam_stream, switch.door_cam_detect]
+    icon: mdi:shield-check
+    icon_off: mdi:shield-off
+    tap_action:
+      action: perform-action
+      perform_action: script.camera_privacy
+      data: {camera: door}
+  - {entity: switch.door_cam_detect, icon: 'mdi:motion-sensor', icon_off: 'mdi:motion-sensor-off'}
+  - {entity: switch.door_cam_motion, icon: 'mdi:run', icon_off: 'mdi:run'}
+  - {entity: switch.door_cam_recordings, icon: 'mdi:record-rec', icon_off: 'mdi:record'}
+  - {entity: switch.door_cam_snapshots, icon: 'mdi:camera', icon_off: 'mdi:camera-off'}
+  - {entity: switch.door_cam_audio_detection, icon: 'mdi:microphone', icon_off: 'mdi:microphone-off'}
+  - {entity: camera.door, icon: 'mdi:video', icon_off: 'mdi:video'}
+  - {entity: binary_sensor.door_cam_stream_alert, icon: 'mdi:alert-circle', icon_off: 'mdi:check-circle-outline'}
+  - null
+  - null
+- name: hall
+  icon: mdi:coat-rack
+  hold_action: {action: more-info, entity: camera.hall}
+  items:
+  - entities: [switch.hall_cam_stream, switch.hall_cam_detect]
+    icon: mdi:shield-check
+    icon_off: mdi:shield-off
+    tap_action:
+      action: perform-action
+      perform_action: script.camera_privacy
+      data: {camera: hall}
+  - {entity: switch.hall_cam_detect, icon: 'mdi:motion-sensor', icon_off: 'mdi:motion-sensor-off'}
+  - {entity: switch.hall_cam_motion, icon: 'mdi:run', icon_off: 'mdi:run'}
+  - {entity: switch.hall_cam_recordings, icon: 'mdi:record-rec', icon_off: 'mdi:record'}
+  - {entity: switch.hall_cam_snapshots, icon: 'mdi:camera', icon_off: 'mdi:camera-off'}
+  - {entity: switch.hall_cam_audio_detection, icon: 'mdi:microphone', icon_off: 'mdi:microphone-off'}
+  - {entity: camera.hall, icon: 'mdi:video', icon_off: 'mdi:video'}
+  - {entity: binary_sensor.hall_cam_stream_alert, icon: 'mdi:alert-circle', icon_off: 'mdi:check-circle-outline'}
+  - null
+  - null
+styles: {ring-opacity: '0.4', ring-mixed-opacity: '0.7'}
 `,
   },
   {
@@ -892,5 +1009,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "thresholds-text": "Schwellenfarben mit Textfarbe, runde Füllung",
     "double-log": "Doppelbalken, Log-Skala je Seite (E-Auto entladen / laden)",
     "rotiferashift-icons": "Rotiferashift, sechs Ebenen mit Icons und Farben",
+    planumshift: "Planumshift (Kamera-Steuerung, eine Ebene je Kamera)",
   },
 };

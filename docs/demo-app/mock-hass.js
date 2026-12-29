@@ -41,6 +41,39 @@
     "select.heating_settings": entity("select.heating_settings", "Comfort", { options: ["Eco", "Comfort", "Boost", "Frost"] }),
     "select.heating_sound": entity("select.heating_sound", "Quiet", { options: ["Mute", "Quiet", "Normal", "Loud", "Alarm"] }),
     "lock.front_door": entity("lock.front_door", "locked"),
+    // Items of the planumshift example: cameras of an imaginary house.
+    "switch.lawn_cam_detect": entity("switch.lawn_cam_detect", "on", { friendly_name: "Lawn detect" }),
+    "switch.lawn_cam_motion": entity("switch.lawn_cam_motion", "on", { friendly_name: "Lawn motion" }),
+    "switch.lawn_cam_recordings": entity("switch.lawn_cam_recordings", "on", { friendly_name: "Lawn recordings" }),
+    "switch.lawn_cam_snapshots": entity("switch.lawn_cam_snapshots", "on", { friendly_name: "Lawn snapshots" }),
+    "switch.garden_cam_armed": entity("switch.garden_cam_armed", "on", { friendly_name: "Garden armed" }),
+    "switch.door_cam_stream": entity("switch.door_cam_stream", "on", { friendly_name: "Door stream" }),
+    "switch.door_cam_detect": entity("switch.door_cam_detect", "on", { friendly_name: "Door detect" }),
+    "switch.hall_cam_stream": entity("switch.hall_cam_stream", "off", { friendly_name: "Hall stream" }),
+    "switch.hall_cam_detect": entity("switch.hall_cam_detect", "off", { friendly_name: "Hall detect" }),
+    "input_boolean.audio_detection": entity("input_boolean.audio_detection", "on", { friendly_name: "Audio detection" }),
+    "camera.lawn": entity("camera.lawn", "idle", { friendly_name: "Lawn" }),
+    "switch.lawn_cam_audio_detection": entity("switch.lawn_cam_audio_detection", "off", { friendly_name: "Lawn audio detection" }),
+    "camera.garden": entity("camera.garden", "idle", { friendly_name: "Garden" }),
+    "switch.garden_cam_detect": entity("switch.garden_cam_detect", "on", { friendly_name: "Garden detect" }),
+    "switch.garden_cam_motion": entity("switch.garden_cam_motion", "on", { friendly_name: "Garden motion" }),
+    "switch.garden_cam_recordings": entity("switch.garden_cam_recordings", "off", { friendly_name: "Garden recordings" }),
+    "switch.garden_cam_snapshots": entity("switch.garden_cam_snapshots", "on", { friendly_name: "Garden snapshots" }),
+    "switch.garden_cam_audio_detection": entity("switch.garden_cam_audio_detection", "on", { friendly_name: "Garden audio detection" }),
+    "binary_sensor.garden_cam_stream_alert": entity("binary_sensor.garden_cam_stream_alert", "off", { friendly_name: "Garden stream alert" }),
+    "select.garden_cam_position": entity("select.garden_cam_position", "front", { friendly_name: "Garden position", options: ["front", "back"] }),
+    "camera.door": entity("camera.door", "idle", { friendly_name: "Door" }),
+    "switch.door_cam_motion": entity("switch.door_cam_motion", "on", { friendly_name: "Door motion" }),
+    "switch.door_cam_recordings": entity("switch.door_cam_recordings", "on", { friendly_name: "Door recordings" }),
+    "switch.door_cam_snapshots": entity("switch.door_cam_snapshots", "off", { friendly_name: "Door snapshots" }),
+    "switch.door_cam_audio_detection": entity("switch.door_cam_audio_detection", "on", { friendly_name: "Door audio detection" }),
+    "binary_sensor.door_cam_stream_alert": entity("binary_sensor.door_cam_stream_alert", "off", { friendly_name: "Door stream alert" }),
+    "camera.hall": entity("camera.hall", "idle", { friendly_name: "Hall" }),
+    "switch.hall_cam_motion": entity("switch.hall_cam_motion", "on", { friendly_name: "Hall motion" }),
+    "switch.hall_cam_recordings": entity("switch.hall_cam_recordings", "on", { friendly_name: "Hall recordings" }),
+    "switch.hall_cam_snapshots": entity("switch.hall_cam_snapshots", "on", { friendly_name: "Hall snapshots" }),
+    "switch.hall_cam_audio_detection": entity("switch.hall_cam_audio_detection", "on", { friendly_name: "Hall audio detection" }),
+    "binary_sensor.hall_cam_stream_alert": entity("binary_sensor.hall_cam_stream_alert", "off", { friendly_name: "Hall stream alert" }),
     "sensor.living_room_temperature": entity("sensor.living_room_temperature", "21.4", { humidity: 48 }),
     "sensor.battery_soc": entity("sensor.battery_soc", "64"),
     // Charging state of the battery: the demo switches it (input_select.select_next) to try the flow on the bar.
@@ -213,6 +246,11 @@
   function callService(domain, service, data, target) {
     document.dispatchEvent(new CustomEvent("mock-service-call", { detail: { domain, service, data, target } }));
     const id = target?.entity_id ?? data?.entity_id;
+    // The planumshift switches one or several entities at once.
+    if (domain === "homeassistant" && (service === "turn_on" || service === "turn_off")) {
+      [id].flat().filter((each) => states[each]).forEach((each) => publish(each, { ...states[each], state: service.slice(5) }));
+      return Promise.resolve();
+    }
     const current = id && states[id];
     if (!current) return Promise.resolve();
     let next = current;

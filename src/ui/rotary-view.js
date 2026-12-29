@@ -6,11 +6,13 @@
  * listeners.
  */
 
-import { CARD_CHROME_PX } from "../core/constants.js";
+import { CARD_CHROME_PX, MODE } from "../core/constants.js";
 import { dialAngle, gridOptionsForWidth, rotaryHeight, rotaryWidth } from "../core/rotary.js";
-import { CROSS_AXIS, levelDotLayout, levelMarkPx, rotiferaHeight, rotiferaWidth } from "../core/rotifera.js";
+import { planumHeight, planumPad, planumWidth } from "../core/planum.js";
+import { CROSS_AXIS, rotiferaBarHeight, rotiferaBarWidth, rotiferaHeight, rotiferaPad } from "../core/rotifera.js";
+import { planumCss, planumRingHtml } from "./planum.js";
 import { headerHtml } from "./render.js";
-import { crossPathsHtml, crossPiecesHtml, dotsHtml, rotiferaCss, rotiferaGridOptions } from "./rotifera.js";
+import { crossPathsHtml, crossPiecesHtml, ringHtml, rotiferaCss, rotiferaGridOptions } from "./rotifera.js";
 import { knobClass, traverseVars } from "./traverse.js";
 
 /** Height of the header line in px, for the card size. */
@@ -45,14 +47,18 @@ export function armsOf(config) {
 /** Angle at which the active option stands: that of the long arm, so its label reads on in line with the arm. */
 export const anchorOf = (config) => ARM_ANGLE[armsOf(config).forward];
 
-/** Masonry units for `getCardSize` (a rotiferashift is higher: the cross arms; the marks lie round the handle and add nothing). */
+/** Masonry units for `getCardSize` (a rotiferashift is higher: the cross arms, and the room its ring needs round the bar). */
 export function rotaryCardSize(config, unitPx) {
-  const height = config.levels ? rotiferaHeight(config) : rotaryHeight(config);
+  let height = config.levels ? rotiferaHeight(config) : rotaryHeight(config);
+  if (config.mode === MODE.PLANUM) height = planumHeight(config);
   return Math.ceil((height + CARD_CHROME_PX + (hasHeader(config) ? HEADER_HEIGHT_PX : 0)) / unitPx);
 }
 
 /** Sections grid: columns wide enough for the dial, at least the default. */
-export const rotaryGridOptions = (config) => (config.levels ? rotiferaGridOptions(config) : gridOptionsForWidth(rotaryWidth(config)));
+export function rotaryGridOptions(config) {
+  if (config.mode === MODE.PLANUM) return gridOptionsForWidth(planumWidth(config));
+  return config.levels ? rotiferaGridOptions(config) : gridOptionsForWidth(rotaryWidth(config));
+}
 
 /**
  * Where the fill of the long arm starts, seen from the middle of the handle, in px.
@@ -89,9 +95,11 @@ export function rotaryVars(config) {
   if (config.rotary.sign_color) vars["--rt-sign-color"] = config.rotary.sign_color;
   if (config.rotary.arm_font_size) vars["--rt-arm-font"] = `${config.rotary.arm_font_size}px`;
   // A rotiferashift (it has `levels`) adds a cross arm on each side of the bar: the handle sits `--rt-cross` in from the edge across it.
-  vars["--tr-cross-w"] = `${config.levels ? rotiferaWidth(config) : rotaryWidth(config)}px`;
-  vars["--tr-cross-h"] = `${config.levels ? rotiferaHeight(config) : rotaryHeight(config)}px`;
-  if (config.levels) vars["--rt-cross"] = `${config.level_arm_length}px`;
+  // The room its ring needs beyond that is a padding round the bar (`rotaryMarkup`), so these are the sizes of the bar itself.
+  const hasCross = config.mode === MODE.ROTIFERA;
+  vars["--tr-cross-w"] = `${hasCross ? rotiferaBarWidth(config) : rotaryWidth(config)}px`;
+  vars["--tr-cross-h"] = `${hasCross ? rotiferaBarHeight(config) : rotaryHeight(config)}px`;
+  if (hasCross) vars["--rt-cross"] = `${config.level_arm_length}px`;
   return { ...vars, ...config.styles };
 }
 
@@ -149,16 +157,10 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
   return item;
 }
 
-/** The marks of the levels on their half circle (null with `level_dots: hide`, and for a rotaryshift, which has no levels). */
-function levelRing(config) {
-  if (!config.levels || config.level_dots === "hide") return null;
-  return levelDotLayout(config.levels.length, ARM_ANGLE[armsOf(config).forward], config.orientation, config.level_dots_side, {
-    handle: config.handle_size,
-    thickness: config.thickness,
-    arm: config.level_arm_length,
-    back: config.back_arm_length,
-    mark: levelMarkPx(config.level_dots, config.thickness),
-  });
+/** CSS padding of the bar of a rotiferashift: the room the ring needs round it (`rotiferaPad`). */
+function padStyle(config) {
+  const { top, right, bottom, left } = config.mode === MODE.PLANUM ? planumPad(config) : rotiferaPad(config);
+  return `padding: ${top}px ${right}px ${bottom}px ${left}px`;
 }
 
 /** The arm buttons along the bar: the long one that shows the option (`pc-on`) and the short one back. */
@@ -166,29 +168,43 @@ const armHtml = (direction, forward) => (
   `<button type="button" class="pc pc-${direction}${direction === forward ? " pc-on" : " pc-back"}" data-dir="${direction}"><span class="pc-c"><ha-icon class="pc-i"></ha-icon><span class="pc-t" hidden></span></span></button>`
 );
 
-/** The whole card as HTML, styles included: the bar with its arms, the cross of a rotiferashift, the marks of the levels, the handle. */
+/**
+ * The whole card as HTML, styles included: the bar with its arms, the cross of a rotiferashift, the ring
+ * round the handle (the levels of a rotiferashift, the items of a planumshift) and the handle.
+ */
 export function rotaryMarkup(config, rotaryCss) {
   const axis = AXIS[config.orientation];
   const horizontal = config.orientation === "horizontal";
   const { forward } = armsOf(config);
-  const levels = config.levels ?? null;
+  const planum = config.mode === MODE.PLANUM;
+  // A plain rotaryshift has neither a cross nor a ring, a rotiferashift has both, a planumshift only the ring.
+  const levels = planum ? null : (config.levels ?? null);
   const cross = levels ? CROSS_AXIS[config.orientation] : null;
+  let extraCss = levels ? rotiferaCss() : "";
+  let ring = levels ? ringHtml(config) : "";
+  if (planum) {
+    extraCss = planumCss();
+    ring = planumRingHtml(config);
+  }
+  const padded = levels || planum;
   // bar_length full (horizontal only; a vertical one stays auto in the config): the long arm takes the width of the card.
   const full = horizontal && config.bar_length === "full";
   return `
-    <style>${rotaryCss}${levels ? rotiferaCss() : ""}</style>
+    <style>${rotaryCss}${extraCss}</style>
     <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
       <div class="root">
         ${headerHtml(config)}
-        <div class="tr ${horizontal ? "tr-h" : "tr-v"}${levels ? " tr-x" : ""}${full ? ` tr-full tr-full-${forward === axis.end ? "right" : "left"}` : ""}">
+        ${padded ? `<div class="tr-pad" style="${padStyle(config)}">` : ""}
+        <div class="tr ${horizontal ? "tr-h" : "tr-v"}${levels ? " tr-x" : ""}${planum ? " tr-p" : ""}${full ? ` tr-full tr-full-${forward === axis.end ? "right" : "left"}` : ""}">
           <div class="tr-bg"><i class="${horizontal ? "h" : "v"}"></i>${levels ? `<i class="${horizontal ? "v" : "h"}"></i>` : ""}</div>
           ${[axis.start, axis.end].map((direction) => armHtml(direction, forward)).join("")}
           ${cross ? crossPiecesHtml(cross) : ""}
           <i class="tr-edge ${horizontal ? "h" : "v"}"></i>${levels ? `<i class="tr-edge ${horizontal ? "v" : "h"}"></i>` : ""}
           <div class="k-path"></div>${cross ? crossPathsHtml(cross) : ""}
-          ${dotsHtml(levelRing(config), config.level_dots === "icons")}
+          ${ring}
           <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
         </div>
+        ${padded ? "</div>" : ""}
       </div>
     </ha-card>`;
 }

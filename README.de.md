@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu sechs Ebenen. Die Markierungen am Halbkreis zeigen die Ebene, als Punkte oder als Icons (`level_dots: icons`); `levels[].color` färbt die aktive. Ein Tipp auf eine Marke des Wählrads wählt diese Option der Ebene direkt, wie beim Rotaryshift.
+Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu zehn Ebenen liegen auf einem Ring um den Griff; die aktive steht auf dem Querarm, die übrigen zeigen ihr Icon oder ihren Namen. Der Ring dreht sich, ein Tipp auf eine Ebene oder auf eine Marke des Wählrads wählt sie direkt. `level_values: show` setzt den Wert jeder Ebene neben ihren Platz am Ring, `rotiferashift.ring_width` macht den Ring breiter.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -66,6 +66,50 @@ levels:
 rotiferashift:
   sign: led
 ```
+
+## Planumshift
+
+Ein Wählrad über Ebenen mit einem festen Ring aus Tasten: den Griff zur nächsten Ebene drehen, der Ring um den Griff zeigt die Elemente dieser Ebene (Schalter, Lichter, Kameras). Ein Tipp schaltet einen Schalter oder ein Licht, ein Tipp auf ein anderes Element öffnet dessen More-info.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-dark.png">
+  <img alt="Planumshift mit der Kamera-Steuerung einer Ebene im Ring" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-light.png" width="480">
+</picture>
+
+Das Bild zeigt die Kamera-Karte eines echten Dashboards, mit erfundenen Entities: eine Ebene für alle Kameras, danach eine Ebene je Kamera.
+
+```yaml
+type: custom:slabton-card
+mode: planum
+name: Cameras
+center_icon: false
+planumshift:
+  show: text
+levels:
+  - name: all
+    icon: mdi:view-grid
+    items:
+      - { entities: [switch.lawn_cam_detect, switch.lawn_cam_motion], name: Lawn, icon: mdi:grass, icon_off: mdi:eye-off }
+      - { entity: input_boolean.audio_detection, name: Sounds, icon: mdi:ear-hearing, icon_off: mdi:ear-hearing-off }
+  - name: garden
+    icon: mdi:flower
+    hold_action: { action: more-info, entity: camera.garden }
+    items:
+      - entity: switch.garden_cam_armed
+        icon: mdi:shield-check
+        icon_off: mdi:shield-off
+        tap_action:
+          action: perform-action
+          perform_action: script.camera_privacy
+          data: { camera: garden }
+      - { entity: switch.garden_cam_detect, icon: mdi:motion-sensor, icon_off: mdi:motion-sensor-off }
+      - null
+      - { entity: camera.garden, icon: mdi:video }
+styles:
+  ring-opacity: "0.4"
+```
+
+Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](https://slabton.de/de/demo/). Die Farben je Ebene im Bild kommen aus zusätzlichem CSS; eine Farbe für alle Tasten geht mit `styles:`, siehe [Planumshift-Ring](docs-de/appearance.md#planumshift-ring).
 
 ## Stickshift
 
@@ -239,7 +283,7 @@ target:
 
 ## Funktionen
 
-- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu sechs Ebenen wechselt, jede mit eigenem `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
+- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), `planum` (Planumshift: ein Wählrad über bis zu acht Ebenen mit festem Ring aus Tasten für die Elemente der aktiven Ebene), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Log-Skala (`bar.scale: log`): eine logarithmische Bar für Bereiche über mehrere Größenordnungen, etwa Ladeleistung von 1 W bis 150 kW
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`
 - Aktionen Klick, Doppelklick, Halten und Ziehen; Pfeiltasten bei `input_number` / `number` / `cover`
@@ -254,7 +298,7 @@ target:
 - Timer-Aktionen (`timer.start_action`, `timer.end_action`) und Swipe zum Starten oder Stoppen eines Timers
 - Farben, Schriftgrößen und CSS-Variablen; Theme-fähig; beachtet reduzierte Bewegung
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
-- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Traverseshift, Rotaryshift, Rotiferashift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
+- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Doppelte Bar, Traverseshift, Rotaryshift, Rotiferashift, Planumshift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
 - Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
@@ -289,7 +333,7 @@ entity: input_select.heating_mode
 
 Der Modus folgt der Domain der Entity: `lock` / `alarm_control_panel` ergeben `lock`, `sensor` / `number` /
 `input_number` ergeben `value`, `counter` ergibt `counter`, `timer` ergibt `timer`, alles andere `state`.
-`input_datetime` / `input_date`, `clock`, `rotary` und `rotifera` brauchen ein ausdrückliches `mode:`.
+`input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` und `planum` brauchen ein ausdrückliches `mode:`.
 
 Switch mit eigener Entity, Icon und Farbe je Zustand und einem Skript als `tap_action`:
 
@@ -312,7 +356,7 @@ switches:
 Alle Optionen, Beispiele und Screenshots stehen auf der Website:
 
 - [Konfiguration](https://slabton.de/de/configuration/): allgemeine Optionen
-- [Modi](https://slabton.de/de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera
+- [Modi](https://slabton.de/de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera, planum
 - [Darstellung](https://slabton.de/de/appearance/): Bar-Wert, Platzhalter, Text, Skala, Header, Styling
 - [Referenz](https://slabton.de/de/reference/): Sprachen, reservierte Namen, Entwicklung, Roadmap
 

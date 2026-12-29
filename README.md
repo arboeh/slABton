@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to six levels. The marks on the half circle show the level, as dots or as icons (`level_dots: icons`); `levels[].color` tints the active one. A tap on a mark of the dial selects that option of the level directly, as in rotaryshift.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. The ring turns, and a tap on a level or on a mark of the dial selects it directly. `level_values: show` puts the value of each level next to its place on the ring, `rotiferashift.ring_width` widens the ring.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -66,6 +66,50 @@ levels:
 rotiferashift:
   sign: led
 ```
+
+## Planumshift
+
+A dial of levels with a fixed ring of buttons: turn the handle to the next level, and the ring round it shows that level's items (switches, lights, cameras). A tap switches a switch or light, a tap on another item opens its more-info.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-dark.png">
+  <img alt="Planumshift with the camera controls of one level on the ring" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-light.png" width="480">
+</picture>
+
+The picture shows the camera card of a real dashboard, with made-up entities: one level for all cameras, then one level per camera.
+
+```yaml
+type: custom:slabton-card
+mode: planum
+name: Cameras
+center_icon: false
+planumshift:
+  show: text
+levels:
+  - name: all
+    icon: mdi:view-grid
+    items:
+      - { entities: [switch.lawn_cam_detect, switch.lawn_cam_motion], name: Lawn, icon: mdi:grass, icon_off: mdi:eye-off }
+      - { entity: input_boolean.audio_detection, name: Sounds, icon: mdi:ear-hearing, icon_off: mdi:ear-hearing-off }
+  - name: garden
+    icon: mdi:flower
+    hold_action: { action: more-info, entity: camera.garden }
+    items:
+      - entity: switch.garden_cam_armed
+        icon: mdi:shield-check
+        icon_off: mdi:shield-off
+        tap_action:
+          action: perform-action
+          perform_action: script.camera_privacy
+          data: { camera: garden }
+      - { entity: switch.garden_cam_detect, icon: mdi:motion-sensor, icon_off: mdi:motion-sensor-off }
+      - null
+      - { entity: camera.garden, icon: mdi:video }
+styles:
+  ring-opacity: "0.4"
+```
+
+The full card with five levels is the example **Planumshift** in the [demo](https://slabton.de/demo/). The colors per level in the picture come from extra CSS; one color for all buttons needs only `styles:`, see [Planumshift ring](docs/appearance.md#planumshift-ring).
 
 ## Stickshift
 
@@ -239,7 +283,7 @@ target:
 
 ## Features
 
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to six levels, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
@@ -254,7 +298,7 @@ target:
 - Timer actions (`timer.start_action`, `timer.end_action`) and swipe to start or stop a timer
 - Colors, font sizes and CSS variables; theme aware; respects reduced motion
 - Set light brightness and media player volume from the bar (`mode: value` with `bar.attribute: brightness` or `volume_level`): drag the handle, tap toggles
-- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, traverseshift, rotaryshift, rotiferashift), answer one question, done; the result is a normal config
+- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, double bar, traverseshift, rotaryshift, rotiferashift, planumshift), answer one question, done; the result is a normal config
 - Segmented bar (`bar.segments`): the bar as slats or level-meter segments, whole segments active or inactive
 - Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
@@ -289,7 +333,7 @@ entity: input_select.heating_mode
 
 The mode follows the entity domain: `lock` / `alarm_control_panel` give `lock`, `sensor` / `number` /
 `input_number` give `value`, `counter` gives `counter`, `timer` gives `timer`, everything else gives `state`.
-`input_datetime` / `input_date`, `clock`, `rotary` and `rotifera` need an explicit `mode:`.
+`input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` and `planum` need an explicit `mode:`.
 
 Switch with its own entity, an icon and color per state, and a script as `tap_action`:
 
@@ -312,7 +356,7 @@ switches:
 All options, examples and screenshots are on the website:
 
 - [Configuration](https://slabton.de/configuration/): general options
-- [Modes](https://slabton.de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera
+- [Modes](https://slabton.de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera, planum
 - [Appearance](https://slabton.de/appearance/): bar value, placeholders, text, scale, header, styling
 - [Reference](https://slabton.de/reference/): languages, reserved names, development, roadmap
 

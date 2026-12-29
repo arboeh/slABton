@@ -744,6 +744,54 @@ Scale labels: `--slabton-scale-label-size` and `--slabton-scale-label-color` (se
 Analog dial: `--slabton-dial-color` (ticks and numbers), `--slabton-hands-color` (hour and minute hand, hub) and
 `--slabton-second-hand-color` (default: error color).
 
+### Level ring
+
+Ring and value arms of the [rotiferashift](modes.md#mode-rotifera). Set them with `styles:`.
+
+| Variable | Default | Sets |
+| --- | --- | --- |
+| `--slabton-ring-color-1` to `-4` | text color | Band of levels 1 to 3, 4 and 5, 6 to 8, 9 and 10 |
+| `--slabton-ring-opacity` | `0.16` | Strength of the band |
+| `--slabton-ring-separator-color` | card color | 1 px line between the places |
+| `--slabton-ring-text-color` | text color | Names and icons on the ring |
+| `--slabton-ring-font-size` | fitted, at most 10px | Upper limit of the name size |
+| `--slabton-level-active-color` | handle color, else primary color | Fill of the active cross arm |
+| `--slabton-level-active-text-color` | on-color of the handle | Icon or name on that arm |
+| `--slabton-petal-color` | text color at 14 % | Value arms |
+| `--slabton-petal-text-color` | text color | Icon or text on the value arms |
+| `--slabton-petal-width` | `22px` | Width of a value arm |
+| `--slabton-petal-length` | `36px` | Length of a value arm |
+
+The card reserves room for the default size of the value arms; larger ones can reach past the card edge.
+
+### Planumshift ring
+
+Buttons of the ring of the [planumshift](modes.md#mode-planum). Set them with `styles:`; the ring has no level colours.
+
+| Variable | Default | Sets |
+| --- | --- | --- |
+| `--slabton-ring-on-color` | handle color, else primary color | Button of an item that is on |
+| `--slabton-ring-off-color` | current text color | Button of an item that is off |
+| `--slabton-ring-mixed-color` | on-color | Button of a mixed item (some of its entities on) |
+| `--slabton-ring-opacity` | `0.16` | Strength of the off buttons (also the band of the rotiferashift) |
+| `--slabton-ring-mixed-opacity` | `0.5` | Strength of a mixed button |
+| `--slabton-ring-separator-color` | card color | 1 px line between the buttons |
+| `--slabton-ring-text-color` | current text color | Icon or text of an item |
+| `--slabton-ring-on-text-color` | handle icon color, else white | Icon or text of an item that is on |
+
+```yaml
+styles:
+  ring-on-color: "#4caf50"
+  ring-off-color: "#616161"
+```
+
+```yaml
+styles:
+  ring-color-1: "#ff9800"
+  ring-color-2: "#03a9f4"
+  ring-opacity: "0.3"
+```
+
 ### Material 3 look
 
 Bar and handle follow Material 3 in every mode; set colors win over these defaults:

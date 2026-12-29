@@ -127,7 +127,7 @@ export function traverseCss() {
     .knob.fire { animation: slabton-tr-knob ${FIRE_MS}ms ease-out; }
     .knob ha-icon[hidden], .knob .k-text[hidden], .pc-c [hidden] { display: none; }
     .knob { flex-direction: column; gap: 1px; }
-    .k-text { font-size: calc(var(--tr-handle) * 0.3); font-weight: 500; line-height: 1; white-space: nowrap; max-width: 100%; overflow: hidden; }
+    .k-text { font-size: calc(var(--tr-handle) * 0.3); font-weight: 500; line-height: 1.3; white-space: nowrap; max-width: 100%; overflow: hidden; }
     /* What an arm shows of its direction: in the free part of the arm, beside the handle. Text may run wider than the arm. */
     .pc-c {
       position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; pointer-events: none;
