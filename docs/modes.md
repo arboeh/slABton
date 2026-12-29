@@ -527,9 +527,9 @@ rotaryshift:
   3 s. A change of the entity from outside is followed.
 - **Unavailable:** with `entity` `unavailable` or `unknown` the dial is locked, unless `allow_unavailable_actions: true`.
   An entity without `options` locks it too.
-- **Arms:** the long arm shows the active option (text or icon, see `show`); the short arm shows only an arrow. A card
-  `icon` stands upright in the middle of the handle. The icons of the options on the dial (`show: icon`) stand upright too,
-  whatever the position of the dial.
+- **Arms:** the long arm shows the active option (text or icon, see `show`); the short arm shows only an arrow. The
+  middle of the handle is always the dot of the axis: a card `icon` shows in the header only (before 2.1.0 it stood in the middle
+  of the handle). The icons of the options on the dial (`show: icon`) stand upright, whatever the position of the dial.
 - **Bar length:** `bar_length: full` stretches a horizontal bar to the width of the card. The long arm grows; the handle
   and the short arm stay at their end, and the way of the handle keeps the `arm_length`. A vertical bar has no known
   height: `full` warns and stays `auto`.
@@ -689,9 +689,9 @@ levels:
   An item whose entities are all `unavailable` is grey and runs nothing. A display item without an icon shows the state of
   its entity as text. After a tap the expected state shows at once; without the state report within 3 s it falls back to the real one.
 - **Rules (`states:`):** a rule on an item changes its place while it fits: `color` fills the segment fully, `icon` replaces `icon` / `icon_off`, `animation` (`pulse` or `blink`) moves the place, `badge: true` marks the level. A rule with `entity` reads that entity; without one it reads the item's own state (a group: its status). A rule on a level sets its `icon` and `color` on the dial and the ring, and names an `entity`. Details in [Rules (states)](reference.md#rules-states).
-- **Badge:** a level with an item whose rule has `badge: true` shows a dot between its mark and the centre of the handle, in the rule's `color` (else the theme's error colour). The first such item in the order of the places decides the colour. The dot also shows on levels that are not active.
+- **Fan (`badge: true`):** each level with an item whose rule has `badge: true` gets one piece of a ring round the centre of the handle, pointing the way its mark (icon or name) on the dial points. A piece is as wide as its share of the circle (360° divided by the number of levels, less a small gap) and has a light line towards its neighbours, so at most as many pieces as levels (8). The pieces turn with the dial. A piece has the rule's `color`, else `--slabton-badge-color`, else the theme's error colour; the first such item in the order of the places decides the colour. The active level shows its piece, too. The option is still called `badge`. Radius: 0.055 to 0.115 times `handle_size`.
 - **Ring follow:** `level_ring: follow` (default) lets the ring slide with the handle across the bar, `fixed` keeps it at the rest place.
-- **Centre:** the card icon stands in the middle of the handle; `center_icon: false` hides it.
+- **Centre:** the middle of the handle is the dot of the axis, with the fan around it. The card `icon` shows in the header only. `center_icon` was removed in 2.1.0: it warns in the console and is ignored.
 - **Hover:** a dial mark or a ring place that shows only an icon has a hover text with its name and state, see [Hover text](reference.md#hover-text).
 - **Dial:** the options are the `planumshift:` block: `direction`, `wrap`, `show` (`icon` default, or `text`), `direct_select`,
   `dial_font_size`, `arm_font_size` and `ring_width` (the width of the ring band, 26 px default, 26 to 48 px). A tap on a
@@ -709,7 +709,6 @@ levels:
 | `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
 | `level_ring` | `follow` | `follow` (the ring slides with the handle) or `fixed` (it stays) |
 | `remember_level` | `false` | `true`: the level chosen last is shown after a reload (kept per browser) |
-| `center_icon` | `true` | `false`: no card icon in the middle of the handle |
 | `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
 | `planumshift.direction`, `.wrap`, `.direct_select`, `.dial_font_size`, `.arm_font_size` | as `rotaryshift:` | Dial options for all levels |
 | `planumshift.show` | `icon` | `icon` or `text`: what a level shows on the dial |

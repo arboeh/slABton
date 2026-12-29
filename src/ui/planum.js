@@ -51,7 +51,7 @@ export function planumRingHtml(config) {
 /**
  * Styles of a planumshift: the place of the ring and its buttons. The colors can be set with CSS variables (`styles:` or a theme):
  * `--slabton-ring-on-color`, `-off-color`, `-mixed-color`, `-text-color`, `-on-text-color`, `-opacity`, `-mixed-opacity`,
- * `-separator-color`. A fixed `color` of a level or place (or of a rule of a level) goes before these. The badge on the dial that marks a level (`states: ... badge: true`) takes `--slabton-badge-color` unless its rule has a color.
+ * `-separator-color`. A fixed `color` of a level or place (or of a rule of a level) goes before these. The fan on the dial that marks a level (`states: ... badge: true`) takes `--slabton-badge-color` unless its rule has a color.
  */
 export function planumCss() {
   return `${ringFrameCss()}
@@ -89,13 +89,10 @@ export function planumCss() {
     .pl-ph.pl-mix .pl-ic { opacity: 1; }
     .pl-ph.pl-unavail .pl-ic { opacity: 0.4; }
     .pl-ph.pl-ruled .pl-ic { color: var(--slabton-ring-on-text-color, var(--slabton-handle-icon-color, var(--text-primary-color, #fff))); opacity: 1; }
-    /* The badge of a level on the dial: a dot between the mark of the level and the middle of the handle, in front of the mark. */
-    .k-opt .o-b { position: absolute; left: 50%; top: 50%; width: calc(var(--tr-handle) * 0.065); height: calc(var(--tr-handle) * 0.065); border-radius: 50%;
-      background: var(--bd, var(--slabton-badge-color, var(--error-color, #db4437))); box-shadow: 0 0 0 1.5px var(--card-background-color, #fff); pointer-events: none;
-      transform: translate(-50%, -50%) translateX(calc(var(--tr-handle) * -0.205)); }
-    .k-opt.flip .o-b { transform: translate(-50%, -50%) translateX(calc(var(--tr-handle) * 0.205)); }
-    /* The active mark hides all but its sign: the badge stays. */
-    .k-opt.on > .o-b:not([hidden]) { display: block; }
+    /* The fan on the dial: a piece round the middle of the handle for each level that needs attention, in the direction of its mark (the fan turns
+       with the face, see rotaryCss). A light line keeps the pieces apart. */
+    .k-fan path { fill: var(--bd, var(--slabton-badge-color, var(--error-color, #db4437))); stroke: #fff; stroke-width: 0.5px; vector-effect: non-scaling-stroke; }
+    .k-fan path[hidden] { display: none; }
     .pl-tx { line-height: 1.3; font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip; }
     @media (prefers-reduced-motion: reduce) { .pl-ring, .pl-seg { transition: none !important; animation: none !important; } }`;
 }

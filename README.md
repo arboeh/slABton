@@ -69,7 +69,7 @@ rotiferashift:
 
 ## Planumshift
 
-A dial of levels with a fixed ring of buttons: turn the handle to the next level, and the ring round it shows that level's items (switches, lights, cameras). A tap switches a switch or light, a tap on another item opens its more-info. Rules (`states:`) colour an item or a level by its state, and a badge marks a level that needs attention.
+A dial of levels with a fixed ring of buttons: turn the handle to the next level, and the ring round it shows that level's items (switches, lights, cameras). A tap switches a switch or light, a tap on another item opens its more-info. Rules (`states:`) colour an item or a level by its state, and a fan of pieces round the middle of the handle marks the levels that need attention.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-dark.png">
@@ -82,7 +82,6 @@ The picture shows the camera card of a real dashboard, with made-up entities: on
 type: custom:slabton-card
 mode: planum
 name: Cameras
-center_icon: false
 planumshift:
   show: text
 levels:
@@ -285,7 +284,7 @@ target:
 
 - Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
-- Rules (`states:`) on planumshift items and levels and on rotiferashift levels: colour, icon and pulse or blink by state; badge dots on the planumshift dial; hover texts on places that show only an icon
+- Rules (`states:`) on planumshift items and levels and on rotiferashift levels: colour, icon and pulse or blink by state; a fan of alarm pieces in the handle of the planumshift; hover texts on places that show only an icon
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
 - Drag, tap, double tap and hold actions; arrow keys for `input_number` / `number` / `cover`
 - Text in the bar with simple placeholders (no templates), tick scale with labels, inside or outside the bar

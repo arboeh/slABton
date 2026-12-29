@@ -531,8 +531,8 @@ rotaryshift:
   meldet, höchstens 3 s. Eine Änderung der Entity von außen wird übernommen.
 - **Nicht verfügbar:** Ist `entity` `unavailable` oder `unknown`, ist das Wählrad gesperrt, außer mit
   `allow_unavailable_actions: true`. Eine Entity ohne `options` sperrt es ebenfalls.
-- **Arme:** Der lange Arm zeigt die aktive Option (Text oder Icon, siehe `show`), der kurze nur einen Pfeil. Ein Karten-`icon`
-  steht aufrecht in der Griffmitte. Die Icons der Optionen auf dem Zifferblatt (`show: icon`) stehen ebenfalls aufrecht, in jeder Stellung des Zifferblatts.
+- **Arme:** Der lange Arm zeigt die aktive Option (Text oder Icon, siehe `show`), der kurze nur einen Pfeil. Die Griffmitte
+  ist immer der Punkt der Achse: ein Karten-`icon` erscheint nur in der Kopfzeile (vor 2.1.0 stand es in der Griffmitte). Die Icons der Optionen auf dem Zifferblatt (`show: icon`) stehen aufrecht, in jeder Stellung des Zifferblatts.
 - **Vertikal:** Mit `direction: right` (Standard) liegt der lange Arm oben, das Zifferblatt dreht im Uhrzeigersinn; mit `left` liegt er unten, gegen den Uhrzeigersinn.
 - **Balkenlänge:** `bar_length: full` streckt einen waagerechten Balken auf die Breite der Karte. Der lange Arm wächst; Griff und kurzer Arm bleiben an ihrem Platz, der Weg des Griffs behält `arm_length`. Ein senkrechter Balken hat keine bekannte Höhe: `full` warnt und bleibt bei `auto`.
 - **Rand und Griff-Effekt:** `styles: { bar-border: 2px solid red, handle-border: 1px solid white }` zieht einen Rand um den Balken und um den Griff (der Rand des Griffs zählt zu seiner Größe). `handle_effect: raised` gibt dem Griff eine halbrunde Form. Beides wirkt auch bei `traverse`. Der Kontrast der Beschriftung auf dem hellen Lichtfleck ist nicht gemessen; bei hellen Griff-Farben selbst prüfen.
@@ -685,9 +685,9 @@ levels:
   Ein Element, dessen Entitäten alle `unavailable` sind, ist grau und tut nichts. Ein Anzeige-Element ohne Icon zeigt den Zustand
   seiner Entität als Text. Nach einem Tipp zeigt sich der erwartete Zustand sofort; kommt die Meldung nicht innerhalb von 3 s, gilt wieder der echte.
 - **Regeln (`states:`):** eine Regel an einem Element ändert seinen Platz, solange sie passt: `color` füllt das Segment voll, `icon` ersetzt `icon` / `icon_off`, `animation` (`pulse` oder `blink`) bewegt den Platz, `badge: true` markiert die Ebene. Eine Regel mit `entity` liest diese Entität; ohne sie den eigenen Zustand des Elements (bei einer Gruppe ihren Status). Eine Regel an einer Ebene setzt `icon` und `color` der Ebene am Wählrad und am Ring und nennt eine `entity`. Einzelheiten unter [Regeln (states)](reference.md#regeln-states).
-- **Badge:** hat eine Ebene ein Element, dessen Regel `badge: true` setzt, zeigt sie einen Punkt zwischen ihrer Marke und der Griffmitte, in der `color` der Regel (sonst der Fehlerfarbe des Themes). Zählt ist das erste solche Element in der Reihenfolge der Plätze. Der Punkt erscheint auch bei Ebenen, die nicht aktiv sind.
+- **Fächer (`badge: true`):** jede Ebene mit einem Element, dessen Regel `badge: true` setzt, bekommt ein Stück eines Rings um die Griffmitte, das in die Richtung ihrer Marke (Icon oder Name) am Wählrad zeigt. Ein Stück ist so breit wie sein Anteil am Kreis (360° geteilt durch die Zahl der Ebenen, abzüglich einer kleinen Fuge) und hat zu den Nachbarn eine helle Linie; es gibt also höchstens so viele Stücke wie Ebenen (8). Die Stücke drehen mit dem Wählrad. Ein Stück hat die `color` der Regel, sonst `--slabton-badge-color`, sonst die Fehlerfarbe des Themes; zählt ist das erste solche Element in der Reihenfolge der Plätze. Auch die aktive Ebene zeigt ihr Stück. Die Option heißt weiter `badge`. Radius: 0,055 bis 0,115 mal `handle_size`.
 - **Ring folgt:** `level_ring: follow` (Standard) lässt den Ring mit dem Griff über die Bar gleiten, `fixed` hält ihn am Ruheplatz.
-- **Mitte:** das Karten-Icon steht in der Griffmitte; `center_icon: false` blendet es aus.
+- **Mitte:** die Griffmitte ist der Punkt der Achse, darum liegt der Fächer. Das Karten-`icon` erscheint nur in der Kopfzeile. `center_icon` entfiel in 2.1.0: es warnt in der Konsole und wird ignoriert.
 - **Hover:** eine Marke am Wählrad oder ein Ringplatz, der nur ein Icon zeigt, hat einen Hover-Text mit Name und Zustand, siehe [Hover-Text](reference.md#hover-text).
 - **Wählrad:** die Optionen stehen im Block `planumshift:`: `direction`, `wrap`, `show` (Standard `icon`, oder `text`),
   `direct_select`, `dial_font_size`, `arm_font_size` und `ring_width` (Breite des Ringbands, Standard 26 px, 26 bis 48 px).
@@ -705,7 +705,6 @@ levels:
 | `start_level` | `0` | Index (ab 0) der Ebene, die die Karte nach einem Neuladen zeigt |
 | `level_ring` | `follow` | `follow` (der Ring gleitet mit dem Griff) oder `fixed` (er bleibt stehen) |
 | `remember_level` | `false` | `true`: die zuletzt gewählte Ebene wird nach einem Neuladen gezeigt (je Browser gespeichert) |
-| `center_icon` | `true` | `false`: kein Karten-Icon in der Griffmitte |
 | `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
 | `planumshift.direction`, `.wrap`, `.direct_select`, `.dial_font_size`, `.arm_font_size` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
 | `planumshift.show` | `icon` | `icon` oder `text`: was eine Ebene am Wählrad zeigt |

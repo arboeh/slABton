@@ -128,8 +128,8 @@ function rotiferaSchema(lang) {
 
 /**
  * Form of a planumshift: only the core, the orientation and the two sizes of the look. There is no entity field: the levels and their
- * items (lists of maps) are YAML, as are the name and icon, the start level, the `planumshift:` block and `center_icon`: they stay valid
- * in YAML, and the form hands them back untouched.
+ * items (lists of maps) are YAML, as are the name and icon, the start level and the `planumshift:` block: they stay valid in YAML, and
+ * the form hands them back untouched.
  */
 function planumSchema(lang) {
   return [

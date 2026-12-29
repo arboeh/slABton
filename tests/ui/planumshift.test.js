@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../src/ui/slabton-card.js";
-import { PENDING_MS } from "../../src/core/planum.js";
+import { PENDING_MS, fanPath } from "../../src/core/planum.js";
 import { normalizeConfig } from "../../src/core/config.js";
+import { dialAngle } from "../../src/core/rotary.js";
 import { buildSchema } from "../../src/ui/editor.js";
 import { planumCss, planumRingHtml } from "../../src/ui/planum.js";
+import { rotaryCss } from "../../src/ui/rotary.js";
 import { underArms } from "../../src/ui/ring.js";
 import { LONG_PRESS_MS } from "../../src/ui/interaction.js";
 import { createHass, makeState, mockRect, pointer, withState } from "../helpers/mock-hass.js";
@@ -277,7 +279,9 @@ describe("planumshift rules (states)", () => {
   ];
   const lampOff = () => ({ ...states(), [LAMP]: makeState(LAMP, "off", { friendly_name: "Lamp" }) });
   const holder = (shadow, slot) => shadow.querySelector(`.pl-ph[data-slot="${slot}"]`);
-  const badge = (shadow, option) => shadow.querySelector(`.k-opt[data-option="${option}"] .o-b`);
+  /** The piece of the fan of the level `index` (all levels have one, a hidden one is not drawn). */
+  const piece = (shadow, index) => shadow.querySelectorAll(".k-fan path")[index];
+  const shown = (shadow) => [...shadow.querySelectorAll(".k-fan path")].flatMap((el, index) => (el.hasAttribute("hidden") ? [] : [index]));
 
   it("fills the button with the color of the rule that fits and lights its icon", () => {
     const shadow = mount({ levels: RULED });
@@ -327,24 +331,73 @@ describe("planumshift rules (states)", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("color is not accepted"));
   });
 
-  it("marks a level that needs attention with a dot on its mark of the dial, also when it is not the active one", () => {
+  it("marks a level that needs attention with a piece of the fan in the middle of the handle, also when it is not the active one", () => {
     const shadow = mount({ levels: RULED }, lampOff());
-    expect(badge(shadow, "0").hidden).toBe(true);
-    expect(badge(shadow, "1").hidden).toBe(false);
-    expect(badge(shadow, "1").style.getPropertyValue("--bd")).toBe("crimson");
+    expect(shadow.querySelectorAll(".k-fan path")).toHaveLength(2);
+    expect(shown(shadow)).toEqual([1]);
+    expect(piece(shadow, 1).style.getPropertyValue("--bd")).toBe("crimson");
     card.hass = withState(hass, LAMP, "on");
-    expect(badge(shadow, "1").hidden).toBe(true);
+    expect(shown(shadow)).toEqual([]);
   });
 
-  it("draws the badge on the active level, too, in the default color without a color in the rule", () => {
+  it("draws the piece of the active level, too, in the default color without a color in the rule", () => {
     const levels = [{ name: "A", icon: "mdi:alpha-a", items: [{ entity: PLUG, states: [{ value: "off", badge: true }] }] }, { name: "B", icon: "mdi:alpha-b", items: [] }];
     const shadow = mount({ levels });
-    expect(badge(shadow, "0").hidden).toBe(false);
-    expect(badge(shadow, "0").style.getPropertyValue("--bd")).toBe("");
-    expect(badge(shadow, "1").hidden).toBe(true);
+    expect(shown(shadow)).toEqual([0]);
+    expect(piece(shadow, 0).style.getPropertyValue("--bd")).toBe("");
   });
 
-  it("builds the badge only on a planumshift and tells the levels that need attention to screen readers", () => {
+  it("gives every level that needs attention its own piece, each in the color of its rule", () => {
+    const alarm = (color) => [{ entity: PLUG, states: [{ value: "off", badge: true, ...(color ? { color } : {}) }] }];
+    const levels = [
+      { name: "A", icon: "mdi:alpha-a", items: alarm("orange") },
+      { name: "B", icon: "mdi:alpha-b", items: [] },
+      { name: "C", icon: "mdi:alpha-c", items: alarm("purple") },
+      { name: "D", icon: "mdi:alpha-d", items: alarm(null) },
+    ];
+    const shadow = mount({ levels });
+    expect(shadow.querySelectorAll(".k-fan path")).toHaveLength(4);
+    expect(shown(shadow)).toEqual([0, 2, 3]);
+    expect([0, 2, 3].map((index) => piece(shadow, index).style.getPropertyValue("--bd"))).toEqual(["orange", "purple", ""]);
+    expect(new Set([...shadow.querySelectorAll(".k-fan path")].map((el) => el.getAttribute("d"))).size).toBe(4);
+  });
+
+  it("points each piece where the mark of its level stands on the dial, and turns with the dial", () => {
+    const shadow = mount({ levels: RULED }, lampOff());
+    expect(piece(shadow, 1).getAttribute("d")).toBe(fanPath(-1 * dialAngle(1, 2), 2));
+    expect(piece(shadow, 0).getAttribute("d")).toBe(fanPath(-1 * dialAngle(0, 2), 2));
+    expect(shadow.querySelector(".k-fan").getAttribute("viewBox")).toBe("-50 -50 100 100");
+    expect(rotaryCss()).toMatch(/\.k-fan \{[^}]*transform: rotate\(var\(--rt-rot, 0deg\)\)/);
+  });
+
+  it("keeps the dot of the axis in the middle of the handle, with no icon of the card there", () => {
+    const shadow = mount({ icon: "mdi:lamp", levels: RULED }, lampOff());
+    expect(shadow.querySelector(".k-sign")).toBeNull();
+    expect(shadow.querySelector(".knob > .k-axis")).not.toBeNull();
+    expect(shadow.querySelector(".k-icon")).toBeNull();
+  });
+
+  it("says that center_icon was removed and shows the dot all the same", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const shadow = mount({ icon: "mdi:lamp", center_icon: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("center_icon was removed in 2.1.0"));
+    expect(shadow.querySelector(".k-sign")).toBeNull();
+    expect(shadow.querySelector(".knob > .k-axis")).not.toBeNull();
+  });
+
+  it("draws the fan on a planumshift only, with no dot on the marks", () => {
+    const shadow = mount({ levels: RULED }, lampOff());
+    expect(shadow.querySelector(".o-b")).toBeNull();
+    card.remove();
+    hass = createHass({ "input_select.s": makeState("input_select.s", "a", { options: ["a", "b"] }) });
+    card = document.createElement("slabton-card");
+    document.body.append(card);
+    card.setConfig({ type: "custom:slabton-card", mode: "rotary", entity: "input_select.s" });
+    card.hass = hass;
+    expect(card.shadowRoot.querySelector(".k-fan")).toBeNull();
+  });
+
+  it("tells the levels that need attention to screen readers", () => {
     const shadow = mount({ levels: RULED }, lampOff());
     expect(shadow.querySelector(".k-sr").textContent).toBe("A. Needs attention: B");
     card.hass = withState(hass, LAMP, "on");
@@ -369,10 +422,11 @@ describe("planumshift rules (states)", () => {
     expect(dialIcon()).toBe("mdi:cctv");
   });
 
-  it("styles the rules: the color of the rule fills the button, the badge has a color variable, and the animations stop on reduced motion", () => {
+  it("styles the rules: the color of the rule fills the button, the fan has a color variable and a light line between its pieces, and the animations stop on reduced motion", () => {
     const css = planumCss();
     expect(css).toContain(".pl-seg.pl-rule { fill: var(--pl-rc);");
-    expect(css).toContain("--slabton-badge-color");
+    expect(css).toMatch(/\.k-fan path \{[^}]*fill: var\(--bd, var\(--slabton-badge-color, var\(--error-color[^}]*stroke: #fff/);
+    expect(css).toContain(".k-fan path[hidden] { display: none; }");
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{[^}]*animation: none/);
   });
 });

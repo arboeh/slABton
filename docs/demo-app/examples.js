@@ -112,9 +112,8 @@ rotiferashift:
     yaml: `type: custom:slabton-card
 mode: planum
 name: Cameras
-center_icon: false
 # Level "all" arms the cameras, one level per camera for its switches. Hold the long arm: live picture.
-# Colors: fixed per level and place, or by a state (states:). A badge marks the level that needs a look.
+# Colors: fixed per level and place, or by a state (states:). A fan piece in the middle of the handle marks a level that needs a look (badge: true).
 levels:
 - name: all
   icon: mdi:view-grid

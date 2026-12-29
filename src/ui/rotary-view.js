@@ -146,13 +146,6 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
     el.className = "o-s led";
     item.append(el);
   }
-  // The levels of a planumshift can carry a badge (a dot, see `paintBadges` of the dial): it is built hidden, the card shows it.
-  if (config.mode === MODE.PLANUM) {
-    const badge = doc.createElement("i");
-    badge.className = "o-b";
-    badge.hidden = true;
-    item.append(badge);
-  }
   // The text runs along the radius, outwards; with the long arm to the left (or below when vertical) it runs inwards, so it reads upright.
   // Vertical text always reads upwards (bottom to top), so it runs inwards when the long arm is below.
   const inwards = armsOf(config).forward === (horizontal ? axis.start : axis.end);
@@ -212,7 +205,7 @@ export function rotaryMarkup(config, rotaryCss) {
           <i class="tr-edge ${horizontal ? "h" : "v"}"></i>${levels ? `<i class="tr-edge ${horizontal ? "v" : "h"}"></i>` : ""}
           <div class="k-path"></div>${cross ? crossPathsHtml(cross) : ""}
           ${ring}
-          <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
+          <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div>${planum ? '<svg class="k-fan" viewBox="-50 -50 100 100" aria-hidden="true"></svg>' : ""}<i class="k-axis"></i><span class="k-sr"></span></div>
         </div>
         ${padded ? "</div>" : ""}
       </div>

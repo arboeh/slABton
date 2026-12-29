@@ -47,6 +47,8 @@ const UNUSED_KEYS = Object.freeze([
   ...ROTARY_UNUSED_KEYS, "entity", "hold_action", "rotaryshift", "rotiferashift", "labels", "icons", "show", "sign",
   "level_arm_length", "level_wrap", "level_direction", "level_arm_side", "level_values",
 ]);
+/** Options of 2.0.x that 2.1.0 removed: said once, then dropped (the fan of alarms took the middle of the handle). */
+const REMOVED_KEYS = Object.freeze(["center_icon"]);
 /** Actions that act on an entity: without one of their own they act on the entity of their item. */
 const ENTITY_ACTIONS = Object.freeze([ACTION.TOGGLE, ACTION.MORE_INFO]);
 
@@ -164,14 +166,6 @@ function normalizeLevels(raw, deps) {
   return raw.slice(0, MAX_PLANUM_LEVELS).map((level, index) => normalizeLevel(level, index, deps));
 }
 
-/** `center_icon`: only a boolean counts; anything else warns and gives true (the icon of the card stands in the middle of the handle). */
-function normalizeCenterIcon(value) {
-  if (value == null) return true;
-  if (typeof value === "boolean") return value;
-  warn("center_icon must be true or false and was ignored");
-  return true;
-}
-
 /**
  * Config of a planumshift card.
  * @param {object} raw - the card config (`mode: planum`)
@@ -180,6 +174,9 @@ function normalizeCenterIcon(value) {
 export function normalizePlanum(raw, deps) {
   const levels = normalizeLevels(raw.levels, deps);
   warnUnusedKeys(raw, UNUSED_KEYS, MODE.PLANUM);
+  for (const key of REMOVED_KEYS) {
+    if (raw[key] != null) warn(`${key} was removed in 2.1.0 (the middle of the handle is always the dot of the axis) and was ignored`);
+  }
   const dial = normalizeDialOptions(raw, deps);
   const block = normalizeBlock(raw.planumshift, "planumshift", BLOCK_KEYS);
   // A level shows as its icon on the dial (a level without one shows its name), unless the block says `show: text`.
@@ -197,7 +194,6 @@ export function normalizePlanum(raw, deps) {
     back_arm_length: backArm,
     ring_band: band,
     level_ring: pickOrWarn(raw.level_ring, LEVEL_RINGS, DEFAULT_LEVEL_RING, "level_ring"),
-    center_icon: normalizeCenterIcon(raw.center_icon),
     rotary: { ...block, show },
   };
 }
@@ -304,6 +300,28 @@ export function levelBadge(level, states) {
     if (rule?.badge) return { color: rule.color };
   }
   return null;
+}
+
+/** The fan of alarms on the dial: inner and outer radius of a piece as parts of the handle size, and the gap between two pieces in degrees. */
+export const FAN_INNER = 0.055;
+export const FAN_OUTER = 0.115;
+export const FAN_GAP_DEG = 5;
+
+/**
+ * Path of the piece of the fan that points at `angle` (degrees clockwise from the top, as the mark of its level stands on the dial), for a dial
+ * of `count` levels: a ring section round the middle, as wide as its share of the circle less the gap. The numbers are in a box of 100 units
+ * (the handle) with the middle at 0 / 0, so the card draws it in a `viewBox` of `-50 -50 100 100`.
+ */
+export function fanPath(angle, count) {
+  const span = 360 / count - FAN_GAP_DEG;
+  const [inner, outer] = [FAN_INNER * 100, FAN_OUTER * 100];
+  const point = (radius, degrees) => {
+    const rad = ((degrees - 90) * Math.PI) / 180;
+    return `${(radius * Math.cos(rad)).toFixed(2)} ${(radius * Math.sin(rad)).toFixed(2)}`;
+  };
+  const large = span > 180 ? 1 : 0;
+  const [from, to] = [angle - span / 2, angle + span / 2];
+  return `M${point(outer, from)} A${outer} ${outer} 0 ${large} 1 ${point(outer, to)} L${point(inner, to)} A${inner} ${inner} 0 ${large} 0 ${point(inner, from)}Z`;
 }
 
 /**

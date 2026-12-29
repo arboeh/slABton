@@ -7,12 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [2.1.0] - 2026-12-29
 
-Rules (`states:`) for the planumshift and the rotiferashift: a place of the ring changes its colour, icon or animation with its state, and a badge marks the levels with an item that needs attention. Places that show only an icon get a hover text, and `remember_level` keeps the level chosen last after a reload.
+Rules (`states:`) for the planumshift and the rotiferashift: a place of the ring changes its colour, icon or animation with its state, and a fan in the middle of the handle marks the levels with an item that needs attention. The card icon no longer sits in the middle of the handle. Places that show only an icon get a hover text, and `remember_level` keeps the level chosen last after a reload.
 
 ### Added
 
 - `states:` rules on planumshift items and levels, and on rotiferashift levels. A rule says when it applies (`value`: a state, or `from`: a number the state reaches) and what it changes: `color`, `icon`, `animation` (`pulse` or `blink`), and on items `badge`. The first rule that fits wins; up to ten rules per list. Animations stop with reduced motion; colour and badge stay. Docs: *Mode planum*, *Mode rotifera*, *Rules (states)*.
-- Planumshift badge: a dot between the mark of a level and the centre of the handle, in the colour of the first item rule with `badge: true` (the theme's error colour without `color`). It shows on levels that are not active, too.
+- Planumshift fan: each level with an item that needs attention (a rule with `badge: true`) gets one piece of a ring round the centre of the handle, pointing the way its mark on the dial points and turning with the dial. The piece has the colour of the first item rule with `badge: true` (`--slabton-badge-color`, else the theme's error colour, without `color`). It shows on the active level and on the others. At most one piece per level, up to eight; a light line separates the pieces. The option is still `badge: true`.
 - Planumshift: fixed `color` on a level (colours its handle and ring while it is active) and on an item (its place). The icon of a level can follow an entity through a rule.
 - `remember_level: true` (planumshift and rotiferashift, default `false`): the level chosen last is shown again after a reload. It is kept per browser. Docs: *Mode planum*, *Mode rotifera*.
 - Hover texts (native `title`, SVG title on ring places) on places that show only an icon: dial marks, ring places, traverse arms, stickshift points and media keys. The text is "name: state", with the state formatted by Home Assistant in the user's language. Touch shows no text. Docs: *Hover text*.
@@ -30,6 +30,10 @@ Rules (`states:`) for the planumshift and the rotiferashift: a place of the ring
 - A hole in the ring where a cross arm had been removed.
 - Planumshift: an action place without an entity shows no state in its hover text.
 - Hover text of the replacement icons on a small dial handle: the dead centre for hover is 0.18 times the handle size (at least 22 px). Taps are unchanged.
+
+### Removed
+
+- **Behavior change** (rotaryshift, rotiferashift, planumshift): the card `icon` no longer shows in the middle of the handle. The middle is always the dot of the axis; the icon stays in the header. In the planumshift the fan of alarms uses that place. `center_icon` (planumshift, since 2.0.0) is removed: the card warns in the console and ignores it.
 
 ## [2.0.0] - 2026-12-29
 

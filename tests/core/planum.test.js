@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeConfig } from "../../src/core/config.js";
 import { halfRingGeometry } from "../../src/core/ring.js";
 import {
-  ITEM_PLACES, MAX_PLANUM_LEVELS, STATUS, expectedStatus, itemActions, itemRule, itemSubject, itemView, levelBadge, levelIcon, placeAngles,
-  planumEntities, planumOptions, planumPad, planumSources, statusOf, levelColor,
+  FAN_GAP_DEG, FAN_INNER, FAN_OUTER, ITEM_PLACES, MAX_PLANUM_LEVELS, STATUS, expectedStatus, fanPath, itemActions, itemRule, itemSubject, itemView,
+  levelBadge, levelIcon, placeAngles, planumEntities, planumOptions, planumPad, planumSources, statusOf, levelColor,
 } from "../../src/core/planum.js";
 
 const LAMP = "light.lamp";
@@ -31,7 +31,8 @@ afterEach(() => vi.restoreAllMocks());
 describe("planumshift config", () => {
   it("is a mode of its own without an entity", () => {
     const result = config();
-    expect(result).toMatchObject({ mode: "planum", entity: null, ring_band: 26, center_icon: true, start_level: 0 });
+    expect(result).toMatchObject({ mode: "planum", entity: null, ring_band: 26, start_level: 0 });
+    expect(result).not.toHaveProperty("center_icon");
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -94,10 +95,16 @@ describe("planumshift config", () => {
     expect(config({ start_level: 7 }).start_level).toBe(0);
   });
 
-  it("reads center_icon as a boolean only", () => {
-    expect(config({ center_icon: false }).center_icon).toBe(false);
-    expect(config({ center_icon: "no" }).center_icon).toBe(true);
-    expect(warn).toHaveBeenCalled();
+  it("says that center_icon was removed, whatever its value, and drops it", () => {
+    for (const value of [true, false, "no"]) {
+      warn.mockClear();
+      const result = config({ center_icon: value });
+      expect(result).not.toHaveProperty("center_icon");
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/center_icon was removed in 2\.1\.0/));
+    }
+    warn.mockClear();
+    config();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("shows the level as its icon unless the block says text", () => {
@@ -329,6 +336,54 @@ describe("planumshift rules (states)", () => {
     expect(() => config({ levels: [{ states: [{ value: "on", icon: "mdi:x" }], items: [] }, { items: [] }] })).toThrow(/levels\[0\]\.states\[0\]\.entity is required/);
     config({ levels: [{ states: [{ entity: DOOR, value: "on", animation: "blink" }], items: [] }, { items: [] }] });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("levels[0].states[0].animation is not a known option"));
+  });
+});
+
+describe("planumshift fan of alarms", () => {
+  /** The four corners of a piece as `[x, y]`: the two ends of the outer arc, then the two of the inner one. */
+  const corners = (path) => {
+    const numbers = path.match(/-?\d+(?:\.\d+)?/g).map(Number);
+    // M x y, A r r large sweep x y, L x y, A r r large sweep x y.
+    return { outer: [[numbers[0], numbers[1]], [numbers[7], numbers[8]]], inner: [[numbers[9], numbers[10]], [numbers[16], numbers[17]]], radii: [numbers[2], numbers[11]] };
+  };
+  /** Smallest difference of two compass angles in degrees, in -180..180. */
+  const away = (a, b) => ((a - b + 540) % 360) - 180;
+  /** Compass angle (degrees clockwise from the top) of the point `[x, y]` of the box. */
+  const compass = ([x, y]) => ((Math.atan2(x, -y) * 180) / Math.PI + 360) % 360;
+  const middle = (points) => compass([(points[0][0] + points[1][0]) / 2, (points[0][1] + points[1][1]) / 2]);
+
+  it("keeps the radii of the pieces as parts of the handle, in a box of 100 units", () => {
+    expect([FAN_INNER, FAN_OUTER, FAN_GAP_DEG]).toEqual([0.055, 0.115, 5]);
+    const { outer, inner, radii } = corners(fanPath(0, 4));
+    expect(radii).toEqual([11.5, 5.5]);
+    for (const [x, y] of outer) expect(Math.hypot(x, y)).toBeCloseTo(11.5, 1);
+    for (const [x, y] of inner) expect(Math.hypot(x, y)).toBeCloseTo(5.5, 1);
+  });
+
+  it.each([0, 45, 90, 180, 270, 315])("points at %i degrees, as the mark of its level does", (angle) => {
+    const { outer, inner } = corners(fanPath(angle, 6));
+    expect(Math.abs(away(middle(outer), angle))).toBeLessThan(1);
+    expect(Math.abs(away(middle(inner), angle))).toBeLessThan(1);
+  });
+
+  it("is as wide as its share of the circle less the gap", () => {
+    for (const count of [2, 3, 5, 8]) {
+      const { outer } = corners(fanPath(0, count));
+      const span = (compass(outer[1]) - compass(outer[0]) + 360) % 360;
+      expect(Math.abs(span - (360 / count - FAN_GAP_DEG)), String(count)).toBeLessThan(1);
+    }
+  });
+
+  it("leaves a gap between the pieces of a full circle", () => {
+    const first = corners(fanPath(0, 4)).outer;
+    const second = corners(fanPath(90, 4)).outer;
+    const gap = (compass(second[0]) - compass(first[1]) + 360) % 360;
+    expect(Math.abs(gap - FAN_GAP_DEG)).toBeLessThan(1);
+  });
+
+  it("draws the piece that is wider than half a circle with the large arc flag", () => {
+    expect(fanPath(0, 2)).toContain("A11.5 11.5 0 0 1");
+    expect(fanPath(0, 1)).toContain("A11.5 11.5 0 1 1");
   });
 });
 

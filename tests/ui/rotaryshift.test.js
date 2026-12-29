@@ -66,7 +66,7 @@ describe("rotaryshift render", () => {
     expect(shadow.querySelector(".k-opt.on").textContent).toBe("Eco");
     expect(shadow.querySelector(".k-opt.on .o-s.led")).not.toBeNull();
     expect(shadow.querySelectorAll(".k-opt.on")).toHaveLength(1);
-    expect(shadow.querySelector(".k-sign").hidden).toBe(true);
+    expect(shadow.querySelector(".k-sign")).toBeNull();
   });
 
   it("spreads the options evenly round the full circle against the turning direction, their text along the radius", () => {
@@ -314,10 +314,12 @@ describe("rotaryshift render", () => {
     expect(mount().querySelector(".knob > .k-axis")).not.toBeNull();
   });
 
-  it("keeps an icon of the card upright in the middle of the handle", () => {
+  it("shows no icon of the card in the middle of the handle: the dot of the axis stays, and there is no fan", () => {
     const own = mount({ icon: "mdi:lamp" });
-    expect(own.querySelector(".k-sign").getAttribute("icon")).toBe("mdi:lamp");
-    expect(own.querySelector(".k-sign").hidden).toBe(false);
+    expect(own.querySelector(".k-sign")).toBeNull();
+    expect(own.querySelector(".k-icon")).toBeNull();
+    expect(own.querySelector(".k-fan")).toBeNull();
+    expect(own.querySelector(".knob > .k-axis")).not.toBeNull();
   });
 
   it("moves the new value from the handle into the arm when the option changes", () => {

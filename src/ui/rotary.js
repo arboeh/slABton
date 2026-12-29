@@ -13,7 +13,7 @@
 import { saveLevel } from "../core/remember.js";
 import { MODE, TRAVERSE_ICONS } from "../core/constants.js";
 import { resolveLanguage, t } from "../core/i18n.js";
-import { levelBadge, levelColor, levelIcon, planumOptions, planumSources } from "../core/planum.js";
+import { fanPath, levelBadge, levelColor, levelIcon, planumOptions, planumSources } from "../core/planum.js";
 import {
   DIRECT_MIN_HANDLE_PX, MAX_OPTIONS, dialAngle, dialHit, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption,
 } from "../core/rotary.js";
@@ -35,6 +35,7 @@ import { FIRE_MS, traverseCss } from "./traverse.js";
 // The numbers of the card (size, grid, custom properties) are in `rotary-view.js`; they are part of this module's interface.
 export { rotaryCardSize, rotaryGridOptions, rotaryVars } from "./rotary-view.js";
 
+const SVG_NS = "http://www.w3.org/2000/svg";
 /** How long the option the card sent stands in for the state, in ms; then the state shows again (the call failed or was refused). */
 export const PENDING_MS = 3000;
 /** A second tap on the handle within this many ms makes a double tap (previous option); a single tap waits this long. */
@@ -65,6 +66,9 @@ export function rotaryCss() {
     .tr.tr-full-left .k-path { left: calc(100% - var(--rt-end) - var(--tr-knob-w) / 2 - var(--rt-path-before)); }
     /* The dial face on the handle: the marks stand around the middle at their angle, the face turns the active one towards the long arm. */
     .k-dial { position: absolute; inset: 0; pointer-events: none; transform: rotate(var(--rt-rot, 0deg)); transition: transform ${SPIN_MS}ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+    /* The fan of a planumshift (one piece for each level that needs attention) turns with the face; see planumCss for its look. */
+    .k-fan { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transform: rotate(var(--rt-rot, 0deg));
+      transition: transform ${SPIN_MS}ms cubic-bezier(0.3, 0.7, 0.2, 1); }
     .k-opt {
       position: absolute; left: 50%; top: 50%; display: flex; align-items: center; justify-content: center; white-space: nowrap; line-height: 1;
       opacity: 0.85; font-size: max(${MIN_LABEL_FONT_PX}px, calc(var(--tr-handle) * ${LABEL_FONT})); font-weight: 700; letter-spacing: -0.04em;
@@ -87,8 +91,6 @@ export function rotaryCss() {
     .o-s.arrow { --mdc-icon-size: calc(var(--tr-handle) * 0.24); line-height: 0; }
     .k-opt.flip .o-s.arrow { transform: rotate(180deg); }
     .root.blocked .o-s.led { opacity: 0.4; box-shadow: none; }
-    .k-sign { position: relative; z-index: 1; --mdc-icon-size: calc(var(--tr-handle) * 0.2); }
-    .k-sign[hidden] { display: none; }
     /* The active option as text for screen readers (the status role reads its content, not a label). */
     .k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* The way of the axis: a groove in the arms, darker than their color, behind the handle; always there, so a slide does not bring it out of nothing. */
@@ -97,10 +99,9 @@ export function rotaryCss() {
       left: calc(var(--rt-start) + var(--tr-knob-w) / 2 - var(--rt-path-before)); width: var(--rt-path-len); }
     .tr-v .k-path { width: max(4px, calc(var(--tr-thickness) * 0.14)); left: calc(var(--tr-cross-w) / 2 - max(4px, calc(var(--tr-thickness) * 0.14)) / 2);
       top: calc(var(--rt-start) + var(--tr-handle) / 2 - var(--rt-path-before)); height: var(--rt-path-len); }
-    /* The axis the dial turns on: a dot in the middle that does not turn; the card icon, when there is one, takes its place. */
+    /* The axis the dial turns on: a dot in the middle that does not turn. */
     .k-axis { position: absolute; left: 50%; top: 50%; width: calc(var(--tr-handle) * 0.07); height: calc(var(--tr-handle) * 0.07); transform: translate(-50%, -50%);
       border-radius: 50%; background: currentColor; opacity: 0.9; box-shadow: 0 0 0 calc(var(--tr-handle) * 0.02) rgba(0, 0, 0, 0.18); pointer-events: none; }
-    .k-sign:not([hidden]) ~ .k-axis { display: none; }
     /* The active option sits in the free part of the long arm; text and icon side by side, text shortened if it does not fit. */
     /* The long arm, the one that shows the active option, is filled in the color of the handle with the theme's text color on it. */
     .pc.pc-on, .pc.pc-on:hover { background: var(--slabton-handle-color, var(--primary-color, #03a9f4)); color: var(--slabton-handle-icon-color, var(--text-primary-color, #fff)); }
@@ -165,7 +166,7 @@ export function rotaryCss() {
     @keyframes slabton-rt-arrive-rev { from { transform: translateX(70%); opacity: 0; } to { transform: none; opacity: 1; } }
     @keyframes slabton-rt-arrive-v { from { transform: translateY(-70%); opacity: 0; } to { transform: none; opacity: 1; } }
     @keyframes slabton-rt-arrive-v-rev { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .k-dial, .k-opt, .k-opt .o-i { transition: none; } .pc-c.arrive { animation: none; } }`;
+    @media (prefers-reduced-motion: reduce) { .k-dial, .k-fan, .k-opt, .k-opt .o-i { transition: none; } .pc-c.arrive { animation: none; } }`;
 }
 
 /** The middle of the handle that shows no hover text, as a part of the handle. */
@@ -198,7 +199,8 @@ export function mountRotary(shadow, config, host) {
   const track = shadow.querySelector(".tr");
   const knob = shadow.querySelector(".knob");
   const dial = shadow.querySelector(".k-dial");
-  const sign = shadow.querySelector(".k-sign");
+  // The fan of a planumshift: a piece round the middle for each level that needs attention (null on the other modes).
+  const fan = shadow.querySelector(".k-fan");
   const items = planum ? mountPlanumItems(shadow, config, host) : null;
   // The ring of a rotiferashift: the box with the places of the levels (one each, in the order of the levels).
   const ringBox = shadow.querySelector(".rf-dots");
@@ -223,11 +225,6 @@ export function mountRotary(shadow, config, host) {
   const anchor = anchorOf(config);
   // The dial turns the way of its direction (right: clockwise, to the next option), so the options stand round it the other way.
   const spin = config.rotary.direction === "right" ? 1 : -1;
-  // In the middle of the handle: the card's own icon, upright (a planumshift can leave it out: `center_icon: false`).
-  if (config.icon && config.center_icon !== false) {
-    sign.setAttribute("icon", config.icon);
-    sign.hidden = false;
-  }
   const timers = new Set();
   let stateObj;
   let blocked = false;
@@ -350,16 +347,30 @@ export function mountRotary(shadow, config, host) {
     paintCursor();
   }
 
-  /** A planumshift: the dot of a level that needs attention shows on its mark, whether the level is active or not. */
+  /** The pieces of the fan, one for each level (built once, or again when the number of levels changes); `paintBadges` shows the ones needed. */
+  let fanPieces = [];
+  function buildFan(count) {
+    fanPieces = Array.from({ length: count }, (_, index) => {
+      const piece = shadow.ownerDocument.createElementNS(SVG_NS, "path");
+      // The piece points where the mark of its level stands on the face (the fan turns with the face).
+      piece.setAttribute("d", fanPath(-spin * dialAngle(index, count), count));
+      piece.setAttribute("hidden", "");
+      return piece;
+    });
+    fan.replaceChildren(...fanPieces);
+  }
+
+  /** A planumshift: the piece of a level that needs attention shows in the middle of the handle, in the direction of its mark, active level or not. */
   function paintBadges() {
-    if (!planum) return;
-    for (const mark of dial.querySelectorAll(".k-opt")) {
-      const badge = mark.querySelector(".o-b");
-      const flagged = badgeOf(Number(mark.dataset.option));
-      badge.hidden = !flagged;
-      if (flagged?.color) badge.style.setProperty("--bd", flagged.color);
-      else badge.style.removeProperty("--bd");
-    }
+    if (!planum || !fan) return;
+    const count = options().length;
+    if (fanPieces.length !== count) buildFan(count);
+    fanPieces.forEach((piece, index) => {
+      const flagged = badgeOf(index);
+      piece.toggleAttribute("hidden", !flagged);
+      if (flagged?.color) piece.style.setProperty("--bd", flagged.color);
+      else piece.style.removeProperty("--bd");
+    });
   }
 
   /** A planumshift: the color of the active level takes the handle; without one the card keeps its own (`handle_color`, theme). */

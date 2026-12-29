@@ -87,6 +87,13 @@ describe("rotiferashift render", () => {
     expect(shadow.querySelector(".k-opt.on").dataset.option).toBe("Two");
   });
 
+  it("shows no icon of the card in the middle of the handle: the dot of the axis stays", () => {
+    const shadow = mount({ icon: "mdi:cog" });
+    expect(shadow.querySelector(".k-sign")).toBeNull();
+    expect(shadow.querySelector(".k-fan")).toBeNull();
+    expect(shadow.querySelector(".knob > .k-axis")).not.toBeNull();
+  });
+
   it("starts on the first level without start_level", () => {
     const shadow = mount({ start_level: undefined });
     expect(optionsOnDial(shadow)).toEqual(SETTINGS_OPTIONS);
