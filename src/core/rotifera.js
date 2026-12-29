@@ -15,14 +15,21 @@ import {
   textMap, warnUnusedKeys,
 } from "./rotary.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, knobWidth } from "./traverse.js";
+import {
+  PLACES_PER_QUARTER, RING_BAND_GAP_PX, RING_BAND_ROUND_PX, RING_EDGE_PX, RING_GAP_PX, RING_PLACES, bandPath, ringArcs, ringGeometry, ringPad, ringPoint, ringSectors,
+  segmentPath,
+} from "./ring.js";
 import { isPlainObject, pickEnum, str, toNumber, warn } from "./util.js";
+
+// The geometry of the ring lives in `ring.js` (the planumshift uses it, too); a rotiferashift sets the width of its band and its places.
+export {
+  PLACES_PER_QUARTER, RING_BAND_GAP_PX, RING_BAND_ROUND_PX, RING_EDGE_PX, RING_GAP_PX, bandPath, ringArcs, ringPoint, ringSectors, segmentPath,
+};
 
 /** A rotiferashift has two to this many levels (one per place of the ring); more are ignored. */
 export const MIN_LEVELS = 2;
-export const LEVEL_PLACES = 10;
+export const LEVEL_PLACES = RING_PLACES;
 export const MAX_LEVELS = LEVEL_PLACES;
-/** Places in each of the four quarters of the ring (the two cross arms carry one each). */
-export const PLACES_PER_QUARTER = 2;
 /** Shortest cross arm in px, whatever the ring needs (below it the arm has no room for an icon). */
 export const MIN_LEVEL_ARM_PX = 16;
 /**
@@ -59,22 +66,19 @@ export const LEVEL_ARM = Object.freeze({
 /** Angle in degrees (clockwise from the top) of each arm as seen from the middle of the handle. */
 export const LEVEL_ARM_ANGLE = Object.freeze({ up: 0, right: 90, down: 180, left: 270 });
 
-/** Width in px of the band the places of the ring lie in, and the free space between the rim of the handle and the band. */
+/** Width in px of the band the places of the ring lie in: the default and least, and the most `ring_width` allows. */
 export const RING_BAND_PX = 26;
-export const RING_GAP_PX = 1;
+export const RING_BAND_MAX_PX = 48;
+/** `ring_width` of the block of a mode: a number of px, clamped to the limits; without one the default. */
+export const ringWidth = (block) => toNumber(block?.ring_width, RING_BAND_PX, RING_BAND_PX, RING_BAND_MAX_PX);
 /** Room in px a place needs along the arc, at least (its text or icon); the ring grows until the quarters hold two of them. */
 export const RING_PLACE_MIN_PX = 24;
-/** Gap in px between the straight end of the band and the edge of the arm beside it, and the radius of the corners of the band (0: sharp). */
-export const RING_BAND_GAP_PX = 1;
-export const RING_BAND_ROUND_PX = 0;
-/** Room in px kept free between the band and the edge of the card (0: the ring ends where the cross arms do). */
-export const RING_EDGE_PX = 0;
 /** Length of a petal (the value of an inactive level, `level_values: show`) beyond the band in px, and the gap between band and petal. */
 export const PETAL_LENGTH_PX = 36;
 export const PETAL_GAP_PX = 1;
 
 /** Keys of the `rotiferashift:` block: the dial options all levels share (what a level shows is set in the level). */
-const BLOCK_KEYS = ["direction", "wrap", "sign", "dial_font_size", "arm_font_size", "sign_color", "direct_select"];
+const BLOCK_KEYS = ["direction", "wrap", "sign", "dial_font_size", "arm_font_size", "sign_color", "direct_select", "ring_width"];
 const LEVEL_KEYS = ["name", "icon", "entity", "show", "labels", "icons", "hold_action"];
 /** Options of 1.x that 2.0.0 removed: said once, then dropped (the level ring took the place of the marks and their colors). */
 const REMOVED_LEVEL_KEYS = Object.freeze(["color"]);
@@ -83,8 +87,6 @@ const REMOVED_KEYS = Object.freeze(["level_dots", "level_dots_side"]);
 const UNUSED_KEYS = Object.freeze([...ROTARY_UNUSED_KEYS, "entity", "hold_action", "rotaryshift", "labels", "icons", "show", "sign"]);
 /** Actions that act on an entity: without one of their own they act on the entity of their level. */
 const ENTITY_ACTIONS = Object.freeze([ACTION.TOGGLE, ACTION.MORE_INFO]);
-
-const toDegrees = (radians) => (radians * 180) / Math.PI;
 
 /** `hold_action` of a level; an action on "its entity" means the select of the level, not a card entity (a rotiferashift has none). */
 function levelAction(raw, entity, key, deps) {
@@ -126,7 +128,7 @@ function normalizeLevels(raw, deps) {
 }
 
 /** `start_level`: the index (from 0) of the level the card shows first; anything else warns and starts at the first level. */
-function normalizeStartLevel(value, count) {
+export function normalizeStartLevel(value, count) {
   if (value == null) return 0;
   if (Number.isInteger(value) && value >= 0 && value < count) return value;
   warn(`start_level must be a whole number from 0 to ${count - 1} and was ignored`);
@@ -134,7 +136,7 @@ function normalizeStartLevel(value, count) {
 }
 
 /** A text option of the card: the default when it is not set; anything not in `allowed` warns and takes the default. */
-function pickOrWarn(value, allowed, fallback, key) {
+export function pickOrWarn(value, allowed, fallback, key) {
   if (value == null) return fallback;
   if (allowed.includes(value)) return value;
   warn(`${key} must be one of ${allowed.join(", ")} and was ignored`);
@@ -150,34 +152,10 @@ function normalizeWrap(value) {
 }
 
 /**
- * The ring of places round the handle of `size` (`handle`, `thickness`, px). Result: `radius` of the middle of the band, `band` (`inner` and
- * `outer` radius, `cut` the distance of its straight ends from the middle line of the arm beside them, `round` the radius of its corners),
- * `start` and `range` (degrees: where the free part of a quarter begins and how wide it is) and `places`: the angle in degrees, clockwise from
- * the active cross arm, of each of the `LEVEL_PLACES` places (0 and 180 are the two cross arms, the others lie in the quarters, two each).
- * The ring lies just outside the handle, and grows with the thickness of the bar until a quarter holds two places of `RING_PLACE_MIN_PX`.
+ * The ring of places round the handle of `size` (`handle`, `thickness`, px), see `ringGeometry`: a band of `band` px (`RING_BAND_PX`, the
+ * rotiferashift's) whose quarters hold two places of `RING_PLACE_MIN_PX` each. The first place is on the active cross arm.
  */
-export function ringLayout(size) {
-  const cut = size.thickness / 2 + RING_BAND_GAP_PX;
-  const startOf = (radius) => toDegrees(Math.asin(Math.min(1, cut / radius)));
-  const arcOf = (radius) => (radius * (Math.PI / 180) * (90 - 2 * startOf(radius)));
-  let radius = Math.max(cut + 1, size.handle / 2 + RING_GAP_PX + RING_BAND_PX / 2);
-  while (arcOf(radius) < PLACES_PER_QUARTER * RING_PLACE_MIN_PX && radius < 2000) radius += 1;
-  const start = startOf(radius);
-  const range = 90 - 2 * start;
-  // The middles of the places of a quarter share its free part evenly: each has an equal share and lies in the middle of it.
-  const centers = Array.from({ length: PLACES_PER_QUARTER }, (_, index) => start + (range * (2 * index + 1)) / (2 * PLACES_PER_QUARTER));
-  const mirrored = [...centers].reverse().map((angle) => 180 - angle);
-  const places = [
-    0, ...centers, ...mirrored, 180, ...centers.map((angle) => 180 + angle), ...[...centers].reverse().map((angle) => 360 - angle),
-  ];
-  return {
-    radius,
-    start,
-    range,
-    places,
-    band: { inner: radius - RING_BAND_PX / 2, outer: radius + RING_BAND_PX / 2, cut, round: RING_BAND_ROUND_PX },
-  };
-}
+export const ringLayout = (size, band = RING_BAND_PX) => ringGeometry(size, { band, placeMin: RING_PLACE_MIN_PX });
 
 /**
  * Angle in degrees of the place `slot` (a whole number, any size: the slot of a level counted from the active one) from the active arm,
@@ -191,69 +169,16 @@ export function slotAngle(layout, slot) {
 /** Which way a place counts round the ring (+1 clockwise, -1 against it), by `level_direction`. */
 export const levelSign = (direction) => (direction === "rtl" ? -1 : 1);
 
-/** The four bands of the ring, one per quarter (clockwise from the top right): the quarter and the arm it starts at. */
-export const ringArcs = (layout) => [0, 1, 2, 3].map((quarter) => {
-  const origin = 90 * quarter;
-  return { quarter, origin, direction: 1, from: origin + layout.start, to: origin + 90 - layout.start };
-});
-
-/**
- * The outline (an SVG path, from the rest place of the handle) of the band of one quarter, `arc` of `ringArcs`: a piece of a ring with
- * slightly rounded corners (stroke `2 * band.round` wide, round joins). Its two ends are straight lines parallel to the arms beside it,
- * `band.cut` px from their middle line, so that the band keeps clear of the bars.
- */
-export function bandPath(layout, arc) {
-  // The outline is drawn `round` px inside and stroked `2 * round` wide with round joins: the corners get that radius, the ends stay straight.
-  const { round } = layout.band;
-  const inner = layout.band.inner + round;
-  const outer = layout.band.outer - round;
-  const cut = layout.band.cut + round;
-  const sweep = arc.direction > 0 ? 1 : 0;
-  const point = (radius, offset) => {
-    const radians = ((arc.origin + arc.direction * offset) * Math.PI) / 180;
-    return `${(radius * Math.sin(radians)).toFixed(1)} ${(-radius * Math.cos(radians)).toFixed(1)}`;
-  };
-  const near = (radius) => toDegrees(Math.asin(Math.min(1, cut / radius)));
-  const far = (radius) => Math.max(near(radius), 90 - near(radius));
-  return `M ${point(outer, near(outer))} A ${outer.toFixed(1)} ${outer.toFixed(1)} 0 0 ${sweep} ${point(outer, far(outer))}`
-    + ` L ${point(inner, far(inner))} A ${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 ${1 - sweep} ${point(inner, near(inner))} Z`;
-}
-
 /** The group of color (`--slabton-ring-color-1` to `-4`) of each place, by level: the color belongs to the level and turns with the ring. */
 export const PLACE_COLORS = Object.freeze([1, 1, 1, 2, 2, 3, 3, 3, 4, 4]);
 
 /**
- * The ten sectors of the band at rest, one per place, as angles in degrees from the active arm in the way the places count. Together they
- * cover the full circle, so the ring stays whole while it turns: the two places on the cross arms are as wide as what the arm covers, the
- * places of a quarter share the rest, and at the side arms two sectors meet under the arm.
- */
-export function ringSectors(layout) {
-  const edge = toDegrees(Math.asin(Math.min(1, layout.band.cut / layout.band.outer)));
-  const bounds = [-edge, edge, 45, 90, 135, 180 - edge, 180 + edge, 225, 270, 315, 360 - edge];
-  return bounds.slice(1).map((to, index) => [bounds[index], to]);
-}
-
-/** A point of the ring (SVG coordinates from the middle of the handle) at `degrees`, clockwise from the top. */
-export const ringPoint = (radius, degrees) => {
-  const radians = (degrees * Math.PI) / 180;
-  return `${(radius * Math.sin(radians)).toFixed(1)} ${(-radius * Math.cos(radians)).toFixed(1)}`;
-};
-
-/** The outline of a sector of the band from `from` to `to` degrees, a px wider than the band: the quarters (`bandPath`) clip it. */
-export function segmentPath(layout, from, to) {
-  const inner = layout.band.inner - 1;
-  const outer = layout.band.outer + 1;
-  return `M ${ringPoint(outer, from)} A ${outer.toFixed(1)} ${outer.toFixed(1)} 0 0 1 ${ringPoint(outer, to)}`
-    + ` L ${ringPoint(inner, to)} A ${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 0 ${ringPoint(inner, from)} Z`;
-}
-
-/**
  * Shortest cross arm in px for a handle and bar of `size` (`handle_size`, `thickness`): across the bar the card reaches
- * `arm + handle / 2` from the middle of the handle, which may not be less than the outer edge of the ring.
+ * `arm + handle / 2` from the middle of the handle, which may not be less than the outer edge of the ring (`band` px wide).
  */
-export const levelArmMinimum = (size) => Math.max(
+export const levelArmMinimum = (size, band = RING_BAND_PX) => Math.max(
   MIN_LEVEL_ARM_PX,
-  Math.ceil(ringLayout({ handle: size.handle_size, thickness: size.thickness }).band.outer - size.handle_size / 2),
+  Math.ceil(ringLayout({ handle: size.handle_size, thickness: size.thickness }, band).band.outer - size.handle_size / 2),
 );
 
 /**
@@ -268,9 +193,11 @@ export function normalizeRotifera(raw, deps) {
     if (raw[key] != null) warn(`${key} was removed in 2.0.0 (the level ring took the place of the marks) and was ignored`);
   }
   const dial = normalizeDialOptions(raw, deps);
+  const block = normalizeBlock(raw.rotiferashift, "rotiferashift", BLOCK_KEYS);
+  const band = ringWidth(raw.rotiferashift);
   const backArm = toNumber(raw.back_arm_length, LEVEL_ARM_PX, MIN_ARM_LENGTH, MAX_ARM_LENGTH);
   // The cross arms are as long as the short arm along the bar, unless set otherwise; never shorter than the ring needs.
-  const least = levelArmMinimum(dial);
+  const least = levelArmMinimum(dial, band);
   const levelArm = toNumber(raw.level_arm_length, backArm, MIN_ARM_LENGTH, MAX_ARM_LENGTH);
   if (Number.isFinite(raw.level_arm_length) && levelArm < least) {
     warn(`level_arm_length ${raw.level_arm_length} is shorter than the minimum of ${least} px (the ring round the handle needs it) and was raised to ${least}`);
@@ -289,7 +216,8 @@ export function normalizeRotifera(raw, deps) {
     level_arm_side: pickOrWarn(raw.level_arm_side, LEVEL_ARM_SIDES, DEFAULT_LEVEL_ARM_SIDE, "level_arm_side"),
     level_ring: pickOrWarn(raw.level_ring, LEVEL_RINGS, DEFAULT_LEVEL_RING, "level_ring"),
     level_values: pickOrWarn(raw.level_values, LEVEL_VALUES, DEFAULT_LEVEL_VALUES, "level_values"),
-    rotary: normalizeBlock(raw.rotiferashift, "rotiferashift", BLOCK_KEYS),
+    ring_band: band,
+    rotary: block,
   };
 }
 
@@ -325,26 +253,18 @@ export const levelSlot = (index, active) => (((index - active) % LEVEL_PLACES) +
 /** Size in px a ring reaches from the middle of the handle at rest, with or without the petals of `level_values: show`. */
 export const ringReach = (layout, values) => layout.band.outer + RING_EDGE_PX + (values === "show" ? PETAL_GAP_PX + PETAL_LENGTH_PX : 0);
 
-/** The ring of a card config (`handle_size`, `thickness`). */
-export const ringOf = (config) => ringLayout({ handle: config.handle_size, thickness: config.thickness });
+/** The ring of a card config (`handle_size`, `thickness`, `ring_band`: the width of the band). */
+export const ringOf = (config) => ringLayout({ handle: config.handle_size, thickness: config.thickness }, config.ring_band ?? RING_BAND_PX);
 
 /**
  * Room in px the ring needs beyond the bar and the cross arms of the card, on each side: `{ top, right, bottom, left }`. Normally nothing
  * (the cross arms are as long as the ring needs); long petals, a short arm along the bar or a thick bar ask for more.
  */
-export function rotiferaPad(config) {
-  const reach = ringReach(ringOf(config), config.level_values);
-  const horizontal = config.orientation === "horizontal";
-  const half = knobWidth(config) / 2;
-  // The arm the dial turns to is the long one: the handle rests `back` (or `arm`) px from the start of the bar.
-  const forwardIsEnd = (config.rotary.direction === "right") === horizontal;
-  const start = (forwardIsEnd ? config.back_arm_length : config.arm_length) + half;
-  const end = (forwardIsEnd ? config.arm_length : config.back_arm_length) + half;
-  const across = Math.max(0, Math.ceil(reach - (config.level_arm_length + config.handle_size / 2)));
-  const before = Math.max(0, Math.ceil(reach - start));
-  const after = Math.max(0, Math.ceil(reach - end));
-  return horizontal ? { top: across, right: after, bottom: across, left: before } : { top: before, right: across, bottom: after, left: across };
-}
+export const rotiferaPad = (config) => ringPad(config, {
+  reach: ringReach(ringOf(config), config.level_values),
+  held: config.level_arm_length + config.handle_size / 2,
+  knob: knobWidth(config),
+});
 
 /** Width of the bar of the card in px: the dial's, plus a cross arm on each side of a vertical bar. */
 export const rotiferaBarWidth = (config) => rotaryWidth(config) + (config.orientation === "vertical" ? 2 * config.level_arm_length : 0);

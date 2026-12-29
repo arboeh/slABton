@@ -69,6 +69,8 @@
   "editor.template.rotaryshift_desc": "Dial through the options of a select",
   "editor.template.rotiferashift": "Rotiferashift",
   "editor.template.rotiferashift_desc": "Dial through the options of several selects, one per level",
+  "editor.template.planumshift": "Planumshift",
+  "editor.template.planumshift_desc": "Dial through levels, a fixed ring of buttons shows the active level",
   "editor.template.lock": "Lock",
   "editor.template.lock_desc": "Swipe to lock or unlock",
   "editor.template.thermometer": "Thermometer",

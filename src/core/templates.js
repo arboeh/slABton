@@ -389,6 +389,15 @@ export const TEMPLATES = Object.freeze([
     // Two levels on the picked select to start with; the user gives the second level its own select in YAML.
     build: (entityId) => ({ mode: MODE.ROTIFERA, levels: [{ entity: entityId, name: "1" }, { entity: entityId, name: "2" }] }),
   }),
+  entry({
+    id: "planumshift",
+    icon: "mdi:view-grid-outline",
+    labelKey: "editor.template.planumshift",
+    descriptionKey: "editor.template.planumshift_desc",
+    sample: { entity: null, state: null, attributes: {} },
+    // Two empty levels to start with; the user fills `items` of each level in YAML.
+    build: () => ({ mode: MODE.PLANUM, levels: [{ name: "1", items: [] }, { name: "2", items: [] }] }),
+  }),
 ]);
 
 /** Domains `getStubConfig` picks its entity from (the "none" entry). */

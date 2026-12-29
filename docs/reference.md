@@ -242,7 +242,21 @@ Details of [Mode rotifera](modes.md#mode-rotifera):
 - Dispatch: `MODE.ROTIFERA` (`src/core/constants.js`), the mode switch in `config.js`, `isCrossMode` / `isDialMode` in `slabton-card.js`; the entity list for `hass` updates holds all level entities.
 - Editor: `rotiferaSchema` in `src/ui/editor.js` (no `entity`): mode (Advanced), `orientation`, `handle_size`, `thickness` and the select `level_values` (label `editor.level_values`; `editor.level_dots` is removed). The `level_*` options other than `level_values` are YAML only. Tile `rotiferashift` in `src/core/templates.js`.
 - Tests: `tests/core/rotifera.test.js`, `tests/ui/rotifera.test.js`; changed: `tests/core/rotary.test.js`, `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
-- Known limits: the `allow_unavailable_actions` option is not verified for this mode in this release; touch behaviour of the ring and the cross arms is checked only on a real device. The active level and the level on the opposite cross arm have no value arm. Names on the ring are cut at small handles (`handle_size` 56 to 100), long values on the value arms too. The active cross arm is dimmed at the end of the levels. There is no `--slabton-ring-width`.
+- Known limits: the `allow_unavailable_actions` option is not verified for this mode in this release; touch behaviour of the ring and the cross arms is checked only on a real device. The active level and the level on the opposite cross arm have no value arm. Names on the ring are cut at small handles (`handle_size` 56 to 100), long values on the value arms too. The active cross arm is dimmed at the end of the levels. The width of the band is the block option `ring_width` (`ringWidth` in `src/core/rotifera.js`, 26 to 48 px, config `ring_band`), not a CSS variable: the layout and the card size are computed from it.
+
+## Planumshift
+
+Details of [Mode planum](modes.md#mode-planum):
+
+- Config: `normalizePlanum` (`src/core/planum.js`, called from `normalizeConfig` in `config.js`) reads `levels` (`MIN_LEVELS` 2 to `MAX_PLANUM_LEVELS` = `MAX_OPTIONS` 8; more are dropped with a warning), `start_level` (`normalizeStartLevel`), `level_ring` (`follow`, `fixed`), `center_icon` (boolean), `back_arm_length` and the `planumshift:` block (`BLOCK_KEYS`, `normalizeBlock`; `ring_width` through `ringWidth`, 26 to 48 px, config `ring_band`). The card has `entity: null`.
+- Levels and items: a level has `name`, `icon`, `hold_action`, `items` (`LEVEL_KEYS`; `ITEM_PLACES` = 10 places, `null` = empty). An item has `entity` or `entities` (`ITEM_KEYS`, `MAX_ITEM_ENTITIES` = 20), `name`, `icon`, `icon_off`, `tap_action`. Unknown keys warn. `kind` is `switch` when every entity is in `SWITCH_DOMAINS` (`switch`, `input_boolean`, `light`), else `display`.
+- Pure logic (`src/core/planum.js`): `statusOf` (on, off, mixed, unavailable), `itemView`, `itemActions` (a switch taps `homeassistant.turn_on` / `turn_off` on its usable entities; otherwise more-info; hold is more-info), `expectedStatus` for the pending state. `PENDING_MS` = 3000.
+- Dial: `ui/rotary.js` takes the planum sources (`planumSources`, the options are the texts `"0"` to `"n-1"` of the levels, `planumOptions`); `selectLevel` sends nothing and calls `items.setLevel`. `current()` returns the active level on this mode.
+- Ring: `planumRing` (`halfRingGeometry` in `src/core/ring.js`, shared with rotifera), `placeAngles` with `RING_TURN` (horizontal 0, vertical 270). Markup `planumRingHtml` and CSS `planumCss` (`src/ui/planum.js`); the items are painted by `mountPlanumItems` there and run their actions through `host.run`. Labels and icons go in by `textContent` and `setAttribute`.
+- Size: `planumPad` (`ringPad`), `planumWidth`, `planumHeight` (`src/core/planum.js`) feed `rotary-view.js` (`rotaryCardSize`, `rotaryGridOptions`, `padStyle`, `rotaryMarkup`).
+- Dispatch: `MODE.PLANUM` (`src/core/constants.js`), `SHIFT_MODES` in `config.js`. Editor: `planumSchema` in `src/ui/editor.js` (mode, `dialFields`). Tile `planumshift` in `src/core/templates.js`, texts `editor.template.planumshift` and `_desc` in the locales.
+- Tests: `tests/core/ring.test.js`, `tests/core/planum.test.js`, `tests/ui/planumshift.test.js`; changed: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
+- Known limits: no `allow_unavailable_actions` (no card entity). `unknown` counts as off, not grey, on purpose (push-style entities stand on `unknown`). `level_arm_length` has no effect. The touch behaviour of the ring is checked on a real device only.
 
 ## Log scale
 

@@ -108,6 +108,7 @@ traverseshift:
 - Handle position: `flex` (follows value), `fixed`, `switch`, `start`, `mid`, `end`
 - Horizontal and vertical, `ltr` and `rtl`
 - Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Planumshift (`mode: planum`): a dial of up to eight levels, a fixed ring of ten buttons shows the items (switches, lights, cameras) of the active level
 - Analog clock: dial with hour, minute and second hand in the handle (`clock.display: analog`)
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
 - Text in the bar (`value_text.template`) with simple placeholders, no templates

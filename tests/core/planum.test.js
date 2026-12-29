@@ -1,0 +1,224 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { normalizeConfig } from "../../src/core/config.js";
+import { halfRingGeometry } from "../../src/core/ring.js";
+import {
+  ITEM_PLACES, MAX_PLANUM_LEVELS, STATUS, expectedStatus, itemActions, itemView, placeAngles, planumEntities,
+  planumOptions, planumPad, planumSources, statusOf,
+} from "../../src/core/planum.js";
+
+const LAMP = "light.lamp";
+const PLUG = "switch.plug";
+const SENSOR = "sensor.temperature";
+const states = (extra = {}) => ({
+  [LAMP]: { entity_id: LAMP, state: "on", attributes: { friendly_name: "Lamp" } },
+  [PLUG]: { entity_id: PLUG, state: "off", attributes: { friendly_name: "Plug" } },
+  [SENSOR]: { entity_id: SENSOR, state: "21.5", attributes: { friendly_name: "Temperature", unit_of_measurement: "°C" } },
+  ...extra,
+});
+const config = (extra = {}) => normalizeConfig({
+  type: "custom:slabton-card",
+  mode: "planum",
+  levels: [{ name: "A", items: [{ entity: LAMP, icon: "mdi:lightbulb" }, null, { entity: SENSOR }] }, { name: "B", items: [{ entity: PLUG }] }],
+  ...extra,
+});
+
+let warn;
+beforeEach(() => {
+  warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("planumshift config", () => {
+  it("is a mode of its own without an entity", () => {
+    const result = config();
+    expect(result).toMatchObject({ mode: "planum", entity: null, ring_band: 26, center_icon: true, start_level: 0 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("gives every level ten places, an empty one is null, in the order of the list", () => {
+    const [first, second] = config().levels;
+    expect(first.items).toHaveLength(ITEM_PLACES);
+    expect(first.items[0]).toMatchObject({ entity: LAMP, entities: [LAMP], icon: "mdi:lightbulb", kind: "switch" });
+    expect(first.items[1]).toBeNull();
+    expect(first.items[2]).toMatchObject({ entity: SENSOR, kind: "display" });
+    expect(first.items.slice(3).every((item) => item === null)).toBe(true);
+    expect(second.items.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("names a level by its number without a name", () => {
+    const result = config({ levels: [{ items: [] }, { items: [] }] });
+    expect(result.levels.map((level) => level.name)).toEqual(["1", "2"]);
+  });
+
+  it("needs two levels at least", () => {
+    expect(() => config({ levels: [{ items: [] }] })).toThrow(/levels/);
+    expect(() => config({ levels: undefined })).toThrow(/levels/);
+  });
+
+  it("keeps eight levels at most", () => {
+    const result = config({ levels: Array.from({ length: 10 }, () => ({ items: [] })) });
+    expect(MAX_PLANUM_LEVELS).toBe(8);
+    expect(result.levels).toHaveLength(8);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("ignores items beyond the ten places, with a note", () => {
+    const items = Array.from({ length: 12 }, () => ({ entity: LAMP }));
+    const result = config({ levels: [{ items }, { items: [] }] });
+    expect(result.levels[0].items).toHaveLength(ITEM_PLACES);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("refuses an item without entity, entities or tap_action", () => {
+    expect(() => config({ levels: [{ items: [{ name: "x" }] }, { items: [] }] })).toThrow(/needs an entity/);
+  });
+
+  it("accepts an item that only runs an action", () => {
+    const result = config({ levels: [{ items: [{ name: "Go", tap_action: { action: "navigate", navigation_path: "/lovelace/0" } }] }, { items: [] }] });
+    expect(result.levels[0].items[0]).toMatchObject({ entity: null, entities: [], kind: "display", tap_action: { action: "navigate" } });
+  });
+
+  it("groups entities: all switchable makes a switch item", () => {
+    const result = config({ levels: [{ items: [{ entities: [LAMP, PLUG, LAMP] }, { entities: [LAMP, SENSOR] }] }, { items: [] }] });
+    expect(result.levels[0].items[0]).toMatchObject({ entity: LAMP, entities: [LAMP, PLUG], kind: "switch" });
+    expect(result.levels[0].items[1].kind).toBe("display");
+  });
+
+  it("lets a toggle or more-info action of an item act on its entity", () => {
+    const result = config({ levels: [{ items: [{ entity: SENSOR, tap_action: { action: "toggle" } }] }, { items: [] }] });
+    expect(result.levels[0].items[0].tap_action).toMatchObject({ action: "toggle", entity: SENSOR });
+  });
+
+  it("starts on the start level, clamped to the levels", () => {
+    expect(config({ start_level: 1 }).start_level).toBe(1);
+    expect(config({ start_level: 7 }).start_level).toBe(0);
+  });
+
+  it("reads center_icon as a boolean only", () => {
+    expect(config({ center_icon: false }).center_icon).toBe(false);
+    expect(config({ center_icon: "no" }).center_icon).toBe(true);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("shows the level as its icon unless the block says text", () => {
+    expect(config().rotary.show).toBe("icon");
+    expect(config({ planumshift: { show: "text" } }).rotary.show).toBe("text");
+  });
+
+});
+
+describe("planumshift ring_width", () => {
+  it("is 26 px unless the block sets it, clamped to 26..48", () => {
+    expect(config().ring_band).toBe(26);
+    expect(config({ planumshift: { ring_width: 32 } }).ring_band).toBe(32);
+    expect(config({ planumshift: { ring_width: 10 } }).ring_band).toBe(26);
+    expect(config({ planumshift: { ring_width: 90 } }).ring_band).toBe(48);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("gives a wider ring more room", () => {
+    expect(planumPad(config({ planumshift: { ring_width: 48 } })).top).toBeGreaterThan(planumPad(config()).top);
+  });
+});
+
+describe("planumshift helpers", () => {
+  it("lists the levels as the options of the dial", () => {
+    const result = config();
+    expect(planumOptions(result)).toEqual(["0", "1"]);
+    const sources = planumSources(result);
+    expect(sources).toHaveLength(2);
+    expect(sources[0]).toMatchObject({ entity: null, name: "A", show: "icon" });
+    expect(sources[0].labels).toEqual({ 0: "A", 1: "B" });
+  });
+
+  it("collects every entity of every level once", () => {
+    expect(planumEntities(config()).sort()).toEqual([LAMP, PLUG, SENSOR].sort());
+  });
+
+  it("puts five places above and five below a horizontal bar, left and right of a vertical one", () => {
+    const layout = halfRingGeometry({ handle: 60, thickness: 30 }, { band: 26, placeMin: 24 });
+    const horizontal = placeAngles(layout, "horizontal");
+    expect(horizontal).toHaveLength(10);
+    expect(horizontal.slice(0, 5).every((angle) => Math.cos((angle * Math.PI) / 180) > 0)).toBe(true);
+    expect(horizontal.slice(5).every((angle) => Math.cos((angle * Math.PI) / 180) < 0)).toBe(true);
+    const vertical = placeAngles(layout, "vertical");
+    expect(vertical.slice(0, 5).every((angle) => Math.sin((angle * Math.PI) / 180) < 0)).toBe(true);
+    expect(vertical.slice(5).every((angle) => Math.sin((angle * Math.PI) / 180) > 0)).toBe(true);
+  });
+
+  it("keeps room round the bar for the ring", () => {
+    const pad = planumPad(config());
+    expect(pad.top).toBeGreaterThan(0);
+    expect(pad.bottom).toBe(pad.top);
+    const vertical = planumPad(config({ orientation: "vertical" }));
+    expect(vertical.left).toBeGreaterThan(0);
+    expect(vertical.right).toBe(vertical.left);
+  });
+});
+
+describe("planumshift items", () => {
+  const item = (raw) => config({ levels: [{ items: [raw] }, { items: [] }] }).levels[0].items[0];
+
+  it("reads on, off, mixed and unavailable from the states", () => {
+    expect(statusOf(item({ entity: LAMP }), states())).toBe(STATUS.ON);
+    expect(statusOf(item({ entity: PLUG }), states())).toBe(STATUS.OFF);
+    expect(statusOf(item({ entities: [LAMP, PLUG] }), states())).toBe(STATUS.MIXED);
+    expect(statusOf(item({ entity: PLUG }), states({ [PLUG]: { state: "unavailable", attributes: {} } }))).toBe(STATUS.UNAVAILABLE);
+    expect(statusOf(item({ entity: PLUG }), {})).toBe(STATUS.UNAVAILABLE);
+    expect(statusOf(item({ name: "Go", tap_action: { action: "navigate", navigation_path: "/x" } }), states())).toBe(STATUS.OFF);
+  });
+
+  it("leaves out an unavailable entity of a group", () => {
+    const group = item({ entities: [LAMP, PLUG] });
+    expect(statusOf(group, states({ [PLUG]: { state: "unavailable", attributes: {} } }))).toBe(STATUS.ON);
+  });
+
+  it("shows the icon (the off icon while it is off), else the name of a switch or the state of a display item", () => {
+    expect(itemView(item({ entity: PLUG, icon: "mdi:a", icon_off: "mdi:b" }), states())).toMatchObject({ icon: "mdi:b", text: "" });
+    expect(itemView(item({ entity: LAMP, icon: "mdi:a", icon_off: "mdi:b" }), states())).toMatchObject({ icon: "mdi:a", status: STATUS.ON });
+    expect(itemView(item({ entity: PLUG }), states())).toMatchObject({ icon: null, text: "Plug", name: "Plug" });
+    expect(itemView(item({ entity: SENSOR }), states())).toMatchObject({ text: "21.5 °C", name: "Temperature", kind: "display" });
+    expect(itemView(item({ entity: SENSOR, name: "Room" }), states()).name).toBe("Room");
+  });
+
+  it("takes the status that is forced over the state", () => {
+    expect(itemView(item({ entity: PLUG, icon: "mdi:a" }), states(), STATUS.ON)).toMatchObject({ status: STATUS.ON, icon: "mdi:a" });
+  });
+
+  it("turns a switch item on or off with a tap and opens more-info on holding", () => {
+    const off = item({ entity: PLUG });
+    expect(itemActions(off, states(), STATUS.OFF)).toEqual({
+      tap: { action: "perform-action", perform_action: "homeassistant.turn_on", target: { entity_id: [PLUG] } },
+      hold: { action: "more-info", entity: PLUG },
+    });
+    expect(itemActions(item({ entity: LAMP }), states(), STATUS.ON).tap).toMatchObject({ perform_action: "homeassistant.turn_off" });
+    expect(itemActions(item({ entities: [LAMP, PLUG] }), states(), STATUS.MIXED).tap).toMatchObject({
+      perform_action: "homeassistant.turn_on", target: { entity_id: [LAMP, PLUG] },
+    });
+  });
+
+  it("does not address an entity that is not available", () => {
+    const group = item({ entities: [LAMP, PLUG] });
+    const gone = states({ [PLUG]: { state: "unavailable", attributes: {} } });
+    expect(itemActions(group, gone, STATUS.ON).tap.target.entity_id).toEqual([LAMP]);
+  });
+
+  it("opens more-info on a tap of a display item, and does nothing for an unavailable one", () => {
+    expect(itemActions(item({ entity: SENSOR }), states(), STATUS.OFF).tap).toEqual({ action: "more-info", entity: SENSOR });
+    expect(itemActions(item({ entity: PLUG }), states(), STATUS.UNAVAILABLE)).toEqual({ tap: null, hold: null });
+  });
+
+  it("lets the own tap_action win", () => {
+    const own = item({ entity: PLUG, tap_action: { action: "navigate", navigation_path: "/x" } });
+    expect(itemActions(own, states(), STATUS.OFF).tap).toMatchObject({ action: "navigate" });
+    expect(expectedStatus(own, STATUS.OFF)).toBeNull();
+  });
+
+  it("expects the opposite status after a tap of a switch item only", () => {
+    expect(expectedStatus(item({ entity: PLUG }), STATUS.OFF)).toBe(STATUS.ON);
+    expect(expectedStatus(item({ entity: PLUG }), STATUS.ON)).toBe(STATUS.OFF);
+    expect(expectedStatus(item({ entities: [LAMP, PLUG] }), STATUS.MIXED)).toBe(STATUS.ON);
+    expect(expectedStatus(item({ entity: SENSOR }), STATUS.OFF)).toBeNull();
+    expect(expectedStatus(item({ entity: PLUG }), STATUS.UNAVAILABLE)).toBeNull();
+  });
+});

@@ -764,6 +764,27 @@ Ring and value arms of the [rotiferashift](modes.md#mode-rotifera). Set them wit
 
 The card reserves room for the default size of the value arms; larger ones can reach past the card edge.
 
+### Planumshift ring
+
+Buttons of the ring of the [planumshift](modes.md#mode-planum). Set them with `styles:`; the ring has no level colours.
+
+| Variable | Default | Sets |
+| --- | --- | --- |
+| `--slabton-ring-on-color` | handle color, else primary color | Button of an item that is on |
+| `--slabton-ring-off-color` | current text color | Button of an item that is off |
+| `--slabton-ring-mixed-color` | on-color | Button of a mixed item (some of its entities on) |
+| `--slabton-ring-opacity` | `0.16` | Strength of the off buttons (also the band of the rotiferashift) |
+| `--slabton-ring-mixed-opacity` | `0.5` | Strength of a mixed button |
+| `--slabton-ring-separator-color` | card color | 1 px line between the buttons |
+| `--slabton-ring-text-color` | current text color | Icon or text of an item |
+| `--slabton-ring-on-text-color` | handle icon color, else white | Icon or text of an item that is on |
+
+```yaml
+styles:
+  ring-on-color: "#4caf50"
+  ring-off-color: "#616161"
+```
+
 ```yaml
 styles:
   ring-color-1: "#ff9800"

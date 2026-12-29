@@ -30,6 +30,7 @@ import { isValidTimeZone } from "./time.js";
 import { TRAVERSE_DEFAULTS, normalizeTraverse } from "./traverse.js";
 import { normalizeRotary } from "./rotary.js";
 import { normalizeRotifera } from "./rotifera.js";
+import { normalizePlanum } from "./planum.js";
 import {
   BAR_SCALES, BAR_SCALE_LINEAR, BAR_SCALE_LOG, clamp, fixedText, isPlainObject, pickEnum, safeCss, str, stripUnitMarks, toNumber, valueToFraction, warn,
 } from "./util.js";
@@ -810,7 +811,7 @@ function normalizeBarScale(raw, context) {
 }
 
 /** The shift modes: no value bar, so no `bar.scale`. */
-export const SHIFT_MODES = Object.freeze([MODE.TRAVERSE, MODE.ROTARY, MODE.ROTIFERA]);
+export const SHIFT_MODES = Object.freeze([MODE.TRAVERSE, MODE.ROTARY, MODE.ROTIFERA, MODE.PLANUM]);
 
 /** Warn that a shift mode ignores `bar.scale` (when one is set). */
 function warnShiftBarScale(raw) {
@@ -1781,6 +1782,7 @@ export function normalizeConfig(rawConfig) {
   if (rawConfig.mode === MODE.TRAVERSE) return normalizeTraverse(rawConfig, TRAVERSE_DEPS);
   if (rawConfig.mode === MODE.ROTARY) return normalizeRotary(rawConfig, TRAVERSE_DEPS);
   if (rawConfig.mode === MODE.ROTIFERA) return normalizeRotifera(rawConfig, TRAVERSE_DEPS);
+  if (rawConfig.mode === MODE.PLANUM) return normalizePlanum(rawConfig, TRAVERSE_DEPS);
   const hasEntity = rawConfig.entity != null && rawConfig.entity !== "";
   // The clock needs no entity, nor does a `double:` card (its two sides bring their own); every other mode does.
   if (!hasEntity && rawConfig.mode !== MODE.CLOCK && !isPlainObject(rawConfig.double)) throw new Error("slabton-card: entity is required");

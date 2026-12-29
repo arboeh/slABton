@@ -28,6 +28,7 @@ import * as lockMode from "../core/modes/lock.js";
 import * as stateMode from "../core/modes/state.js";
 import * as timerMode from "../core/modes/timer.js";
 import * as valueMode from "../core/modes/value.js";
+import { planumEntities } from "../core/planum.js";
 import { renderTemplate } from "../core/placeholders.js";
 import { STUB_DOMAINS } from "../core/templates.js";
 import { mountRotary, rotaryCardSize, rotaryGridOptions, rotaryVars } from "./rotary.js";
@@ -59,7 +60,7 @@ const MODES = {
   [MODE.CLOCK]: clockMode,
 };
 /** Modes with a DOM and gestures of their own (a cross of arms); the dial modes are the ones that turn through a select. */
-const isDialMode = (mode) => mode === MODE.ROTARY || mode === MODE.ROTIFERA;
+const isDialMode = (mode) => mode === MODE.ROTARY || mode === MODE.ROTIFERA || mode === MODE.PLANUM;
 const isCrossMode = (mode) => mode === MODE.TRAVERSE || isDialMode(mode);
 const NOTICES = {
   [NOTICE.TIME_ONLY]: "timer: an input_datetime without a date cannot be used as a countdown target (use has_date or input_date)",
@@ -125,8 +126,9 @@ export class SlabtonCard extends HTMLElement {
   }
 
   /**
-   * Traverseshift, Rotaryshift and Rotiferashift: their own DOM and gestures (see `traverse.js`, `rotary.js`, `rotifera.js`); the card only
-   * runs their actions and passes the hass on. All live in `this._traverse`; the rotiferashift is a rotaryshift with levels and a cross.
+   * Traverseshift, Rotaryshift, Rotiferashift and Planumshift: their own DOM and gestures (see `traverse.js`, `rotary.js`, `rotifera.js`,
+   * `planum.js`); the card only runs their actions and passes the hass on. All live in `this._traverse`; the rotiferashift is a rotaryshift
+   * with levels and a cross, the planumshift one with levels that are pages of a ring of buttons.
    */
   _setCross(config) {
     const rotary = isDialMode(config.mode);
@@ -281,6 +283,8 @@ export class SlabtonCard extends HTMLElement {
   _entities() {
     // A rotiferashift has no entity of its own: every level brings one.
     if (this._config.mode === MODE.ROTIFERA) return this._config.levels.map((level) => level.entity);
+    // A planumshift follows the entities of the items of all its levels (the ring shows the active level; the others stay current).
+    if (this._config.mode === MODE.PLANUM) return planumEntities(this._config);
     if (isCrossMode(this._config.mode)) return [this._config.entity].filter(Boolean);
     const switches = Object.values(this._config.switches).map((s) => s.entity);
     const zones = Object.values(this._config.handle_zones).map((z) => z.entity);

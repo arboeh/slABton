@@ -765,6 +765,27 @@ Ring und Wert-Arme der [Rotiferashift](modes.md#modus-rotifera). Gesetzt werden 
 
 Die Karte hält Platz für die Standardgröße der Wert-Arme frei; größere können über den Kartenrand ragen.
 
+### Planumshift-Ring
+
+Tasten des Rings der [Planumshift](modes.md#modus-planum). Gesetzt werden sie mit `styles:`; der Ring hat keine Ebenenfarben.
+
+| Variable | Standard | Setzt |
+| --- | --- | --- |
+| `--slabton-ring-on-color` | Griff-Farbe, sonst Primärfarbe | Taste eines Elements, das an ist |
+| `--slabton-ring-off-color` | aktuelle Textfarbe | Taste eines Elements, das aus ist |
+| `--slabton-ring-mixed-color` | On-Farbe | Taste eines gemischten Elements (einige seiner Entitäten an) |
+| `--slabton-ring-opacity` | `0.16` | Deckkraft der aus-Tasten (auch das Band der Rotiferashift) |
+| `--slabton-ring-mixed-opacity` | `0.5` | Deckkraft einer gemischten Taste |
+| `--slabton-ring-separator-color` | Kartenfarbe | 1-px-Linie zwischen den Tasten |
+| `--slabton-ring-text-color` | aktuelle Textfarbe | Icon oder Text eines Elements |
+| `--slabton-ring-on-text-color` | Icon-Farbe des Griffs, sonst Weiß | Icon oder Text eines Elements, das an ist |
+
+```yaml
+styles:
+  ring-on-color: "#4caf50"
+  ring-off-color: "#616161"
+```
+
 ```yaml
 styles:
   ring-color-1: "#ff9800"

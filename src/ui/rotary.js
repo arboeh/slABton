@@ -10,8 +10,9 @@
  * the lifecycle.
  */
 
-import { TRAVERSE_ICONS } from "../core/constants.js";
+import { MODE, TRAVERSE_ICONS } from "../core/constants.js";
 import { resolveLanguage, t } from "../core/i18n.js";
+import { planumOptions, planumSources } from "../core/planum.js";
 import {
   DIRECT_MIN_HANDLE_PX, MAX_OPTIONS, dialAngle, dialHit, ignoredOptions, optionIcon, optionLabel, optionsOf, stepOption,
 } from "../core/rotary.js";
@@ -23,7 +24,8 @@ import { createCrossInteraction } from "./interaction.js";
 import {
   AXIS, LABEL_EXTENT, LABEL_FONT, MIN_LABEL_FONT_PX, anchorOf, armsOf, dialMark, fillFrom, rotaryMarkup,
 } from "./rotary-view.js";
-import { fitRingText, placeWidth } from "./rotifera.js";
+import { mountPlanumItems } from "./planum.js";
+import { fitRingText, placeWidth, setIcon } from "./ring.js";
 import { FIRE_MS, traverseCss } from "./traverse.js";
 
 // The numbers of the card (size, grid, custom properties) are in `rotary-view.js`; they are part of this module's interface.
@@ -66,7 +68,7 @@ export function rotaryCss() {
     }
     /* The icon of an option stands upright whatever the mark's angle and the turn of the face: it turns back by both, on the same curve as the face. */
     .k-opt .o-i { transform: rotate(calc(-1 * var(--rt-rot, 0deg) - var(--mark-rot, 0deg))); transition: transform ${SPIN_MS}ms cubic-bezier(0.3, 0.7, 0.2, 1); }
-    .k-opt .o-t { min-width: 0; max-width: calc(var(--tr-handle) * ${LABEL_EXTENT}); overflow: hidden; text-overflow: clip; }
+    .k-opt .o-t { line-height: 1.3; min-width: 0; max-width: calc(var(--tr-handle) * ${LABEL_EXTENT}); overflow: hidden; text-overflow: clip; }
     .k-opt.turned .o-t { transform: rotate(180deg); }
     .k-opt .o-s { display: none; }
     /* The active option gives its label to the sign: a lit LED or an arrow that points at the arm. */
@@ -148,7 +150,7 @@ export function rotaryCss() {
     .pc-on.pc-down .pc-c.iconly { padding-bottom: max(0px, calc(var(--rt-icon-in) - 12px)); } .pc-on.pc-up .pc-c.iconly { padding-top: max(0px, calc(var(--rt-icon-in) - 12px)); }
     .pc-left .pc-c, .pc-right .pc-c { flex-direction: row; gap: 5px; }
     .pc-up .pc-c, .pc-down .pc-c { gap: 5px; }
-    .pc-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--rt-arm-font, calc(var(--tr-thickness) * 0.36)); font-weight: 600; }
+    .pc-t { min-width: 0; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; font-size: var(--rt-arm-font, calc(var(--tr-thickness) * 0.36)); font-weight: 600; }
     .tr-v .pc-t { writing-mode: vertical-rl; transform: rotate(180deg); }
     .pc-c.arrive { animation: slabton-rt-arrive 220ms ease-out; }
     .tr-v .pc-c.arrive { animation-name: slabton-rt-arrive-v; }
@@ -173,17 +175,22 @@ export function mountRotary(shadow, config, host) {
   const horizontal = config.orientation === "horizontal";
   // A level is what the dial shows: the select, the texts and icons of its options and the hold action. A rotaryshift has one level, made of
   // the options of the card; a rotiferashift has `levels`, and a cross (two more arms across the bar) that switches between them.
-  const levels = config.levels ?? null;
-  const sources = levels ?? [{ entity: config.entity, ...config.rotary, hold_action: config.hold_action }];
+  // A planumshift has `levels`, too, but no selects: the options of its dial are the levels themselves (a level is a page of the ring, see
+  // `mountPlanumItems`), turning the dial switches the page and sends nothing; it has no cross arms.
+  const planum = config.mode === MODE.PLANUM;
+  const levels = planum ? null : (config.levels ?? null);
+  const planeOptions = planum ? planumOptions(config) : null;
+  const sources = planum ? planumSources(config) : (levels ?? [{ entity: config.entity, ...config.rotary, hold_action: config.hold_action }]);
   const cross = levels ? CROSS_AXIS[config.orientation] : null;
   const crossDirections = cross ? [cross.previous, cross.next] : [];
-  let levelIndex = levels ? config.start_level : 0;
+  let levelIndex = levels || planum ? config.start_level : 0;
   const level = () => sources[levelIndex];
   shadow.innerHTML = rotaryMarkup(config, rotaryCss());
   const root = shadow.querySelector(".root");
   const knob = shadow.querySelector(".knob");
   const dial = shadow.querySelector(".k-dial");
   const sign = shadow.querySelector(".k-sign");
+  const items = planum ? mountPlanumItems(shadow, config, host) : null;
   // The ring of a rotiferashift: the box with the places of the levels (one each, in the order of the levels).
   const ringBox = shadow.querySelector(".rf-dots");
   const places = [...shadow.querySelectorAll(".rf-place")];
@@ -207,8 +214,8 @@ export function mountRotary(shadow, config, host) {
   const anchor = anchorOf(config);
   // The dial turns the way of its direction (right: clockwise, to the next option), so the options stand round it the other way.
   const spin = config.rotary.direction === "right" ? 1 : -1;
-  // In the middle of the handle: the card's own icon, upright.
-  if (config.icon) {
+  // In the middle of the handle: the card's own icon, upright (a planumshift can leave it out: `center_icon: false`).
+  if (config.icon && config.center_icon !== false) {
     sign.setAttribute("icon", config.icon);
     sign.hidden = false;
   }
@@ -230,16 +237,10 @@ export function mountRotary(shadow, config, host) {
   // Entities that have more options than the dial turns through: said once each.
   const warnedIgnored = new Set();
 
-  const options = () => optionsOf(stateObj);
-  /** The option shown: the one the card sent while the state has not come back, else the state. */
-  const current = () => pending?.option ?? stateObj?.state ?? "";
+  const options = () => planeOptions ?? optionsOf(stateObj);
+  /** The option shown: the one the card sent while the state has not come back, else the state; on a planumshift the active level. */
+  const current = () => (planum ? String(levelIndex) : (pending?.option ?? stateObj?.state ?? ""));
   const labelOf = (option) => (option ? optionLabel(option, level().labels) : "");
-
-  const setIcon = (el, icon) => {
-    el.hidden = !icon;
-    if (icon) el.setAttribute("icon", icon);
-    else el.removeAttribute("icon");
-  };
 
   /** What `option` shows as: its icon with `show: icon` (when it has one), else its text. Never both. */
   function partsOf(option) {
@@ -368,8 +369,21 @@ export function mountRotary(shadow, config, host) {
     send(option);
   }
 
+  /** A planumshift: the dial turned to another level. Nothing is sent (a level is a page of the card); the ring shows its items. */
+  function selectLevel(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= sources.length || index === levelIndex) return;
+    levelIndex = index;
+    flash(knob);
+    render();
+    items.setLevel(index);
+  }
+
   /** Send `option` to the select of the level; it stands in for the state until that reports it back. */
   function send(option) {
+    if (planum) {
+      selectLevel(Number(option));
+      return;
+    }
     const mine = { option };
     pending = mine;
     const timer = setTimeout(() => {
@@ -513,6 +527,12 @@ export function mountRotary(shadow, config, host) {
 
   /** Update the state of the active level from the last hass: its entity, the pending option, whether the dial can be used. */
   function syncState() {
+    // A planumshift reads no select: its dial is never unavailable.
+    if (planum) {
+      blocked = false;
+      root.classList.remove("blocked");
+      return;
+    }
     const { entity } = level();
     stateObj = hass?.states?.[entity];
     if (pending && stateObj?.state === pending.option) pending = null;
@@ -713,6 +733,7 @@ export function mountRotary(shadow, config, host) {
       labelPieces();
       render();
       renderCross();
+      items?.update(next);
     },
     cancel() {
       // The card left the page (or lost the gesture): a tap still waiting for its double does not step on afterwards.
@@ -727,6 +748,7 @@ export function mountRotary(shadow, config, host) {
     destroy() {
       resizeObserver?.disconnect();
       interaction.destroy();
+      items?.destroy();
       for (const timer of timers) clearTimeout(timer);
       timers.clear();
     },

@@ -9,7 +9,7 @@ entity: input_select.heating_mode
 
 The mode is derived from the entity domain: `lock` / `alarm_control_panel` give `lock`,
 `sensor` / `number` / `input_number` give `value`, `counter` gives `counter`, `timer` gives `timer`,
-everything else gives `state`. `input_datetime` / `input_date`, `clock`, `rotary` and `rotifera` need an explicit `mode:`.
+everything else gives `state`. `input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` and `planum` need an explicit `mode:`.
 
 > Changed in this release: `counter.*` and `timer.*` entities used to fall into `state` mode.
 > Set `mode: state` to keep the old behavior.
@@ -40,6 +40,7 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 | Traverseshift | none | `mode: traverse`; the directions (`traverseshift:`) are set in YAML |
 | Rotaryshift | a `select.*` or `input_select.*` entity | `entity`, `mode: rotary`; the dial options (`rotaryshift:`) are set in YAML |
 | Rotiferashift | a `select.*` or `input_select.*` entity | `mode: rotifera`, two `levels` that both use that entity; the other levels, names and dial options are set in YAML |
+| Planumshift | none | `mode: planum`, two empty `levels`; the levels and their items are set in YAML |
 
 - The result is a normal config: every option stays editable in the code editor; the form shows the core options only (see [Visual editor](#visual-editor)). Nothing refers back to the tile.
 - A tile **replaces** the options of the card (Home Assistant's own keys such as `grid_options` and `visibility` stay). Home Assistant has no undo in the editor, so pick "None" if the card is already what you want.
@@ -58,17 +59,19 @@ editor: tiles with a live preview, each with a short text. Pick one and the edit
 - **Traverseshift** asks nothing and writes `mode: traverse` only; the four directions are then set in YAML, see [Mode traverse](modes.md#mode-traverse).
 - **Rotaryshift** lists `select.*` and `input_select.*` and writes `entity` and `mode: rotary` only, see [Mode rotary](modes.md#mode-rotary).
 - **Rotiferashift** lists `select.*` and `input_select.*`; the chosen entity becomes the first two levels, the rest is YAML, see [Mode rotifera](modes.md#mode-rotifera).
+- **Planumshift** asks nothing and writes `mode: planum` with two empty levels; the items are set in YAML, see [Mode planum](modes.md#mode-planum).
 - **Double bar** writes both sides into `double:`; the second question is optional. Without it both sides read the first entity: change `double.end.entity` in YAML for a second one. Range 0 to 100 unless `min` and `max` are set, see [Double bar](appearance.md#double-bar).
 
 ## Visual editor
 
 The form shows the core options. Every other option is YAML only. Saving in the form keeps the YAML options it does not show.
 
-- In the form of every mode but traverse, rotary and rotifera: `entity`, `name`, `icon`, `thickness`, `fill_color`, and the switch `scale` (on or off; the scale options stay in YAML). A `thickness` written as `var(--name)` shows as a text field.
+- In the form of every mode but traverse, rotary, rotifera and planum: `entity`, `name`, `icon`, `thickness`, `fill_color`, and the switch `scale` (on or off; the scale options stay in YAML). A `thickness` written as `var(--name)` shows as a text field.
 - Section **Advanced**: `mode`.
 - Mode `traverse`: `entity` (optional), `handle_size`, `thickness` and `handle_shape` are in the form; `name`, `icon`, `arm_length` and the `traverseshift:` block (directions) are YAML only.
 - Mode `rotary`: `entity` (required, `select` or `input_select`), `orientation`, `handle_size` and `thickness` are in the form; `name`, `icon`, `arm_length`, `back_arm_length`, `bar_length`, the `rotaryshift:` block, `handle_effect` and the edges (`styles: bar-border`, `styles: handle-border`) are YAML only.
 - Mode `rotifera`: `orientation`, `handle_size`, `thickness` and `level_values` are in the form; `levels`, `start_level`, `level_arm_length`, the `level_wrap`, `level_direction`, `level_arm_side`, `level_ring` options and the `rotiferashift:` block are YAML only.
+- Mode `planum`: `orientation`, `handle_size` and `thickness` are in the form; `levels`, `start_level`, `level_ring`, `center_icon`, the items and the `planumshift:` block are YAML only.
 - Mode `value`: `min`, `max`, `unit`. These fields are hidden when the `bar:` block sets the same key; change it there.
 - YAML only: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` and `stickshift`, `value_text`, `bar`, `target`, `text`, the actions, the `counter`, `timer` and `clock` blocks, the layout (except `thickness`), the colors (except `fill_color`), and the scale options (except the switch).
 - A note under the form links to this page.
@@ -78,7 +81,7 @@ The form shows the core options. Every other option is YAML only. Saving in the 
 | Option | Default | Description |
 | --- | --- | --- |
 | `entity` | required (not for `clock`) | Entity id |
-| `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, see [Mode traverse](modes.md#mode-traverse)), `rotary` (Rotaryshift, see [Mode rotary](modes.md#mode-rotary)), `rotifera` (Rotiferashift, see [Mode rotifera](modes.md#mode-rotifera)) |
+| `mode` | by domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, see [Mode traverse](modes.md#mode-traverse)), `rotary` (Rotaryshift, see [Mode rotary](modes.md#mode-rotary)), `rotifera` (Rotiferashift, see [Mode rotifera](modes.md#mode-rotifera)), `planum` (Planumshift, see [Mode planum](modes.md#mode-planum)) |
 | `bar` | none | Bar value separate from the button, also from an attribute (`bar.attribute`), see [Bar value](appearance.md#bar-value); `bar.origin` starts the fill at an origin, see [Fill from an origin](appearance.md#fill-from-an-origin); `bar.segments` cuts the bar into segments, see [Segmented bar](appearance.md#segmented-bar); `bar.gradient` colors the fill by value, see [Gradient](appearance.md#gradient) |
 | `value_text` | none | Value text block: `template` (text with [placeholders](appearance.md#placeholders)), `position`, `align`, `valign`, `side`, `gap` and the `tap_action`, `double_tap_action`, `hold_action` of a text outside the bar. Sides of `double:` take the same block. A text outside a horizontal bar stays inside the bar ends at 0 % and 100 % (it is pushed inward, not cut off). See [Value text](appearance.md#value-text) and [Text placement](appearance.md#text-placement) |
 | `name` | none | Header text |

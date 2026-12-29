@@ -5,12 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-28
+## [2.0.0] - 2026-12-29
 
-Rotiferashift with a ring of up to ten levels round the handle. **Behavior change**: the half circle of marks, the colour per level and the `level_dots` options are replaced by the ring. Cards that still set `level_dots`, `level_dots_side` or `levels[].color` load, warn in the console and ignore those keys.
+Planumshift: a dial of levels with a fixed ring of buttons, for example one level per camera. Rotiferashift with a ring of up to ten levels round the handle. **Behavior change**: the half circle of marks, the colour per level and the `level_dots` options are replaced by the ring. Cards that still set `level_dots`, `level_dots_side` or `levels[].color` load, warn in the console and ignore those keys.
 
 ### Added
 
+- Planumshift (`mode: planum`): the handle turns through up to eight levels like a rotaryshift, without a `select` behind it. The ring round the handle has ten places, two half circles of five (above and below a horizontal bar, left and right of a vertical one), and shows the items of the active level: switches, lights and other entities. A tap switches a switch or light; a tap on another item and a hold open more-info. A hold on the long arm runs the level's `hold_action`. Docs: *Mode planum*.
+- Planumshift: `level_ring` (`follow` or `fixed`), `center_icon` (`false` hides the card icon in the handle) and the `planumshift:` block (`direction`, `wrap`, `show`, `direct_select`, `dial_font_size`, `arm_font_size`, `ring_width`).
+- `ring_width` in the `rotiferashift:` and `planumshift:` blocks: width of the ring band, 26 px (default) to 48 px; a wider ring makes the card bigger. Docs: *Mode rotifera*, *Mode planum*.
+- Styles: `--slabton-ring-on-color`, `-off-color`, `-mixed-color`, `-text-color`, `-on-text-color`, `-mixed-opacity` and `-separator-color` for the buttons of the planumshift (`-opacity` is shared with the rotiferashift band). Docs: *Planumshift ring*.
+- Visual editor: tile **Planumshift** (asks nothing, writes two empty levels); its form shows mode, orientation, handle size and thickness.
 - Rotiferashift: the levels sit on a ring round the handle, up to ten (`levels`, 2 to 10). The whole ring turns: the active level always stands on the active cross arm, highlighted. Each other level shows its icon, else its name as text on the arc. Empty places stay visible. Docs: *Mode rotifera*.
 - `level_wrap` (`false` default): at the ends the levels continue, on the cross arms and on the ring, also over empty places. Docs: *Mode rotifera*.
 - `level_direction` (`rtl` default, or `ltr`): order of the levels round the ring.
@@ -28,6 +33,10 @@ Rotiferashift with a ring of up to ten levels round the handle. **Behavior chang
 - **Behavior change** (rotaryshift and rotiferashift): text on the dial is never upside down; an option that would read from right to left is turned round in place.
 - Cross arms are as long as `level_arm_length` (default `back_arm_length`), at least to the edge of the ring, with a round outer end; the end towards the ring is flat.
 - The ring keeps a minimal distance to the handle and to the cross arms. The card takes the size the ring and the leaves need.
+
+### Fixed
+
+- Texts on the dial and its arms no longer lose the descenders of letters such as g.
 
 ### Removed
 

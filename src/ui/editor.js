@@ -126,6 +126,18 @@ function rotiferaSchema(lang) {
   ];
 }
 
+/**
+ * Form of a planumshift: only the core, the orientation and the two sizes of the look. There is no entity field: the levels and their
+ * items (lists of maps) are YAML, as are the name and icon, the start level, the `planumshift:` block and `center_icon`: they stay valid
+ * in YAML, and the form hands them back untouched.
+ */
+function planumSchema(lang) {
+  return [
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
+    ...dialFields(),
+  ];
+}
+
 /** ha-form schema for the given (raw) config. */
 export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   const mode = modeOf(config);
@@ -133,6 +145,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   if (mode === MODE.TRAVERSE) return traverseSchema(lang);
   if (mode === MODE.ROTARY) return rotarySchema(lang);
   if (mode === MODE.ROTIFERA) return rotiferaSchema(lang);
+  if (mode === MODE.PLANUM) return planumSchema(lang);
   return [
     { name: "entity", required: mode !== MODE.CLOCK && !config.double, selector: { entity: {} } },
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),

@@ -442,6 +442,23 @@ describe("room round the bar for the ring", () => {
   });
 });
 
+describe("rotiferashift ring_width", () => {
+  it("is 26 px unless the block sets it, clamped to 26..48", () => {
+    const warn = warnSpy();
+    const bandOf = (rotiferashift) => normalizeConfig({ ...base, rotiferashift }).ring_band;
+    expect(normalizeConfig(base).ring_band).toBe(RING_BAND_PX);
+    expect(bandOf({ ring_width: 34 })).toBe(34);
+    expect(bandOf({ ring_width: 10 })).toBe(RING_BAND_PX);
+    expect(bandOf({ ring_width: 90 })).toBe(48);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("needs longer cross arms for a wider ring", () => {
+    const wide = normalizeConfig({ ...base, rotiferashift: { ring_width: 48 } });
+    expect(wide.level_arm_length).toBeGreaterThan(normalizeConfig(base).level_arm_length);
+  });
+});
+
 describe("rotiferashift direct select", () => {
   it("reads direct_select from the rotiferashift block, on by default", () => {
     expect(normalizeConfig(base).rotary.direct_select).toBe(true);

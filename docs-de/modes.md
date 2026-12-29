@@ -13,6 +13,7 @@ Zuerst die Shift-Modi, dann die übrigen.
 | --- | --- |
 | [`rotary`](#modus-rotary) | Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet |
 | [`rotifera`](#modus-rotifera) | Rotiferashift: ein Wählrad mit Kreuz, wechselt zwischen Ebenen, jede mit eigenem `select` |
+| [`planum`](#modus-planum) | Planumshift: ein Wählrad über Ebenen, ein fester Ring aus Tasten zeigt die Elemente der aktiven Ebene |
 | [Stickshift](#stickshift) | eine feste Schaltkulisse mit einem Punkt je Zustand (`stickshift: true` im Modus `state`) |
 | [`traverse`](#modus-traverse) | Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion |
 | [`state`](#modus-state) | durch die Zustände einer Entität schalten |
@@ -222,7 +223,7 @@ Eigene `tap_action` / `hold_action` gewinnen. Ein Dienst, den die Entity nicht u
 - **Fahrt:** Solange der Zustand `opening` oder `closing` ist, folgt der Griff der gemeldeten Position. Mit `animation: pulse` pulst der Rahmen der Bar. Nach dem eigenen Ziehen bleibt der Griff auf dem Ziel, bis das Cover angekommen ist; meldet das Cover binnen 10 s keine Bewegung oder bleibt es stehen, springt der Griff auf die gemeldete Position zurück.
 - **Ohne `current_position`** zeigt die Karte den Zustand (`open`, `closed`, `opening`, `closing`); Tippen schaltet um, kein Ziehen.
 - **Bestehende Konfigurationen:** Ein Cover mit `states`, `bar.entity` oder `bar.attribute` und ohne `mode:` bleibt im Modus `state`, siehe [Referenz](reference.md#covers).
-- **Garagentore und Tore:** Tippen schaltet ohne Rückfrage um. Dort eine eigene `tap_action` mit `confirmation` setzen.
+- **Garagentore und Tore:** Tippen schaltet ohne Rückfrage um, und die Karte kennt keine Bestätigungsabfrage: ein `confirmation` in einer Aktion wird ignoriert. Für ein Tor, das nicht versehentlich fahren darf, `tap_action: { action: more-info }` und `drag: false` setzen und es im Dialog bedienen.
 
 ## Modus `counter`
 
@@ -638,6 +639,72 @@ start_level: 1
 | `level_arm_length` | `40` | Länge eines Querarms über den Griff hinaus in px (16 bis 120), mindestens bis zum Ringrand |
 | `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
 | `rotiferashift.direction`, `.wrap`, `.direct_select`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
+| `rotiferashift.ring_width` | `26` | Breite des Ringbands in px (26 bis 48); ein breiterer Ring vergrößert die Karte |
+
+Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
+
+## Modus `planum`
+
+Planumshift: ein Wählrad über **Ebenen** mit einem festen Ring aus Tasten. Der Griff dreht sich durch die Ebenen wie das Wählrad
+eines Rotaryshift, dahinter steht aber kein `select`: eine Ebene ist eine Seite der Karte. Der Ring um den Griff zeigt die
+Elemente der aktiven Ebene, zum Beispiel je Kamera eine Ebene mit ihrem Privatsphären-Schalter und ihrem More-info.
+
+```yaml
+type: custom:slabton-card
+mode: planum
+name: Kameras
+levels:
+  - name: Garten
+    icon: mdi:cctv
+    items:
+      - { entity: switch.garten_kamera_privat, name: Privat, icon: mdi:eye-off, icon_off: mdi:eye }
+      - { entity: camera.garten, name: Garten, icon: mdi:cctv }
+  - name: Tür
+    items:
+      - { entity: switch.tuer_kamera_privat, name: Privat, icon: mdi:eye-off, icon_off: mdi:eye }
+```
+
+- **Ebenen:** `levels` listet zwei bis acht Ebenen; mehr werden mit Warnung verworfen. Drehen am Wählrad zeigt die nächste oder
+  vorige Ebene, an Home Assistant geht nichts. Eine Ebene zeigt ihr `icon` am Wählrad, ohne Icon ihren `name` (siehe
+  `planumshift.show`). Halten am langen Arm führt das `hold_action` der Ebene aus.
+- **Start:** die Ebene lebt nur im Browser. Nach einem Neuladen startet die Karte bei `start_level` (Index ab 0, Standard die erste Ebene).
+- **Ring:** zehn Plätze, zwei Halbkreise zu je fünf: oben und unten bei einer waagerechten Bar, links und rechts bei einer senkrechten.
+  Der Ring dreht sich nicht. Die Plätze füllen sich in Listenreihenfolge im Uhrzeigersinn: Plätze 1 bis 5 von links auf dem oberen
+  Halbkreis (senkrecht von unten auf der linken Seite), Plätze 6 bis 10 von rechts auf dem unteren Halbkreis (senkrecht von oben auf der rechten Seite).
+- **Elemente:** `items` einer Ebene hat bis zu zehn Plätze. `null` lässt einen Platz leer (er bleibt sichtbar und tut nichts), eine
+  kürzere Liste lässt den Rest leer.
+- **Schlüssel eines Elements:** `entity` oder `entities` (eine Liste aus bis zu 20 Entitäten, die ein Knopf gemeinsam schaltet),
+  `name` (sonst der `friendly_name` der Entität), `icon`, `icon_off` (solange das Element aus ist), `tap_action`. Ein Element braucht
+  eine Entität, `entities` oder eine `tap_action`.
+- **Tippen und Halten:** ein Schalt-Element (alle Entitäten aus `switch`, `input_boolean` oder `light`) schaltet beim Tippen: sind alle
+  an, gehen alle aus, sonst gehen alle an; ein gemischtes Element geht an. Jedes andere Element öffnet beim Tippen das More-info.
+  `tap_action` ersetzt das. Halten öffnet das More-info. Vor einem Tipp gibt es keine Bestätigung.
+- **Zustände:** an zeigt das Segment in der Griff-Farbe, aus ein blasses, gemischt (einige Entitäten an) ein halb getöntes.
+  Ein Element, dessen Entitäten alle `unavailable` sind, ist grau und tut nichts. Ein Anzeige-Element ohne Icon zeigt den Zustand
+  seiner Entität als Text. Nach einem Tipp zeigt sich der erwartete Zustand sofort; kommt die Meldung nicht innerhalb von 3 s, gilt wieder der echte.
+- **Ring folgt:** `level_ring: follow` (Standard) lässt den Ring mit dem Griff über die Bar gleiten, `fixed` hält ihn am Ruheplatz.
+- **Mitte:** das Karten-Icon steht in der Griffmitte; `center_icon: false` blendet es aus.
+- **Wählrad:** die Optionen stehen im Block `planumshift:`: `direction`, `wrap`, `show` (Standard `icon`, oder `text`),
+  `direct_select`, `dial_font_size`, `arm_font_size` und `ring_width` (Breite des Ringbands, Standard 26 px, 26 bis 48 px).
+  Ein Tipp auf eine Marke des Wählrads wählt diese Ebene (`direct_select`, ab `handle_size` 80).
+- **Nicht verfügbar:** das Wählrad wird nie durch eine Entität gesperrt, die Karte hat keine. Nur die Elemente zeigen ihren Zustand.
+- **Größe:** `back_arm_length` ist der kurze Arm entlang der Bar, wie bei Rotary. `level_arm_length` wirkt in diesem Modus nicht.
+  Die Karte nimmt die Größe, die der Ring braucht; ein größeres `ring_width` macht sie größer.
+- **Visueller Editor:** die Schnellstart-Kachel **Planumshift** fragt nichts und schreibt zwei leere Ebenen; die Elemente setzt man in YAML.
+  Das Formular zeigt Modus (Erweitert), Ausrichtung, `handle_size` und `thickness`.
+- **Farben:** die Tasten nehmen ihre Farben aus den Variablen unter [Planumshift-Ring](appearance.md#planumshift-ring).
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `levels` | Pflicht | Liste aus 2 bis 8 Ebenen: `name`, `icon`, `hold_action`, `items` (bis 10 Plätze, `null` = leer) |
+| `start_level` | `0` | Index (ab 0) der Ebene, die die Karte nach einem Neuladen zeigt |
+| `level_ring` | `follow` | `follow` (der Ring gleitet mit dem Griff) oder `fixed` (er bleibt stehen) |
+| `center_icon` | `true` | `false`: kein Karten-Icon in der Griffmitte |
+| `back_arm_length` | `40` | Länge des kurzen Arms entlang der Bar in px (8 bis 120) |
+| `planumshift.direction`, `.wrap`, `.direct_select`, `.dial_font_size`, `.arm_font_size` | wie `rotaryshift:` | Wählrad-Optionen für alle Ebenen |
+| `planumshift.show` | `icon` | `icon` oder `text`: was eine Ebene am Wählrad zeigt |
+| `planumshift.ring_width` | `26` | Breite des Ringbands in px (26 bis 48) |
+| Element `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action` | keine | Siehe *Schlüssel eines Elements* oben |
 
 Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
 

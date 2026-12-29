@@ -13,6 +13,7 @@ The shift modes first, then the rest.
 | --- | --- |
 | [`rotary`](#mode-rotary) | Rotaryshift: a dial that steps through the options of a `select` |
 | [`rotifera`](#mode-rotifera) | Rotiferashift: a dial with a cross, switches between levels, each with its own `select` |
+| [`planum`](#mode-planum) | Planumshift: a dial of levels, a fixed ring of buttons shows the items of the active level |
 | [Stickshift](#stickshift) | a fixed gate with one point per state (`stickshift: true` in mode `state`) |
 | [`traverse`](#mode-traverse) | Traverseshift: a cross of four arms, each with its own action |
 | [`state`](#mode-state) | cycle through the states of an entity |
@@ -220,7 +221,7 @@ Your own `tap_action` / `hold_action` win. A service the entity does not support
 - **Travel:** while the state is `opening` or `closing` the handle follows the reported position. With `animation: pulse` the frame of the bar pulses. After your own drag the handle stays on the target until the cover has arrived; if the cover does not report a movement within 10 s, or stops, the handle returns to the reported position.
 - **Without `current_position`** the card shows the state (`open`, `closed`, `opening`, `closing`); a tap toggles, no dragging.
 - **Existing configs:** a cover with `states`, `bar.entity` or `bar.attribute` and no `mode:` stays in the `state` mode, see [Reference](reference.md#covers).
-- **Garage doors and gates:** the tap toggles without confirmation. Set your own `tap_action` with `confirmation` there.
+- **Garage doors and gates:** the tap toggles without confirmation, and the card has no confirmation prompt: a `confirmation` key in an action is ignored. For a door or gate that must not move by accident, set `tap_action: { action: more-info }` and `drag: false`, and operate it from the dialog.
 
 ## Mode `counter`
 
@@ -641,6 +642,73 @@ start_level: 1
 | `level_arm_length` | `40` | Length of a cross arm beyond the handle in px (16 to 120), at least to the ring edge |
 | `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
 | `rotiferashift.direction`, `.wrap`, `.direct_select`, `.sign`, `.dial_font_size`, `.arm_font_size`, `.sign_color` | as `rotaryshift:` | Dial options shared by all levels |
+| `rotiferashift.ring_width` | `26` | Width of the ring band in px (26 to 48); a wider ring makes the card bigger |
+
+Other sizes and the handle options are as in [Mode rotary](#mode-rotary).
+
+## Mode `planum`
+
+Planumshift: a dial of **levels** with a fixed ring of buttons. The handle turns through the levels like the dial of a
+rotaryshift, but there is no `select` behind it: a level is a page of the card. The ring round the handle shows the
+items of the active level, for example one level per camera with its privacy switch and its more-info.
+
+```yaml
+type: custom:slabton-card
+mode: planum
+name: Cameras
+levels:
+  - name: Garden
+    icon: mdi:cctv
+    items:
+      - { entity: switch.garden_camera_privacy, name: Privacy, icon: mdi:eye-off, icon_off: mdi:eye }
+      - { entity: camera.garden, name: Garden, icon: mdi:cctv }
+  - name: Door
+    items:
+      - { entity: switch.door_camera_privacy, name: Privacy, icon: mdi:eye-off, icon_off: mdi:eye }
+```
+
+- **Levels:** `levels` lists two to eight levels; more are dropped with a warning. Turning the dial shows the next or previous
+  level, nothing is sent to Home Assistant. A level shows its `icon` on the dial, or its `name` when it has none (see
+  `planumshift.show`). Holding the long arm runs the level's `hold_action`.
+- **Start:** the level lives in the browser only. After a reload the card starts at `start_level` (index from 0, default the first).
+- **Ring:** ten places, two half circles of five: above and below a horizontal bar, left and right of a vertical one. The ring
+  does not turn. The places are filled in the order of the list, clockwise: places 1 to 5 from the left on the upper half
+  (or from the bottom on the left side when vertical), places 6 to 10 from the right on the lower half (or from the top on
+  the right side).
+- **Items:** `items` of a level holds up to ten places. `null` leaves a place empty (it stays visible and does nothing),
+  a shorter list leaves the rest empty.
+- **Item keys:** `entity` or `entities` (a list of up to 20 entities that one button switches together), `name` (else the
+  friendly name of the entity), `icon`, `icon_off` (shown while the item is off), `tap_action`. An item needs an entity,
+  entities or a `tap_action`.
+- **Tap and hold:** a switch item (every entity in `switch`, `input_boolean` or `light`) switches on a tap: all its entities
+  go on, or all off when all are on; a mixed item goes on. Any other item opens more-info on a tap. `tap_action` replaces
+  this. A hold opens more-info. There is no confirmation before a tap runs.
+- **States:** on shows the segment in the handle color, off a faint one, mixed (some of the entities on) a half tinted one.
+  An item whose entities are all `unavailable` is grey and runs nothing. A display item without an icon shows the state of
+  its entity as text. After a tap the expected state shows at once; without the state report within 3 s it falls back to the real one.
+- **Ring follow:** `level_ring: follow` (default) lets the ring slide with the handle across the bar, `fixed` keeps it at the rest place.
+- **Centre:** the card icon stands in the middle of the handle; `center_icon: false` hides it.
+- **Dial:** the options are the `planumshift:` block: `direction`, `wrap`, `show` (`icon` default, or `text`), `direct_select`,
+  `dial_font_size`, `arm_font_size` and `ring_width` (the width of the ring band, 26 px default, 26 to 48 px). A tap on a
+  mark of the dial selects that level (`direct_select`, from `handle_size` 80).
+- **Unavailable:** the dial is never locked by an entity, the card has none. Only the items show their state.
+- **Size:** `back_arm_length` is the short arm along the bar, as in rotary. `level_arm_length` has no effect in this mode.
+  The card takes the size the ring needs, a larger `ring_width` makes it bigger.
+- **Visual editor:** the quick start tile **Planumshift** asks nothing and writes two empty levels; the items are set in YAML.
+  The form shows mode (Advanced), orientation, `handle_size` and `thickness`.
+- **Colours:** the buttons take their colours from the variables in [Planumshift ring](appearance.md#planumshift-ring).
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `levels` | required | List of 2 to 8 levels: `name`, `icon`, `hold_action`, `items` (up to 10 places, `null` = empty) |
+| `start_level` | `0` | Index (from 0) of the level the card shows after a reload |
+| `level_ring` | `follow` | `follow` (the ring slides with the handle) or `fixed` (it stays) |
+| `center_icon` | `true` | `false`: no card icon in the middle of the handle |
+| `back_arm_length` | `40` | Length of the short arm along the bar in px (8 to 120) |
+| `planumshift.direction`, `.wrap`, `.direct_select`, `.dial_font_size`, `.arm_font_size` | as `rotaryshift:` | Dial options for all levels |
+| `planumshift.show` | `icon` | `icon` or `text`: what a level shows on the dial |
+| `planumshift.ring_width` | `26` | Width of the ring band in px (26 to 48) |
+| item `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action` | none | See *Item keys* above |
 
 Other sizes and the handle options are as in [Mode rotary](#mode-rotary).
 

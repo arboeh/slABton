@@ -108,6 +108,7 @@ traverseshift:
 - Griffposition: `flex` (folgt dem Wert), `fixed`, `switch`, `start`, `mid`, `end`
 - Horizontal und vertikal, `ltr` und `rtl`
 - Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
+- Planumshift (`mode: planum`): ein Wählrad über bis zu acht Ebenen, ein fester Ring aus zehn Tasten zeigt die Elemente (Schalter, Lichter, Kameras) der aktiven Ebene
 - Analoguhr: Zifferblatt mit Stunden-, Minuten- und Sekundenzeiger im Griff (`clock.display: analog`)
 - Timer: Home-Assistant-`timer.*` oder Countdown auf ein `input_datetime` / `input_date`, Pulsieren bei Ablauf, Zeitzonen
 - Text in der Bar (`value_text.template`) mit einfachen Platzhaltern, ohne Templates
