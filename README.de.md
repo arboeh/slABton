@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu zehn Ebenen liegen auf einem Ring um den Griff; die aktive steht auf dem Querarm, die übrigen zeigen ihr Icon oder ihren Namen. Der Ring dreht sich, ein Tipp auf eine Ebene oder auf eine Marke des Wählrads wählt sie direkt. `level_values: show` setzt den Wert jeder Ebene neben ihren Platz am Ring.
+Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu zehn Ebenen liegen auf einem Ring um den Griff; die aktive steht auf dem Querarm, die übrigen zeigen ihr Icon oder ihren Namen. Der Ring dreht sich, ein Tipp auf eine Ebene oder auf eine Marke des Wählrads wählt sie direkt. `level_values: show` setzt den Wert jeder Ebene neben ihren Platz am Ring, `rotiferashift.ring_width` macht den Ring breiter.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -298,7 +298,7 @@ target:
 - Timer-Aktionen (`timer.start_action`, `timer.end_action`) und Swipe zum Starten oder Stoppen eines Timers
 - Farben, Schriftgrößen und CSS-Variablen; Theme-fähig; beachtet reduzierte Bewegung
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
-- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Traverseshift, Rotaryshift, Rotiferashift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
+- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Doppelte Bar, Traverseshift, Rotaryshift, Rotiferashift, Planumshift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
 - Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`

@@ -58,6 +58,29 @@ rotiferashift:
   sign: led
 ```
 
+## Planumshift
+
+Ein Wählrad über Ebenen mit einem festen Ring aus Tasten: den Griff zur nächsten Ebene drehen, der Ring zeigt die Elemente dieser Ebene (Schalter, Lichter, Kameras). Ein Tipp schaltet einen Schalter oder ein Licht, ein Tipp auf ein anderes Element öffnet dessen More-info. Siehe [Modus planum](modes.md#modus-planum).
+
+![Planumshift](/assets/shots/planumshift-light.png#only-light)![Planumshift](/assets/shots/planumshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: planum
+name: Cameras
+levels:
+  - name: all
+    icon: mdi:view-grid
+    items:
+      - { entity: input_boolean.audio_detection, icon: mdi:ear-hearing, icon_off: mdi:ear-hearing-off }
+  - name: garden
+    icon: mdi:flower
+    hold_action: { action: more-info, entity: camera.garden }
+    items:
+      - { entity: switch.garden_cam_detect, icon: mdi:motion-sensor, icon_off: mdi:motion-sensor-off }
+      - { entity: camera.garden, icon: mdi:video }
+```
+
 ## Stickshift
 
 Eine feste Schaltkulisse mit einem Punkt je Zustand: ein Tipp auf einen Punkt springt direkt in diesen Zustand.

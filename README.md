@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. The ring turns, and a tap on a level or on a mark of the dial selects it directly. `level_values: show` puts the value of each level next to its place on the ring.
+A rotaryshift with a cross: along the bar it is the dial, two more arms across the bar switch between levels, each level with its own select. Up to ten levels sit on a ring round the handle; the active one stands on the cross arm, the others show their icon or name. The ring turns, and a tap on a level or on a mark of the dial selects it directly. `level_values: show` puts the value of each level next to its place on the ring, `rotiferashift.ring_width` widens the ring.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -298,7 +298,7 @@ target:
 - Timer actions (`timer.start_action`, `timer.end_action`) and swipe to start or stop a timer
 - Colors, font sizes and CSS variables; theme aware; respects reduced motion
 - Set light brightness and media player volume from the bar (`mode: value` with `bar.attribute: brightness` or `volume_level`): drag the handle, tap toggles
-- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, traverseshift, rotaryshift, rotiferashift), answer one question, done; the result is a normal config
+- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, double bar, traverseshift, rotaryshift, rotiferashift, planumshift), answer one question, done; the result is a normal config
 - Segmented bar (`bar.segments`): the bar as slats or level-meter segments, whole segments active or inactive
 - Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`

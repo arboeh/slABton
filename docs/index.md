@@ -58,6 +58,29 @@ rotiferashift:
   sign: led
 ```
 
+## Planumshift
+
+A dial of levels with a fixed ring of buttons: turn the handle to the next level, and the ring shows that level's items (switches, lights, cameras). A tap switches a switch or light, a tap on another item opens its more-info. See [Mode planum](modes.md#mode-planum).
+
+![Planumshift](assets/shots/planumshift-light.png#only-light)![Planumshift](assets/shots/planumshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: planum
+name: Cameras
+levels:
+  - name: all
+    icon: mdi:view-grid
+    items:
+      - { entity: input_boolean.audio_detection, icon: mdi:ear-hearing, icon_off: mdi:ear-hearing-off }
+  - name: garden
+    icon: mdi:flower
+    hold_action: { action: more-info, entity: camera.garden }
+    items:
+      - { entity: switch.garden_cam_detect, icon: mdi:motion-sensor, icon_off: mdi:motion-sensor-off }
+      - { entity: camera.garden, icon: mdi:video }
+```
+
 ## Stickshift
 
 A fixed gate with one point per state: tap a point and the entity jumps straight to that state.
