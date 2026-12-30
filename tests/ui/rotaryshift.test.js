@@ -66,7 +66,7 @@ describe("rotaryshift render", () => {
     expect(shadow.querySelector(".k-opt.on").textContent).toBe("Eco");
     expect(shadow.querySelector(".k-opt.on .o-s.led")).not.toBeNull();
     expect(shadow.querySelectorAll(".k-opt.on")).toHaveLength(1);
-    expect(shadow.querySelector(".k-sign").hidden).toBe(true);
+    expect(shadow.querySelector(".k-sign")).toBeNull();
   });
 
   it("spreads the options evenly round the full circle against the turning direction, their text along the radius", () => {
@@ -255,6 +255,19 @@ describe("rotaryshift render", () => {
     expect(iconOnly.querySelector(".pc-right .pc-t").hidden).toBe(true);
   });
 
+  it("names the arms on hover (title): the short arm always, the long arm only when it shows an icon", () => {
+    const icons = { Eco: "mdi:leaf" };
+    const text = mount({ rotaryshift: { icons } });
+    expect(text.querySelector(".pc-left").getAttribute("title")).toBe("Previous");
+    expect(text.querySelector(".pc-right").hasAttribute("title")).toBe(false);
+    card.remove();
+    const iconOnly = mount({ rotaryshift: { icons, show: "icon" } });
+    expect(iconOnly.querySelector(".pc-right").getAttribute("title")).toBe("Eco");
+    card.hass = withState(hass, SELECT, "Off", { options: OPTIONS });
+    // No icon for the option now: the arm shows its text and needs no hover text.
+    expect(iconOnly.querySelector(".pc-right").hasAttribute("title")).toBe(false);
+  });
+
   it("keeps the text when show is icon but the option has no icon", () => {
     const shadow = mount({ rotaryshift: { show: "icon", icons: { Off: "mdi:power" } } });
     expect(shadow.querySelector(".pc-right .pc-t").textContent).toBe("Eco");
@@ -301,10 +314,12 @@ describe("rotaryshift render", () => {
     expect(mount().querySelector(".knob > .k-axis")).not.toBeNull();
   });
 
-  it("keeps an icon of the card upright in the middle of the handle", () => {
+  it("shows no icon of the card in the middle of the handle: the dot of the axis stays, and there is no fan", () => {
     const own = mount({ icon: "mdi:lamp" });
-    expect(own.querySelector(".k-sign").getAttribute("icon")).toBe("mdi:lamp");
-    expect(own.querySelector(".k-sign").hidden).toBe(false);
+    expect(own.querySelector(".k-sign")).toBeNull();
+    expect(own.querySelector(".k-icon")).toBeNull();
+    expect(own.querySelector(".k-fan")).toBeNull();
+    expect(own.querySelector(".knob > .k-axis")).not.toBeNull();
   });
 
   it("moves the new value from the handle into the arm when the option changes", () => {

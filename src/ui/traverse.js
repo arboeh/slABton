@@ -12,6 +12,7 @@ import {
 import { resolveLanguage, t } from "../core/i18n.js";
 import { crossSize, crossWidth, knobWidth, pieceLength } from "../core/traverse.js";
 import { isUnavailable } from "../core/util.js";
+import { setHint } from "./hint.js";
 import { createCrossInteraction } from "./interaction.js";
 import { headerHtml } from "./render.js";
 
@@ -20,7 +21,7 @@ export const FIRE_MS = 350;
 /** Height of the header line in px (title or icon), for the card size. */
 const HEADER_HEIGHT_PX = 36;
 /** Corner radius of a square cross in px. */
-const SQUARE_RADIUS_PX = 8;
+export const SQUARE_RADIUS_PX = 8;
 
 /** Does the card show a header (name or icon)? */
 const hasHeader = (config) => config.header_position !== "none" && Boolean(config.name || config.icon);
@@ -210,18 +211,24 @@ export function mountTraverse(shadow, config, host) {
     setIcon(kIcon, text ? null : (own ? own.icon : config.icon));
   };
   showKnob(null);
+  // The arms that show an icon and no text: they say what they do when the mouse rests on them.
+  const iconOnly = {};
   for (const direction of TRAVERSE_DIRECTIONS) {
     const own = config.traverse[direction];
     const arm = pieces[direction];
     // An arm shows the text of its direction, or its icon: a text-arm without a text shows its icon, so no arm stays empty.
     const text = config.traverse_arms === "text" ? own.text : null;
-    setIcon(arm.querySelector(".pc-i"), config.traverse_arms !== "none" && !text ? own.icon : null);
+    const icon = config.traverse_arms !== "none" && !text ? own.icon : null;
+    setIcon(arm.querySelector(".pc-i"), icon);
     setText(arm.querySelector(".pc-t"), text);
+    iconOnly[direction] = Boolean(icon);
   }
 
   const labelPieces = () => {
     for (const direction of TRAVERSE_DIRECTIONS) {
-      pieces[direction].setAttribute("aria-label", config.traverse[direction].name ?? t(lang, `traverse.${direction}`));
+      const label = config.traverse[direction].name ?? t(lang, `traverse.${direction}`);
+      pieces[direction].setAttribute("aria-label", label);
+      setHint(pieces[direction], iconOnly[direction] ? label : null);
       const noact = !config.traverse[direction].tap_action && !config.traverse[direction].hold_action;
       pieces[direction].classList.toggle("noact", noact);
       // A piece without action or on an unavailable entity is announced as disabled, not as a working button.

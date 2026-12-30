@@ -14,6 +14,7 @@ import {
   ROTARY_DEFAULTS, ROTARY_DOMAINS, ROTARY_SHOWS, ROTARY_UNUSED_KEYS, normalizeBlock, normalizeDialOptions, rotaryHeight, rotaryWidth,
   textMap, warnUnusedKeys,
 } from "./rotary.js";
+import { matchRule, normalizeRules, ruleEntities } from "./rules.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, knobWidth } from "./traverse.js";
 import {
   PLACES_PER_QUARTER, RING_BAND_GAP_PX, RING_BAND_ROUND_PX, RING_EDGE_PX, RING_GAP_PX, RING_PLACES, bandPath, ringArcs, ringGeometry, ringPad, ringPoint, ringSectors,
@@ -79,7 +80,9 @@ export const PETAL_GAP_PX = 1;
 
 /** Keys of the `rotiferashift:` block: the dial options all levels share (what a level shows is set in the level). */
 const BLOCK_KEYS = ["direction", "wrap", "sign", "dial_font_size", "arm_font_size", "sign_color", "direct_select", "ring_width"];
-const LEVEL_KEYS = ["name", "icon", "entity", "show", "labels", "icons", "hold_action"];
+const LEVEL_KEYS = ["name", "icon", "entity", "show", "labels", "icons", "hold_action", "states"];
+/** What a rule of a level can change on its place of the ring (a badge belongs to the dial of a planumshift). */
+const LEVEL_RULE_EFFECTS = Object.freeze(["color", "icon", "animation"]);
 /** Options of 1.x that 2.0.0 removed: said once, then dropped (the level ring took the place of the marks and their colors). */
 const REMOVED_LEVEL_KEYS = Object.freeze(["color"]);
 const REMOVED_KEYS = Object.freeze(["level_dots", "level_dots_side"]);
@@ -115,7 +118,21 @@ function normalizeLevel(raw, index, deps) {
     labels: textMap(raw, "labels", key),
     icons: textMap(raw, "icons", key),
     hold_action: levelAction(raw.hold_action, entity, `${key}.hold_action`, deps),
+    states: normalizeRules(raw.states, `${key}.states`, { deps, allowed: LEVEL_RULE_EFFECTS }),
   };
+}
+
+/** Every entity a rotiferashift reads, once each: the select of each level and the entities of its rules. */
+export const rotiferaEntities = (config) => [...new Set(config.levels.flatMap((level) => [level.entity, ...ruleEntities(level.states)]))];
+
+/**
+ * The first rule of `states:` of a level that fits now, or null. Without an `entity` of its own a rule reads the select of the level, for a
+ * `value` and for a `from` alike.
+ */
+export function levelRule(level, states) {
+  if (level.states.length === 0) return null;
+  const state = states?.[level.entity]?.state;
+  return matchRule(level.states, { own: state, first: state }, states);
 }
 
 /** `levels`: a list of two to `MAX_LEVELS` levels, in order (the cross arm that goes on leads to the next one, the other one back to the one before). */
@@ -133,6 +150,14 @@ export function normalizeStartLevel(value, count) {
   if (Number.isInteger(value) && value >= 0 && value < count) return value;
   warn(`start_level must be a whole number from 0 to ${count - 1} and was ignored`);
   return 0;
+}
+
+/** `remember_level`: only a boolean counts; anything else warns and gives false (see `remember.js`). */
+export function normalizeRememberLevel(value) {
+  if (value == null) return false;
+  if (typeof value === "boolean") return value;
+  warn("remember_level must be true or false and was ignored");
+  return false;
 }
 
 /** A text option of the card: the default when it is not set; anything not in `allowed` warns and takes the default. */
@@ -209,6 +234,7 @@ export function normalizeRotifera(raw, deps) {
     ...dial,
     levels,
     start_level: normalizeStartLevel(raw.start_level, levels.length),
+    remember_level: normalizeRememberLevel(raw.remember_level),
     back_arm_length: backArm,
     level_arm_length: Math.max(least, levelArm),
     level_wrap: normalizeWrap(raw.level_wrap),

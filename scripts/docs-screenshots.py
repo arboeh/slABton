@@ -311,10 +311,9 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         ],
         "rotiferashift": {"sign": "led"},
     },
-    # The camera card of the README (same card as the demo example `planumshift`), on its garden level.
+    # The camera card of the README (same card as the demo example `planumshift`), on its lawn level.
     "planumshift": {'mode': 'planum',
      'name': 'Cameras',
-     'center_icon': False,
      'planumshift': {'show': 'text'},
      'levels': [{'name': 'all',
                  'icon': 'mdi:view-grid',
@@ -347,6 +346,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
                             'icon_off': 'mdi:ear-hearing-off'}]},
                 {'name': 'lawn',
                  'icon': 'mdi:grass',
+                 'color': '#43a047',
                  'hold_action': {'action': 'more-info', 'entity': 'camera.lawn'},
                  'items': [None,
                            {'entity': 'switch.lawn_cam_detect', 'icon': 'mdi:motion-sensor', 'icon_off': 'mdi:motion-sensor-off'},
@@ -360,6 +360,9 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
                            None]},
                 {'name': 'garden',
                  'icon': 'mdi:flower',
+                 'color': '#fb8c00',
+                 'states': [{'entity': 'switch.garden_cam_armed', 'value': 'on', 'color': '#db4437'},
+                            {'entity': 'select.garden_cam_position', 'value': 'back', 'icon': 'mdi:grass'}],
                  'hold_action': {'action': 'more-info', 'entity': 'camera.garden'},
                  'items': [{'entity': 'switch.garden_cam_armed',
                             'icon': 'mdi:shield-check',
@@ -401,6 +404,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
                            {'entity': 'camera.door', 'icon': 'mdi:video', 'icon_off': 'mdi:video'},
                            {'entity': 'binary_sensor.door_cam_stream_alert',
                             'icon': 'mdi:alert-circle',
+                            'states': [{'value': 'on', 'color': '#db4437', 'animation': 'pulse', 'badge': True}],
                             'icon_off': 'mdi:check-circle-outline'},
                            None,
                            None]},
@@ -425,8 +429,7 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
                            None,
                            None]}],
      'styles': {'ring-opacity': '0.4', 'ring-mixed-opacity': '0.7'},
-     'start_level': 2,
-     '_css': '.tr-p { --slabton-handle-color: #2a6fbd; } .pl-seg { --slabton-ring-off-color: var(--slabton-handle-color); }'},
+     'start_level': 1},
     # 2.0.0: six levels on the level ring, with icons and the values of the inactive levels on petals (same card as the demo example `rotiferashift-icons`).
     "rotiferashift-icons": {
         "mode": "rotifera", "name": "Home", "start_level": 1, "handle_size": 130, "level_wrap": True, "level_values": "show",
@@ -492,11 +495,9 @@ RENDER_JS = """
   const stage = document.getElementById("stage");
   stage.replaceChildren();
   const card = document.createElement("slabton-card");
-  const { _css, ...options } = config;
-  card.setConfig({ type: "custom:slabton-card", ...options });
+  card.setConfig({ type: "custom:slabton-card", ...config });
   card.hass = window.SLABTON_MOCK.hass;
   stage.appendChild(card);
-  if (_css) card.shadowRoot.appendChild(Object.assign(document.createElement("style"), { textContent: _css }));
 }
 """
 

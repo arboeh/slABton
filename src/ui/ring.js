@@ -8,12 +8,27 @@
  * the user.
  */
 
-import { PLACES_PER_QUARTER } from "../core/ring.js";
+import { MODE } from "../core/constants.js";
+import { PLACES_PER_QUARTER, RING_BAND_GAP_PX, armReach, segmentPath } from "../core/ring.js";
+import { knobWidth } from "../core/traverse.js";
+import { SQUARE_RADIUS_PX } from "./traverse.js";
 
 /** The size of the text on the ring in px: the default, the smallest, and the width of an average letter in em. */
 export const RING_FONT_PX = 10;
 export const RING_MIN_FONT_PX = 7;
 const RING_LETTER_EM = 0.55;
+
+/** How far in degrees a bridge reaches beyond the opening it closes, on each side, so no seam shows. */
+const BRIDGE_OVERLAP_DEG = 2;
+
+/**
+ * The outline of the piece that closes the band of `ring` where an arm is gone or ends short, round the angle the arm points at. Exactly as
+ * wide as the band (`segmentPath` is a px wider on each side, which would show as a step where the pieces meet).
+ */
+export function ringBridge(ring, angle) {
+  const half = (Math.asin(Math.min(1, ring.band.cut / ring.band.inner)) * 180) / Math.PI + BRIDGE_OVERLAP_DEG;
+  return segmentPath({ band: { inner: ring.band.inner + 1, outer: ring.band.outer - 1 } }, angle - half, angle + half);
+}
 
 /** The room a ring needs round the bar (the card sets the padding): the bar keeps its size, the card grows round it. */
 export const ringFrameCss = () => `
@@ -66,10 +81,54 @@ export function fitRingText(text, width, base = RING_FONT_PX) {
 /**
  * The mask of the ring (an SVG path): the four fields between the arms, each ending `cut` px before the middle line of an arm. Whatever of the
  * ring would show on an arm (a text that turns past it, the band when it follows the handle) is cut off: the ring lies under the arms. A mask
- * and not the stacking order, because the arms are translucent.
+ * and not the stacking order, because the arms are translucent. `open` names the arms that are gone ("up", "right", "down", "left"): the mask
+ * lets the ring through on their side. `ends` names the arms that end inside the ring (`armEnds`): the mask follows their round end.
  */
-export const underArms = (cut, far = 2000) => [[1, -1], [1, 1], [-1, 1], [-1, -1]]
-  .map(([x, y]) => `M ${x * cut} ${y * cut} H ${x * far} V ${y * far} H ${x * cut} Z`).join(" ");
+export function underArms(cut, open = [], ends = {}, far = 2000) {
+  const fields = [[1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) => `M ${x * cut} ${y * cut} H ${x * far} V ${y * far} H ${x * cut} Z`);
+  const strips = open.map((direction) => {
+    const [x, y] = ARM_VECTORS[direction];
+    return x === 0 ? `M ${-cut} ${y * cut} H ${cut} V ${y * far} H ${-cut} Z` : `M ${x * cut} ${-cut} H ${x * far} V ${cut} H ${x * cut} Z`;
+  });
+  const caps = Object.entries(ends).filter(([direction]) => !open.includes(direction)).map(([direction, end]) => armCap(direction, end, cut, far));
+  return [...fields, ...strips, ...caps].join(" ");
+}
+
+/** The part of the way of an arm that lies beyond its round end: from `RING_BAND_GAP_PX` off the end outwards. */
+function armCap(direction, { length, radius }, cut, far) {
+  const tip = length + RING_BAND_GAP_PX;
+  const round = Math.min(radius + RING_BAND_GAP_PX, cut);
+  const [x, y] = ARM_VECTORS[direction];
+  // Drawn for an arm to the right (u along the arm, v across) and turned to where the arm points.
+  // One decimal; `+ 0` turns -0 into 0.
+  const at = (u, v) => `${Math.round((u * x - v * y) * 10) / 10 + 0} ${Math.round((u * y + v * x) * 10) / 10 + 0}`;
+  const corner = `A ${round} ${round} 0 0 0`;
+  return `M ${at(tip - round, -cut)} L ${at(far, -cut)} L ${at(far, cut)} L ${at(tip - round, cut)} `
+    + `${corner} ${at(tip, cut - round)} L ${at(tip, round - cut)} ${corner} ${at(tip - round, -cut)} Z`;
+}
+
+/**
+ * The arms whose round end lies inside a ring of the outer radius `outer`, by direction: how far each reaches from the middle of the handle
+ * and the radius of its corners. A long arm that takes the width of the card (`bar_length: full`) is never one of them.
+ */
+export function armEnds(config, ring) {
+  const horizontal = config.orientation === "horizontal";
+  const radius = config.handle_shape === "square" ? SQUARE_RADIUS_PX : config.thickness / 2;
+  const knob = knobWidth(config);
+  const { start, end } = armReach(config, knob);
+  const arms = horizontal ? { left: start, right: end } : { up: start, down: end };
+  if (config.mode === MODE.ROTIFERA) {
+    const across = config.level_arm_length + (horizontal ? config.handle_size : knob) / 2;
+    Object.assign(arms, horizontal ? { up: across, down: across } : { left: across, right: across });
+  }
+  if (horizontal && config.bar_length === "full") delete arms[config.rotary.direction];
+  return Object.fromEntries(Object.entries(arms)
+    .filter(([, length]) => length + RING_BAND_GAP_PX - Math.min(radius + RING_BAND_GAP_PX, ring.band.cut) < ring.band.outer)
+    .map(([direction, length]) => [direction, { length, radius }]));
+}
+
+/** Where each arm points, from the middle of the handle. */
+const ARM_VECTORS = Object.freeze({ up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] });
 
 /**
  * Styles of the cross, added to those of the dial. The cross arms stand at the middle of the handle (`--rt-mid`, along the bar) and
@@ -138,6 +197,22 @@ export function crossCss() {
     .pc-x, .k-path-x { transition: opacity 160ms ease-out; }
     .pc-x.limit, .k-path-x.limit { opacity: 0.4; }
     .pc-x.limit { cursor: default; }
+    /* An arm at the end of the levels that carries no level (the card sets .cut, and .tr-cut-<direction> on the cross) is not dimmed but gone:
+       with its groove, the piece of the bar across on its side (the bar ends flush with the bar along) and the two corners of the crossing there.
+       The card keeps its size and the ring stays: only what is drawn changes. The arm of the active level always stays. */
+    .pc-x.cut, .k-path-x.cut { opacity: 0; }
+    .pc-x.cut { pointer-events: none; }
+    .tr-x.tr-cut-up { --rt-cut-t: calc((var(--tr-cross-h) - var(--tr-thickness)) / 2); }
+    .tr-x.tr-cut-down { --rt-cut-b: calc((var(--tr-cross-h) - var(--tr-thickness)) / 2); }
+    .tr-x.tr-cut-left { --rt-cut-l: calc((var(--tr-cross-w) - var(--tr-thickness)) / 2); }
+    .tr-x.tr-cut-right { --rt-cut-r: calc((var(--tr-cross-w) - var(--tr-thickness)) / 2); }
+    .tr-x.tr-h .tr-bg .v, .tr-x.tr-h .tr-edge.v { clip-path: inset(var(--rt-cut-t, 0px) 0 var(--rt-cut-b, 0px) 0); }
+    .tr-x.tr-v .tr-bg .h, .tr-x.tr-v .tr-edge.h { clip-path: inset(0 var(--rt-cut-r, 0px) 0 var(--rt-cut-l, 0px)); }
+    .tr-end-up .k-fl-tl, .tr-end-up .k-fl-tr, .tr-end-down .k-fl-bl, .tr-end-down .k-fl-br,
+    .tr-end-left .k-fl-tl, .tr-end-left .k-fl-bl, .tr-end-right .k-fl-tr, .tr-end-right .k-fl-br { opacity: 0; }
+    .tr-x .tr-bg i, .tr-x .tr-edge { transition: clip-path 160ms ease-out; }
+    .k-fl { transition: opacity 160ms ease-out; }
     /* The first render does not animate (.tr starts without .rf-ready): the cross arms stand as they are at once. */
-    .tr-x:not(.rf-ready) .pc-x, .tr-x:not(.rf-ready) .k-path-x { transition: none; }`;
+    .tr-x:not(.rf-ready) .pc-x, .tr-x:not(.rf-ready) .k-path-x, .tr-x:not(.rf-ready) .tr-bg i, .tr-x:not(.rf-ready) .tr-edge,
+    .tr-x:not(.rf-ready) .k-fl { transition: none; }`;
 }

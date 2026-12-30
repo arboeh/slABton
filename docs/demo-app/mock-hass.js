@@ -67,7 +67,7 @@
     "switch.door_cam_recordings": entity("switch.door_cam_recordings", "on", { friendly_name: "Door recordings" }),
     "switch.door_cam_snapshots": entity("switch.door_cam_snapshots", "off", { friendly_name: "Door snapshots" }),
     "switch.door_cam_audio_detection": entity("switch.door_cam_audio_detection", "on", { friendly_name: "Door audio detection" }),
-    "binary_sensor.door_cam_stream_alert": entity("binary_sensor.door_cam_stream_alert", "off", { friendly_name: "Door stream alert" }),
+    "binary_sensor.door_cam_stream_alert": entity("binary_sensor.door_cam_stream_alert", "on", { friendly_name: "Door stream alert" }),
     "camera.hall": entity("camera.hall", "idle", { friendly_name: "Hall" }),
     "switch.hall_cam_motion": entity("switch.hall_cam_motion", "on", { friendly_name: "Hall motion" }),
     "switch.hall_cam_recordings": entity("switch.hall_cam_recordings", "on", { friendly_name: "Hall recordings" }),

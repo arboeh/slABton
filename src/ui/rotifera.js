@@ -11,7 +11,7 @@ import { gridOptionsForWidth } from "../core/rotary.js";
 import {
   PETAL_GAP_PX, PETAL_LENGTH_PX, PLACE_COLORS, bandPath, ringArcs, ringOf, ringPoint, ringSectors, rotiferaWidth, segmentPath,
 } from "../core/rotifera.js";
-import { RING_FONT_PX, RING_MIN_FONT_PX, crossCss, crossPathsHtml, crossPiecesHtml, fitRingText, underArms, ringHolderCss } from "./ring.js";
+import { RING_FONT_PX, RING_MIN_FONT_PX, crossCss, crossPathsHtml, crossPiecesHtml, fitRingText, ringBridge, underArms, ringHolderCss } from "./ring.js";
 
 // The cross arms, the text on a place and the styles of the cross are shared with the planumshift (`ring.js`).
 export { RING_FONT_PX, RING_MIN_FONT_PX, crossPathsHtml, crossPiecesHtml, fitRingText };
@@ -21,6 +21,8 @@ const TEXT_ARC_HALF_DEG = 40;
 /** Width in px of a petal (across), and the size in px of an icon on the ring. */
 const PETAL_WIDTH_PX = 22;
 const RING_ICON_PX = 20;
+/** The angle each arm points at, in degrees clockwise from the top. */
+const ARM_ANGLES = Object.freeze({ up: 0, right: 90, down: 180, left: 270 });
 
 let ringSerial = 0;
 
@@ -53,7 +55,7 @@ export function ringHtml(config) {
   const segments = sectors.map(([from, to], slot) => `<path class="rf-seg" data-color="${PLACE_COLORS[slot]}" d="${segmentPath(ring, from, to)}"></path>`);
   const separators = sectors.map(([, to]) => `<path class="rf-sep" d="M ${ringPoint(ring.band.inner - 1, to)} L ${ringPoint(ring.band.outer + 1, to)}"></path>`);
   const turning = (parts) => `<g class="rf-spin"><g class="rf-frame">${parts.join("")}</g></g>`;
-  const bands = `<clipPath id="${id}-c">${quarters.join("")}</clipPath>`
+  const bands = `<clipPath id="${id}-c">${quarters.join("")}${bridgesHtml(ring).join("")}</clipPath>`
     + `<g class="rf-segs" clip-path="url(#${id}-c)">${turning(segments)}</g><g class="rf-seps" clip-path="url(#${id}-c)">${turning(separators)}</g>`;
   const paths = `<defs><path id="${id}-n" d="${textPath(ring.radius, false)}"></path><path id="${id}-f" d="${textPath(ring.radius, true)}"></path></defs>`;
   const places = config.levels.map((_, index) => placeHtml(index, id));
@@ -63,6 +65,20 @@ export function ringHtml(config) {
   return `<div class="rf-under" style="--rf-cut: '${underArms(ring.band.cut)}'">`
     + `<div class="rf-dots${fixed}${values}${pick}" data-ring="${id}" style="--rf-r: ${ring.radius.toFixed(1)}px; --rf-band: ${config.ring_band}px" aria-hidden="true">`
     + `<svg class="rf-arcs" width="1" height="1">${paths}${bands}</svg><div class="rf-spin">${places.join("")}</div></div></div>`;
+}
+
+/**
+ * The pieces of the clip of the band that close it where an arm can be missing, one per direction; closed (not drawn) until `openRing`.
+ */
+function bridgesHtml(ring) {
+  return Object.entries(ARM_ANGLES)
+    .map(([direction, angle]) => `<path class="rf-bridge rf-closed" data-dir="${direction}" d="${ringBridge(ring, angle)}"></path>`);
+}
+
+/** Close the ring where the arms `open` are gone or end inside it (`ends`): the band is bridged there and the mask of the ring lets it through. */
+export function openRing(shadow, ring, open, ends = {}) {
+  for (const bridge of shadow.querySelectorAll(".rf-bridge")) bridge.classList.toggle("rf-closed", !open.includes(bridge.dataset.dir) && !ends[bridge.dataset.dir]);
+  shadow.querySelector(".rf-under").style.setProperty("--rf-cut", `'${underArms(ring.band.cut, open, ends)}'`);
 }
 
 /** Sections grid of a rotiferashift: columns wide enough for the bar with its cross arms and the ring, at least the default. */
@@ -81,8 +97,14 @@ export function rotiferaCss() {
     .rf-under { clip-path: path(var(--rf-cut)); }
     /* The band: faint, one segment per place in four color groups; the colors belong to the levels and turn with them, as one ring. */
     .rf-arcs { position: absolute; left: 0; top: 0; overflow: visible; }
-    .rf-segs { opacity: var(--slabton-ring-opacity, 0.16); }
-    .rf-seg { fill: var(--rf-qc, currentColor); }
+    .rf-bridge.rf-closed { display: none; }
+    .rf-seg { fill: var(--rf-qc, currentColor); fill-opacity: var(--slabton-ring-opacity, 0.16); }
+    /* A rule of the level on it (levels[].states): its color fills the segment in full, it can fade (pulse) or flash (blink). */
+    .rf-seg.rf-ruled { fill: var(--rf-rc); fill-opacity: 1; }
+    .rf-seg.rf-pulse { animation: slabton-rf-pulse 1.6s ease-in-out infinite; }
+    .rf-seg.rf-blink { animation: slabton-rf-blink 1s steps(1, end) infinite; }
+    @keyframes slabton-rf-pulse { 50% { opacity: 0.45; } }
+    @keyframes slabton-rf-blink { 50% { opacity: 0.15; } }
     .rf-seg[data-color="1"] { --rf-qc: var(--slabton-ring-color-1, currentColor); }
     .rf-seg[data-color="2"] { --rf-qc: var(--slabton-ring-color-2, currentColor); }
     .rf-seg[data-color="3"] { --rf-qc: var(--slabton-ring-color-3, currentColor); }
@@ -94,6 +116,7 @@ export function rotiferaCss() {
     .rf-place { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: rotate(var(--rf-a)); opacity: 1;
       color: var(--slabton-ring-text-color, currentColor); }
     .rf-place.rf-arm { opacity: 0; }
+    .rf-place.rf-ruled { color: var(--slabton-ring-on-text-color, var(--slabton-handle-icon-color, var(--text-primary-color, #fff))); }
     /* The text of a place runs on the arc of the ring, upright at the top and (the path run the other way round) at the bottom. */
     .rf-t { position: absolute; left: 0; top: 0; overflow: visible; }
     .rf-tx { fill: currentColor; font-weight: 600; opacity: 0.85; }
@@ -123,5 +146,5 @@ export function rotiferaCss() {
       transform: rotate(-90deg); font-size: 10px; font-weight: 600; --mdc-icon-size: 14px; }
     .rf-place.rf-flip .rf-pc { transform: rotate(90deg); }
     .rf-pt { line-height: 1.3; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    @media (prefers-reduced-motion: reduce) { .rf-dots, .pc-x, .k-path-x, .k-fl { transition: none !important; } }`;
+    @media (prefers-reduced-motion: reduce) { .rf-dots, .pc-x, .k-path-x, .k-fl, .tr-x .tr-bg i, .tr-x .tr-edge { transition: none !important; } .rf-seg { animation: none !important; } }`;
 }

@@ -117,7 +117,12 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
   const item = doc.createElement("span");
   item.className = "k-opt";
   item.dataset.option = option;
-  const { icon, text } = parts;
+  const { text } = parts;
+  // A long text is set smaller to fit its place on the radius.
+  const base = dialFont ?? LABEL_FONT * size;
+  const fit = (LABEL_EXTENT * size) / (Math.max(1, [...text].length) * LETTER_EM);
+  // A name that does not fit even at the smallest size gives way to the icon of its level.
+  const icon = parts.icon ?? (fit < MIN_LABEL_FONT_PX ? (parts.fallbackIcon ?? null) : null);
   if (icon) {
     const el = doc.createElement("ha-icon");
     el.className = "o-i";
@@ -127,10 +132,8 @@ export function dialMark(doc, config, { option, index, count, parts, spin }) {
     const el = doc.createElement("span");
     el.className = "o-t";
     el.textContent = text;
-    // A long text is set smaller to fit its place on the radius.
-    const base = dialFont ?? LABEL_FONT * size;
-    const fit = (LABEL_EXTENT * size) / (Math.max(1, [...text].length) * LETTER_EM);
-    if (dialFont || fit < base) el.style.fontSize = `${Math.min(base, Math.max(MIN_LABEL_FONT_PX, fit)).toFixed(1)}px`;
+    const floor = parts.level ? 0 : MIN_LABEL_FONT_PX;
+    if (dialFont || fit < base) el.style.fontSize = `${Math.min(base, Math.max(floor, fit)).toFixed(1)}px`;
     item.append(el);
   }
   if (signKind === "arrow") {
@@ -202,7 +205,7 @@ export function rotaryMarkup(config, rotaryCss) {
           <i class="tr-edge ${horizontal ? "h" : "v"}"></i>${levels ? `<i class="tr-edge ${horizontal ? "v" : "h"}"></i>` : ""}
           <div class="k-path"></div>${cross ? crossPathsHtml(cross) : ""}
           ${ring}
-          <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div><ha-icon class="k-icon k-sign" hidden></ha-icon><i class="k-axis"></i><span class="k-sr"></span></div>
+          <div class="${knobClass(config)}" role="status"><div class="k-dial" aria-hidden="true"></div>${planum ? '<svg class="k-fan" viewBox="-50 -50 100 100" aria-hidden="true"></svg>' : ""}<i class="k-axis"></i><span class="k-sr"></span></div>
         </div>
         ${padded ? "</div>" : ""}
       </div>

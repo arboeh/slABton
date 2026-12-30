@@ -87,6 +87,13 @@ describe("rotiferashift render", () => {
     expect(shadow.querySelector(".k-opt.on").dataset.option).toBe("Two");
   });
 
+  it("shows no icon of the card in the middle of the handle: the dot of the axis stays", () => {
+    const shadow = mount({ icon: "mdi:cog" });
+    expect(shadow.querySelector(".k-sign")).toBeNull();
+    expect(shadow.querySelector(".k-fan")).toBeNull();
+    expect(shadow.querySelector(".knob > .k-axis")).not.toBeNull();
+  });
+
   it("starts on the first level without start_level", () => {
     const shadow = mount({ start_level: undefined });
     expect(optionsOnDial(shadow)).toEqual(SETTINGS_OPTIONS);
@@ -781,6 +788,210 @@ describe("rotiferashift options of a level", () => {
   });
 });
 
+describe("rotiferashift rules of a level (states)", () => {
+  const DOOR = "binary_sensor.door";
+  const segments = (shadow) => [...shadow.querySelectorAll(".rf-seg")];
+  const ruledSlots = (shadow) => segments(shadow).flatMap((segment, slot) => (segment.classList.contains("rf-ruled") ? [slot] : []));
+  const soundRule = (rule) => [LEVELS[0], LEVELS[1], { ...LEVELS[2], states: [rule] }];
+
+  it("fills the segment of the level with the color of the rule that fits: slot 1 carries the level after the active one", () => {
+    const shadow = mount({ levels: soundRule({ value: "Mid", color: "red" }) });
+    expect(ruledSlots(shadow)).toEqual([1]);
+    expect(segments(shadow)[1].style.getPropertyValue("--rf-rc")).toBe("red");
+    expect(place(shadow, 2).classList.contains("rf-ruled")).toBe(true);
+    expect(place(shadow, 0).classList.contains("rf-ruled")).toBe(false);
+  });
+
+  it("takes the color away when the rule stops fitting", () => {
+    const shadow = mount({ levels: soundRule({ value: "Mid", color: "red", animation: "pulse" }) });
+    expect(segments(shadow)[1].classList.contains("rf-pulse")).toBe(true);
+    card.hass = withState(hass, SOUND, "High", { options: SOUND_OPTIONS });
+    expect(ruledSlots(shadow)).toEqual([]);
+    expect(segments(shadow)[1].style.getPropertyValue("--rf-rc")).toBe("");
+    expect(segments(shadow)[1].classList.contains("rf-pulse")).toBe(false);
+    expect(place(shadow, 2).classList.contains("rf-ruled")).toBe(false);
+  });
+
+  it("lets the color turn with the ring: after a step the level stands on another segment", () => {
+    const shadow = mount({ levels: soundRule({ value: "Mid", color: "red" }) });
+    tap(shadow.querySelector(".pc-up"));
+    expect(ruledSlots(shadow)).toEqual([0]);
+  });
+
+  it("runs pulse and blink on the segment", () => {
+    const shadow = mount({ levels: soundRule({ value: "Mid", color: "red", animation: "blink" }) });
+    expect(segments(shadow)[1].classList.contains("rf-blink")).toBe(true);
+    expect(segments(shadow)[1].classList.contains("rf-pulse")).toBe(false);
+  });
+
+  it("shows the icon of the rule on the place of the level, and the own icon again afterwards", () => {
+    const levels = [LEVELS[0], LEVELS[1], { ...LEVELS[2], icon: "mdi:volume-high", states: [{ value: "Mid", icon: "mdi:alert" }] }];
+    const shadow = mount({ levels });
+    expect(place(shadow, 2).querySelector(".rf-i").getAttribute("icon")).toBe("mdi:alert");
+    // Only the place of the ring changes: the arm keeps the icon of the level.
+    tap(shadow.querySelector(".pc-up"));
+    expect(shadow.querySelector(".pc-up .pc-i").getAttribute("icon")).toBe("mdi:volume-high");
+    card.hass = withState(hass, SOUND, "High", { options: SOUND_OPTIONS });
+    expect(place(shadow, 2).querySelector(".rf-i").getAttribute("icon")).toBe("mdi:volume-high");
+  });
+
+  it("reads another entity for a rule and redraws when it changes", () => {
+    const levels = [{ ...LEVELS[0], states: [{ entity: DOOR, value: "on", color: "orange" }] }, LEVELS[1], LEVELS[2]];
+    const shadow = mount({ levels }, { ...states(), [DOOR]: makeState(DOOR, "off") });
+    expect(ruledSlots(shadow)).toEqual([]);
+    expect(card._entities().sort()).toEqual([DOOR, DEFAULT, SETTINGS, SOUND].sort());
+    card.hass = withState(hass, DOOR, "on");
+    // Settings is the level before the active one: slot 9.
+    expect(ruledSlots(shadow)).toEqual([9]);
+  });
+
+  it("does not draw a badge on a ring place: a rule asks for no badge there", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const shadow = mount({ levels: soundRule({ value: "Mid", badge: true }) });
+    expect(shadow.querySelector(".o-b")).toBeNull();
+    expect(ruledSlots(shadow)).toEqual([]);
+  });
+
+  it("keeps the band faint per segment, so a ruled segment can be strong: the opacity sits on the segment, not on the group", () => {
+    const css = rotiferaCss();
+    expect(rule(css, ".rf-seg")["fill-opacity"]).toBe("var(--slabton-ring-opacity, 0.16)");
+    expect(rule(css, ".rf-seg.rf-ruled")).toMatchObject({ fill: "var(--rf-rc)", "fill-opacity": "1" });
+    expect(rule(css, ".rf-segs").opacity).toBeUndefined();
+    expect(rule(css, ".rf-seg.rf-pulse").animation).toContain("slabton-rf-pulse");
+    expect(rule(css, ".rf-seg.rf-blink").animation).toContain("slabton-rf-blink");
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{[^}]*\}[^}]*\.rf-seg \{ animation: none !important/);
+  });
+});
+
+describe("rotiferashift cross arm without a level to go to", () => {
+  const cutOf = (shadow) => ["up", "down", "left", "right"].filter((direction) => shadow.querySelector(".tr").classList.contains(`tr-cut-${direction}`));
+
+  it("takes the arm away at the start of the levels: arm, groove and the corners of the crossing", () => {
+    const shadow = mount({ start_level: 0 });
+    expect(cutOf(shadow)).toEqual(["down"]);
+    const down = shadow.querySelector(".pc-down");
+    expect(down.classList.contains("cut")).toBe(true);
+    expect(down.getAttribute("aria-hidden")).toBe("true");
+    expect(shadow.querySelector(".k-path-down").classList.contains("cut")).toBe(true);
+    expect(shadow.querySelector(".pc-up").classList.contains("cut")).toBe(false);
+    expect(shadow.querySelector(".pc-up").hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("brings the arm back as soon as there is a level behind it", () => {
+    const shadow = mount({ start_level: 0 });
+    tap(shadow.querySelector(".pc-up"));
+    expect(cutOf(shadow)).toEqual([]);
+    expect(shadow.querySelector(".pc-down").classList.contains("cut")).toBe(false);
+    expect(shadow.querySelector(".pc-down").hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("keeps the arm of the active level at the end of the levels, dimmed, never gone", () => {
+    const shadow = mount({ start_level: 2 });
+    expect(shadow.querySelector(".pc-up").classList.contains("limit")).toBe(true);
+    expect(shadow.querySelector(".pc-up").classList.contains("cut")).toBe(false);
+    // Its groove and the corners of the crossing on that side go: there is no way up.
+    expect(shadow.querySelector(".k-path-up").classList.contains("cut")).toBe(true);
+    expect(shadow.querySelector(".tr").classList.contains("tr-end-up")).toBe(true);
+    expect(shadow.querySelector(".tr").classList.contains("tr-end-down")).toBe(false);
+    expect(cutOf(shadow)).toEqual([]);
+  });
+
+  it("keeps an arm that carries the level half a ring away, dimmed, though no step leads that way", () => {
+    const shadow = mount({ levels: manyLevels(6), start_level: 0 });
+    const down = shadow.querySelector(".pc-down");
+    expect(down.textContent).toContain("Level 6");
+    expect(down.classList.contains("limit")).toBe(true);
+    expect(down.classList.contains("cut")).toBe(false);
+    expect(down.hasAttribute("aria-hidden")).toBe(false);
+    expect(cutOf(shadow)).toEqual([]);
+    // There is still no way down: the groove of that side goes.
+    expect(shadow.querySelector(".k-path-down").classList.contains("cut")).toBe(true);
+  });
+
+  it("keeps that arm at the other end too (level_arm_side: end)", () => {
+    const shadow = mount({ levels: manyLevels(6), start_level: 5, level_arm_side: "end" });
+    const up = shadow.querySelector(".pc-up");
+    expect(up.textContent).toContain("Level 1");
+    expect(up.classList.contains("cut")).toBe(false);
+    expect(cutOf(shadow)).toEqual([]);
+  });
+
+  it("cuts the arm at the other end when the active level is on the other arm (level_arm_side: end)", () => {
+    const shadow = mount({ start_level: 2, level_arm_side: "end" });
+    expect(cutOf(shadow)).toEqual(["up"]);
+    expect(shadow.querySelector(".pc-down").classList.contains("pc-active")).toBe(true);
+    expect(shadow.querySelector(".pc-down").classList.contains("cut")).toBe(false);
+  });
+
+  it("works across a vertical bar: the arm on the right is gone at the last level", () => {
+    const shadow = mount({ orientation: "vertical", start_level: 2 });
+    expect(cutOf(shadow)).toEqual(["right"]);
+    expect(shadow.querySelector(".pc-right").classList.contains("cut")).toBe(true);
+    expect(shadow.querySelector(".pc-left").classList.contains("pc-active")).toBe(true);
+  });
+
+  it("cuts nothing when the levels go on round (level_wrap)", () => {
+    expect(cutOf(mount({ start_level: 0, level_wrap: true }))).toEqual([]);
+  });
+
+  it("ends the bar across flush with the bar along, and keeps the size of the card", () => {
+    const css = rotiferaCss();
+    expect(rule(css, ".pc-x.cut, .k-path-x.cut")).toMatchObject({ opacity: "0" });
+    expect(rule(css, ".pc-x.cut")).toMatchObject({ "pointer-events": "none" });
+    expect(rule(css, ".tr-x.tr-cut-up")["--rt-cut-t"]).toBe("calc((var(--tr-cross-h) - var(--tr-thickness)) / 2)");
+    expect(rule(css, ".tr-x.tr-cut-down")["--rt-cut-b"]).toBe("calc((var(--tr-cross-h) - var(--tr-thickness)) / 2)");
+    expect(rule(css, ".tr-x.tr-cut-left")["--rt-cut-l"]).toBe("calc((var(--tr-cross-w) - var(--tr-thickness)) / 2)");
+    expect(rule(css, ".tr-x.tr-cut-right")["--rt-cut-r"]).toBe("calc((var(--tr-cross-w) - var(--tr-thickness)) / 2)");
+    expect(rule(css, ".tr-x.tr-h .tr-bg .v, .tr-x.tr-h .tr-edge.v")["clip-path"]).toBe("inset(var(--rt-cut-t, 0px) 0 var(--rt-cut-b, 0px) 0)");
+    expect(rule(css, ".tr-x.tr-v .tr-bg .h, .tr-x.tr-v .tr-edge.h")["clip-path"]).toBe("inset(0 var(--rt-cut-r, 0px) 0 var(--rt-cut-l, 0px))");
+  });
+
+  it("keeps the size of the card: the vars of the card are the same with and without a cut arm", () => {
+    const sizes = (start) => {
+      const config = normalizeConfig({ type: "custom:slabton-card", mode: "rotifera", levels: LEVELS, start_level: start });
+      return rotaryVars(config);
+    };
+    expect(sizes(0)).toEqual(sizes(1));
+  });
+
+  it("hides the corners of the crossing on the side of the cut arm", () => {
+    const css = rotiferaCss();
+    expect(css).toContain(".tr-end-up .k-fl-tl, .tr-end-up .k-fl-tr, .tr-end-down .k-fl-bl, .tr-end-down .k-fl-br");
+    expect(css).toContain(".tr-end-left .k-fl-tl, .tr-end-left .k-fl-bl, .tr-end-right .k-fl-tr, .tr-end-right .k-fl-br { opacity: 0; }");
+  });
+});
+
+describe("rotiferashift hover texts", () => {
+  it("names the level on a cross arm that shows its icon", () => {
+    const shadow = mount({ levels: [LEVELS[0], { ...LEVELS[1], icon: "mdi:cog" }, LEVELS[2]] });
+    expect(shadow.querySelector(".pc-up").getAttribute("title")).toBe("Default");
+    // No icon, no hover text: the arm shows the name itself, or nothing.
+    expect(shadow.querySelector(".pc-down").hasAttribute("title")).toBe(false);
+  });
+
+  it("names a place of the ring that a tap reaches (direct_select) and shows an icon: level and option", () => {
+    const shadow = mount({ levels: [{ ...LEVELS[0], icon: "mdi:cog" }, LEVELS[1], LEVELS[2]] });
+    expect(place(shadow, 0).querySelector(".rf-hit").getAttribute("title")).toBe("Settings: Beta");
+    card.hass = withState(hass, SETTINGS, "Gamma", { options: SETTINGS_OPTIONS });
+    expect(place(shadow, 0).querySelector(".rf-hit").getAttribute("title")).toBe("Settings: Gamma");
+    // A place with a text on the ring has no hover text.
+    expect(place(shadow, 2).querySelector(".rf-hit").hasAttribute("title")).toBe(false);
+  });
+
+  it("gives the places no hover text without direct_select: they take no pointer then", () => {
+    const shadow = mount({ levels: [{ ...LEVELS[0], icon: "mdi:cog" }, LEVELS[1], LEVELS[2]], rotiferashift: { direct_select: false } });
+    expect(place(shadow, 0).querySelector(".rf-hit").hasAttribute("title")).toBe(false);
+  });
+
+  it("names the short arm, and the long arm when it shows an icon", () => {
+    const shadow = mount({ levels: [LEVELS[0], { ...LEVELS[1], show: "icon", icons: { Two: "mdi:numeric-2" } }, LEVELS[2]] });
+    expect(shadow.querySelector(".pc-left").getAttribute("title")).toBe("Previous");
+    expect(shadow.querySelector(".pc-right").getAttribute("title")).toBe("Two");
+    tap(shadow.querySelector(".pc-down"));
+    expect(shadow.querySelector(".pc-right").hasAttribute("title")).toBe(false);
+  });
+});
+
 describe("rotiferashift editor form", () => {
   const names = (schema) => schema.flatMap((item) => (item.schema ? names(item.schema) : [item.name]));
 
@@ -967,5 +1178,32 @@ describe("the ring turns as a whole: colors and separators go with the places", 
     tap(shadow.querySelector(".pc-up"));
     expect(animate).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("rotiferashift ring where an arm is gone", () => {
+  const openOf = (shadow) => [...shadow.querySelectorAll(".rf-bridge")].filter((el) => !el.classList.contains("rf-closed")).map((el) => el.dataset.dir);
+  const mask = (shadow) => shadow.querySelector(".rf-under").style.getPropertyValue("--rf-cut");
+  // Arms that reach past the ring: their round ends play no part.
+  const long = { back_arm_length: 200, level_arm_length: 200 };
+
+  it("closes the ring there: the band is bridged and the mask lets it through", () => {
+    const shadow = mount({ ...long, start_level: 0 });
+    expect(openOf(shadow)).toEqual(["down"]);
+    // The four fields between the arms plus the strip of the missing arm.
+    expect(mask(shadow).match(/M /g)).toHaveLength(5);
+  });
+
+  it("leaves the ring as it is while both arms carry a level", () => {
+    const shadow = mount(long);
+    expect(openOf(shadow)).toEqual([]);
+    expect(mask(shadow).match(/M /g)).toHaveLength(4);
+    expect(mask(shadow)).not.toContain(" A ");
+  });
+
+  it("follows the round end of an arm that stops inside the ring", () => {
+    const shadow = mount();
+    expect(openOf(shadow)).toContain("left");
+    expect(mask(shadow)).toContain(" A ");
   });
 });

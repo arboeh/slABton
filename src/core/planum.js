@@ -16,10 +16,11 @@ import {
 } from "./rotary.js";
 import { PLACES_PER_HALF, halfRingGeometry, ringPad } from "./ring.js";
 import {
-  DEFAULT_LEVEL_RING, LEVEL_ARM_PX, LEVEL_RINGS, MIN_LEVELS, RING_PLACE_MIN_PX, normalizeStartLevel, pickOrWarn, ringWidth,
+  DEFAULT_LEVEL_RING, LEVEL_ARM_PX, LEVEL_RINGS, MIN_LEVELS, RING_PLACE_MIN_PX, normalizeRememberLevel, normalizeStartLevel, pickOrWarn, ringWidth,
 } from "./rotifera.js";
+import { matchRule, normalizeRules, ruleEntities } from "./rules.js";
 import { MAX_ARM_LENGTH, MIN_ARM_LENGTH, knobWidth } from "./traverse.js";
-import { isPlainObject, str, toNumber, warn } from "./util.js";
+import { isPlainObject, safeCss, str, toNumber, warn } from "./util.js";
 
 /** A planumshift has this many levels at most (the dial of the handle holds as many marks); more are ignored. */
 export const MAX_PLANUM_LEVELS = MAX_OPTIONS;
@@ -37,13 +38,17 @@ export const STATUS = Object.freeze({ ON: "on", OFF: "off", MIXED: "mixed", UNAV
 
 /** Keys of the `planumshift:` block: the dial options (what a level shows is set in the level). */
 const BLOCK_KEYS = ["direction", "wrap", "show", "direct_select", "dial_font_size", "arm_font_size", "ring_width"];
-const LEVEL_KEYS = ["name", "icon", "hold_action", "items"];
-const ITEM_KEYS = ["entity", "entities", "name", "icon", "icon_off", "tap_action"];
+const LEVEL_KEYS = ["name", "icon", "color", "hold_action", "items", "states"];
+const ITEM_KEYS = ["entity", "entities", "name", "icon", "icon_off", "color", "tap_action", "states"];
+/** What a rule of a level can change: its icon on the dial and its color (the level has no entity of its own, so a rule names one). */
+const LEVEL_RULE_EFFECTS = Object.freeze(["icon", "color"]);
 /** Options of other modes a planumshift does not read: said once at the card, then dropped. */
 const UNUSED_KEYS = Object.freeze([
   ...ROTARY_UNUSED_KEYS, "entity", "hold_action", "rotaryshift", "rotiferashift", "labels", "icons", "show", "sign",
   "level_arm_length", "level_wrap", "level_direction", "level_arm_side", "level_values",
 ]);
+/** Options of 2.0.x that 2.1.0 removed: said once, then dropped (the fan of alarms took the middle of the handle). */
+const REMOVED_KEYS = Object.freeze(["center_icon"]);
 /** Actions that act on an entity: without one of their own they act on the entity of their item. */
 const ENTITY_ACTIONS = Object.freeze([ACTION.TOGGLE, ACTION.MORE_INFO]);
 
@@ -117,8 +122,19 @@ function normalizeItem(raw, key, deps) {
     icon: str(raw.icon),
     icon_off: str(raw.icon_off),
     kind: entities.length > 0 && entities.every((id) => SWITCH_DOMAINS.includes(id.split(".")[0])) ? "switch" : "display",
+    // A group (`entities`) is judged by its status, a single entity by its own state: see `itemSubject`.
+    group: raw.entities != null,
+    color: colorOption(raw.color, `${key}.color`),
     tap_action: tap,
+    states: normalizeRules(raw.states, `${key}.states`, { deps }),
   };
+}
+
+/** A fixed `color` of a level or a place, or null; a value that is no plain CSS color is dropped with a note. */
+function colorOption(raw, key) {
+  const color = safeCss(raw, null);
+  if (raw != null && color == null) warn(`${key} is not accepted as a color and was ignored`);
+  return color;
 }
 
 /** One level: its name and icon on the dial, the action of holding the long arm and its ten places (empty ones are null). */
@@ -134,7 +150,9 @@ function normalizeLevel(raw, index, deps) {
   return {
     name: str(raw.name) ?? String(index + 1),
     icon: str(raw.icon),
+    color: colorOption(raw.color, `${key}.color`),
     hold_action: boundAction(raw.hold_action, null, `${key}.hold_action`, deps),
+    states: normalizeRules(raw.states, `${key}.states`, { deps, allowed: LEVEL_RULE_EFFECTS, entityRequired: true }),
     items: Array.from({ length: ITEM_PLACES }, (_, slot) => normalizeItem(list[slot] ?? null, `${key}.items[${slot}]`, deps)),
   };
 }
@@ -148,14 +166,6 @@ function normalizeLevels(raw, deps) {
   return raw.slice(0, MAX_PLANUM_LEVELS).map((level, index) => normalizeLevel(level, index, deps));
 }
 
-/** `center_icon`: only a boolean counts; anything else warns and gives true (the icon of the card stands in the middle of the handle). */
-function normalizeCenterIcon(value) {
-  if (value == null) return true;
-  if (typeof value === "boolean") return value;
-  warn("center_icon must be true or false and was ignored");
-  return true;
-}
-
 /**
  * Config of a planumshift card.
  * @param {object} raw - the card config (`mode: planum`)
@@ -164,6 +174,9 @@ function normalizeCenterIcon(value) {
 export function normalizePlanum(raw, deps) {
   const levels = normalizeLevels(raw.levels, deps);
   warnUnusedKeys(raw, UNUSED_KEYS, MODE.PLANUM);
+  for (const key of REMOVED_KEYS) {
+    if (raw[key] != null) warn(`${key} was removed in 2.1.0 (the middle of the handle is always the dot of the axis) and was ignored`);
+  }
   const dial = normalizeDialOptions(raw, deps);
   const block = normalizeBlock(raw.planumshift, "planumshift", BLOCK_KEYS);
   // A level shows as its icon on the dial (a level without one shows its name), unless the block says `show: text`.
@@ -177,10 +190,10 @@ export function normalizePlanum(raw, deps) {
     ...dial,
     levels,
     start_level: normalizeStartLevel(raw.start_level, levels.length),
+    remember_level: normalizeRememberLevel(raw.remember_level),
     back_arm_length: backArm,
     ring_band: band,
     level_ring: pickOrWarn(raw.level_ring, LEVEL_RINGS, DEFAULT_LEVEL_RING, "level_ring"),
-    center_icon: normalizeCenterIcon(raw.center_icon),
     rotary: { ...block, show },
   };
 }
@@ -192,16 +205,31 @@ export const planumOptions = (config) => config.levels.map((_, index) => String(
  * What the dial (`rotary.js`) reads of a level: no select, but the name and icon of every level as the label and icon of its option, the way
  * the dial shows them (`show`) and the hold action of the level.
  */
-export function planumSources(config) {
+export function planumSources(config, states = null) {
+  // The icon of a level follows the states (`levels[].states`): the sources are made again when they change.
+  const icons = config.levels.map((level) => levelIcon(level, states));
   const labels = Object.fromEntries(config.levels.map((level, index) => [String(index), level.name]));
-  const icons = Object.fromEntries(config.levels.flatMap((level, index) => (level.icon ? [[String(index), level.icon]] : [])));
-  return config.levels.map((level) => ({
-    entity: null, name: level.name, icon: level.icon, show: config.rotary.show, labels, icons, hold_action: level.hold_action,
+  const iconMap = Object.fromEntries(icons.flatMap((icon, index) => (icon ? [[String(index), icon]] : [])));
+  return config.levels.map((level, index) => ({
+    entity: null, name: level.name, icon: icons[index], show: config.rotary.show, labels, icons: iconMap, hold_action: level.hold_action,
   }));
 }
 
-/** Every entity the items of every level use, once each: the card redraws when one of them changes. */
-export const planumEntities = (config) => [...new Set(config.levels.flatMap((level) => level.items.flatMap((item) => item?.entities ?? [])))];
+/** Every entity a planumshift reads, once each: the items of every level and the entities of the rules; the card redraws when one changes. */
+export const planumEntities = (config) => [...new Set(config.levels.flatMap((level) => [
+  ...ruleEntities(level.states),
+  ...level.items.flatMap((item) => (item ? [...item.entities, ...ruleEntities(item.states)] : [])),
+]))];
+
+/**
+ * What the rules of a level give for `effect` (`icon` or `color`): that of the first rule that sets it and fits, else the level's own (null
+ * without one). Each effect is looked up on its own, so a rule for the icon does not hide a rule for the color.
+ */
+const levelEffect = (level, effect, states) => matchRule(level.states.filter((rule) => rule[effect]), {}, states)?.[effect] ?? level[effect];
+
+export const levelIcon = (level, states) => levelEffect(level, "icon", states);
+/** The color of a level: it takes the handle and the ring while the level is active (a place with its own color keeps that). */
+export const levelColor = (level, states) => levelEffect(level, "color", states);
 
 const entityStatus = (stateObj) => {
   if (!stateObj || stateObj.state === "unavailable") return STATUS.UNAVAILABLE;
@@ -230,17 +258,70 @@ function stateText(item, states) {
 }
 
 /**
- * How an item looks: `status`, its `name`, its `icon` (`icon_off` while it is off) and, without an icon, its `text` (the state of a display
- * item, the name of a switch). `forced` stands in for the status (the state an item expects after a tap).
+ * What the rules of an item read: `own` is the state of its entity (the status of a group, `entities`; "off" for an item without an entity),
+ * `first` the state of its first entity. Both are undefined while Home Assistant does not know the entity.
+ */
+export function itemSubject(item, states) {
+  const first = item.entity ? states?.[item.entity]?.state : undefined;
+  if (item.entities.length === 0) return { own: STATUS.OFF, first };
+  return { own: item.group ? statusOf(item, states) : first, first };
+}
+
+/** The first rule of `states:` of an item that fits its entities now, or null. */
+export const itemRule = (item, states) => (item.states.length === 0 ? null : matchRule(item.states, itemSubject(item, states), states));
+
+/**
+ * How an item looks: `status`, its `name`, its `icon` (`icon_off` while it is off; the icon of a rule that fits wins) and, without an icon, its
+ * `text` (the state of a display item, the name of a switch). `state` is the state of a display item as text, for its hint. `color`,
+ * `animation` and `badge` come from the rule that fits. `forced` stands in for the status (the state an item expects after a tap).
  */
 export function itemView(item, states, forced = null) {
   const status = forced ?? statusOf(item, states);
   const first = item.entity ? states?.[item.entity] : null;
   const name = item.name ?? first?.attributes?.friendly_name ?? item.entity?.split(".")[1] ?? "";
   const lit = status === STATUS.ON || status === STATUS.MIXED;
-  const icon = lit ? item.icon : (item.icon_off ?? item.icon);
-  const text = icon ? "" : (item.kind === "display" ? stateText(item, states) : name);
-  return { status, name, icon, text, kind: item.kind };
+  const rule = itemRule(item, states);
+  const icon = rule?.icon ?? (lit ? item.icon : (item.icon_off ?? item.icon));
+  const state = item.kind === "display" ? stateText(item, states) : "";
+  const text = icon ? "" : (item.kind === "display" ? state : name);
+  return {
+    // A place with only an action has no state to say.
+    status, name, icon, text, state: item.entities.length ? state : "", kind: item.kind, color: rule?.color ?? null, animation: rule?.animation ?? null, badge: rule?.badge ?? false,
+  };
+}
+
+/**
+ * The badge of a level: set when the first item of its places that a rule with `badge: true` fits (in the order of the places), `{ color }` then
+ * (null: the card's default), else null. Items without a rule or whose rule has no badge do not count.
+ */
+export function levelBadge(level, states) {
+  for (const item of level.items) {
+    const rule = item ? itemRule(item, states) : null;
+    if (rule?.badge) return { color: rule.color };
+  }
+  return null;
+}
+
+/** The fan of alarms on the dial: inner and outer radius of a piece as parts of the handle size, and the gap between two pieces in degrees. */
+export const FAN_INNER = 0.055;
+export const FAN_OUTER = 0.115;
+export const FAN_GAP_DEG = 5;
+
+/**
+ * Path of the piece of the fan that points at `angle` (degrees clockwise from the top, as the mark of its level stands on the dial), for a dial
+ * of `count` levels: a ring section round the middle, as wide as its share of the circle less the gap. The numbers are in a box of 100 units
+ * (the handle) with the middle at 0 / 0, so the card draws it in a `viewBox` of `-50 -50 100 100`.
+ */
+export function fanPath(angle, count) {
+  const span = 360 / count - FAN_GAP_DEG;
+  const [inner, outer] = [FAN_INNER * 100, FAN_OUTER * 100];
+  const point = (radius, degrees) => {
+    const rad = ((degrees - 90) * Math.PI) / 180;
+    return `${(radius * Math.cos(rad)).toFixed(2)} ${(radius * Math.sin(rad)).toFixed(2)}`;
+  };
+  const large = span > 180 ? 1 : 0;
+  const [from, to] = [angle - span / 2, angle + span / 2];
+  return `M${point(outer, from)} A${outer} ${outer} 0 ${large} 1 ${point(outer, to)} L${point(inner, to)} A${inner} ${inner} 0 ${large} 0 ${point(inner, from)}Z`;
 }
 
 /**

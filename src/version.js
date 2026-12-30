@@ -1,3 +1,3 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 arboeh
-export const VERSION = "2.0.0";
+export const VERSION = "2.1.0";

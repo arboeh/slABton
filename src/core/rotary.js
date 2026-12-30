@@ -50,7 +50,7 @@ export const ROTARY_UNUSED_KEYS = Object.freeze(["direction", "length", "scale",
   "bar_fill_rounded", "traverseshift", "tap_action"]);
 /** Options only a rotiferashift reads: a rotaryshift says so once and drops them. */
 const ROTIFERA_ONLY_KEYS = Object.freeze([
-  "levels", "start_level", "level_arm_length", "level_wrap", "level_direction", "level_arm_side", "level_ring", "level_values",
+  "levels", "start_level", "remember_level", "level_arm_length", "level_wrap", "level_direction", "level_arm_side", "level_ring", "level_values",
 ]);
 
 /** A map `option -> text` of `block`: non-empty strings only; anything else warns (as `<scope>.<key>`) and is dropped. */
@@ -216,8 +216,8 @@ export const directCenterRadius = (size) => Math.max(DIRECT_CENTER_MIN_PX, DIREC
  * `dx` / `dy` are the point from the middle of the handle in px, `size` the handle, `spin` the way the options stand round the face
  * (1 or -1) and `turn` the turn of the face in degrees. Null in the middle of the handle and without options.
  */
-export function dialHit({ dx, dy, size, count, spin, turn }) {
-  if (count < 1 || Math.hypot(dx, dy) <= directCenterRadius(size)) return null;
+export function dialHit({ dx, dy, size, count, spin, turn, center = directCenterRadius(size) }) {
+  if (count < 1 || Math.hypot(dx, dy) <= center) return null;
   // Clockwise from the top, as the marks and the turn of the face are measured.
   const angle = (Math.atan2(dx, -dy) * 180) / Math.PI;
   const distance = (index) => Math.abs((((angle - turn + spin * dialAngle(index, count)) % 360) + 540) % 360 - 180);

@@ -43,7 +43,7 @@ rotaryshift:
 
 ## Rotiferashift
 
-Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu zehn Ebenen liegen auf einem Ring um den Griff; die aktive steht auf dem Querarm, die übrigen zeigen ihr Icon oder ihren Namen. Der Ring dreht sich, ein Tipp auf eine Ebene oder auf eine Marke des Wählrads wählt sie direkt. `level_values: show` setzt den Wert jeder Ebene neben ihren Platz am Ring, `rotiferashift.ring_width` macht den Ring breiter.
+Ein Rotaryshift mit Kreuz: entlang der Bar das Wählrad, zwei weitere Arme quer zur Bar wechseln zwischen Ebenen, jede Ebene mit eigenem Select. Bis zu zehn Ebenen liegen auf einem Ring um den Griff; die aktive steht auf dem Querarm, die übrigen zeigen ihr Icon oder ihren Namen. Der Ring dreht sich, ein Tipp auf eine Ebene oder auf eine Marke des Wählrads wählt sie direkt. `level_values: show` setzt den Wert jeder Ebene neben ihren Platz am Ring, `rotiferashift.ring_width` macht den Ring breiter, und `remember_level: true` zeigt nach einem Neuladen die zuletzt gewählte Ebene.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/rotiferashift-dark.png">
@@ -69,7 +69,7 @@ rotiferashift:
 
 ## Planumshift
 
-Ein Wählrad über Ebenen mit einem festen Ring aus Tasten: den Griff zur nächsten Ebene drehen, der Ring um den Griff zeigt die Elemente dieser Ebene (Schalter, Lichter, Kameras). Ein Tipp schaltet einen Schalter oder ein Licht, ein Tipp auf ein anderes Element öffnet dessen More-info.
+Ein Wählrad über Ebenen mit einem festen Ring aus Tasten: den Griff zur nächsten Ebene drehen, der Ring um den Griff zeigt die Elemente dieser Ebene (Schalter, Lichter, Kameras). Ein Tipp schaltet einen Schalter oder ein Licht, ein Tipp auf ein anderes Element öffnet dessen More-info. Regeln (`states:`) färben ein Element oder eine Ebene nach ihrem Zustand, ein Fächer aus Stücken um die Mitte des Griffs markiert die Ebenen, die Aufmerksamkeit brauchen.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/planumshift-dark.png">
@@ -82,7 +82,6 @@ Das Bild zeigt die Kamera-Karte eines echten Dashboards, mit erfundenen Entities
 type: custom:slabton-card
 mode: planum
 name: Cameras
-center_icon: false
 planumshift:
   show: text
 levels:
@@ -109,7 +108,7 @@ styles:
   ring-opacity: "0.4"
 ```
 
-Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](https://slabton.de/de/demo/). Die Farben je Ebene im Bild kommen aus zusätzlichem CSS; eine Farbe für alle Tasten geht mit `styles:`, siehe [Planumshift-Ring](docs-de/appearance.md#planumshift-ring).
+Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](https://slabton.de/de/demo/). Das Bild zeigt die Ebene `lawn`: ihre `color` färbt Griff und Ring, der rote Fächer zeigt auf die Ebene `door`, die einen Alarm hat. Farben für alle Tasten auf einmal kommen aus `styles:`, siehe [Planumshift-Ring](docs-de/appearance.md#planumshift-ring).
 
 ## Stickshift
 
@@ -285,6 +284,7 @@ target:
 
 - Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), `planum` (Planumshift: ein Wählrad über bis zu acht Ebenen mit festem Ring aus Tasten für die Elemente der aktiven Ebene), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Log-Skala (`bar.scale: log`): eine logarithmische Bar für Bereiche über mehrere Größenordnungen, etwa Ladeleistung von 1 W bis 150 kW
+- Regeln (`states:`) an Planumshift-Elementen und -Ebenen sowie an Rotiferashift-Ebenen: Farbe, Icon sowie Pulsieren oder Blinken je Zustand; Fächer aus Alarm-Stücken im Griff des Planumshift; Hover-Texte bei Stellen, die nur ein Icon zeigen
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`
 - Aktionen Klick, Doppelklick, Halten und Ziehen; Pfeiltasten bei `input_number` / `number` / `cover`
 - Text in der Bar mit einfachen Platzhaltern (ohne Templates), Skala mit Beschriftung, innen oder außerhalb der Bar
