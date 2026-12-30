@@ -108,7 +108,7 @@ styles:
   ring-opacity: "0.4"
 ```
 
-The full card with five levels is the example **Planumshift** in the [demo](https://slabton.de/demo/). The colors per level in the picture come from extra CSS; one color for all buttons needs only `styles:`, see [Planumshift ring](docs/appearance.md#planumshift-ring).
+The full card with five levels is the example **Planumshift** in the [demo](https://slabton.de/demo/). The picture shows the level `lawn`: its `color` paints handle and ring, and the red fan points to the level `door`, which has an alarm. Colors for all buttons at once come from `styles:`, see [Planumshift ring](docs/appearance.md#planumshift-ring).
 
 ## Stickshift
 

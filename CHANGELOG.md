@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
-## [2.1.0] - 2026-12-29
+## [2.1.0] - 2026-12-30
 
 Rules (`states:`) for the planumshift and the rotiferashift: a place of the ring changes its colour, icon or animation with its state, and a fan in the middle of the handle marks the levels with an item that needs attention. The card icon no longer sits in the middle of the handle. Places that show only an icon get a hover text, and `remember_level` keeps the level chosen last after a reload.
 

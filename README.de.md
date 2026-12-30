@@ -108,7 +108,7 @@ styles:
   ring-opacity: "0.4"
 ```
 
-Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](https://slabton.de/de/demo/). Die Farben je Ebene im Bild kommen aus zusätzlichem CSS; eine Farbe für alle Tasten geht mit `styles:`, siehe [Planumshift-Ring](docs-de/appearance.md#planumshift-ring).
+Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](https://slabton.de/de/demo/). Das Bild zeigt die Ebene `lawn`: ihre `color` färbt Griff und Ring, der rote Fächer zeigt auf die Ebene `door`, die einen Alarm hat. Farben für alle Tasten auf einmal kommen aus `styles:`, siehe [Planumshift-Ring](docs-de/appearance.md#planumshift-ring).
 
 ## Stickshift
 
