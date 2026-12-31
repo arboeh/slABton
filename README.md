@@ -114,6 +114,11 @@ The full card with five levels is the example **Planumshift** in the [demo](http
 
 A round handle with a full ring, one place for each option of a `select` or `input_select` (twelve at most); the places share the whole circle. A tap on a place selects its option, a tap on the handle takes the next one and a double tap the previous one. An LED on the handle points at the active option; holding the handle runs a hold action (more-info by default). `orbis.states` gives options their own colour, icon or animation.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/orbisshift-dark.png">
+  <img alt="Orbisshift with the scenes of a living room on a full ring" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/orbisshift-light.png" width="480">
+</picture>
+
 ```yaml
 type: custom:slabton-card
 mode: orbis
