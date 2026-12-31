@@ -14,6 +14,7 @@ The shift modes first, then the rest.
 | [`rotary`](#mode-rotary) | Rotaryshift: a dial that steps through the options of a `select` |
 | [`rotifera`](#mode-rotifera) | Rotiferashift: a dial with a cross, switches between levels, each with its own `select` |
 | [`planum`](#mode-planum) | Planumshift: a dial of levels, a fixed ring of buttons shows the items of the active level |
+| [`orbis`](#mode-orbis) | Orbisshift: a handle with a full ring of twelve places, one for each option of a `select` |
 | [Stickshift](#stickshift) | a fixed gate with one point per state (`stickshift: true` in mode `state`) |
 | [`traverse`](#mode-traverse) | Traverseshift: a cross of four arms, each with its own action |
 | [`state`](#mode-state) | cycle through the states of an entity |
@@ -716,4 +717,86 @@ levels:
 | item `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action`, `color`, `states` | none | See *Item keys* and *Rules (states)* above |
 
 Other sizes and the handle options are as in [Mode rotary](#mode-rotary).
+
+## Mode `orbis`
+
+Orbisshift: a round handle with a **full ring of twelve places**, one place for each option of a `select` or
+`input_select`. No bar, no cross arms, no swipe and no levels: the card is the handle and the ring.
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.scene
+name: Scene
+orbis:
+  direction: right
+  labels: { Off: Out }
+  states:
+    Eco: { color: green, icon: mdi:leaf }
+```
+
+An air conditioner: the select picks the mode, `COOL` blinks while a cooling run is active, and holding the handle starts it.
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.clima_mode
+orbis:
+  states:
+    COOL:
+      color: "#03a9f4"
+      rules:
+        - { entity: climate.living, attribute: hvac_action, value: cooling, color: "#1565c0", animation: blink }
+      hold_action:
+        action: perform-action
+        perform_action: script.turn_on
+        target: { entity_id: script.cooling_run }
+```
+
+- **Ring:** twelve places of 30° each, the first one on top, the others in the order of the options of the entity: clockwise,
+  or counter-clockwise with `orbis.direction: left`. The ring stands still. It grows with `handle_size` and `ring_width` until a
+  place is 24 px wide along the arc.
+- **Tap and hold:** a tap on a place sends its option (`select.select_option` or `input_select.select_option`). A tap on the
+  handle sends the next option (after the last one the first), a **double tap** the previous one; a single tap on the handle
+  therefore acts after a short wait. Holding the handle runs a hold action (see below). Arrow keys on the handle step to the next and the
+  previous option. The option sent shows at once and stands in for the state for up to 3 s.
+- **Active option:** its place is lit in the handle colour, and a **LED** on the handle points at it, round the dot in the
+  middle. `orbis.sign_color` colors the LED.
+- **Fewer options:** places without an option stay faint and do nothing. **More than twelve:** the first twelve are used, the
+  card warns once in the console.
+- **Unavailable:** the ring is faint and nothing runs, also without options. An entity that is `unknown` counts as unavailable.
+  `allow_unavailable_actions: true` lets actions through while the entity is unavailable.
+- **Texts:** a place shows the text of its option, or its icon with `orbis.show: icon` (an option without an icon shows its
+  text). `orbis.labels` renames options, `orbis.icons` gives them icons. A text that is too wide gets smaller (down to 7 px),
+  then is cut; a place with only an icon or a cut text has the full text as hover text.
+- **States:** `orbis.states` sets, per option, a `color` (it tints the place and the handle while the option is active), an
+  `icon` (wins over `orbis.icons`, whatever `show` says) and an `animation` (`pulse` or `blink`, runs while the option is
+  active; it moves the place and its icon or text).
+- **Rules:** `orbis.states.<option>.rules` change `color`, `icon` and `animation` of the active option by the state of an
+  entity. The first rule that fits wins and goes before the fixed values of the option. Each rule needs an `entity` and one of
+  `value` or `from`; with `attribute` it reads that attribute instead of the state. See [Rules (states)](reference.md#rules-states).
+- **Hold action:** holding the handle runs `orbis.states.<option>.hold_action` of the active option, else the `hold_action`
+  of the card, else more-info. `action: none` does nothing, and so do `cycle`, `cycle_back`, `toggle` without an `entity` and
+  unsupported actions (with a note in the console). A tap on the handle right before the hold is dropped.
+- **Colours:** the places take their colours from the variables of the other rings: see
+  [Planumshift ring](appearance.md#planumshift-ring).
+- **Visual editor:** the quick start tile **Orbisshift** writes `mode: orbis` for the picked select. The form shows entity,
+  mode (Advanced), `handle_size` and the direction of rotation.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `entity` | required | A `select` or `input_select` entity |
+| `handle_size` | `100` | Size of the handle in px; the ring grows round it |
+| `orbis.direction` | `right` | `right` (clockwise) or `left` (counter-clockwise): the way the places run round the ring |
+| `orbis.sign_color` | handle icon color | Color of the LED |
+| `orbis.show` | `text` | `text` or `icon`: what a place shows |
+| `orbis.labels` | none | Map `option: text` |
+| `orbis.icons` | none | Map `option: icon` (used with `show: icon`) |
+| `orbis.states` | none | Map `option: { color, icon, animation, rules, hold_action }` |
+| `hold_action` | more-info | Action of holding the handle, for options without their own |
+| `orbis.ring_width` | `26` | Width of the ring band in px (26 to 48) |
+| `allow_unavailable_actions` | `false` | Actions run while the entity is unavailable |
+
+The handle is always round. Name, icon, header and look options work as in the other shift modes; options of the bar modes
+(`orientation`, `thickness`, `levels`, `rotaryshift` and the like) have no effect: the card says so once in the console.
 

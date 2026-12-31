@@ -14,6 +14,7 @@ Zuerst die Shift-Modi, dann die übrigen.
 | [`rotary`](#modus-rotary) | Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet |
 | [`rotifera`](#modus-rotifera) | Rotiferashift: ein Wählrad mit Kreuz, wechselt zwischen Ebenen, jede mit eigenem `select` |
 | [`planum`](#modus-planum) | Planumshift: ein Wählrad über Ebenen, ein fester Ring aus Tasten zeigt die Elemente der aktiven Ebene |
+| [`orbis`](#modus-orbis) | Orbisshift: ein Griff mit vollem Ring aus zwölf Plätzen, einer je Option eines `select` |
 | [Stickshift](#stickshift) | eine feste Schaltkulisse mit einem Punkt je Zustand (`stickshift: true` im Modus `state`) |
 | [`traverse`](#modus-traverse) | Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion |
 | [`state`](#modus-state) | durch die Zustände einer Entität schalten |
@@ -712,4 +713,85 @@ levels:
 | Element `entity` / `entities`, `name`, `icon`, `icon_off`, `tap_action`, `color`, `states` | keine | Siehe *Schlüssel eines Elements* und *Regeln (states)* oben |
 
 Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
+
+## Modus `orbis`
+
+Orbisshift: ein runder Griff mit einem **vollen Ring aus zwölf Plätzen**, ein Platz je Option eines `select` oder
+`input_select`. Keine Bar, keine Kreuzarme, kein Wischen und keine Ebenen: die Karte besteht aus Griff und Ring.
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.scene
+name: Szene
+orbis:
+  direction: right
+  labels: { Off: Aus }
+  states:
+    Eco: { color: green, icon: mdi:leaf }
+```
+
+Eine Klimaanlage: das Select wählt den Modus, `COOL` blinkt, solange ein Kühllauf läuft, und Halten des Griffs startet ihn.
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.clima_mode
+orbis:
+  states:
+    COOL:
+      color: "#03a9f4"
+      rules:
+        - { entity: climate.living, attribute: hvac_action, value: cooling, color: "#1565c0", animation: blink }
+      hold_action:
+        action: perform-action
+        perform_action: script.turn_on
+        target: { entity_id: script.cooling_run }
+```
+
+- **Ring:** zwölf Plätze zu je 30°, der erste oben, die übrigen in der Reihenfolge der Optionen der Entität: im
+  Uhrzeigersinn, mit `orbis.direction: left` dagegen. Der Ring steht still. Er wächst mit `handle_size` und `ring_width`, bis ein Platz am Bogen 24 px breit ist.
+- **Tippen und Halten:** ein Tipp auf einen Platz sendet seine Option (`select.select_option` oder `input_select.select_option`).
+  Ein Tipp auf den Griff sendet die nächste Option (nach der letzten die erste), ein **Doppeltipp** die vorige; ein einzelner
+  Tipp auf den Griff wirkt deshalb kurz verzögert. Halten des Griffs führt eine Halte-Aktion aus (siehe unten). Die Pfeiltasten am Griff wechseln zur
+  nächsten und zur vorigen Option. Die gesendete Option erscheint sofort und steht bis zu 3 s für den Zustand.
+- **Aktive Option:** ihr Platz leuchtet in der Griff-Farbe, und eine **LED** auf dem Griff zeigt darauf, um den Punkt in der
+  Mitte. `orbis.sign_color` färbt die LED.
+- **Weniger Optionen:** Plätze ohne Option bleiben blass und tun nichts. **Mehr als zwölf:** die ersten zwölf gelten, die Karte
+  warnt einmal in der Konsole.
+- **Nicht verfügbar:** der Ring ist blass und nichts läuft, auch ohne Optionen. Eine Entität im Zustand `unknown` gilt als nicht verfügbar. `allow_unavailable_actions: true` lässt Aktionen
+  durch, solange die Entität nicht verfügbar ist.
+- **Texte:** ein Platz zeigt den Text seiner Option, mit `orbis.show: icon` sein Icon (eine Option ohne Icon zeigt ihren Text).
+  `orbis.labels` benennt Optionen um, `orbis.icons` gibt ihnen Icons. Ein zu breiter Text wird kleiner (bis 7 px) und dann
+  gekürzt; ein Platz mit nur einem Icon oder gekürztem Text hat den vollen Text als Hover-Text.
+- **States:** `orbis.states` setzt je Option eine `color` (färbt Platz und Griff, solange die Option aktiv ist), ein `icon`
+  (gewinnt gegen `orbis.icons`, egal was `show` sagt) und eine `animation` (`pulse` oder `blink`, läuft, solange die Option aktiv ist;
+  sie bewegt den Platz und sein Icon oder seinen Text).
+- **Regeln:** `orbis.states.<option>.rules` ändern `color`, `icon` und `animation` der aktiven Option nach dem Zustand einer
+  Entität. Die erste passende Regel gewinnt und geht den festen Werten der Option vor. Jede Regel braucht eine `entity` und
+  eines von `value` oder `from`; mit `attribute` liest sie dieses Attribut statt des Zustands. Siehe [Regeln (states)](reference.md#regeln-states).
+- **Halte-Aktion:** Halten des Griffs führt `orbis.states.<option>.hold_action` der aktiven Option aus, sonst die `hold_action`
+  der Karte, sonst More-Info. `action: none` tut nichts, ebenso `cycle`, `cycle_back`, `toggle` ohne `entity` und nicht
+  unterstützte Aktionen (mit Hinweis in der Konsole). Ein Tipp auf den Griff direkt vor dem Halten verfällt.
+- **Farben:** die Plätze nehmen ihre Farben aus den Variablen der anderen Ringe: siehe
+  [Planumshift-Ring](appearance.md#planumshift-ring).
+- **Visueller Editor:** die Schnellstart-Kachel **Orbisshift** schreibt `mode: orbis` für das gewählte Select. Das Formular
+  zeigt Entität, Modus (Erweitert), `handle_size` und die Drehrichtung.
+
+| Option | Standard | Beschreibung |
+| --- | --- | --- |
+| `entity` | Pflicht | Eine `select`- oder `input_select`-Entität |
+| `handle_size` | `100` | Größe des Griffs in px; der Ring wächst um ihn |
+| `orbis.direction` | `right` | `right` (Uhrzeigersinn) oder `left` (dagegen): wie die Plätze um den Ring laufen |
+| `orbis.sign_color` | Icon-Farbe des Griffs | Farbe der LED |
+| `orbis.show` | `text` | `text` oder `icon`: was ein Platz zeigt |
+| `orbis.labels` | keine | Map `option: text` |
+| `orbis.icons` | keine | Map `option: icon` (mit `show: icon`) |
+| `orbis.states` | keine | Map `option: { color, icon, animation, rules, hold_action }` |
+| `hold_action` | More-Info | Aktion beim Halten des Griffs, für Optionen ohne eigene |
+| `orbis.ring_width` | `26` | Breite des Ringbands in px (26 bis 48) |
+| `allow_unavailable_actions` | `false` | Aktionen laufen, solange die Entität nicht verfügbar ist |
+
+Der Griff ist immer rund. Name, Icon, Kopfzeile und Look-Optionen gelten wie bei den anderen Shift-Modi; Optionen der Bar-Modi
+(`orientation`, `thickness`, `levels`, `rotaryshift` und Ähnliches) wirken nicht: die Karte sagt das einmal in der Konsole.
 

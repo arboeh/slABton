@@ -23,6 +23,7 @@ export const DOUBLE_TAP_MS = 300;
  * @property {() => boolean} [isDraggable]
  * @property {() => boolean} [hasDoubleTap] - a double tap action is configured
  * @property {() => boolean} [hasHold] - a hold action is configured
+ * @property {boolean} [holdDropsTap] - a tap still waiting for a second one stops waiting at the next press: held, it is dropped
  * @property {() => void} [onTap] - single tap (delayed while a double tap is possible), Enter / Space
  * @property {() => void} [onDoubleTap]
  * @property {() => void} [onHold] - long press, fired once while the pointer is held
@@ -37,15 +38,33 @@ export const DOUBLE_TAP_MS = 300;
 /** Single tap with optional double-tap detection. */
 function createTapDetector(opts) {
   let timer = null;
+  // A waiting tap put aside while the next press is down (`holdDropsTap`).
+  let parked = false;
   return {
+    park() {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = null;
+      parked = true;
+    },
+    drop() {
+      parked = false;
+    },
+    /** The press ended without a tap or a hold: the tap put aside counts after all. */
+    release() {
+      if (!parked) return;
+      parked = false;
+      opts.onTap?.();
+    },
     tap() {
       if (!opts.hasDoubleTap?.()) {
         opts.onTap?.();
         return;
       }
-      if (timer) {
+      if (timer || parked) {
         clearTimeout(timer);
         timer = null;
+        parked = false;
         opts.onDoubleTap?.();
         return;
       }
@@ -57,6 +76,7 @@ function createTapDetector(opts) {
     destroy() {
       clearTimeout(timer);
       timer = null;
+      parked = false;
     },
   };
 }
@@ -118,6 +138,7 @@ function createPointerTracker(opts, horizontal, tapDetector) {
     current.holdTimer = setTimeout(() => {
       if (gesture === current && !current.dragging && !current.cancelled) {
         current.held = true;
+        tapDetector.drop();
         opts.onHold?.();
       }
     }, LONG_PRESS_MS);
@@ -134,6 +155,7 @@ function createPointerTracker(opts, horizontal, tapDetector) {
     } catch {
       /* synthetic pointer, no capture */
     }
+    if (opts.holdDropsTap) tapDetector.park();
     if (opts.hasHold?.()) startHoldTimer();
   }
 
@@ -174,14 +196,16 @@ function createPointerTracker(opts, horizontal, tapDetector) {
       opts.onDragEnd?.(done.frac ?? toFraction(event));
       return;
     }
-    if (done.held || done.cancelled) return;
-    tapDetector.tap();
+    if (done.held) return;
+    if (done.cancelled) tapDetector.release();
+    else tapDetector.tap();
   }
 
   function onCancel(event) {
     if (!gesture || event.pointerId !== gesture.id) return;
     const done = finish();
     if (done.dragging) opts.onDragCancel?.();
+    else if (!done.held) tapDetector.release();
   }
 
   return { onDown, onMove, onUp, onCancel, finish };
@@ -190,7 +214,7 @@ function createPointerTracker(opts, horizontal, tapDetector) {
 /**
  * Attach gesture handling to `opts.handle`.
  * @param {InteractionOptions} opts
- * @returns {{ destroy: () => void }}
+ * @returns {{ cancel: () => void, destroy: () => void }} `cancel` drops a running gesture and a tap that waits for a second one
  */
 export function createInteraction(opts) {
   const { handle } = opts;
@@ -210,10 +234,15 @@ export function createInteraction(opts) {
   ];
   for (const [type, listener] of listeners) handle.addEventListener(type, listener);
 
+  const cancel = () => {
+    tapDetector.destroy();
+    pointer.finish();
+  };
+
   return {
+    cancel,
     destroy() {
-      tapDetector.destroy();
-      pointer.finish();
+      cancel();
       for (const [type, listener] of listeners) handle.removeEventListener(type, listener);
     },
   };

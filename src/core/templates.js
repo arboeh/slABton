@@ -398,6 +398,19 @@ export const TEMPLATES = Object.freeze([
     // Two empty levels to start with; the user fills `items` of each level in YAML.
     build: () => ({ mode: MODE.PLANUM, levels: [{ name: "1", items: [] }, { name: "2", items: [] }] }),
   }),
+  entry({
+    id: "orbis",
+    icon: "mdi:circle-slice-8",
+    labelKey: "editor.template.orbis",
+    descriptionKey: "editor.template.orbis_desc",
+    entity: { domains: ["select", "input_select"] },
+    sample: {
+      entity: "input_select.sample",
+      state: "Eco",
+      attributes: { friendly_name: "Scene", options: ["Off", "Eco", "Comfort"] },
+    },
+    build: (entityId) => ({ entity: entityId, mode: MODE.ORBIS }),
+  }),
 ]);
 
 /** Domains `getStubConfig` picks its entity from (the "none" entry). */
