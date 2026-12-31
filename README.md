@@ -112,7 +112,7 @@ The full card with five levels is the example **Planumshift** in the [demo](http
 
 ## Orbisshift
 
-A round handle with a full ring of twelve places, one for each option of a `select` or `input_select`. A tap on a place selects its option, a tap on the handle takes the next one and a double tap the previous one. An LED on the handle points at the active option; holding the handle runs a hold action (more-info by default). `orbis.states` gives options their own colour, icon or animation.
+A round handle with a full ring, one place for each option of a `select` or `input_select` (twelve at most); the places share the whole circle. A tap on a place selects its option, a tap on the handle takes the next one and a double tap the previous one. An LED on the handle points at the active option; holding the handle runs a hold action (more-info by default). `orbis.states` gives options their own colour, icon or animation.
 
 ```yaml
 type: custom:slabton-card
@@ -300,7 +300,7 @@ target:
 
 ## Features
 
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), `orbis` (Orbisshift: a handle with a full ring of twelve places, one for each option of a `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), `orbis` (Orbisshift: a handle with a full ring, one place per option of a `select`, twelve at most), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Rules (`states:`) on planumshift items and levels and on rotiferashift levels: colour, icon and pulse or blink by state; a fan of alarm pieces in the handle of the planumshift; hover texts on places that show only an icon
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`

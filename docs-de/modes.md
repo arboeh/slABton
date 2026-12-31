@@ -14,7 +14,7 @@ Zuerst die Shift-Modi, dann die übrigen.
 | [`rotary`](#modus-rotary) | Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet |
 | [`rotifera`](#modus-rotifera) | Rotiferashift: ein Wählrad mit Kreuz, wechselt zwischen Ebenen, jede mit eigenem `select` |
 | [`planum`](#modus-planum) | Planumshift: ein Wählrad über Ebenen, ein fester Ring aus Tasten zeigt die Elemente der aktiven Ebene |
-| [`orbis`](#modus-orbis) | Orbisshift: ein Griff mit vollem Ring aus zwölf Plätzen, einer je Option eines `select` |
+| [`orbis`](#modus-orbis) | Orbisshift: ein Griff mit vollem Ring, ein Platz je Option eines `select` (höchstens zwölf) |
 | [Stickshift](#stickshift) | eine feste Schaltkulisse mit einem Punkt je Zustand (`stickshift: true` im Modus `state`) |
 | [`traverse`](#modus-traverse) | Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion |
 | [`state`](#modus-state) | durch die Zustände einer Entität schalten |
@@ -716,8 +716,9 @@ Weitere Größen und die Griff-Optionen wie bei [Modus rotary](#modus-rotary).
 
 ## Modus `orbis`
 
-Orbisshift: ein runder Griff mit einem **vollen Ring aus zwölf Plätzen**, ein Platz je Option eines `select` oder
-`input_select`. Keine Bar, keine Kreuzarme, kein Wischen und keine Ebenen: die Karte besteht aus Griff und Ring.
+Orbisshift: ein runder Griff mit einem **vollen Ring**, ein Platz je Option eines `select` oder `input_select` (höchstens
+zwölf); die Plätze teilen sich den ganzen Kreis. Keine Bar, keine Kreuzarme, kein Wischen und keine Ebenen: die Karte besteht
+aus Griff und Ring.
 
 ```yaml
 type: custom:slabton-card
@@ -749,21 +750,28 @@ orbis:
         target: { entity_id: script.cooling_run }
 ```
 
-- **Ring:** zwölf Plätze zu je 30°, der erste oben, die übrigen in der Reihenfolge der Optionen der Entität: im
-  Uhrzeigersinn, mit `orbis.direction: left` dagegen. Der Ring steht still. Er wächst mit `handle_size` und `ring_width`, bis ein Platz am Bogen 24 px breit ist.
+- **Ring:** ein Platz je Option, zusammen ein voller Kreis: bei N Optionen ist jeder Platz 360°/N breit (12 Optionen: je 30°,
+  4 Optionen: je 90°, 2 Optionen: zwei Halbringe, 1 Option: ein geschlossener Ring). Der erste Platz sitzt mittig oben, die
+  übrigen folgen in der Reihenfolge der Optionen der Entität: im Uhrzeigersinn, mit `orbis.direction: left` dagegen. Der Ring
+  steht still; bekommt oder verliert das Select Optionen, werden die Plätze neu gezeichnet. Größe von Ring und Karte sind die
+  von zwölf Plätzen, egal wie groß N ist: sie wachsen mit `handle_size` und `ring_width`, bis einer von zwölf Plätzen am Bogen 24 px breit ist.
 - **Tippen und Halten:** ein Tipp auf einen Platz sendet seine Option (`select.select_option` oder `input_select.select_option`).
   Ein Tipp auf den Griff sendet die nächste Option (nach der letzten die erste), ein **Doppeltipp** die vorige; ein einzelner
   Tipp auf den Griff wirkt deshalb kurz verzögert. Halten des Griffs führt eine Halte-Aktion aus (siehe unten). Die Pfeiltasten am Griff wechseln zur
   nächsten und zur vorigen Option. Die gesendete Option erscheint sofort und steht bis zu 3 s für den Zustand.
 - **Aktive Option:** ihr Platz leuchtet in der Griff-Farbe, und eine **LED** auf dem Griff zeigt darauf, um den Punkt in der
   Mitte. `orbis.sign_color` färbt die LED.
-- **Weniger Optionen:** Plätze ohne Option bleiben blass und tun nichts. **Mehr als zwölf:** die ersten zwölf gelten, die Karte
-  warnt einmal in der Konsole.
+- **Zahl der Optionen:** es gibt keine leeren Plätze. **Mehr als zwölf:** die ersten zwölf gelten, die Karte warnt einmal in
+  der Konsole. **Keine Optionen:** ein blasser, geschlossener Ring, der nichts tut.
 - **Nicht verfügbar:** der Ring ist blass und nichts läuft, auch ohne Optionen. Eine Entität im Zustand `unknown` gilt als nicht verfügbar. `allow_unavailable_actions: true` lässt Aktionen
   durch, solange die Entität nicht verfügbar ist.
 - **Texte:** ein Platz zeigt den Text seiner Option, mit `orbis.show: icon` sein Icon (eine Option ohne Icon zeigt ihren Text).
-  `orbis.labels` benennt Optionen um, `orbis.icons` gibt ihnen Icons. Ein zu breiter Text wird kleiner (bis 7 px) und dann
-  gekürzt; ein Platz mit nur einem Icon oder gekürztem Text hat den vollen Text als Hover-Text.
+  `orbis.labels` benennt Optionen um, `orbis.icons` gibt ihnen Icons. Der Text läuft auf dem Bogen des Rings, mit dem Platz
+  gedreht, wie beim Rotiferashift: die Plätze in der unteren Hälfte laufen andersherum, damit der Text aufrecht liest (ein
+  Platz auf 3 oder 9 Uhr liest senkrecht). Ein Icon bleibt aufrecht. Platz für einen Text ist der Bogen seines Platzes auf der
+  Mitte des Bands (360°/N, bei zwölf Optionen 30°), höchstens aber der Bogen, auf dem der Text läuft (80°); er wächst also mit
+  weniger Optionen, mit `handle_size` und mit `ring_width`. Ein zu breiter Text wird kleiner (bis 7 px) und dann
+  gekürzt; ein Platz mit nur einem Icon oder gekürztem Text hat den vollen Text als Hover-Text. `--slabton-ring-font-size` setzt die größte Schrift.
 - **States:** `orbis.states` setzt je Option eine `color` (färbt Platz und Griff, solange die Option aktiv ist), ein `icon`
   (gewinnt gegen `orbis.icons`, egal was `show` sagt) und eine `animation` (`pulse` oder `blink`, läuft, solange die Option aktiv ist;
   sie bewegt den Platz und sein Icon oder seinen Text).

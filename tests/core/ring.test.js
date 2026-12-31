@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  FULL_RING_PLACES, PLACES_PER_QUARTER, RING_PLACES, bandPath, fullRingGeometry, fullRingSectors, ringArcs, ringGeometry, ringSectors,
-  sectorPath, segmentPath,
+  FULL_RING_PLACES, PLACES_PER_QUARTER, RING_PLACES, TEXT_ARC_HALF_DEG, bandPath, fullRingForCount, fullRingGeometry, fullRingSectors,
+  ringArcs, ringGeometry, ringSectors, sectorPath, segmentPath,
 } from "../../src/core/ring.js";
 import { RING_BAND_PX, RING_PLACE_MIN_PX, ringLayout } from "../../src/core/rotifera.js";
 
@@ -108,5 +108,61 @@ describe("full ring (orbis)", () => {
     expect(path).toMatch(/^M .* A .* L .* A .* Z$/);
     expect(path).toContain(`A ${layout.band.outer.toFixed(1)} ${layout.band.outer.toFixed(1)} 0 0 1`);
     expect(path).toContain(`A ${layout.band.inner.toFixed(1)} ${layout.band.inner.toFixed(1)} 0 0 0`);
+  });
+
+  it("has an arc for the text of 80 degrees", () => {
+    expect(TEXT_ARC_HALF_DEG).toBe(40);
+  });
+});
+
+describe("full ring shared by a number of places (orbis)", () => {
+  const base = fullRingGeometry({ handle: 100 }, { band: 26, placeMin: 24 });
+
+  it.each([1, 2, 3, 4, 6, 12])("shares the circle evenly between %i places, the first on top", (count) => {
+    const ring = fullRingForCount(base, count);
+    expect(ring.places).toHaveLength(count);
+    expect(ring.step).toBeCloseTo(360 / count, 9);
+    expect(ring.places[0]).toBe(0);
+    expect(ring.places.at(-1)).toBeCloseTo(360 - 360 / count, 9);
+    const sectors = fullRingSectors(ring);
+    sectors.slice(1).forEach(([from], index) => expect(from).toBeCloseTo(sectors[index][1], 6));
+    expect(sectors.at(-1)[1] - sectors[0][0]).toBeCloseTo(360, 6);
+  });
+
+  it("keeps the radius and the band of the ring (the card does not change its size)", () => {
+    for (const count of [1, 2, 5, 12]) {
+      const ring = fullRingForCount(base, count);
+      expect(ring.radius).toBe(base.radius);
+      expect(ring.band).toEqual(base.band);
+    }
+  });
+
+  it("takes fewer than one place for one", () => {
+    expect(fullRingForCount(base, 0)).toEqual(fullRingForCount(base, 1));
+    expect(fullRingForCount(base, -3).places).toEqual([0]);
+  });
+
+  it("draws one place as the whole band: two circles that run the other way round, the middle stays open", () => {
+    const [[from, to]] = fullRingSectors(fullRingForCount(base, 1));
+    const path = sectorPath(base, from, to);
+    expect(path).toMatch(/^M .* Z M .* Z$/);
+    expect(path).not.toContain(" L ");
+    expect(path.match(/ A /g)).toHaveLength(4);
+    expect(path).toContain(`M 0 -${base.band.outer.toFixed(1)} A ${base.band.outer.toFixed(1)} ${base.band.outer.toFixed(1)} 0 1 1 0 ${base.band.outer.toFixed(1)}`);
+    expect(path).toContain(`M 0 -${base.band.inner.toFixed(1)} A ${base.band.inner.toFixed(1)} ${base.band.inner.toFixed(1)} 0 1 0 0 ${base.band.inner.toFixed(1)}`);
+  });
+
+  it("draws two places as half rings", () => {
+    const sectors = fullRingSectors(fullRingForCount(base, 2));
+    expect(sectors).toEqual([[-90, 90], [90, 270]]);
+    const path = sectorPath(base, ...sectors[0]);
+    expect(path).toMatch(/^M .* A .* L .* A .* Z$/);
+    expect(path).toContain(`${base.band.outer.toFixed(1)} 0 0 1`);
+  });
+
+  it("marks an arc of more than half a circle as a large arc", () => {
+    const path = sectorPath(base, -100, 100);
+    expect(path).toContain(`${base.band.outer.toFixed(1)} ${base.band.outer.toFixed(1)} 0 1 1`);
+    expect(path).toContain(`${base.band.inner.toFixed(1)} ${base.band.inner.toFixed(1)} 0 1 0`);
   });
 });
