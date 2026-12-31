@@ -114,6 +114,11 @@ Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](
 
 Ein runder Griff mit einem vollen Ring, ein Platz je Option eines `select` oder `input_select` (höchstens zwölf); die Plätze teilen sich den ganzen Kreis. Ein Tipp auf einen Platz wählt seine Option, ein Tipp auf den Griff nimmt die nächste, ein Doppeltipp die vorige. Eine LED am Griff zeigt auf die aktive Option; Halten des Griffs führt eine Halte-Aktion aus (standardmäßig More-Info). `orbis.states` gibt Optionen eine eigene Farbe, ein eigenes Icon oder eine Animation.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/orbisshift-dark.png">
+  <img alt="Orbisshift mit den Szenen eines Wohnzimmers auf einem vollen Ring" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/orbisshift-light.png" width="480">
+</picture>
+
 ```yaml
 type: custom:slabton-card
 mode: orbis

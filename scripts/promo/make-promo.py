@@ -157,6 +157,20 @@ def scene_planum(page: Page) -> None:
     page.wait_for_timeout(300)
 
 
+def scene_orbis(page: Page) -> None:
+    page.evaluate("show('s-orbis')")  # tap a place to send its option, tap the handle for the next one, double tap for the previous
+    page.wait_for_timeout(900)
+    for slot in (3, 1, 4):
+        tap(page, f"#s-orbis .ob-ph[data-slot='{slot}'] .ob-tx")
+        page.wait_for_timeout(900)
+    for _ in range(2):
+        tap(page, "#s-orbis .knob")
+        page.wait_for_timeout(1000)
+    handle = box(page, "#s-orbis .knob")
+    page.mouse.dblclick(handle["x"] + handle["width"] / 2, handle["y"] + handle["height"] / 2)
+    page.wait_for_timeout(1200)
+
+
 def scene_stickshift(page: Page) -> None:
     page.evaluate("show('s-new')")  # tap a point to jump straight to its state
     page.wait_for_timeout(700)
@@ -228,7 +242,7 @@ def scene_log(page: Page) -> None:
 def timeline(page: Page) -> None:
     page.evaluate("show('intro')")
     page.wait_for_timeout(1500)
-    for scene in (scene_rotary, scene_rotifera, scene_planum, scene_stickshift, scene_traverse, scene_value, scene_double,
+    for scene in (scene_rotary, scene_rotifera, scene_planum, scene_orbis, scene_stickshift, scene_traverse, scene_value, scene_double,
                   scene_thresholds, scene_segments, scene_log):
         scene(page)
     page.evaluate("show('outro')")

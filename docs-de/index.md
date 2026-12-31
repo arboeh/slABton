@@ -81,6 +81,24 @@ levels:
       - { entity: camera.garden, icon: mdi:video }
 ```
 
+## Orbisshift
+
+Ein runder Griff mit einem vollen Ring, ein Platz je Option eines `select` oder `input_select` (höchstens zwölf). Ein Tipp auf einen Platz wählt seine Option, ein Tipp auf den Griff die nächste, ein Doppeltipp die vorige. Siehe [Modus orbis](modes.md#modus-orbis).
+
+![Orbisshift](/assets/shots/orbisshift-light.png#only-light)![Orbisshift](/assets/shots/orbisshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.scene
+name: Szene
+orbis:
+  direction: right
+  labels: { Off: Aus }
+  states:
+    Eco: { color: green, icon: mdi:leaf }
+```
+
 ## Stickshift
 
 Eine feste Schaltkulisse mit einem Punkt je Zustand: ein Tipp auf einen Punkt springt direkt in diesen Zustand.
@@ -132,6 +150,7 @@ traverseshift:
 - Horizontal und vertikal, `ltr` und `rtl`
 - Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Planumshift (`mode: planum`): ein Wählrad über bis zu acht Ebenen, ein fester Ring aus zehn Tasten zeigt die Elemente (Schalter, Lichter, Kameras) der aktiven Ebene
+- Orbisshift (`mode: orbis`): ein voller Ring mit einem Platz je Option eines `select` (höchstens zwölf); ein Tipp auf einen Platz wählt sie
 - Analoguhr: Zifferblatt mit Stunden-, Minuten- und Sekundenzeiger im Griff (`clock.display: analog`)
 - Timer: Home-Assistant-`timer.*` oder Countdown auf ein `input_datetime` / `input_date`, Pulsieren bei Ablauf, Zeitzonen
 - Text in der Bar (`value_text.template`) mit einfachen Platzhaltern, ohne Templates

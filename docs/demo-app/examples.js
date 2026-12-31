@@ -237,7 +237,7 @@ styles: {ring-opacity: '0.4', ring-mixed-opacity: '0.7'}
   },
   {
     id: "orbisshift",
-    label: "Orbisshift (a ring of twelve places, one per option)",
+    label: "Orbisshift (a full ring, one place per option)",
     yaml: `type: custom:slabton-card
 mode: orbis
 entity: input_select.living_scene
@@ -1047,6 +1047,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "double-log": "Doppelbalken, Log-Skala je Seite (E-Auto entladen / laden)",
     "rotiferashift-icons": "Rotiferashift, sechs Ebenen mit Icons und Farben",
     planumshift: "Planumshift (Kamera-Steuerung, eine Ebene je Kamera)",
-    orbisshift: "Orbisshift (Ring aus zwölf Plätzen, einer je Option)",
+    orbisshift: "Orbisshift (voller Ring, ein Platz je Option)",
   },
 };
