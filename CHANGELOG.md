@@ -7,16 +7,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [2.2.0] - 2026-12-31
 
-Orbisshift: a handle with a full ring of twelve places, one for each option of a `select` or `input_select`. No bar, no cross arms, no swipe, no levels.
+Orbisshift: a handle with a full ring, one place for each option of a `select` or `input_select` (twelve at most), the places sharing the whole circle. No bar, no cross arms, no swipe, no levels.
 
 ### Added
 
 - New mode `orbis` (`mode: orbis`, `entity` a `select` or `input_select`). The ring stands still: the first place is on top. A tap on a place sends its option, a tap on the handle the next option (after the last the first), a double tap the previous one, holding the handle runs a hold action (more-info without one). The active place is lit in the colour of the handle; a LED on the handle points at it. Docs: *Mode orbis*.
 - Block `orbis:` with `direction` (`right` default: clockwise, `left`: counter-clockwise), `show` (`text` default or `icon`), `labels`, `icons`, `states`, `sign_color` and `ring_width` (26 to 48 px).
+- The text of a place runs on the arc of the ring, as on the rotiferashift: turned with its place, the places in the lower half the other way round, so the text reads upright. Icons stay upright. The room for a text is the length of the arc of its place on the middle of the band (360/N degrees, 30 with twelve options), but no more than the 80 degrees of the arc the text runs on, so it grows with fewer options, a bigger handle and a wider `ring_width`; a longer text gets smaller, then is cut with an ellipsis. `--slabton-ring-font-size` sets the largest text size, as on the other rings.
 - `orbis.states`: per option a `color` (tints its place and the handle while it is active), an `icon` and an `animation` (`pulse` or `blink`).
 - `orbis.states.<option>.rules`: color, icon and animation of the active option by the state of another entity. Rules (`states:` of all modes) can read an `attribute` of their entity.
 - `hold_action` of the handle, per option (`orbis.states.<option>.hold_action`) or for the card.
-- A select with fewer than twelve options leaves the last places empty (faint, no action). More than twelve: the first twelve are used and the card warns once in the console.
+- The places share the whole circle: with N options each place is 360/N degrees wide, the first centered on top, and there are no empty places (12 options: 30 degrees each, 2: two half rings, 1: one closed ring). The ring and the card keep the size of twelve places; when the select gets or loses options, the ring is drawn again. Without options the ring is one faint, closed place and the card stays blocked. More than twelve options: the first twelve are used and the card warns once in the console.
 - Quick-start tile *Orbisshift* and a visual editor form (entity, handle size, direction of rotation); texts in English and German.
 - Demo: the example *Orbisshift* with a select of six scenes.
 

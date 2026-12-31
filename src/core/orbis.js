@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 arboeh
 /*
- * Mode `orbis` (orbisshift): a handle with a full ring of twelve places round it, one place for each option of a `select` or `input_select`.
+ * Mode `orbis` (orbisshift): a handle with a full ring round it, one place for each option of a `select` or `input_select` (twelve at most).
  * No bar, no cross arms, no swipe, no levels: a tap on a place picks its option, a tap on the handle the next option (after the last one the
  * first, a double tap the previous one), holding the handle runs `hold_action` (of the option, else of the card, else more-info). The active place is lit in the color of the handle; on the
  * handle a LED points at it, round a dot in the middle. The ring stands still: the first place is on top, the others follow clockwise, or
- * counter-clockwise with `orbis.direction: left`. A select with fewer options leaves the last places empty (faint, no action); more
- * than twelve are cut with a note.
+ * counter-clockwise with `orbis.direction: left`. The places share the whole circle: with N options each is 360/N degrees wide, no empty
+ * places (without options one faint, closed ring); the card keeps the size of a ring of twelve. More than twelve options are cut with a note.
  * `normalizeOrbis` reads the config; the helpers of `config.js` come in as `deps` (config.js imports this file). The rest is pure.
  */
 
 import { ACTION, CARD_CHROME_PX, DEFAULT_HANDLE_EFFECT, HANDLE_EFFECTS, MODE } from "./constants.js";
-import { FULL_RING_PLACES, fullRingGeometry } from "./ring.js";
+import { FULL_RING_PLACES, TEXT_ARC_HALF_DEG, fullRingForCount, fullRingGeometry } from "./ring.js";
 import { RING_PLACE_MIN_PX, ringWidth } from "./rotifera.js";
 import {
   ROTARY_DOMAINS, ROTARY_SHOWS, ROTARY_UNUSED_KEYS, gridOptionsForWidth, optionIcon, optionLabel, stepOption, textMap, warnUnusedKeys,
@@ -19,7 +19,7 @@ import {
 import { RULE_ANIMATIONS, matchRule, normalizeRules, ruleEntities } from "./rules.js";
 import { isPlainObject, pickEnum, safeCss, str, warn } from "./util.js";
 
-/** An orbis has this many places, one for each of the first options of the select; more options are ignored. */
+/** An orbis has at most this many places, one for each of the first options of the select; more options are ignored. */
 export const ORBIS_PLACES = FULL_RING_PLACES;
 /** Which way the places run round the ring: `right` clockwise, `left` counter-clockwise (the words of a rotaryshift). */
 export const ORBIS_DIRECTIONS = Object.freeze(["right", "left"]);
@@ -162,11 +162,20 @@ export const orbisOptions = (stateObj) => optionList(stateObj).slice(0, ORBIS_PL
 /** How many options of a select the ring leaves out (more than `ORBIS_PLACES`). */
 export const ignoredOrbisOptions = (stateObj) => Math.max(0, optionList(stateObj).length - ORBIS_PLACES);
 
-/** The options on the places of the ring: always `ORBIS_PLACES` entries, `null` for a place without an option. */
+/** The options on the slots of the ring: always `ORBIS_PLACES` entries, `null` for a slot without an option (it is not drawn). */
 export const placeOptions = (options) => Array.from({ length: ORBIS_PLACES }, (_, index) => options[index] ?? null);
 
-/** The angle of the place `slot` in degrees, clockwise from the top; with `direction: left` the places run the other way. */
-export const placeAngle = (slot, direction) => (slot * (360 / ORBIS_PLACES) * (direction === "left" ? -1 : 1) + 360) % 360;
+/**
+ * How many places the ring is drawn with: one for each option, at least one (without options the ring is one faint, closed band).
+ * The twelve places of the layout (`orbisRing`) set the size of the card, not this number.
+ */
+export const orbisPlaceCount = (options) => Math.max(1, options.length);
+
+/**
+ * The angle of the place `slot` in degrees, clockwise from the top, on a ring of `count` places; with `direction: left` the places run
+ * the other way.
+ */
+export const placeAngle = (slot, direction, count = ORBIS_PLACES) => (slot * (360 / count) * (direction === "left" ? -1 : 1) + 360) % 360;
 
 /**
  * Where the LED goes next: from `from` (degrees, any number of turns) to the angle `to`. `spin` is the way of a step on the screen (1
@@ -186,8 +195,23 @@ export const nextOption = (options, current) => stepOption(options, current, 1, 
 /** The option before `current`; before the first the last. Null without options. */
 export const previousOption = (options, current) => stepOption(options, current, -1, true);
 
-/** The ring of a card config (`handle_size`, `ring_band`). */
+/** The ring of a card config (`handle_size`, `ring_band`), laid out for twelve places: radius, band and with them the size of the card. */
 export const orbisRing = (config) => fullRingGeometry({ handle: config.handle_size }, { band: config.ring_band, placeMin: RING_PLACE_MIN_PX });
+
+/** The ring of a card config shared by `count` places: the same radius and band, the places `360 / count` degrees wide. */
+export const orbisRingFor = (config, count) => fullRingForCount(orbisRing(config), count);
+
+/** Space in px the text of a place keeps free along the arc of its place (at both ends together). */
+const TEXT_MARGIN_PX = 4;
+
+/**
+ * Room in px for the text of a place on a ring of `count` places: the length of its arc on the middle of the band (a place is `step`
+ * degrees wide), but no more than the arc the text runs on (`TEXT_ARC_HALF_DEG` to both sides), less the margin.
+ */
+export function orbisTextWidth(config, count = ORBIS_PLACES) {
+  const ring = orbisRingFor(config, count);
+  return ring.radius * (Math.PI / 180) * Math.min(ring.step, 2 * TEXT_ARC_HALF_DEG) - TEXT_MARGIN_PX;
+}
 
 /** Width and height in px of the ring: the circle round the outer edge of the band. */
 export const orbisDiameter = (config) => Math.ceil(2 * orbisRing(config).band.outer);

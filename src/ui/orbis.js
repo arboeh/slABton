@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 arboeh
 /*
- * Orbisshift (mode `orbis`): DOM, styles and behaviour of the card. A round handle in the middle, a full ring of twelve places round it (one
- * for each option of a select), nothing else: no bar, no arms, no swipe. A tap on a place sends its option, a tap on the handle the next one
+ * Orbisshift (mode `orbis`): DOM, styles and behaviour of the card. A round handle in the middle, a full ring round it (one place for each
+ * option of a select, twelve at most, sharing the whole circle), nothing else: no bar, no arms, no swipe. The markup holds twelve slots; the
+ * card draws the first N of them for N options and hides the rest. A tap on a place sends its option, a tap on the handle the next one
  * (after the last the first), a double tap the previous one, holding the handle runs a hold action (more-info without one). The active place is lit; a LED on the handle
  * points at it. Texts and icons of the user go in with `textContent` / `setAttribute`, never as markup. The card element owns the hass,
  * the action runner and the lifecycle.
@@ -10,8 +11,8 @@
 
 import { resolveLanguage, t } from "../core/i18n.js";
 import {
-  ORBIS_PLACES, PENDING_MS, ignoredOrbisOptions, nextOption, optionView, orbisDiameter, orbisHoldAction, orbisOptions, orbisRing, placeAngle,
-  placeOptions, previousOption, turnTo,
+  ORBIS_PLACES, PENDING_MS, ignoredOrbisOptions, nextOption, optionView, orbisDiameter, orbisHoldAction, orbisOptions, orbisPlaceCount,
+  orbisRing, orbisRingFor, orbisTextWidth, placeAngle, placeOptions, previousOption, turnTo,
 } from "../core/orbis.js";
 import { fullRingSectors, sectorPath } from "../core/ring.js";
 import { RULE_ANIMATIONS } from "../core/rules.js";
@@ -19,13 +20,12 @@ import { isUnavailable, warn } from "../core/util.js";
 import { setHint } from "./hint.js";
 import { createInteraction } from "./interaction.js";
 import { headerHtml } from "./render.js";
-import { RING_FONT_PX, fitRingText, setIcon } from "./ring.js";
+import { RING_FONT_PX, fitRingText, setIcon, textPath } from "./ring.js";
 import { FIRE_MS, knobClass, traverseCss } from "./traverse.js";
 
 export { orbisCardSize, orbisGridOptions } from "../core/orbis.js";
 
-/** Space in px the text of a place keeps free inside the band (left and right together). */
-const TEXT_MARGIN_PX = 2;
+let ringSerial = 0;
 /** The LED on the handle: how far from the middle it stands, as a share of the handle. */
 const LED_RADIUS_SHARE = 0.34;
 
@@ -56,22 +56,30 @@ export function orbisCss() {
     .ob-seg.ob-on { fill: var(--slabton-ring-on-color, var(--slabton-handle-color, var(--primary-color, #03a9f4))); fill-opacity: 1; cursor: default; }
     .ob-seg.ob-rule { fill: var(--ob-rc); fill-opacity: 1; }
     .ob-seg.ob-empty { fill-opacity: 0.06; pointer-events: none; }
+    /* A slot without an option is not drawn (the ring is shared by the options, there are no empty places). */
+    .ob-off { display: none; }
     .root.blocked .ob-seg { fill-opacity: 0.08; cursor: not-allowed; pointer-events: none; }
     .ob-seg.ob-pulse { animation: slabton-ob-pulse 1.6s ease-in-out infinite; }
     .ob-seg.ob-blink { animation: slabton-ob-blink 1s steps(1, end) infinite; }
     @keyframes slabton-ob-pulse { 50% { opacity: 0.45; } }
     @keyframes slabton-ob-blink { 50% { opacity: 0.15; } }
-    /* What a place shows: its icon or text, upright whatever the angle of the place. */
-    .ob-ph { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--ob-a)); pointer-events: none; }
+    /* What a place shows: its text on the arc of the ring, turned with the place (the lower half runs the other way round, so it reads upright),
+       or its icon, upright whatever the angle of the place. */
+    .ob-ph { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--ob-a)); pointer-events: none;
+      color: var(--slabton-ring-text-color, currentColor); }
+    .ob-ph.ob-lit { color: var(--slabton-ring-on-text-color, var(--slabton-handle-icon-color, var(--text-primary-color, #fff))); }
+    .ob-t { position: absolute; left: 0; top: 0; overflow: visible; }
+    .ob-ph.ob-icon .ob-t { display: none; }
+    .ob-tx { fill: currentColor; font-weight: 600; opacity: 0.9; }
+    .ob-ph.ob-lit .ob-tx { opacity: 1; }
     .ob-ic { position: absolute; left: calc(var(--ob-band) / -2); top: calc(-1 * var(--ob-r) - var(--ob-band) / 2); width: var(--ob-band); height: var(--ob-band);
       display: flex; align-items: center; justify-content: center; box-sizing: border-box; --mdc-icon-size: 20px; pointer-events: none;
-      color: var(--slabton-ring-text-color, currentColor); transform: rotate(calc(-1 * var(--ob-a))); opacity: 0.9; }
+      transform: rotate(calc(-1 * var(--ob-a))); opacity: 0.9; }
     .ob-ic[hidden], .ob-ic [hidden] { display: none; }
-    .ob-ph.ob-lit .ob-ic { color: var(--slabton-ring-on-text-color, var(--slabton-handle-icon-color, var(--text-primary-color, #fff))); opacity: 1; }
-    .ob-ph.ob-pulse .ob-ic { animation: slabton-ob-pulse 1.6s ease-in-out infinite; }
-    .ob-ph.ob-blink .ob-ic { animation: slabton-ob-blink 1s steps(1, end) infinite; }
-    .ob-tx { line-height: 1.3; font-weight: 600; white-space: nowrap; }
-    .root.blocked .ob-ic { opacity: 0.4; }
+    .ob-ph.ob-lit .ob-ic { opacity: 1; }
+    .ob-ph.ob-pulse .ob-ic, .ob-ph.ob-pulse .ob-t { animation: slabton-ob-pulse 1.6s ease-in-out infinite; }
+    .ob-ph.ob-blink .ob-ic, .ob-ph.ob-blink .ob-t { animation: slabton-ob-blink 1s steps(1, end) infinite; }
+    .root.blocked .ob-ic, .root.blocked .ob-tx { opacity: 0.4; }
     /* The handle in the middle of the ring: round, with the LED that points at the active place and the dot of the middle. */
     .ob .knob { left: 50%; top: 50%; width: var(--ob-handle); height: var(--ob-handle); transform: translate(-50%, -50%); cursor: pointer; z-index: 2; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
     .ob .knob:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
@@ -85,25 +93,45 @@ export function orbisCss() {
       box-shadow: 0 0 calc(var(--ob-handle) * 0.09) calc(var(--ob-handle) * 0.035) currentColor; }
     .root.blocked .k-led { opacity: 0.4; box-shadow: none; }
     .k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    @media (prefers-reduced-motion: reduce) { .ob-seg, .ob-ph .ob-ic, .k-hand.live { transition: none !important; animation: none !important; } }`;
+    @media (prefers-reduced-motion: reduce) { .ob-seg, .ob-ph .ob-ic, .ob-ph .ob-t, .k-hand.live { transition: none !important; animation: none !important; } }`;
+}
+
+/** The path a text at `angle` degrees runs on: the lower half runs the other way round, so that the text of a place at more than 90 and less than 270 degrees reads upright. */
+const textPathRef = (id, angle) => `#${id}-${angle > 90 && angle < 270 ? "f" : "n"}`;
+
+/** The outlines of the places of a ring of `count` places, one for each slot (with `direction: left` mirrored). */
+function sectorPaths(config, count) {
+  const ring = orbisRingFor(config, count);
+  const left = config.orbis.direction === "left";
+  return fullRingSectors(ring)
+    .map(([from, to]) => (left ? [-to, -from] : [from, to]))
+    .map(([from, to]) => sectorPath(ring, from, to));
+}
+
+/** One place's holder: its text on an arc of the ring (see `textPathRef`) and its icon. The card fills them in. */
+function spotHtml(slot, angle, id) {
+  return `<div class="ob-ph" data-slot="${slot}" style="--ob-a: ${angle.toFixed(1)}deg">`
+    + `<svg class="ob-t" width="1" height="1" aria-hidden="true"><text class="ob-tx" text-anchor="middle" dy="0.35em"><textPath href="${textPathRef(id, angle)}" startOffset="50%"></textPath></text></svg>`
+    + '<span class="ob-ic" hidden><ha-icon class="ob-i" hidden></ha-icon></span></div>';
 }
 
 /** The markup of an orbis: the header, the ring (one button for each place, the icon or text of each place on top of it) and the handle. */
 export function orbisMarkup(config) {
   const ring = orbisRing(config);
-  const left = config.orbis.direction === "left";
-  const sectors = fullRingSectors(ring)
-    .map(([from, to]) => (left ? [-to, -from] : [from, to]))
-    .map(([from, to], slot) => `<path class="ob-seg" data-slot="${slot}" role="button" tabindex="-1" d="${sectorPath(ring, from, to)}"></path>`).join("");
-  const spots = ring.places.map((_, slot) => `<div class="ob-ph" data-slot="${slot}" style="--ob-a: ${placeAngle(slot, config.orbis.direction).toFixed(1)}deg"><span class="ob-ic" hidden><ha-icon class="ob-i" hidden></ha-icon><span class="ob-tx" hidden></span></span></div>`).join("");
+  ringSerial += 1;
+  const id = `ob${ringSerial}`;
+  const sectors = sectorPaths(config, ORBIS_PLACES)
+    .map((d, slot) => `<path class="ob-seg" data-slot="${slot}" role="button" tabindex="-1" d="${d}"></path>`).join("");
+  const paths = `<defs><path id="${id}-n" d="${textPath(ring.radius, false)}"></path><path id="${id}-f" d="${textPath(ring.radius, true)}"></path></defs>`;
+  const spots = ring.places.map((_, slot) => spotHtml(slot, placeAngle(slot, config.orbis.direction), id)).join("");
   const header = headerHtml(config);
   const style = `--ob-size: ${orbisDiameter(config)}px; --ob-handle: ${config.handle_size}px; --ob-r: ${ring.radius.toFixed(1)}px; --ob-band: ${config.ring_band}px${config.orbis.sign_color ? `; --ob-sign-color: ${config.orbis.sign_color}` : ""}`;
   return `<style>${orbisCss()}</style>
     <ha-card${config.card_frame === false ? ' class="no-frame"' : ""}>
       <div class="root">
         ${config.header_position === "bottom" ? "" : header}
-        <div class="ob" style="${style}">
-          <svg class="ob-arcs" width="1" height="1">${sectors}</svg>${spots}
+        <div class="ob" data-ring="${id}" style="${style}">
+          <svg class="ob-arcs" width="1" height="1">${paths}${sectors}</svg>${spots}
           <div class="${knobClass(config)}" role="button" tabindex="0">
             <span class="k-sr"></span><i class="k-axis"></i>
             <span class="k-hand" aria-hidden="true" hidden><i class="k-led"></i></span>
@@ -128,14 +156,15 @@ function flash(el, timers) {
 
 /** The icon or text of a place, the text set to fit; the full label is its hover text when it is only an icon or was cut. */
 function paintHolder({ seg, holder }, view, active, textWidth) {
-  const box = holder.querySelector(".ob-ic");
-  box.hidden = !view || (!view.icon && !view.text);
+  holder.querySelector(".ob-ic").hidden = !view?.icon;
   setIcon(holder.querySelector(".ob-i"), view?.icon ?? null);
+  holder.classList.toggle("ob-icon", Boolean(view?.icon));
   const label = holder.querySelector(".ob-tx");
-  label.hidden = !view?.text;
   const fitted = fitRingText(view?.text ?? "", textWidth, RING_FONT_PX);
-  label.textContent = view?.text ? fitted.text : "";
-  label.style.fontSize = `${fitted.size.toFixed(1)}px`;
+  holder.querySelector("textPath").textContent = view?.text ? fitted.text : "";
+  label.setAttribute("font-size", fitted.size.toFixed(1));
+  // The size the text was fitted to is its largest: a smaller `--slabton-ring-font-size` is kept.
+  label.style.setProperty("font-size", `min(var(--slabton-ring-font-size, ${fitted.size.toFixed(1)}px), ${fitted.size.toFixed(1)}px)`);
   holder.classList.toggle("ob-lit", active);
   for (const name of RULE_ANIMATIONS) holder.classList.toggle(`ob-${name}`, active && view?.animation === name);
   const cut = Boolean(view?.text) && fitted.text !== view.text;
@@ -179,19 +208,19 @@ function createKnobPainter(root, knob, config) {
   // Where the LED points (degrees, counting full turns).
   let ledAngle = null;
 
-  function turnLed(slot, spin) {
-    const target = placeAngle(slot, config.orbis.direction);
+  function turnLed(slot, spin, count) {
+    const target = placeAngle(slot, config.orbis.direction, count);
     // The first position is set as it is; only a change from there on turns.
     if (ledAngle != null) hand.classList.add("live");
     ledAngle = ledAngle == null ? (target > 180 ? target - 360 : target) : turnTo(ledAngle, target, spin);
     hand.style.setProperty("--ob-led", `${ledAngle}deg`);
   }
 
-  /** `slot` is the place of the shown option (-1: none); `spin` the way of the step that led there (0: none). */
-  return ({ option, slot, spin, blocked, lang, states }) => {
+  /** `slot` is the place of the shown option (-1: none) on a ring of `count` places; `spin` the way of the step that led there (0: none). */
+  return ({ option, slot, count, spin, blocked, lang, states }) => {
     const view = slot >= 0 ? optionView(config, option, states) : null;
     hand.hidden = !view;
-    if (view) turnLed(slot, spin);
+    if (view) turnLed(slot, spin, count);
     if (view?.color) root.style.setProperty("--slabton-handle-color", view.color);
     else root.style.removeProperty("--slabton-handle-color");
     const label = view?.label ?? option;
@@ -213,9 +242,31 @@ function createView(shadow, config) {
   const headerIcon = shadow.querySelector(".header-icon");
   if (headerIcon && config.icon) headerIcon.setAttribute("icon", config.icon);
   const paintKnob = createKnobPainter(root, knob, config);
-  const textWidth = config.ring_band - TEXT_MARGIN_PX;
+  const ringId = shadow.querySelector(".ob").dataset.ring;
+  // The markup is drawn for twelve places; the places are laid out again when the number of options is another.
+  let drawn = ORBIS_PLACES;
+
+  /** Share the ring between `count` places: their outlines, angles and text paths; the slots beyond are not drawn. */
+  function layout(count) {
+    if (count === drawn) return;
+    drawn = count;
+    const outlines = sectorPaths(config, count);
+    places.forEach(({ seg, holder }, slot) => {
+      const shown = slot < count;
+      seg.classList.toggle("ob-off", !shown);
+      holder.classList.toggle("ob-off", !shown);
+      if (!shown) return;
+      const angle = placeAngle(slot, config.orbis.direction, count);
+      seg.setAttribute("d", outlines[slot]);
+      holder.style.setProperty("--ob-a", `${angle.toFixed(1)}deg`);
+      holder.querySelector("textPath").setAttribute("href", textPathRef(ringId, angle));
+    });
+  }
 
   function paint({ options, option, spin, blocked, lang, states }) {
+    const count = orbisPlaceCount(options);
+    const textWidth = orbisTextWidth(config, count);
+    layout(count);
     placeOptions(options).forEach((name, slot) => {
       const active = name != null && name === option;
       // The rules of an option count while it is the active one.
@@ -224,7 +275,7 @@ function createView(shadow, config) {
       paintAccess(places[slot].seg, view, active, blocked);
       paintHolder(places[slot], view, active, textWidth);
     });
-    paintKnob({ option, slot: options.indexOf(option), spin, blocked, lang, states });
+    paintKnob({ option, slot: options.indexOf(option), count, spin, blocked, lang, states });
     root.classList.toggle("blocked", blocked);
   }
 

@@ -108,15 +108,39 @@ export function fullRingGeometry(size, { band, placeMin, count = FULL_RING_PLACE
   };
 }
 
+/**
+ * The ring of `ring` (`fullRingGeometry`) shared by `count` places instead: the same radius and band (the card keeps its size), each place
+ * `360 / count` degrees wide, the first centered on the top. Fewer than one place counts as one: a closed ring.
+ */
+export function fullRingForCount(ring, count) {
+  const places = Math.max(1, count);
+  const step = 360 / places;
+  return { ...ring, step, places: Array.from({ length: places }, (_, index) => index * step) };
+}
+
 /** The sectors of a full ring, one per place, as angles in degrees: each one reaches half a step to both sides of its place. */
 export const fullRingSectors = (layout) => layout.places.map((angle) => [angle - layout.step / 2, angle + layout.step / 2]);
 
-/** The outline of one sector (`fullRingSectors`) of a full ring: a piece of the band from `from` to `to` degrees, as wide as the band. */
+/** A closed circle of `radius` round the middle, from the top, `sweep` 1 clockwise or 0 against it (two halves: one arc cannot close a circle). */
+const circlePath = (radius, sweep) => {
+  const r = radius.toFixed(1);
+  return `M 0 -${r} A ${r} ${r} 0 1 ${sweep} 0 ${r} A ${r} ${r} 0 1 ${sweep} 0 -${r} Z`;
+};
+
+/**
+ * The outline of one sector (`fullRingSectors`) of a full ring: a piece of the band from `from` to `to` degrees, as wide as the band.
+ * A sector of 360 degrees (one place) is the whole band: two circles that run the other way round, so the middle stays open.
+ */
 export function sectorPath(layout, from, to) {
   const { inner, outer } = layout.band;
-  return `M ${ringPoint(outer, from)} A ${outer.toFixed(1)} ${outer.toFixed(1)} 0 0 1 ${ringPoint(outer, to)}`
-    + ` L ${ringPoint(inner, to)} A ${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 0 ${ringPoint(inner, from)} Z`;
+  if (to - from >= 360) return `${circlePath(outer, 1)} ${circlePath(inner, 0)}`;
+  const large = to - from > 180 ? 1 : 0;
+  return `M ${ringPoint(outer, from)} A ${outer.toFixed(1)} ${outer.toFixed(1)} 0 ${large} 1 ${ringPoint(outer, to)}`
+    + ` L ${ringPoint(inner, to)} A ${inner.toFixed(1)} ${inner.toFixed(1)} 0 ${large} 0 ${ringPoint(inner, from)} Z`;
 }
+
+/** Half the angle in degrees the arc a text runs on covers on each side of the middle of its place (the text is centered on it). */
+export const TEXT_ARC_HALF_DEG = 40;
 
 /** The four bands of the ring, one per quarter (clockwise from the top right): the quarter and the arm it starts at. */
 export const ringArcs = (layout) => [0, 1, 2, 3].map((quarter) => {

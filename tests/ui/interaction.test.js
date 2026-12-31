@@ -317,4 +317,27 @@ describe("holdDropsTap", () => {
     pointer(handle, "pointerup", { clientX: DRAG_THRESHOLD_PX + 5 });
     expect(cb.onTap).toHaveBeenCalledTimes(1);
   });
+
+  it("runs the waiting tap when the second press is taken away by the browser (pointercancel)", () => {
+    setup(opts);
+    tap();
+    press();
+    pointer(handle, "pointercancel", {});
+    expect(cb.onTap).toHaveBeenCalledTimes(1);
+    expect(cb.onDoubleTap).not.toHaveBeenCalled();
+  });
+
+  it("does nothing on a pointercancel without a waiting tap, or after the hold has fired", () => {
+    setup(opts);
+    press();
+    pointer(handle, "pointercancel", {});
+    expect(cb.onTap).not.toHaveBeenCalled();
+    tap();
+    press();
+    vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+    pointer(handle, "pointercancel", {});
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(cb.onHold).toHaveBeenCalledTimes(1);
+    expect(cb.onTap).not.toHaveBeenCalled();
+  });
 });

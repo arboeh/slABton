@@ -112,7 +112,7 @@ Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](
 
 ## Orbisshift
 
-Ein runder Griff mit einem vollen Ring aus zwölf Plätzen, je einer für jede Option eines `select` oder `input_select`. Ein Tipp auf einen Platz wählt seine Option, ein Tipp auf den Griff nimmt die nächste, ein Doppeltipp die vorige. Eine LED am Griff zeigt auf die aktive Option; Halten des Griffs führt eine Halte-Aktion aus (standardmäßig More-Info). `orbis.states` gibt Optionen eine eigene Farbe, ein eigenes Icon oder eine Animation.
+Ein runder Griff mit einem vollen Ring, ein Platz je Option eines `select` oder `input_select` (höchstens zwölf); die Plätze teilen sich den ganzen Kreis. Ein Tipp auf einen Platz wählt seine Option, ein Tipp auf den Griff nimmt die nächste, ein Doppeltipp die vorige. Eine LED am Griff zeigt auf die aktive Option; Halten des Griffs führt eine Halte-Aktion aus (standardmäßig More-Info). `orbis.states` gibt Optionen eine eigene Farbe, ein eigenes Icon oder eine Animation.
 
 ```yaml
 type: custom:slabton-card
@@ -300,7 +300,7 @@ target:
 
 ## Funktionen
 
-- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), `planum` (Planumshift: ein Wählrad über bis zu acht Ebenen mit festem Ring aus Tasten für die Elemente der aktiven Ebene), `orbis` (Orbisshift: ein Griff mit vollem Ring aus zwölf Plätzen, einer je Option eines `select`), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
+- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), `planum` (Planumshift: ein Wählrad über bis zu acht Ebenen mit festem Ring aus Tasten für die Elemente der aktiven Ebene), `orbis` (Orbisshift: ein Griff mit vollem Ring, ein Platz je Option eines `select`, höchstens zwölf), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Log-Skala (`bar.scale: log`): eine logarithmische Bar für Bereiche über mehrere Größenordnungen, etwa Ladeleistung von 1 W bis 150 kW
 - Regeln (`states:`) an Planumshift-Elementen und -Ebenen sowie an Rotiferashift-Ebenen: Farbe, Icon sowie Pulsieren oder Blinken je Zustand; Fächer aus Alarm-Stücken im Griff des Planumshift; Hover-Texte bei Stellen, die nur ein Icon zeigen
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`

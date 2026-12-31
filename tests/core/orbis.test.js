@@ -3,9 +3,9 @@ import { normalizeConfig } from "../../src/core/config.js";
 import { MODE, MODES } from "../../src/core/constants.js";
 import {
   ORBIS_DIRECTIONS, ORBIS_PLACES, ignoredOrbisOptions, nextOption, optionView, orbisCardSize, orbisDiameter, orbisEntities, orbisGridOptions, orbisOptions,
-  orbisRing, placeAngle, placeOptions, previousOption, turnTo,
+  orbisPlaceCount, orbisRing, orbisRingFor, orbisTextWidth, placeAngle, placeOptions, previousOption, turnTo,
 } from "../../src/core/orbis.js";
-import { FULL_RING_PLACES } from "../../src/core/ring.js";
+import { FULL_RING_PLACES, TEXT_ARC_HALF_DEG } from "../../src/core/ring.js";
 
 const ENTITY = "input_select.scene";
 const config = (extra = {}) => normalizeConfig({ type: "custom:slabton-card", mode: "orbis", entity: ENTITY, ...extra });
@@ -96,6 +96,13 @@ describe("orbis config", () => {
     expect(texts.some((text) => text.includes("orbis.states.Off.size is not a known option"))).toBe(true);
   });
 
+  it("warns and drops `orbis.states` that is not a map", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(config({ orbis: { states: "green" } }).orbis.states).toEqual({});
+    expect(config({ orbis: { states: ["Eco"] } }).orbis.states).toEqual({});
+    expect(warn.mock.calls.flat().join(" ")).toContain("orbis.states must be a map");
+  });
+
   it("is not tricked by an option called __proto__", () => {
     const result = config({ orbis: { states: JSON.parse('{"__proto__": {"color": "red"}}') } });
     expect(Object.hasOwn(result.orbis.states, "__proto__")).toBe(true);
@@ -113,11 +120,18 @@ describe("orbis options", () => {
     expect(orbisOptions(undefined)).toEqual([]);
   });
 
-  it("puts them on twelve places, the rest empty", () => {
+  it("puts them on twelve slots, the rest without an option", () => {
     const places = placeOptions(["A", "B"]);
     expect(places).toHaveLength(12);
     expect(places.slice(0, 3)).toEqual(["A", "B", null]);
     expect(places.slice(2).every((place) => place === null)).toBe(true);
+  });
+
+  it("draws a place for each option, at least one", () => {
+    expect(orbisPlaceCount([])).toBe(1);
+    expect(orbisPlaceCount(["A"])).toBe(1);
+    expect(orbisPlaceCount(["A", "B", "C"])).toBe(3);
+    expect(orbisPlaceCount(Array.from({ length: 12 }, (_, index) => `O${index}`))).toBe(12);
   });
 
   it("steps round the ring: after the last the first", () => {
@@ -162,6 +176,42 @@ describe("orbis geometry", () => {
     expect(orbisRing(config({ handle_size: 140 })).radius).toBeGreaterThan(small.radius);
   });
 
+  it("gives the text of a place the arc of the place on the middle of the band, less a margin", () => {
+    const result = config();
+    const ring = orbisRing(result);
+    const arc = ring.radius * (Math.PI / 180) * 30;
+    expect(orbisTextWidth(result)).toBeGreaterThan(arc - 8);
+    expect(orbisTextWidth(result)).toBeLessThan(arc);
+    // The arc grows with the ring: a bigger handle or a wider band pushes the middle of the band out.
+    expect(orbisTextWidth(config({ handle_size: 140 }))).toBeGreaterThan(orbisTextWidth(config({ handle_size: 60 })));
+    expect(orbisTextWidth(config({ orbis: { ring_width: 48 } }))).toBeGreaterThan(orbisTextWidth(result));
+  });
+
+  it("gives the text of a place at most the arc the text runs on, whatever the number of places", () => {
+    const result = config();
+    const radius = orbisRing(result).radius;
+    const path = radius * (Math.PI / 180) * 2 * TEXT_ARC_HALF_DEG;
+    // A place of 80 degrees or more (four places or fewer) is limited by the path of the text; a narrower one by its own arc.
+    expect(orbisTextWidth(result, 6)).toBeCloseTo(radius * (Math.PI / 180) * 60 - 4, 6);
+    for (const count of [1, 2, 3, 4]) expect(orbisTextWidth(result, count)).toBeCloseTo(path - 4, 6);
+    expect(orbisTextWidth(result, 12)).toBeCloseTo(radius * (Math.PI / 180) * 30 - 4, 6);
+    expect(orbisTextWidth(result)).toBe(orbisTextWidth(result, 12));
+  });
+
+  it("shares the ring between the options without changing its size", () => {
+    const result = config();
+    const twelve = orbisRing(result);
+    for (const count of [1, 2, 4, 6, 12]) {
+      const ring = orbisRingFor(result, count);
+      expect(ring.places).toHaveLength(count);
+      expect(ring.step).toBeCloseTo(360 / count, 9);
+      expect(ring.radius).toBe(twelve.radius);
+      expect(ring.band).toEqual(twelve.band);
+    }
+    expect(orbisRingFor(result, 12)).toEqual(twelve);
+    expect(orbisDiameter(result)).toBe(Math.ceil(2 * twelve.band.outer));
+  });
+
   it("sizes the card from the ring", () => {
     const result = config();
     expect(orbisDiameter(result)).toBe(Math.ceil(2 * orbisRing(result).band.outer));
@@ -177,6 +227,15 @@ describe("orbis LED angles", () => {
   it("runs the places clockwise, with direction left the other way", () => {
     expect([0, 1, 11].map((slot) => placeAngle(slot, "right"))).toEqual([0, 30, 330]);
     expect([0, 1, 11].map((slot) => placeAngle(slot, "left"))).toEqual([0, 330, 30]);
+  });
+
+  it("spaces the places by the number of places on the ring", () => {
+    expect([0, 1, 2, 3].map((slot) => placeAngle(slot, "right", 4))).toEqual([0, 90, 180, 270]);
+    expect([0, 1, 2, 3].map((slot) => placeAngle(slot, "left", 4))).toEqual([0, 270, 180, 90]);
+    expect([0, 1].map((slot) => placeAngle(slot, "right", 2))).toEqual([0, 180]);
+    expect([0, 1, 2, 3, 4, 5].map((slot) => placeAngle(slot, "right", 6))).toEqual([0, 60, 120, 180, 240, 300]);
+    expect(placeAngle(0, "left", 1)).toBe(0);
+    expect(placeAngle(2, "right", 3)).toBeCloseTo(240, 9);
   });
 
   it("keeps the way of a step and takes the shorter way otherwise", () => {
