@@ -11,13 +11,11 @@ import { gridOptionsForWidth } from "../core/rotary.js";
 import {
   PETAL_GAP_PX, PETAL_LENGTH_PX, PLACE_COLORS, bandPath, ringArcs, ringOf, ringPoint, ringSectors, rotiferaWidth, segmentPath,
 } from "../core/rotifera.js";
-import { RING_FONT_PX, RING_MIN_FONT_PX, crossCss, crossPathsHtml, crossPiecesHtml, fitRingText, ringBridge, underArms, ringHolderCss } from "./ring.js";
+import { RING_FONT_PX, RING_MIN_FONT_PX, crossCss, crossPathsHtml, crossPiecesHtml, fitRingText, ringBridge, textPath, underArms, ringHolderCss } from "./ring.js";
 
 // The cross arms, the text on a place and the styles of the cross are shared with the planumshift (`ring.js`).
 export { RING_FONT_PX, RING_MIN_FONT_PX, crossPathsHtml, crossPiecesHtml, fitRingText };
 
-/** Half the angle in degrees the arc a text runs on covers on each side of the middle of its place (the text is centered on it). */
-const TEXT_ARC_HALF_DEG = 40;
 /** Width in px of a petal (across), and the size in px of an icon on the ring. */
 const PETAL_WIDTH_PX = 22;
 const RING_ICON_PX = 20;
@@ -25,14 +23,6 @@ const RING_ICON_PX = 20;
 const ARM_ANGLES = Object.freeze({ up: 0, right: 90, down: 180, left: 270 });
 
 let ringSerial = 0;
-
-/** The outline of the arc a text runs on, in the frame of a place (its middle at the top of the ring): clockwise, or against it for `flip`. */
-function textPath(radius, flip) {
-  const rad = (TEXT_ARC_HALF_DEG * Math.PI) / 180;
-  const left = `${(-radius * Math.sin(rad)).toFixed(1)} ${(-radius * Math.cos(rad)).toFixed(1)}`;
-  const right = `${(radius * Math.sin(rad)).toFixed(1)} ${(-radius * Math.cos(rad)).toFixed(1)}`;
-  return flip ? `M ${right} A ${radius} ${radius} 0 0 0 ${left}` : `M ${left} A ${radius} ${radius} 0 0 1 ${right}`;
-}
 
 /** One place of the ring: its text on an arc, its icon, and the petal that shows the value of the level. The card fills them in. */
 const placeHtml = (index, id) => `<div class="rf-place" data-level="${index}" style="--rf-a: 0deg">`

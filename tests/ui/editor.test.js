@@ -570,3 +570,46 @@ describe("rotiferashift form", () => {
     expect(form.data).toEqual(config());
   });
 });
+
+describe("orbisshift form", () => {
+  const config = () => ({
+    type: "custom:slabton-card", mode: "orbis", entity: "input_select.a", name: "Header", icon: "mdi:layers",
+    orbis: { direction: "left", labels: { Off: "Aus" }, ring_width: 30 },
+  });
+
+  it("needs a select or input_select entity and shows entity, mode, handle size and the direction of rotation", () => {
+    const schema = buildSchema({ mode: "orbis" });
+    const entity = flat(schema).find((item) => item.name === "entity");
+    expect(entity.required).toBe(true);
+    expect(entity.selector.entity.domain).toEqual(["select", "input_select"]);
+    expect(names(schema)).toEqual(["entity", "mode", "handle_size", "direction"]);
+  });
+
+  it("has no orientation and no bar thickness: an orbis has no bar", () => {
+    const fields = names(buildSchema({ mode: "orbis" }));
+    expect(fields).not.toContain("orientation");
+    expect(fields).not.toContain("thickness");
+  });
+
+  it("offers both directions of rotation", () => {
+    const direction = flat(buildSchema({ mode: "orbis" })).find((item) => item.name === "direction");
+    expect(direction.selector.select.options.map((option) => option.value)).toEqual(["right", "left"]);
+    expect(direction.labelKey).toBe("editor.orbis_direction");
+  });
+
+  it("labels every field in both languages", () => {
+    for (const language of ["en", "de"]) {
+      const { form } = setup(config(), { states: {}, locale: { language } });
+      for (const item of flat(form.schema)) {
+        const label = form.computeLabel(item);
+        expect(label, `${language} ${item.name}`).toBeTruthy();
+        expect(label, `${language} ${item.name}`).not.toBe(item.name);
+      }
+    }
+  });
+
+  it("hands every option without a field back when a core field changes", () => {
+    const { edit } = setup(config());
+    expect(edit({ handle_size: 120 })).toEqual({ ...config(), handle_size: 120 });
+  });
+});

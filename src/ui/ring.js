@@ -9,7 +9,7 @@
  */
 
 import { MODE } from "../core/constants.js";
-import { PLACES_PER_QUARTER, RING_BAND_GAP_PX, armReach, segmentPath } from "../core/ring.js";
+import { PLACES_PER_QUARTER, RING_BAND_GAP_PX, TEXT_ARC_HALF_DEG, armReach, segmentPath } from "../core/ring.js";
 import { knobWidth } from "../core/traverse.js";
 import { SQUARE_RADIUS_PX } from "./traverse.js";
 
@@ -17,6 +17,17 @@ import { SQUARE_RADIUS_PX } from "./traverse.js";
 export const RING_FONT_PX = 10;
 export const RING_MIN_FONT_PX = 7;
 const RING_LETTER_EM = 0.55;
+
+/**
+ * The outline of the arc a text runs on, in the frame of a place (its middle at the top of the ring): clockwise, or against it for `flip`
+ * (the places in the lower half, so that their text reads upright). Shared by the rotiferashift and the orbisshift.
+ */
+export function textPath(radius, flip) {
+  const rad = (TEXT_ARC_HALF_DEG * Math.PI) / 180;
+  const left = `${(-radius * Math.sin(rad)).toFixed(1)} ${(-radius * Math.cos(rad)).toFixed(1)}`;
+  const right = `${(radius * Math.sin(rad)).toFixed(1)} ${(-radius * Math.cos(rad)).toFixed(1)}`;
+  return flip ? `M ${right} A ${radius} ${radius} 0 0 0 ${left}` : `M ${left} A ${radius} ${radius} 0 0 1 ${right}`;
+}
 
 /** How far in degrees a bridge reaches beyond the opening it closes, on each side, so no seam shows. */
 const BRIDGE_OVERLAP_DEG = 2;

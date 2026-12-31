@@ -110,6 +110,29 @@ styles:
 
 Die ganze Karte mit fünf Ebenen ist das Beispiel **Planumshift** in der [Demo](https://slabton.de/de/demo/). Das Bild zeigt die Ebene `lawn`: ihre `color` färbt Griff und Ring, der rote Fächer zeigt auf die Ebene `door`, die einen Alarm hat. Farben für alle Tasten auf einmal kommen aus `styles:`, siehe [Planumshift-Ring](docs-de/appearance.md#planumshift-ring).
 
+## Orbisshift
+
+Ein runder Griff mit einem vollen Ring, ein Platz je Option eines `select` oder `input_select` (höchstens zwölf); die Plätze teilen sich den ganzen Kreis. Ein Tipp auf einen Platz wählt seine Option, ein Tipp auf den Griff nimmt die nächste, ein Doppeltipp die vorige. Eine LED am Griff zeigt auf die aktive Option; Halten des Griffs führt eine Halte-Aktion aus (standardmäßig More-Info). `orbis.states` gibt Optionen eine eigene Farbe, ein eigenes Icon oder eine Animation.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/orbisshift-dark.png">
+  <img alt="Orbisshift mit den Szenen eines Wohnzimmers auf einem vollen Ring" src="https://raw.githubusercontent.com/arboeh/slABton/main/docs/assets/shots/orbisshift-light.png" width="480">
+</picture>
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.scene
+name: Szene
+orbis:
+  direction: right
+  labels: { Off: Aus }
+  states:
+    Eco: { color: green, icon: mdi:leaf }
+```
+
+Alle Optionen, Regeln und Halte-Aktionen: [Modus orbis](docs-de/modes.md#modus-orbis).
+
 ## Stickshift
 
 Eine feste Schaltkulisse mit einem Punkt je Zustand: ein Tipp auf einen Punkt springt direkt in diesen Zustand.
@@ -282,7 +305,7 @@ target:
 
 ## Funktionen
 
-- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), `planum` (Planumshift: ein Wählrad über bis zu acht Ebenen mit festem Ring aus Tasten für die Elemente der aktiven Ebene), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
+- Modi: `rotary` (Rotaryshift: ein Wählrad, das die Optionen eines `select` durchschaltet), `rotifera` (Rotiferashift: ein Rotaryshift mit Kreuz, das zwischen bis zu zehn Ebenen auf einem Ring wechselt, jede mit eigenem `select`), `planum` (Planumshift: ein Wählrad über bis zu acht Ebenen mit festem Ring aus Tasten für die Elemente der aktiven Ebene), `orbis` (Orbisshift: ein Griff mit vollem Ring, ein Platz je Option eines `select`, höchstens zwölf), Stickshift (`stickshift:`, siehe oben), `traverse` (Traverseshift: ein Kreuz aus vier Armen, je mit eigener Aktion), `state`, `lock`, `value` (Presets Thermometer, Energy, SoC), `counter`, `timer`, `clock` (digital und analog)
 - Log-Skala (`bar.scale: log`): eine logarithmische Bar für Bereiche über mehrere Größenordnungen, etwa Ladeleistung von 1 W bis 150 kW
 - Regeln (`states:`) an Planumshift-Elementen und -Ebenen sowie an Rotiferashift-Ebenen: Farbe, Icon sowie Pulsieren oder Blinken je Zustand; Fächer aus Alarm-Stücken im Griff des Planumshift; Hover-Texte bei Stellen, die nur ein Icon zeigen
 - Griffformen und Griffpositionen; horizontal und vertikal, `ltr` und `rtl`
@@ -298,7 +321,7 @@ target:
 - Timer-Aktionen (`timer.start_action`, `timer.end_action`) und Swipe zum Starten oder Stoppen eines Timers
 - Farben, Schriftgrößen und CSS-Variablen; Theme-fähig; beachtet reduzierte Bewegung
 - Licht-Helligkeit und Player-Lautstärke aus der Bar setzen (`mode: value` mit `bar.attribute: brightness` oder `volume_level`): Griff ziehen, Tipp schaltet um
-- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Doppelte Bar, Traverseshift, Rotaryshift, Rotiferashift, Planumshift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
+- Schnellstart im visuellen Editor: Kachel mit Live-Vorschau wählen (Uhr, Timer, Schloss, Thermometer, Thermostat, Jalousie, Balance, Lautstärke, Licht, Player, Batterie, Farbverlauf, Schwellenfarben, Leistung, Doppelte Bar, Traverseshift, Rotaryshift, Rotiferashift, Planumshift, Orbisshift), eine Frage beantworten, fertig; das Ergebnis ist eine normale Config
 - Segmentierte Bar (`bar.segments`): die Bar als Lamellen oder Pegel-Segmente, ganze Segmente aktiv oder inaktiv
 - Balance: `bar.origin` füllt die Bar ab der Mitte oder einem Wert (Balance, Leistung gegen Einspeisung)
 - Media Keys: Stickshift mit vorherigem / nächstem Titel, Stopp, Pause und Play für einen `media_player.*`
@@ -333,7 +356,7 @@ entity: input_select.heating_mode
 
 Der Modus folgt der Domain der Entity: `lock` / `alarm_control_panel` ergeben `lock`, `sensor` / `number` /
 `input_number` ergeben `value`, `counter` ergibt `counter`, `timer` ergibt `timer`, alles andere `state`.
-`input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` und `planum` brauchen ein ausdrückliches `mode:`.
+`input_datetime` / `input_date`, `clock`, `rotary`, `rotifera`, `planum` und `orbis` brauchen ein ausdrückliches `mode:`.
 
 Switch mit eigener Entity, Icon und Farbe je Zustand und einem Skript als `tap_action`:
 
@@ -356,7 +379,7 @@ switches:
 Alle Optionen, Beispiele und Screenshots stehen auf der Website:
 
 - [Konfiguration](https://slabton.de/de/configuration/): allgemeine Optionen
-- [Modi](https://slabton.de/de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera, planum
+- [Modi](https://slabton.de/de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera, planum, orbis
 - [Darstellung](https://slabton.de/de/appearance/): Bar-Wert, Platzhalter, Text, Skala, Header, Styling
 - [Referenz](https://slabton.de/de/reference/): Sprachen, reservierte Namen, Entwicklung, Roadmap
 

@@ -452,6 +452,11 @@ GALLERY_SHOTS: dict[str, dict[str, Any]] = {
         ],
         "rotiferashift": {"sign": "led"},
     },
+    # 2.2.0: orbisshift on the select of the demo example, with texts on the arc instead of icons.
+    "orbisshift": {
+        "mode": "orbis", "entity": "input_select.living_scene", "name": "Scene", "handle_size": 100,
+        "orbis": {"labels": {"Cinema": "Movie"}, "states": {"Night": {"color": "#3949ab"}, "Party": {"color": "#d81b60"}}},
+    },
     "traverseshift": {
         "mode": "traverse", "name": "Ceiling light", "handle_size": 56, "thickness": 32,
         "traverseshift": {

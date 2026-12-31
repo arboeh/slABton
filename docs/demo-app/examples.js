@@ -236,6 +236,34 @@ styles: {ring-opacity: '0.4', ring-mixed-opacity: '0.7'}
 `,
   },
   {
+    id: "orbisshift",
+    label: "Orbisshift (a full ring, one place per option)",
+    yaml: `type: custom:slabton-card
+mode: orbis
+entity: input_select.living_scene
+name: Scene
+handle_size: 100
+# A LED on the handle points at the active place. right: clockwise, left: counter-clockwise.
+# Tap the handle: next option, double tap: previous.
+orbis:
+  direction: right
+  show: icon
+  labels:
+    Cinema: Movie
+  icons:
+    Off: mdi:power
+    Day: mdi:weather-sunny
+    Evening: mdi:fire
+    Night: mdi:sleep
+    Cinema: mdi:video
+    Party: mdi:flash
+  # A color, an icon or an animation while the option is active.
+  states:
+    Night: { color: "#3949ab" }
+    Party: { color: "#d81b60", animation: pulse }
+`,
+  },
+  {
     id: "stickshift",
     label: "State, stickshift",
     yaml: `type: custom:slabton-card
@@ -1019,5 +1047,6 @@ window.SLABTON_EXAMPLE_LABELS = {
     "double-log": "Doppelbalken, Log-Skala je Seite (E-Auto entladen / laden)",
     "rotiferashift-icons": "Rotiferashift, sechs Ebenen mit Icons und Farben",
     planumshift: "Planumshift (Kamera-Steuerung, eine Ebene je Kamera)",
+    orbisshift: "Orbisshift (voller Ring, ein Platz je Option)",
   },
 };

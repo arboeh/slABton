@@ -1,6 +1,6 @@
 {
   "name": "slabton-card",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "Slider button bar card for Home Assistant: movable handle, states, swipe-to-lock, value display",
@@ -31,7 +31,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.0",
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "vitest": "^5.1.2"
   }

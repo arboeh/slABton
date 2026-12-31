@@ -259,3 +259,85 @@ describe("destroy", () => {
     expect(cb.onTap).not.toHaveBeenCalled();
   });
 });
+
+describe("cancel", () => {
+  it("drops a tap that waits for a second one", () => {
+    setup({ hasDoubleTap: () => true });
+    tap();
+    interaction.cancel();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(cb.onTap).not.toHaveBeenCalled();
+  });
+
+  it("drops a running gesture: no hold, no tap on release; the next gesture counts", () => {
+    setup({ hasHold: () => true });
+    pointer(handle, "pointerdown", {});
+    interaction.cancel();
+    vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+    pointer(handle, "pointerup", {});
+    expect(cb.onHold).not.toHaveBeenCalled();
+    expect(cb.onTap).not.toHaveBeenCalled();
+    tap();
+    expect(cb.onTap).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("holdDropsTap", () => {
+  const press = () => pointer(handle, "pointerdown", {});
+  const release = () => pointer(handle, "pointerup", {});
+  const opts = { holdDropsTap: true, hasHold: () => true, hasDoubleTap: () => true };
+
+  it("drops a waiting tap when the next press is held", () => {
+    setup(opts);
+    tap();
+    press();
+    vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+    release();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(cb.onHold).toHaveBeenCalledTimes(1);
+    expect(cb.onTap).not.toHaveBeenCalled();
+    expect(cb.onDoubleTap).not.toHaveBeenCalled();
+  });
+
+  it("still counts a second short press as a double tap, also one longer than the wait", () => {
+    setup(opts);
+    tap();
+    press();
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 50);
+    release();
+    expect(cb.onDoubleTap).toHaveBeenCalledTimes(1);
+    expect(cb.onTap).not.toHaveBeenCalled();
+  });
+
+  it("runs the waiting tap when the second press is moved away", () => {
+    setup({ ...opts, isDraggable: () => false });
+    tap();
+    press();
+    pointer(handle, "pointermove", { clientX: DRAG_THRESHOLD_PX + 5 });
+    pointer(handle, "pointerup", { clientX: DRAG_THRESHOLD_PX + 5 });
+    expect(cb.onTap).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs the waiting tap when the second press is taken away by the browser (pointercancel)", () => {
+    setup(opts);
+    tap();
+    press();
+    pointer(handle, "pointercancel", {});
+    expect(cb.onTap).toHaveBeenCalledTimes(1);
+    expect(cb.onDoubleTap).not.toHaveBeenCalled();
+  });
+
+  it("does nothing on a pointercancel without a waiting tap, or after the hold has fired", () => {
+    setup(opts);
+    press();
+    pointer(handle, "pointercancel", {});
+    expect(cb.onTap).not.toHaveBeenCalled();
+    tap();
+    press();
+    vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+    pointer(handle, "pointercancel", {});
+    vi.advanceTimersByTime(DOUBLE_TAP_MS * 2);
+    expect(cb.onHold).toHaveBeenCalledTimes(1);
+    expect(cb.onTap).not.toHaveBeenCalled();
+  });
+});

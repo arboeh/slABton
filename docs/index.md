@@ -81,6 +81,24 @@ levels:
       - { entity: camera.garden, icon: mdi:video }
 ```
 
+## Orbisshift
+
+A round handle with a full ring, one place for each option of a `select` or `input_select` (twelve at most). A tap on a place selects its option, a tap on the handle takes the next one, a double tap the previous one. See [Mode orbis](modes.md#mode-orbis).
+
+![Orbisshift](assets/shots/orbisshift-light.png#only-light)![Orbisshift](assets/shots/orbisshift-dark.png#only-dark)
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.scene
+name: Scene
+orbis:
+  direction: right
+  labels: { Off: Out }
+  states:
+    Eco: { color: green, icon: mdi:leaf }
+```
+
 ## Stickshift
 
 A fixed gate with one point per state: tap a point and the entity jumps straight to that state.
@@ -132,6 +150,7 @@ traverseshift:
 - Horizontal and vertical, `ltr` and `rtl`
 - Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Planumshift (`mode: planum`): a dial of up to eight levels, a fixed ring of ten buttons shows the items (switches, lights, cameras) of the active level
+- Orbisshift (`mode: orbis`): a full ring with one place for each option of a `select` (twelve at most); tap a place to select it
 - Analog clock: dial with hour, minute and second hand in the handle (`clock.display: analog`)
 - Timer: Home Assistant `timer.*` or countdown to an `input_datetime` / `input_date`, pulse on expiry, time zones
 - Text in the bar (`value_text.template`) with simple placeholders, no templates
