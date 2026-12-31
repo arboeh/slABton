@@ -19,7 +19,7 @@ describe("normalizeRules", () => {
 
   it("reads value rules with their effects", () => {
     const [rule] = read([{ value: "open", color: "red", icon: "mdi:door-open", animation: "pulse", badge: true }]);
-    expect(rule).toEqual({ entity: null, value: "open", from: null, color: "red", icon: "mdi:door-open", animation: "pulse", badge: true });
+    expect(rule).toEqual({ entity: null, attribute: null, value: "open", from: null, color: "red", icon: "mdi:door-open", animation: "pulse", badge: true });
   });
 
   it("reads from rules as numbers, also a number written as text", () => {
@@ -136,5 +136,32 @@ describe("matchRule", () => {
   it("does not fit an entity that Home Assistant does not know", () => {
     expect(matchRule(read([{ entity: "sensor.gone", value: "on" }]), { own: "on" }, {})).toBeNull();
     expect(matchRule(read([{ entity: "sensor.gone", value: "on" }]), { own: "on" }, undefined)).toBeNull();
+  });
+});
+
+describe("rules on an attribute", () => {
+  const climate = (attributes) => ({ "climate.a": { entity_id: "climate.a", state: "cool", attributes } });
+  const fits = (rule, attributes) => matchRule(read([{ entity: "climate.a", color: "red", ...rule }]), {}, climate(attributes)) != null;
+
+  it("reads the attribute instead of the state", () => {
+    expect(fits({ attribute: "hvac_action", value: "cooling" }, { hvac_action: "cooling" })).toBe(true);
+    expect(fits({ attribute: "hvac_action", value: "cooling" }, { hvac_action: "idle" })).toBe(false);
+    expect(fits({ attribute: "hvac_action", value: "cool" }, {})).toBe(false);
+  });
+
+  it("compares numbers and on / off", () => {
+    expect(fits({ attribute: "temperature", from: 20 }, { temperature: 21.5 })).toBe(true);
+    expect(fits({ attribute: "temperature", from: 20 }, { temperature: 19 })).toBe(false);
+    expect(fits({ attribute: "fan", value: true }, { fan: true })).toBe(true);
+  });
+
+  it("needs an entity", () => {
+    expect(() => read([{ attribute: "hvac_action", value: "cooling" }])).toThrow("attribute needs an entity");
+  });
+});
+
+describe("attribute that is no text", () => {
+  it("throws", () => {
+    expect(() => read([{ entity: "sensor.a", attribute: 5, value: "on" }])).toThrow("attribute must be a text");
   });
 });

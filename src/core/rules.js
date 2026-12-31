@@ -16,7 +16,7 @@ export const MAX_RULES = 10;
 
 /** Options of a rule that say what it changes (the others, `entity`, `value` and `from`, say when it applies). */
 export const RULE_EFFECTS = Object.freeze(["color", "icon", "animation", "badge"]);
-const CONDITION_KEYS = ["entity", "value", "from"];
+const CONDITION_KEYS = ["entity", "attribute", "value", "from"];
 
 /** The text a `value` compares with: a text as it is, a number as its text, a YAML boolean (`on` / `off`) as "on" / "off". */
 function valueText(value) {
@@ -40,6 +40,9 @@ function normalizeRule(raw, key, { allowed, entityRequired, deps }) {
   }
   const hasEntity = raw.entity != null && raw.entity !== "";
   if (entityRequired && !hasEntity) throw new Error(`slabton-card: ${key}.entity is required`);
+  const attribute = str(raw.attribute);
+  if (raw.attribute != null && raw.attribute !== "" && !attribute) throw new Error(`slabton-card: ${key}.attribute must be a text`);
+  if (attribute && !hasEntity) throw new Error(`slabton-card: ${key}.attribute needs an entity`);
   const hasValue = raw.value != null;
   const hasFrom = raw.from != null;
   if (hasValue === hasFrom) throw new Error(`slabton-card: ${key} needs exactly one of value and from`);
@@ -61,6 +64,7 @@ function normalizeRule(raw, key, { allowed, entityRequired, deps }) {
   }
   return {
     entity: hasEntity ? deps.checkEntity(raw.entity, `${key}.entity`) : null,
+    attribute: attribute || null,
     value,
     from,
     color,
@@ -97,6 +101,13 @@ function ruleHolds(rule, state) {
   return String(state) === rule.value;
 }
 
+/** What a rule with an `entity` compares: its state, or the attribute it names (numbers and on / off as text). */
+function entityValue(rule, states) {
+  const stateObj = states?.[rule.entity];
+  if (!rule.attribute) return stateObj?.state;
+  return valueText(stateObj?.attributes?.[rule.attribute]) ?? undefined;
+}
+
 /**
  * The first rule of `rules` that fits, or null. A rule with an `entity` reads the state of that entity; without one a `value` reads
  * `subject.own` (what the place is: the state of its entity, or the status of a group) and a `from` reads `subject.first` (the state of its
@@ -108,7 +119,7 @@ function ruleHolds(rule, state) {
 export function matchRule(rules, subject, states) {
   for (const rule of rules) {
     const own = rule.from == null ? subject.own : subject.first;
-    if (ruleHolds(rule, rule.entity ? states?.[rule.entity]?.state : own)) return rule;
+    if (ruleHolds(rule, rule.entity ? entityValue(rule, states) : own)) return rule;
   }
   return null;
 }

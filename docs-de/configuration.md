@@ -9,7 +9,7 @@ entity: input_select.heizung_modus
 
 Der Modus folgt der Entity-Domain: `lock` / `alarm_control_panel` ergeben `lock`,
 `sensor` / `number` / `input_number` ergeben `value`, `counter` ergibt `counter`, `timer` ergibt `timer`,
-alles andere `state`. `input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` und `planum` brauchen ein ausdrückliches `mode:`.
+alles andere `state`. `input_datetime` / `input_date`, `clock`, `rotary`, `rotifera`, `planum` und `orbis` brauchen ein ausdrückliches `mode:`.
 
 > Geändert in diesem Release: `counter.*`- und `timer.*`-Entities liefen bisher im Modus `state`.
 > Mit `mode: state` bleibt das alte Verhalten.
@@ -42,6 +42,7 @@ Optionen ein:
 | Rotaryshift | eine `select.*`- oder `input_select.*`-Entity | `entity`, `mode: rotary`; die Optionen des Wählrads (`rotaryshift:`) setzt man in YAML |
 | Rotiferashift | eine `select.*`- oder `input_select.*`-Entity | `mode: rotifera`, zwei `levels` mit dieser Entity; die übrigen Ebenen, Namen und Wählrad-Optionen setzt man in YAML |
 | Planumshift | keine | `mode: planum`, zwei leere `levels`; Ebenen und Elemente setzt man in YAML |
+| Orbisshift | eine `select.*`- oder `input_select.*`-Entität | `entity`, `mode: orbis`; Texte, Icons und States der Optionen (`orbis:`) setzt man in YAML |
 
 - Das Ergebnis ist eine normale Config: jede Option bleibt im Code-Editor änderbar; das Formular zeigt nur die Kernoptionen (siehe [Visueller Editor](#visueller-editor)). Nichts verweist auf die Kachel zurück.
 - Eine Kachel **ersetzt** die Optionen der Karte (Schlüssel, die Home Assistant selbst verwaltet, etwa `grid_options` und `visibility`, bleiben). Der Editor von Home Assistant hat kein Rückgängig; wähle "Keine", wenn die Karte schon passt.
@@ -61,18 +62,20 @@ Optionen ein:
 - **Rotaryshift** listet `select.*` und `input_select.*` und schreibt nur `entity` und `mode: rotary`, siehe [Modus rotary](modes.md#modus-rotary).
 - **Rotiferashift** listet `select.*` und `input_select.*`; die gewählte Entity wird die ersten zwei Ebenen, der Rest ist YAML, siehe [Modus rotifera](modes.md#modus-rotifera).
 - **Planumshift** fragt nichts und schreibt `mode: planum` mit zwei leeren Ebenen; die Elemente setzt man in YAML, siehe [Modus planum](modes.md#modus-planum).
+- **Orbisshift** listet `select.*` und `input_select.*` und schreibt nur `entity` und `mode: orbis`, siehe [Modus orbis](modes.md#modus-orbis).
 - **Doppelte Bar** schreibt beide Seiten in `double:`; die zweite Frage ist optional. Ohne sie lesen beide Seiten die erste Entity: für eine zweite `double.end.entity` in YAML ändern. Bereich 0 bis 100, sofern `min` und `max` nicht gesetzt sind, siehe [Doppelte Bar](appearance.md#doppelte-bar).
 
 ## Visueller Editor
 
 Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. Beim Speichern im Formular bleiben YAML-Optionen erhalten, die es nicht zeigt.
 
-- Im Formular aller Modi außer traverse, rotary, rotifera und planum: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
+- Im Formular aller Modi außer traverse, rotary, rotifera, planum und orbis: `entity`, `name`, `icon`, `thickness`, `fill_color` und der Schalter `scale` (an oder aus; die Skalen-Optionen bleiben in YAML). Eine `thickness` als `var(--name)` erscheint als Textfeld.
 - Sektion **Erweitert**: `mode`.
 - Modus `traverse`: `entity` (optional), `handle_size`, `thickness` und `handle_shape` stehen im Formular; `name`, `icon`, `arm_length` und der Block `traverseshift:` (Richtungen) nur in YAML.
 - Modus `rotary`: `entity` (Pflicht, `select` oder `input_select`), `orientation`, `handle_size` und `thickness` stehen im Formular; `name`, `icon`, `arm_length`, `back_arm_length`, `bar_length`, der Block `rotaryshift:`, `handle_effect` und die Ränder (`styles: bar-border`, `styles: handle-border`) nur in YAML.
 - Modus `rotifera`: `orientation`, `handle_size`, `thickness` und `level_values` stehen im Formular; `levels`, `start_level`, `level_arm_length`, die Optionen `level_wrap`, `level_direction`, `level_arm_side`, `level_ring` und der Block `rotiferashift:` nur in YAML.
 - Modus `planum`: `orientation`, `handle_size` und `thickness` stehen im Formular; `levels`, `start_level`, `level_ring`, die Elemente und der Block `planumshift:` gehen nur in YAML.
+- Modus `orbis`: `entity` (Pflicht, `select` oder `input_select`), `handle_size` und die Drehrichtung (`orbis.direction`) stehen im Formular; `name`, `icon`, Texte, Icons und States der Optionen und `orbis.ring_width` nur in YAML.
 - Modus `value`: `min`, `max`, `unit`. Diese Felder fehlen, wenn der Block `bar:` denselben Schlüssel setzt; dort ändern.
 - Nur in YAML: `header_*`, `step`, `decimals`, `preset`, `drag`, `hold_reverse`, `allow_unavailable_actions`, `swipe_threshold`, `arm_service`, `style` und `stickshift`, `value_text`, `bar`, `target`, `text`, die Aktionen, die Blöcke `counter`, `timer` und `clock`, das Layout (außer `thickness`), die Farben (außer `fill_color`) und die Skalen-Optionen (außer dem Schalter).
 - Unter dem Formular verlinkt ein Hinweis auf diese Seite.
@@ -82,7 +85,7 @@ Das Formular zeigt die Kernoptionen. Alle anderen Optionen gibt es nur in YAML. 
 | Option | Standard | Beschreibung |
 | --- | --- | --- |
 | `entity` | Pflicht (nicht bei `clock`) | Entity-ID |
-| `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, siehe [Modus traverse](modes.md#modus-traverse)), `rotary` (Rotaryshift, siehe [Modus rotary](modes.md#modus-rotary)), `rotifera` (Rotiferashift, siehe [Modus rotifera](modes.md#modus-rotifera)) |
+| `mode` | nach Domain | `state`, `lock`, `value`, `counter`, `timer`, `clock`, `traverse` (Traverseshift, siehe [Modus traverse](modes.md#modus-traverse)), `rotary` (Rotaryshift, siehe [Modus rotary](modes.md#modus-rotary)), `rotifera` (Rotiferashift, siehe [Modus rotifera](modes.md#modus-rotifera)), `planum` (Planumshift, siehe [Modus planum](modes.md#modus-planum)), `orbis` (Orbisshift, siehe [Modus orbis](modes.md#modus-orbis)) |
 | `bar` | keiner | Bar-Wert getrennt vom Button, auch aus einem Attribut (`bar.attribute`), siehe [Bar-Wert](appearance.md#bar-wert); `bar.origin` startet die Füllung an einem Ursprung, siehe [Füllung ab einem Ursprung](appearance.md#fullung-ab-einem-ursprung); `bar.segments` teilt die Bar in Segmente, siehe [Segmentierte Bar](appearance.md#segmentierte-bar); `bar.gradient` färbt die Füllung nach Wert, siehe [Verlauf](appearance.md#verlauf) |
 | `value_text` | keiner | Block für den Wert-Text: `template` (Text mit [Platzhaltern](appearance.md#platzhalter)), `position`, `align`, `valign`, `side`, `gap` und die `tap_action`, `double_tap_action`, `hold_action` eines Textes außerhalb der Bar. Die Seiten von `double:` nutzen denselben Block. Ein Text außerhalb einer waagerechten Bar bleibt bei 0 % und 100 % innerhalb der Bar-Enden (er wird nach innen geschoben, nicht abgeschnitten). Siehe [Wert-Text](appearance.md#wert-text) und [Textplatzierung](appearance.md#textplatzierung) |
 | `name` | keiner | Header-Text |
@@ -235,7 +238,7 @@ handle_zones:
 Ist die Entität `unavailable` oder `unknown`, zeigt der Griff ein Warn-Icon. Der Grund steht im Tooltip und für
 Screenreader. Die Karte ist gesperrt: Ein Tippen öffnet more-info, Gesten und Pfeiltasten tun nichts.
 
-- `allow_unavailable_actions: true` (Modi `state`, `traverse` und `rotary`, Standard `false`) hält Tippen, Halten, Doppeltippen, Ziehen und
+- `allow_unavailable_actions: true` (Modi `state`, `traverse`, `rotary` und `orbis`, Standard `false`) hält Tippen, Halten, Doppeltippen, Ziehen und
   Pfeiltasten aktiv. Der Modus `lock` bleibt bewusst gesperrt; andere Modi ignorieren die Option mit einer Warnung.
 - Die Sperre gilt für `cycle`, `cycle_back` und `toggle` auf der Hauptentität. Eine selbst konfigurierte
   `perform-action` ist nicht gesperrt, auch wenn sie die Hauptentität anspricht.

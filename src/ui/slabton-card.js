@@ -33,6 +33,8 @@ import { planumEntities } from "../core/planum.js";
 import { rotiferaEntities } from "../core/rotifera.js";
 import { renderTemplate } from "../core/placeholders.js";
 import { STUB_DOMAINS } from "../core/templates.js";
+import { orbisEntities } from "../core/orbis.js";
+import { mountOrbis, orbisCardSize, orbisGridOptions, orbisVars } from "./orbis.js";
 import { mountRotary, rotaryCardSize, rotaryGridOptions, rotaryVars } from "./rotary.js";
 import { mountTraverse, traverseCardSize, traverseGridOptions, traverseVars } from "./traverse.js";
 import {
@@ -63,7 +65,9 @@ const MODES = {
 };
 /** Modes with a DOM and gestures of their own (a cross of arms); the dial modes are the ones that turn through a select. */
 const isDialMode = (mode) => mode === MODE.ROTARY || mode === MODE.ROTIFERA || mode === MODE.PLANUM;
-const isCrossMode = (mode) => mode === MODE.TRAVERSE || isDialMode(mode);
+/** The orbisshift: a handle with a full ring of places and no bar (it has a DOM and gestures of its own, too). */
+const isOrbisMode = (mode) => mode === MODE.ORBIS;
+const isCrossMode = (mode) => mode === MODE.TRAVERSE || isDialMode(mode) || isOrbisMode(mode);
 const NOTICES = {
   [NOTICE.TIME_ONLY]: "timer: an input_datetime without a date cannot be used as a countdown target (use has_date or input_date)",
   [NOTICE.UNSUPPORTED_ENTITY]: "timer mode supports timer.*, input_datetime.* and input_date.* entities",
@@ -134,14 +138,16 @@ export class SlabtonCard extends HTMLElement {
    */
   _setCross(config) {
     const rotary = isDialMode(config.mode);
+    const orbis = isOrbisMode(config.mode);
     // No mode module: they have no view, edge or step of their own (`_runAction` only asks `edgeOf`, which a bare object lacks).
     this._mode = { id: config.mode };
     this._refs = null;
-    const vars = rotary ? rotaryVars(config) : traverseVars(config);
+    const vars = orbis ? orbisVars(config) : (rotary ? rotaryVars(config) : traverseVars(config));
     for (const key of this._varKeys) this.style.removeProperty(key);
     for (const [key, value] of Object.entries(vars)) this.style.setProperty(key, value);
     this._varKeys = Object.keys(vars);
-    this._traverse = (rotary ? mountRotary : mountTraverse)(this.shadowRoot, withRememberedLevel(config), { run: (action) => this._runAction(action) });
+    const mount = orbis ? mountOrbis : (rotary ? mountRotary : mountTraverse);
+    this._traverse = mount(this.shadowRoot, withRememberedLevel(config), { run: (action) => this._runAction(action) });
     if (this._hass) this._traverse.update(this._hass);
   }
 
@@ -161,6 +167,7 @@ export class SlabtonCard extends HTMLElement {
   getCardSize() {
     if (this._config?.mode === MODE.TRAVERSE) return traverseCardSize(this._config, CARD_UNIT_PX);
     if (isDialMode(this._config?.mode)) return rotaryCardSize(this._config, CARD_UNIT_PX);
+    if (isOrbisMode(this._config?.mode)) return orbisCardSize(this._config, CARD_UNIT_PX);
     const base = this._baseCardSize();
     return base + this._extraUnits(base);
   }
@@ -172,6 +179,7 @@ export class SlabtonCard extends HTMLElement {
   getGridOptions() {
     if (this._config?.mode === MODE.TRAVERSE) return traverseGridOptions(this._config);
     if (isDialMode(this._config?.mode)) return rotaryGridOptions(this._config);
+    if (isOrbisMode(this._config?.mode)) return orbisGridOptions(this._config);
     if (this._config?.orientation !== "vertical") return { ...GRID.horizontal };
     const columns = gridColumns(this._config);
     return columns > GRID.vertical.columns ? { ...GRID.vertical, columns, min_columns: columns } : { ...GRID.vertical };
@@ -288,6 +296,8 @@ export class SlabtonCard extends HTMLElement {
     // A planumshift follows the entities of the items of all its levels (the ring shows the active level; the others stay current), and those
     // of the rules of its items and levels.
     if (this._config.mode === MODE.PLANUM) return planumEntities(this._config);
+    // An orbis follows its select and the entities of the rules of its options.
+    if (isOrbisMode(this._config.mode)) return orbisEntities(this._config);
     if (isCrossMode(this._config.mode)) return [this._config.entity].filter(Boolean);
     const switches = Object.values(this._config.switches).map((s) => s.entity);
     const zones = Object.values(this._config.handle_zones).map((z) => z.entity);

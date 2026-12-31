@@ -261,6 +261,19 @@ Details of [Mode planum](modes.md#mode-planum):
 - Tests: `tests/core/ring.test.js`, `tests/core/planum.test.js`, `tests/ui/planumshift.test.js`; changed: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`.
 - Known limits: no `allow_unavailable_actions` (no card entity). `unknown` counts as off, not grey, on purpose (push-style entities stand on `unknown`). `level_arm_length` has no effect. The touch behaviour of the ring is checked on a real device only. Rule animations run on the segment only, the icon stays still. A rule that fits hides the instant tap feedback until Home Assistant reports the new state.
 
+## Orbisshift
+
+Details of [Mode orbis](modes.md#mode-orbis):
+
+- Config: `normalizeOrbis` (`src/core/orbis.js`, called from `normalizeConfig` in `config.js`) needs an `entity` of `select` / `input_select` and reads the `orbis:` block (`BLOCK_KEYS`: `direction` in `ORBIS_DIRECTIONS`, `show`, `labels`, `icons`, `states`, `ring_width` through `ringWidth`, config `ring_band`, `sign_color`). The block has its own reader. Options of the other shift modes warn once (`UNUSED_KEYS`, `warnUnusedKeys`). `handle_size` defaults to `ORBIS_HANDLE_SIZE` (100), the handle is always round.
+- States: `orbis.states` is a map `option -> { color, icon, animation, rules, hold_action }` (`normalizeStates`; `animation` from `RULE_ANIMATIONS`; `rules` through `normalizeRules`). Holding the handle runs `orbisHoldAction`: the action of the shown option, else the card `hold_action`, else more-info. `orbisEntities` lists the select and the rule entities for redraws. `orbis.states` is read with `Object.hasOwn`, so an option called `constructor` or `__proto__` picks up nothing from the prototype. `optionView` gives per option `label`, `icon`, `text`, `color`, `animation`; the state `icon` wins over `orbis.icons`.
+- Options: `orbisOptions` (non-empty strings, `ORBIS_PLACES` = 12 at most), `ignoredOrbisOptions`, `placeOptions` (12 entries, `null` for an empty place), `nextOption` / `previousOption` (`stepOption` with wrap), `placeAngle` (by direction), `turnTo` (next angle of the LED, keeps the way of a step). `PENDING_MS` = 3000.
+- Ring: `fullRingGeometry`, `fullRingSectors` and `sectorPath` in `src/core/ring.js`: `FULL_RING_PLACES` places of 30°, the first on top, clockwise; the ring grows until a place is `RING_PLACE_MIN_PX` (24) wide along the arc. `orbisRing` and `orbisDiameter` (`src/core/orbis.js`) give the size; `orbisCardSize` and `orbisGridOptions` feed `getCardSize` and `getGridOptions`.
+- UI: `src/ui/orbis.js` (`orbisCss`, `orbisMarkup`, `mountOrbis`, `orbisVars`), mounted by `_setCross` in `slabton-card.js` like the other shift modes. A place is an SVG path `.ob-seg` with its holder `.ob-ph` (icon or text); the path takes the interaction of `createInteraction` (tap), the holder takes no pointer events. A tap on a place drops a handle tap that still waits for a second one. The handle is a `.knob` (`knobClass`) with the dot `.k-axis` and the LED `.k-led` in `.k-hand`, turned by `--ob-led`; a double tap on the handle steps back. Texts of the user go in with `textContent` / `setAttribute`; a text is fitted by `fitRingText` (7 px at the least, then cut).
+- Dispatch: `MODE.ORBIS` (`src/core/constants.js`), `SHIFT_MODES` in `config.js`. Editor: `orbisSchema` in `src/ui/editor.js` (entity, mode, `handle_size`, `orbis.direction`). Tile `orbis` in `src/core/templates.js`, texts `editor.template.orbis` and `_desc`, `editor.orbis`, `editor.orbis_direction` and `orbis.handle` in the locales.
+- Tests: `tests/core/orbis.test.js`, `tests/core/ring.test.js`, `tests/ui/orbis.test.js`; changed: `tests/core/templates.test.js`, `tests/ui/template-picker.test.js`, `tests/ui/editor.test.js`.
+- Known limits: the touch behaviour of the ring is checked on a real device only. A select with duplicate options shows the same text on two places and lights both.
+
 ## Log scale
 
 Details of [Log scale](configuration.md#log-scale-barscale):
@@ -279,12 +292,14 @@ Details of [Log scale](configuration.md#log-scale-barscale):
 
 ## Rules (states)
 
-Details of `states:` on planumshift items and levels and on rotiferashift levels (see [Mode planum](modes.md#mode-planum) and [Mode rotifera](modes.md#mode-rotifera)). Code: `src/core/rules.js` (`normalizeRules`, `matchRule`, `ruleEntities`, pure).
+Details of `states:` on planumshift items and levels and on rotiferashift levels, and of `orbis.states.<option>.rules` (see [Mode planum](modes.md#mode-planum), [Mode rotifera](modes.md#mode-rotifera) and [Mode orbis](modes.md#mode-orbis)). Code: `src/core/rules.js` (`normalizeRules`, `matchRule`, `ruleEntities`, pure).
 
 - A rule has exactly one of `value` and `from`. `value` compares the text of the state (YAML `on` / `off` as "on" / "off", numbers as their text). `from` needs a numeric state at or above the number; `unavailable`, `unknown` and an empty state never fit.
-- Keys: `entity`, `value` or `from`, `color`, `icon`, `animation` (`pulse` or `blink`), `badge` (boolean, items only). Other keys warn. No templates, nothing is evaluated.
+- `attribute` (needs `entity`): the rule reads that attribute of its entity instead of the state; numbers and booleans compare like a state (`true` / `false` as "on" / "off").
+- An orbis rule takes `color`, `icon`, `animation`, needs `entity` and counts while its option is the active one.
+- Keys: `entity`, `attribute`, `value` or `from`, `color`, `icon`, `animation` (`pulse` or `blink`), `badge` (boolean, items only). Other keys warn. No templates, nothing is evaluated.
 - Effects per place: a planumshift item takes `color`, `icon`, `animation`, `badge`; a planumshift level takes `color` and `icon` and needs its own `entity`; a rotiferashift level takes `color`, `icon`, `animation`, with `entity` optional (default: the level's select). An effect the place does not take warns.
-- The first rule that fits wins, looked up per effect: an icon rule and a colour rule do not hide each other. Order counts: higher thresholds first. At most 10 rules per list; more warn and are dropped.
+- The first rule that fits wins and gives all its effects. Only a planumshift level looks up each effect on its own, so there an icon rule and a colour rule do not hide each other. Order counts: higher thresholds first. At most 10 rules per list; more warn and are dropped.
 - Without `entity`, an item's `value` reads its status (`on`, `off`, `mixed`, `unavailable` for a group; the state of a single entity), and its `from` reads its first entity.
 - `color` must be a plain CSS colour (`safeCss`); another value warns and is ignored. A rule's colour fills its segment fully; a fixed colour only changes the tone (on full, off faint, mixed half).
 - `animation` stops under reduced motion; colour and badge stay. Entities of rules are watched: a change redraws the card.

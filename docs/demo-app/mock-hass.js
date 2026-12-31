@@ -40,6 +40,10 @@
     // The other two levels of the rotiferashift example (generic names, no real devices).
     "select.heating_settings": entity("select.heating_settings", "Comfort", { options: ["Eco", "Comfort", "Boost", "Frost"] }),
     "select.heating_sound": entity("select.heating_sound", "Quiet", { options: ["Mute", "Quiet", "Normal", "Loud", "Alarm"] }),
+    // The select of the orbisshift example: scenes of an imaginary living room (six of the twelve places are used).
+    "input_select.living_scene": entity("input_select.living_scene", "Evening", {
+      friendly_name: "Living scene", options: ["Off", "Day", "Evening", "Night", "Cinema", "Party"],
+    }),
     "lock.front_door": entity("lock.front_door", "locked"),
     // Items of the planumshift example: cameras of an imaginary house.
     "switch.lawn_cam_detect": entity("switch.lawn_cam_detect", "on", { friendly_name: "Lawn detect" }),

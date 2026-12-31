@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-31
+
+Orbisshift: a handle with a full ring of twelve places, one for each option of a `select` or `input_select`. No bar, no cross arms, no swipe, no levels.
+
+### Added
+
+- New mode `orbis` (`mode: orbis`, `entity` a `select` or `input_select`). The ring stands still: the first place is on top. A tap on a place sends its option, a tap on the handle the next option (after the last the first), a double tap the previous one, holding the handle runs a hold action (more-info without one). The active place is lit in the colour of the handle; a LED on the handle points at it. Docs: *Mode orbis*.
+- Block `orbis:` with `direction` (`right` default: clockwise, `left`: counter-clockwise), `show` (`text` default or `icon`), `labels`, `icons`, `states`, `sign_color` and `ring_width` (26 to 48 px).
+- `orbis.states`: per option a `color` (tints its place and the handle while it is active), an `icon` and an `animation` (`pulse` or `blink`).
+- `orbis.states.<option>.rules`: color, icon and animation of the active option by the state of another entity. Rules (`states:` of all modes) can read an `attribute` of their entity.
+- `hold_action` of the handle, per option (`orbis.states.<option>.hold_action`) or for the card.
+- A select with fewer than twelve options leaves the last places empty (faint, no action). More than twelve: the first twelve are used and the card warns once in the console.
+- Quick-start tile *Orbisshift* and a visual editor form (entity, handle size, direction of rotation); texts in English and German.
+- Demo: the example *Orbisshift* with a select of six scenes.
+
+### Changed
+
+- **Behavior change** (rules in `states:`, all modes): a rule with `attribute` but without `entity` is now a configuration error. Version 2.1.0 ignored the key with a console warning.
+
 ## [2.1.0] - 2026-12-30
 
 Rules (`states:`) for the planumshift and the rotiferashift: a place of the ring changes its colour, icon or animation with its state, and a fan in the middle of the handle marks the levels with an item that needs attention. The card icon no longer sits in the middle of the handle. Places that show only an icon get a hover text, and `remember_level` keeps the level chosen last after a reload.

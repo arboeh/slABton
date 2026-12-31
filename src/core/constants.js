@@ -34,6 +34,7 @@ export const MODE = Object.freeze({
   ROTARY: "rotary",
   ROTIFERA: "rotifera",
   PLANUM: "planum",
+  ORBIS: "orbis",
 });
 export const MODES = Object.freeze(Object.values(MODE));
 

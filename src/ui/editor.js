@@ -10,6 +10,7 @@
 
 import { DEFAULTS, MAX_HANDLE_SIZE, MIN_HANDLE_SIZE, SHIFT_MODES, inferMode, isLegacyCoverConfig } from "../core/config.js";
 import { MAX_THICKNESS, MIN_SCALE_SIZE, MIN_THICKNESS, MODE, MODES, settableAttribute } from "../core/constants.js";
+import { ORBIS_DIRECTIONS } from "../core/orbis.js";
 import { ROTARY_ORIENTATIONS } from "../core/rotary.js";
 import { LEVEL_VALUES } from "../core/rotifera.js";
 import { TRAVERSE_SHAPES } from "../core/traverse.js";
@@ -138,6 +139,22 @@ function planumSchema(lang) {
   ];
 }
 
+/**
+ * Form of an orbisshift: the select, the size of the handle and the direction of rotation. Name, icon, the
+ * texts, icons and states of the options and the width of the ring (`orbis:` block) are YAML: they stay valid there, and the form hands
+ * them back untouched. No orientation and no bar thickness: an orbis has no bar.
+ */
+function orbisSchema(lang) {
+  return [
+    { name: "entity", required: true, selector: { entity: { domain: ["select", "input_select"] } } },
+    section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),
+    { name: "handle_size", selector: number(MIN_HANDLE_SIZE, MAX_HANDLE_SIZE) },
+    section("orbis", t(lang, "editor.orbis"), [
+      { name: "direction", labelKey: "editor.orbis_direction", selector: select(ORBIS_DIRECTIONS) },
+    ]),
+  ];
+}
+
 /** ha-form schema for the given (raw) config. */
 export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   const mode = modeOf(config);
@@ -146,6 +163,7 @@ export function buildSchema(config = {}, lang = DEFAULT_LANGUAGE) {
   if (mode === MODE.ROTARY) return rotarySchema(lang);
   if (mode === MODE.ROTIFERA) return rotiferaSchema(lang);
   if (mode === MODE.PLANUM) return planumSchema(lang);
+  if (mode === MODE.ORBIS) return orbisSchema(lang);
   return [
     { name: "entity", required: mode !== MODE.CLOCK && !config.double, selector: { entity: {} } },
     section("", t(lang, "editor.section.advanced"), [{ name: "mode", selector: select(MODES) }]),

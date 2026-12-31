@@ -110,6 +110,24 @@ styles:
 
 The full card with five levels is the example **Planumshift** in the [demo](https://slabton.de/demo/). The picture shows the level `lawn`: its `color` paints handle and ring, and the red fan points to the level `door`, which has an alarm. Colors for all buttons at once come from `styles:`, see [Planumshift ring](docs/appearance.md#planumshift-ring).
 
+## Orbisshift
+
+A round handle with a full ring of twelve places, one for each option of a `select` or `input_select`. A tap on a place selects its option, a tap on the handle takes the next one and a double tap the previous one. An LED on the handle points at the active option; holding the handle runs a hold action (more-info by default). `orbis.states` gives options their own colour, icon or animation.
+
+```yaml
+type: custom:slabton-card
+mode: orbis
+entity: input_select.scene
+name: Scene
+orbis:
+  direction: right
+  labels: { Off: Out }
+  states:
+    Eco: { color: green, icon: mdi:leaf }
+```
+
+All options, rules and hold actions: [Mode orbis](docs/modes.md#mode-orbis).
+
 ## Stickshift
 
 A fixed gate with one point per state: tap a point and the entity jumps straight to that state.
@@ -282,7 +300,7 @@ target:
 
 ## Features
 
-- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
+- Modes: `rotary` (Rotaryshift: a dial that steps through the options of a `select`), `rotifera` (Rotiferashift: a rotaryshift with a cross that switches between up to ten levels on a ring, each with its own `select`), `planum` (Planumshift: a dial of up to eight levels with a fixed ring of buttons for the items of the active level), `orbis` (Orbisshift: a handle with a full ring of twelve places, one for each option of a `select`), Stickshift (`stickshift:`, see above), `traverse` (Traverseshift: a cross of four arms, each with its own action), `state`, `lock`, `value` (presets thermometer, energy, soc), `counter`, `timer`, `clock` (digital and analog)
 - Log scale (`bar.scale: log`): a logarithmic bar for ranges over several decades, such as charging power from 1 W to 150 kW
 - Rules (`states:`) on planumshift items and levels and on rotiferashift levels: colour, icon and pulse or blink by state; a fan of alarm pieces in the handle of the planumshift; hover texts on places that show only an icon
 - Handle shapes and positions; horizontal and vertical, `ltr` and `rtl`
@@ -298,7 +316,7 @@ target:
 - Timer actions (`timer.start_action`, `timer.end_action`) and swipe to start or stop a timer
 - Colors, font sizes and CSS variables; theme aware; respects reduced motion
 - Set light brightness and media player volume from the bar (`mode: value` with `bar.attribute: brightness` or `volume_level`): drag the handle, tap toggles
-- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, double bar, traverseshift, rotaryshift, rotiferashift, planumshift), answer one question, done; the result is a normal config
+- Quick start in the visual editor: pick a tile with a live preview (clock, timer, lock, thermometer, thermostat, shutter, balance, volume, light, player, battery, gradient, thresholds, power, double bar, traverseshift, rotaryshift, rotiferashift, planumshift, orbisshift), answer one question, done; the result is a normal config
 - Segmented bar (`bar.segments`): the bar as slats or level-meter segments, whole segments active or inactive
 - Balance: `bar.origin` fills the bar from the center or a number (balance, power against feed-in)
 - Media keys: stickshift with previous / next track, stop, pause and play for a `media_player.*`
@@ -333,7 +351,7 @@ entity: input_select.heating_mode
 
 The mode follows the entity domain: `lock` / `alarm_control_panel` give `lock`, `sensor` / `number` /
 `input_number` give `value`, `counter` gives `counter`, `timer` gives `timer`, everything else gives `state`.
-`input_datetime` / `input_date`, `clock`, `rotary`, `rotifera` and `planum` need an explicit `mode:`.
+`input_datetime` / `input_date`, `clock`, `rotary`, `rotifera`, `planum` and `orbis` need an explicit `mode:`.
 
 Switch with its own entity, an icon and color per state, and a script as `tap_action`:
 
@@ -356,7 +374,7 @@ switches:
 All options, examples and screenshots are on the website:
 
 - [Configuration](https://slabton.de/configuration/): general options
-- [Modes](https://slabton.de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera, planum
+- [Modes](https://slabton.de/modes/): state, lock, value, counter, timer, clock, traverse, rotary, rotifera, planum, orbis
 - [Appearance](https://slabton.de/appearance/): bar value, placeholders, text, scale, header, styling
 - [Reference](https://slabton.de/reference/): languages, reserved names, development, roadmap
 

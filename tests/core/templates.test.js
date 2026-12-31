@@ -14,7 +14,7 @@ const BATTERY_OPTIONS = { min: 0, max: 100, unit: "%", icon: "mdi:battery", deci
 const SAMPLE_MODES = {
   clock: "clock", timer: "timer", lock: "lock", thermometer: "value", thermostat: "state", shutter: "value", balance: "value", volume: "value", player: "state", light: "value", battery: "value",
   gradient: "value", thresholds: "value", power: "value", double: "value", traverseshift: "traverse", rotaryshift: "rotary", rotiferashift: "rotifera",
-  planumshift: "planum",
+  planumshift: "planum", orbis: "orbis",
 };
 
 describe("catalog", () => {
@@ -22,7 +22,7 @@ describe("catalog", () => {
     const ids = TEMPLATES.map((template) => template.id);
     expect(ids).toEqual([
       "none", "clock", "timer", "lock", "thermometer", "thermostat", "shutter", "balance", "volume", "player", "light", "battery",
-      "gradient", "thresholds", "power", "double", "traverseshift", "rotaryshift", "rotiferashift", "planumshift",
+      "gradient", "thresholds", "power", "double", "traverseshift", "rotaryshift", "rotiferashift", "planumshift", "orbis",
     ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
