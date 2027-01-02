@@ -3,7 +3,7 @@ import "../../src/ui/slabton-card.js";
 import { normalizeConfig } from "../../src/core/config.js";
 import { PENDING_MS } from "../../src/core/orbis.js";
 import { DOUBLE_TAP_MS, LONG_PRESS_MS } from "../../src/ui/interaction.js";
-import { orbisCss, orbisMarkup } from "../../src/ui/orbis.js";
+import { NUDGE_MS, orbisCss, orbisMarkup } from "../../src/ui/orbis.js";
 import { createHass, makeState, pointer, withState } from "../helpers/mock-hass.js";
 
 const SELECT = "input_select.scene";
@@ -523,6 +523,154 @@ describe("orbis actions", () => {
     expect(shadow.querySelector(".root").classList.contains("blocked")).toBe(false);
     tap(seg(shadow, 0));
     expect(sent()).toEqual(["input_select.select_option:Off"]);
+  });
+});
+
+describe("orbis handle nudge", () => {
+  const nudged = (shadow) => shadow.querySelector(".knob").classList.contains("nudge");
+  /** The way the handle is pushed, in px, and the share of the handle it is. */
+  const way = (shadow) => {
+    const knob = shadow.querySelector(".knob");
+    const handle = parseFloat(shadow.querySelector(".ob").style.getPropertyValue("--ob-handle"));
+    const px = (name) => parseFloat(knob.style.getPropertyValue(name));
+    return { x: px("--ob-nx") / handle, y: px("--ob-ny") / handle };
+  };
+
+  it("draws the middle dot with a dark halo ring, as the rotaryshift does", () => {
+    expect(orbisCss()).toMatch(/\.ob \.k-axis\s*\{[^}]*box-shadow: 0 0 0 calc\(var\(--ob-handle\) \* 0\.02\) rgba\(0, 0, 0, 0\.18\)/);
+  });
+
+  it.each([
+    [0, 0, -1],
+    [1, 1, 0],
+    [2, 0, 1],
+    [3, -1, 0],
+  ])("pushes the handle towards the place %i of four: 12 percent of the handle", (slot, x, y) => {
+    const shadow = mount();
+    tap(seg(shadow, slot));
+    expect(nudged(shadow)).toBe(true);
+    expect(way(shadow).x).toBeCloseTo(x * 0.12, 3);
+    expect(way(shadow).y).toBeCloseTo(y * 0.12, 3);
+  });
+
+  it("pushes towards the place at its angle with twelve options", () => {
+    const shadow = mount({}, select("o0", names(12)));
+    tap(seg(shadow, 1));
+    expect(way(shadow).x).toBeCloseTo(0.12 * Math.sin(Math.PI / 6), 3);
+    expect(way(shadow).y).toBeCloseTo(-0.12 * Math.cos(Math.PI / 6), 3);
+  });
+
+  it("pushes the other way round with `orbis.direction: left`", () => {
+    const shadow = mount({ orbis: { direction: "left" } });
+    tap(seg(shadow, 1));
+    // The second place stands at 270 degrees: on the left.
+    expect(way(shadow).x).toBeCloseTo(-0.12, 3);
+    expect(way(shadow).y).toBeCloseTo(0, 3);
+  });
+
+  it("scales the way with the size of the handle", () => {
+    const shadow = mount({ handle_size: 100 });
+    tap(seg(shadow, 1));
+    expect(parseFloat(shadow.querySelector(".knob").style.getPropertyValue("--ob-nx"))).toBeCloseTo(12, 2);
+  });
+
+  it("nudges on the place of the active option too, and sends nothing", () => {
+    const shadow = mount();
+    tap(seg(shadow, 1));
+    expect(nudged(shadow)).toBe(true);
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("nudges and sends the option of another place", () => {
+    const shadow = mount();
+    tap(seg(shadow, 3));
+    expect(nudged(shadow)).toBe(true);
+    expect(sent()).toEqual(["input_select.select_option:Boost"]);
+  });
+
+  it("springs back after the nudge", () => {
+    const shadow = mount();
+    tap(seg(shadow, 2));
+    vi.advanceTimersByTime(NUDGE_MS - 10);
+    expect(nudged(shadow)).toBe(true);
+    vi.advanceTimersByTime(20);
+    expect(nudged(shadow)).toBe(false);
+  });
+
+  it("starts the nudge over on a quick second tap, towards the new place", () => {
+    const shadow = mount();
+    tap(seg(shadow, 0));
+    vi.advanceTimersByTime(NUDGE_MS - 50);
+    tap(seg(shadow, 2));
+    vi.advanceTimersByTime(100);
+    // The end of the first nudge has passed, the second one still runs.
+    expect(nudged(shadow)).toBe(true);
+    expect(way(shadow).y).toBeCloseTo(0.12, 3);
+    vi.advanceTimersByTime(NUDGE_MS);
+    expect(nudged(shadow)).toBe(false);
+  });
+
+  it("nudges on Enter on a place too", () => {
+    const shadow = mount();
+    seg(shadow, 3).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(nudged(shadow)).toBe(true);
+    expect(sent()).toEqual(["input_select.select_option:Boost"]);
+  });
+
+  it("does not nudge on a tap, a double tap or a hold of the handle", () => {
+    const shadow = mount();
+    const knob = shadow.querySelector(".knob");
+    tapKnob(shadow);
+    expect(nudged(shadow)).toBe(false);
+    tap(knob);
+    tap(knob);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 10);
+    expect(nudged(shadow)).toBe(false);
+    pointer(knob, "pointerdown", {});
+    vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+    pointer(knob, "pointerup", {});
+    expect(nudged(shadow)).toBe(false);
+  });
+
+  it("does not nudge on a tap on a slot without an option", () => {
+    const shadow = mount();
+    tap(seg(shadow, 6));
+    expect(nudged(shadow)).toBe(false);
+  });
+
+  it("does not nudge while the select is unavailable or has no options", () => {
+    const off = mount({}, { [SELECT]: makeState(SELECT, "unavailable", {}) });
+    tap(seg(off, 0));
+    expect(nudged(off)).toBe(false);
+    card.remove();
+    const none = mount({}, select("Eco", []));
+    tap(seg(none, 0));
+    expect(nudged(none)).toBe(false);
+  });
+
+  it("does not nudge on a change from outside", () => {
+    const shadow = mount();
+    card.hass = withState(hass, SELECT, "Boost");
+    expect(nudged(shadow)).toBe(false);
+  });
+
+  it("leaves the centring of the handle alone: the nudge runs on `translate`, not `transform`", () => {
+    const css = orbisCss();
+    const keyframes = css.match(/@keyframes slabton-ob-nudge[^]*?\}\s*\}/)?.[0] ?? "";
+    expect(keyframes).toMatch(/translate: 0 0[^}]*\}[^}]*translate: var\(--ob-nx/);
+    expect(keyframes).not.toContain("transform");
+    expect(css).toMatch(/\.ob \.knob\.nudge\s*\{[^}]*animation: slabton-ob-nudge 260ms/);
+  });
+
+  it("is off with `prefers-reduced-motion`", () => {
+    expect(orbisCss()).toMatch(/prefers-reduced-motion: reduce\)[^`]*\.ob \.knob\.nudge/);
+  });
+
+  it("drops the timer of the nudge when the card is gone", () => {
+    const shadow = mount();
+    tap(seg(shadow, 2));
+    card.remove();
+    expect(() => vi.advanceTimersByTime(NUDGE_MS + 10)).not.toThrow();
   });
 });
 
