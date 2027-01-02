@@ -3,7 +3,12 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [2.3.0] - 2027-01-02
+
+### Changed
+
+- Orbisshift: the dot in the middle of the handle has the dark halo ring of the rotaryshift.
+- Orbisshift: a tap on a place of the ring (also with Enter or Space on a focused place) nudges the handle towards the place (12 % of the handle, about 260 ms) and it springs back. The active place nudges too, and sends nothing. A tap, double tap or hold on the handle, a change from outside and a blocked card do not nudge. Reduced motion turns the nudge off.
 
 ## [2.2.0] - 2026-12-31
 
