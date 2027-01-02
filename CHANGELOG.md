@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- Orbisshift: the dot in the middle of the handle has the dark halo ring of the rotaryshift.
+- Orbisshift: a tap on a place of the ring (also with Enter or Space on a focused place) nudges the handle towards the place (12 % of the handle, about 260 ms) and it springs back. The active place nudges too, and sends nothing. A tap, double tap or hold on the handle, a change from outside and a blocked card do not nudge. Reduced motion turns the nudge off.
+
 ## [2.2.0] - 2026-12-31
 
 Orbisshift: a handle with a full ring, one place for each option of a `select` or `input_select` (twelve at most), the places sharing the whole circle. No bar, no cross arms, no swipe, no levels.

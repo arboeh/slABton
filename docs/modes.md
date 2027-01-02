@@ -762,8 +762,12 @@ orbis:
   handle sends the next option (after the last one the first), a **double tap** the previous one; a single tap on the handle
   therefore acts after a short wait. Holding the handle runs a hold action (see below). Arrow keys on the handle step to the next and the
   previous option. The option sent shows at once and stands in for the state for up to 3 s.
+- **Nudge:** a tap on a place (also Enter or Space on a focused place) nudges the handle towards that place, by 12 % of the
+  handle in about 0.26 s, and it springs back. The active place nudges too and sends nothing. A tap, double tap or hold on the
+  handle, a change from outside, an empty place and a blocked card do not nudge. With reduced motion in the system the handle
+  stays still.
 - **Active option:** its place is lit in the handle colour, and a **LED** on the handle points at it, round the dot in the
-  middle. `orbis.sign_color` colors the LED.
+  middle (the dot has a dark halo ring, as in the rotaryshift). `orbis.sign_color` colors the LED.
 - **Number of options:** there are no empty places. **More than twelve:** the first twelve are used, the card warns once in the
   console. **No options:** one faint, closed ring that does nothing.
 - **Unavailable:** the ring is faint and nothing runs, also without options. An entity that is `unknown` counts as unavailable.

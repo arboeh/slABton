@@ -3,7 +3,7 @@
 /*
  * Orbisshift (mode `orbis`): DOM, styles and behaviour of the card. A round handle in the middle, a full ring round it (one place for each
  * option of a select, twelve at most, sharing the whole circle), nothing else: no bar, no arms, no swipe. The markup holds twelve slots; the
- * card draws the first N of them for N options and hides the rest. A tap on a place sends its option, a tap on the handle the next one
+ * card draws the first N of them for N options and hides the rest. A tap on a place sends its option (and nudges the handle towards it, it springs back), a tap on the handle the next one
  * (after the last the first), a double tap the previous one, holding the handle runs a hold action (more-info without one). The active place is lit; a LED on the handle
  * points at it. Texts and icons of the user go in with `textContent` / `setAttribute`, never as markup. The card element owns the hass,
  * the action runner and the lifecycle.
@@ -28,6 +28,10 @@ export { orbisCardSize, orbisGridOptions } from "../core/orbis.js";
 let ringSerial = 0;
 /** The LED on the handle: how far from the middle it stands, as a share of the handle. */
 const LED_RADIUS_SHARE = 0.34;
+/** How far a tap on the ring nudges the handle towards the place, as a share of the handle. */
+const NUDGE_SHARE = 0.12;
+/** How long the nudge takes (out and back), in ms. */
+export const NUDGE_MS = 260;
 
 /** CSS custom properties of the card: the colors of the look options, then the user's `styles:`. */
 export function orbisVars(config) {
@@ -84,7 +88,11 @@ export function orbisCss() {
     .ob .knob { left: 50%; top: 50%; width: var(--ob-handle); height: var(--ob-handle); transform: translate(-50%, -50%); cursor: pointer; z-index: 2; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
     .ob .knob:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
     .ob .k-axis { position: absolute; left: 50%; top: 50%; width: calc(var(--ob-handle) * 0.07); height: calc(var(--ob-handle) * 0.07); transform: translate(-50%, -50%);
-      border-radius: 50%; background: currentColor; opacity: 0.9; pointer-events: none; }
+      border-radius: 50%; background: currentColor; opacity: 0.9; box-shadow: 0 0 0 calc(var(--ob-handle) * 0.02) rgba(0, 0, 0, 0.18); pointer-events: none; }
+    /* A tap on the ring nudges the handle towards the place (--ob-nx, --ob-ny: the way in px) and it springs back. \`translate\` is its own
+       property, so the centring in \`transform\` stays as it is. */
+    .ob .knob.nudge { animation: slabton-ob-nudge ${NUDGE_MS}ms ease-out; }
+    @keyframes slabton-ob-nudge { 0%, 100% { translate: 0 0; } 35% { translate: var(--ob-nx, 0px) var(--ob-ny, 0px); } }
     .k-hand { position: absolute; inset: 0; transform: rotate(var(--ob-led, 0deg)); pointer-events: none; }
     .k-hand[hidden] { display: none; }
     .k-hand.live { transition: transform 180ms ease-out; }
@@ -93,7 +101,7 @@ export function orbisCss() {
       box-shadow: 0 0 calc(var(--ob-handle) * 0.09) calc(var(--ob-handle) * 0.035) currentColor; }
     .root.blocked .k-led { opacity: 0.4; box-shadow: none; }
     .k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    @media (prefers-reduced-motion: reduce) { .ob-seg, .ob-ph .ob-ic, .ob-ph .ob-t, .k-hand.live { transition: none !important; animation: none !important; } }`;
+    @media (prefers-reduced-motion: reduce) { .ob-seg, .ob-ph .ob-ic, .ob-ph .ob-t, .k-hand.live, .ob .knob.nudge { transition: none !important; animation: none !important; } }`;
 }
 
 /** The path a text at `angle` degrees runs on: the lower half runs the other way round, so that the text of a place at more than 90 and less than 270 degrees reads upright. */
@@ -152,6 +160,30 @@ function flash(el, timers) {
     timers.delete(timer);
   }, FIRE_MS);
   timers.add(timer);
+}
+
+/**
+ * The nudge of the handle: `nudge(angle)` pushes it towards `angle` (degrees, 0 on top, clockwise) and lets it spring back. Its timer goes
+ * into `timers`, so the card can stop it; a quick second tap starts the nudge over.
+ */
+function createNudger(knob, handleSize, timers) {
+  let timer = null;
+  const px = (share) => `${+(share * handleSize * NUDGE_SHARE).toFixed(2)}px`;
+  return (angle) => {
+    const rad = (angle * Math.PI) / 180;
+    knob.style.setProperty("--ob-nx", px(Math.sin(rad)));
+    knob.style.setProperty("--ob-ny", px(-Math.cos(rad)));
+    clearTimeout(timer);
+    timers.delete(timer);
+    knob.classList.remove("nudge");
+    void knob.offsetWidth; // restart the animation on a quick second tap
+    knob.classList.add("nudge");
+    timer = setTimeout(() => {
+      knob.classList.remove("nudge");
+      timers.delete(timer);
+    }, NUDGE_MS);
+    timers.add(timer);
+  };
 }
 
 /** The icon or text of a place, the text set to fit; the full label is its hover text when it is only an icon or was cut. */
@@ -354,12 +386,17 @@ export function mountOrbis(shadow, config, host) {
   }
   const model = createSelection(config, host, timers, render);
 
-  /** A tap on the place `slot`: its option, unless it is the active one or the place is empty. */
+  const nudgeKnob = createNudger(view.knob, config.handle_size, timers);
+
+  /** A tap on the place `slot`: the handle nudges towards it, and its option is sent, unless it is the active one; an empty place does nothing. */
   function pick(slot) {
     // A handle tap still waiting for a second one would step on from this choice.
     knobGestures.cancel();
-    const option = placeOptions(model.options())[slot];
-    if (model.blocked() || !option || option === model.current()) return;
+    const options = model.options();
+    const option = placeOptions(options)[slot];
+    if (model.blocked() || !option) return;
+    nudgeKnob(placeAngle(slot, config.orbis.direction, orbisPlaceCount(options)));
+    if (option === model.current()) return;
     model.send(option);
   }
 

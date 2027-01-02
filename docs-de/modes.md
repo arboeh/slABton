@@ -759,8 +759,12 @@ orbis:
   Ein Tipp auf den Griff sendet die nächste Option (nach der letzten die erste), ein **Doppeltipp** die vorige; ein einzelner
   Tipp auf den Griff wirkt deshalb kurz verzögert. Halten des Griffs führt eine Halte-Aktion aus (siehe unten). Die Pfeiltasten am Griff wechseln zur
   nächsten und zur vorigen Option. Die gesendete Option erscheint sofort und steht bis zu 3 s für den Zustand.
+- **Stups:** ein Tipp auf einen Platz (auch Enter oder Leertaste auf einem fokussierten Platz) stupst den Griff in Richtung
+  dieses Platzes, um 12 % des Griffs in etwa 0,26 s, und er springt zurück. Der aktive Platz stupst ebenfalls und sendet nichts.
+  Tipp, Doppeltipp oder Halten auf dem Griff, eine Änderung von außen, ein leerer Platz und eine gesperrte Karte stupsen nicht.
+  Bei eingestellter reduzierter Bewegung im System bleibt der Griff ruhig.
 - **Aktive Option:** ihr Platz leuchtet in der Griff-Farbe, und eine **LED** auf dem Griff zeigt darauf, um den Punkt in der
-  Mitte. `orbis.sign_color` färbt die LED.
+  Mitte (der Punkt hat einen dunklen Halo-Ring wie beim Rotaryshift). `orbis.sign_color` färbt die LED.
 - **Zahl der Optionen:** es gibt keine leeren Plätze. **Mehr als zwölf:** die ersten zwölf gelten, die Karte warnt einmal in
   der Konsole. **Keine Optionen:** ein blasser, geschlossener Ring, der nichts tut.
 - **Nicht verfügbar:** der Ring ist blass und nichts läuft, auch ohne Optionen. Eine Entität im Zustand `unknown` gilt als nicht verfügbar. `allow_unavailable_actions: true` lässt Aktionen
